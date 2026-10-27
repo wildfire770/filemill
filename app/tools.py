@@ -1,4 +1,4 @@
-"""Edit tools: crop, resize, compress, clean, trim. Contract in docs/api.md."""
+"""Edit tools: crop, resize, compress, clean, trim, adjust. Contract in docs/api.md."""
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -12,7 +12,7 @@ from .convert import Result
 from .imaging import FORMATS, HEIC, ICO, Fmt
 from .sniff import Kind
 
-SUFFIX = {"crop": "cropped", "resize": "resized", "compress": "compressed", "clean": "clean", "trim": "trimmed"}
+SUFFIX = {"crop": "cropped", "resize": "resized", "compress": "compressed", "clean": "clean", "trim": "trimmed", "adjust": "adjusted"}
 PDF_TOOLS = set(pdftools.PARAMS)
 RATIOS = {"orig": None, "sq": 1.0, "32": 3 / 2, "43": 4 / 3, "169": 16 / 9}
 # Rec. 709 luma, the weights CSS grayscale() uses, so server and browser results match.
@@ -50,11 +50,53 @@ class CompressParams(_Strict):
     quality: int = Field(75, ge=40, le=95)
 
 
+class AdjustParams(_Strict):
+    """Mock 4a sliders, each -50…50 (0 = unchanged)."""
+    b: int = Field(0, ge=-50, le=50)   # brightness
+    c: int = Field(0, ge=-50, le=50)   # contrast
+    s: int = Field(0, ge=-50, le=50)   # saturation
+    w: int = Field(0, ge=-50, le=50)   # warmth
+
+
+def adjust_matrix(p: AdjustParams) -> list[float]:
+    """Port of adjustMatrix() in web/filemill-tools.js. Must stay identical (see tests/test_tools.py).
+    One 3x4 colour matrix on 0–1 RGB, rows [r, g, b, offset]: brightness, then contrast, then saturation
+    (the CSS saturate() formula), then warmth (red up and blue down, or the reverse)."""
+    def mul(a: list[list[float]], b: list[list[float]]) -> list[list[float]]:  # 4x4, applies b then a
+        return [[sum(a[i][k] * b[k][j] for k in range(4)) for j in range(4)] for i in range(4)]
+
+    def diag(r: float, g: float, b: float, off: float = 0.0) -> list[list[float]]:
+        return [[r, 0, 0, off], [0, g, 0, off], [0, 0, b, off], [0, 0, 0, 1]]
+
+    kb, kc, ks, kw = 1 + p.b / 100, 1 + p.c / 100, max(0.0, 1 + p.s / 50), p.w / 200
+    lr, lg, lb = 0.2126, 0.7152, 0.0722
+    sat = [[lr + (1 - lr) * ks, lg - lg * ks, lb - lb * ks, 0],
+           [lr - lr * ks, lg + (1 - lg) * ks, lb - lb * ks, 0],
+           [lr - lr * ks, lg - lg * ks, lb + (1 - lb) * ks, 0],
+           [0, 0, 0, 1]]
+    m = diag(kb, kb, kb)
+    m = mul(diag(kc, kc, kc, 0.5 * (1 - kc)), m)
+    m = mul(sat, m)
+    m = mul(diag(1 + kw, 1, 1 - kw), m)
+    return [m[i][j] for i in range(3) for j in range(4)]
+
+
+def adjust(img: Image.Image, p: AdjustParams) -> Image.Image:
+    m = adjust_matrix(p)
+    pil = tuple(v * 255 if j == 3 else v for i in range(3) for j, v in enumerate(m[i * 4:i * 4 + 4]))  # offsets in 0–255
+    alpha = img.convert("RGBA").getchannel("A") if imaging.has_alpha(img) else None
+    out = img.convert("RGB").convert("RGB", pil)
+    if alpha is not None:
+        out.putalpha(alpha)
+    return out
+
+
 class NoParams(_Strict):
     pass
 
 
 PARAMS: dict[str, type[BaseModel]] = {"crop": CropParams, "resize": ResizeParams, "compress": CompressParams, "clean": NoParams, "trim": NoParams,
+                                     "adjust": AdjustParams,
                                      **pdftools.PARAMS}
 
 
@@ -187,6 +229,15 @@ def run(tool: str, params: BaseModel, src: Path, kind: Kind, base: str, job: Pat
         clean = up.copy()
         clean.info = {k: v for k, v in up.info.items() if k in ("icc_profile", "transparency", "dpi")}
         return finish(clean, quality=95, keep_exif=False, note="Location, camera and date data removed.")
+
+    if tool == "adjust":
+        p: AdjustParams = params  # type: ignore[assignment]
+        if not (p.b or p.c or p.s or p.w):
+            return _original(src, kind, base, tool, "No changes made. You get the original.")
+        up = imaging.upright(img)
+        out = adjust(up, p)
+        out.info = dict(up.info)
+        return finish(out, quality=92)
 
     if tool == "trim":
         if not imaging.has_alpha(img):

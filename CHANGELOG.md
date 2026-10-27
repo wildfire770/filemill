@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added (2026-10-27)
+- **Adjust photo** (FM-050, mock 4a): brightness, contrast, saturation and warmth, five presets, and a before/after divider; works with or without the server.
+- **Protect PDF** (FM-057, mock 6c): watermark, page numbers and an AES-256 open password.
+- **Rename files** (FM-061, mock 6d): bulk renaming with `{name}`, `{n}` and `{date}`, a live preview and clash checks; nothing is uploaded.
+- Edit tools are grouped under Pictures, PDF and Any file when files of different kinds are added.
+
+### Fixed (2026-10-27)
+- Files added while an earlier batch was still being read could land in the middle of that batch (and so in the wrong place in a combined PDF). Each batch is now listed in order straight away.
 - **Quick wins** (mocks 3c and 6e):
   - Crop & rotate: 3:2 shape, Flip ↔ / Flip ↕ / Grayscale, and "Frame each file separately" (FM-062, FM-063).
   - Convert: "More options" for JPG/WEBP quality, PDF page resolution and icon sizes; ICO is now an output format (FM-065).

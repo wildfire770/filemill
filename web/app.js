@@ -41,11 +41,10 @@ const Wordmark = ({ size = 30 }) => html`
   </span>`;
 
 const PLANNED = [
-  ['Protect a PDF', 'Watermark, page numbers, password', 'M5 11h14v10H5zM7 11V7a5 5 0 0 1 10 0v4'],
   ['Searchable PDF', 'Text recognition for scans', 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6'],
   ['Redact a PDF', 'Remove names, numbers, accounts', 'M3 5h18v4H3zM3 13h10v4H3z'],
 ];
-const BUSY_VERB = { crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming', pages: 'Saving', split: 'Splitting', pdfcompress: 'Compressing' };
+const BUSY_VERB = { rename: 'Renaming', adjust: 'Adjusting', crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming', pages: 'Saving', split: 'Splitting', pdfcompress: 'Compressing', protect: 'Protecting' };
 const COMMON = ['png', 'jpg', 'webp', 'pdf'], MORE = ['tiff', 'gif', 'bmp', 'ico'];
 // "More options" on Convert (mock 6e, FM-065). Quality defaults match imaging.save() on the server.
 const Q_DEFAULT = { jpg: 90, webp: 85 }, DPIS = [[72, '72 · screen'], [200, '200 · standard'], [300, '300 · print']], ICO_SIZES = [16, 32, 48, 64, 128, 256];
@@ -56,7 +55,9 @@ class App extends Component {
     act: 'convert', tool: null, crop: { ...T.DEFAULTS.crop }, max: T.DEFAULTS.resize.max, quality: T.DEFAULTS.compress.quality, prev: 0, cDrag: null,
     combine: false, merged: null, cropEach: false, cropFrames: {},
     moreOpen: false, cvQ: null, cvDpi: null, cvIco: [16, 32, 48, 256],
-    split: { ...T.DEFAULTS.split }, level: T.DEFAULTS.pdfcompress.level, org: {},
+    rename: { ...T.DEFAULTS.rename },
+    adjust: { ...T.DEFAULTS.adjust }, adjPreset: 'none', adjSplit: 50,
+    protect: { ...T.DEFAULTS.protect }, split: { ...T.DEFAULTS.split }, level: T.DEFAULTS.pdfcompress.level, org: {},
   };
   uid = 0; dc = 0; input = null; stage = null;
   // Files added before detection finishes wait for it, so PDFs and the preview fallback get the right mode.
@@ -116,9 +117,11 @@ class App extends Component {
     if (!list.length) return;
     await this.detecting;
     if (this.state.step === 3) this.startOver(); else if (this.state.step !== 1) this.setState({ step: 1 });
-    for (const file of list) {
-      const id = ++this.uid, k = E.kindOfFile(file);
-      this.setState(s => ({ files: [...s.files, { id, file, name: file.name, ext: k.ext, cat: k.cat, bytes: file.size, status: k.ok ? 'ready' : 'rejected', err: k.reason, thumb: k.ok ? URL.createObjectURL(file) : '' }] }));
+    // List the whole batch at once, in order, before reading any of it: a second drop while this one is still
+    // being read then lands after it, never in the middle (the list order is also the combine order).
+    const batch = list.map(file => ({ file, k: E.kindOfFile(file), id: ++this.uid }));
+    this.setState(s => ({ files: [...s.files, ...batch.map(({ file, k, id }) => ({ id, file, name: file.name, ext: k.ext, cat: k.cat, bytes: file.size, status: k.ok ? 'ready' : 'rejected', err: k.reason, thumb: k.ok ? URL.createObjectURL(file) : '' }))] }));
+    for (const { file, k, id } of batch) {
       if (!k.ok) continue;
       try { this.patch(id, await E.analyze(file)); }
       catch (e) {
@@ -151,9 +154,11 @@ class App extends Component {
   }
   toolParams(f) {
     const s = this.state, o = s.org[f.id];
+    if (s.tool === 'rename') { const all = s.files.filter(x => x.status !== 'rejected'); return { name: T.renameAll(all.map(x => x.file), s.rename)[all.findIndex(x => x.id === f.id)].name }; }
     if (s.tool === 'pages') return { pages: o && o.pages ? o.pages.map(p => ({ n: p.n, rot: p.rot })) : [] };
     return s.tool === 'crop' ? (s.cropEach && s.cropFrames[f.id]) || s.crop : s.tool === 'resize' ? { max: s.max } : s.tool === 'compress' ? { quality: s.quality }
-      : s.tool === 'split' ? s.split : s.tool === 'pdfcompress' ? { level: s.level } : {};
+      : s.tool === 'adjust' ? s.adjust : s.tool === 'split' ? s.split : s.tool === 'pdfcompress' ? { level: s.level }
+      : s.tool === 'protect' ? { watermark: s.protect.wm ? s.protect.text : '', numbers: s.protect.num ? s.protect.pos : 'off', password: s.protect.pw ? s.protect.pass : '' } : {};
   }
 
   // PDF page organizer (mock 4b): one arrangement per PDF, with an undo history behind every change.
@@ -196,13 +201,13 @@ class App extends Component {
     this.setState(s => ({ busy: true, step: 3, saved: null, merged: null, files: s.files.map(f => todo.includes(f) ? { ...f, job: 'wait', err2: null, outUrl: null, note: '' } : { ...f, job: null, outUrl: null }) }));
     for (const f of todo) {
       this.patch(f.id, { job: 'busy' });
-      const params = act === 'edit' ? this.toolParams(f) : null;
       const t0 = performance.now();
       try {
+        const params = act === 'edit' ? this.toolParams(f) : null;
         const { blob, name, note } = act === 'convert'
           ? await E.convert(f.file, fmt, this.state.mode, API, this.convertOptions(fmt, f))
           : await T.runTool(f.file, tool, params, this.state.mode, API);
-        const wait = MIN_MS - (performance.now() - t0); if (wait > 0) await sleep(wait);
+        const wait = (tool === 'rename' ? 0 : MIN_MS) - (performance.now() - t0); if (wait > 0) await sleep(wait);
         this.patch(f.id, { job: 'done', outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '' });
       } catch (e) {
         const wait = MIN_MS - (performance.now() - t0); if (wait > 0) await sleep(wait);
@@ -220,6 +225,9 @@ class App extends Component {
     // Edit shows the tools that fit the added files: picture tools, PDF tools, or both for a mix.
     const shown = TL.filter(t => !ok.length || ok.some(f => T.fitsTool(t, f)));
     const fmt = FM.find(x => x.id === st.fmt), tool = shown.find(x => x.id === st.tool), isEdit = st.act === 'edit';
+    const tileGroups = [{ name: 'Pictures', tools: shown.filter(t => !t.pdf && !t.any) }, { name: 'PDF', tools: shown.filter(t => t.pdf) }, { name: 'Any file', tools: shown.filter(t => t.any) }].filter(g => g.tools.length);
+    const rn = st.rename, renamed = tool && tool.id === 'rename' ? T.renameAll(ok.map(f => f.file), rn) : [];
+    const renameProblem = (renamed.find(r => r.problem) || {}).problem || '';
     const targets = isEdit && tool ? ok.filter(f => T.fitsTool(tool, f)) : ok;
     const rec = E.recommend(ok), recF = rec && FM.find(x => x.id === rec.fmt);
     const warn = E.warning(analyzed, fmt, st.mode);
@@ -232,7 +240,9 @@ class App extends Component {
     const n = ok.length, kb = E.kb, plural = `${n} file${n > 1 ? 's' : ''}`;
     const m = targets.length, mPlural = tool && tool.pdf ? `${m} PDF${m > 1 ? 's' : ''}` : `${m} file${m > 1 ? 's' : ''}`;
     const splitNeedsPages = tool && tool.id === 'split' && st.split.mode !== 'each' && !st.split.ranges.trim();
-    const chosen = isEdit ? !!tool && m > 0 && !splitNeedsPages : !!fmt;
+    const pr = st.protect, pwShort = pr.pw && pr.pass.length < 8;
+    const protectBad = tool && tool.id === 'protect' && (pwShort || (pr.wm && !pr.text.trim()) || (!pr.wm && !pr.num && !pr.pw));
+    const chosen = isEdit ? !!tool && m > 0 && !splitNeedsPages && !protectBad && !renameProblem : !!fmt;
     const doneFlags = [n > 0, chosen, finished && done.length > 0];
     const s2 = isEdit ? (tool ? tool.label : 'Choose an edit') : (fmt ? `Format: ${fmt.label}` : 'Choose format');
     const defs = [n ? `${plural} added` : 'Add files', s2, 'Download'];
@@ -272,6 +282,9 @@ class App extends Component {
     const trimCount = targets.filter(f => f.alpha).length;
     const toolGo = id => () => { this.setState({ act: 'edit', tool: id, step: n ? 2 : 1 }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
+    const setRename = p => this.setState(s => ({ rename: { ...s.rename, ...p } }));
+    const setProtect = p => this.setState(s => ({ protect: { ...s.protect, ...p } }));
+    const protectFile = targets.find(f => T.isPdf(f) && f.thumb), protectThumb = protectFile && protectFile.thumb;
     const pdfs = targets.filter(T.isPdf), oIdx = pdfs.length ? st.prev % pdfs.length : 0, of = pdfs[oIdx], o = of && st.org[of.id];
     let organizer = null;
     if (tool && tool.id === 'pages' && of) {
@@ -478,9 +491,14 @@ class App extends Component {
           </div>`}
 
           ${isEdit && html`<div class="sub-panel">
-            <div role="group" aria-label="Edit tools" class="tiles">
-              ${shown.map(t => html`<button key=${t.id} type="button" class="tile" aria-pressed=${st.tool === t.id} onClick=${() => this.setState({ tool: t.id })}>
-                <span class="tile-icon"><${Icon} d=${t.icon} /></span><strong>${t.label}</strong><span class="tile-sub">${t.sub}</span></button>`)}
+            <div role="group" aria-label="Edit tools" class="tile-groups">
+              ${tileGroups.map(g => html`<div key=${g.name} class="tile-group">
+                ${tileGroups.length > 1 && html`<span class="field-label">${g.name}</span>`}
+                <div class="tiles" style=${`--cols:${g.tools.length === 4 ? 4 : Math.min(g.tools.length, 3)}`}>
+                  ${g.tools.map(t => html`<button key=${t.id} type="button" class="tile" aria-pressed=${st.tool === t.id} onClick=${() => this.setState({ tool: t.id })}>
+                    <span class="tile-icon"><${Icon} d=${t.icon} /></span><strong>${t.label}</strong><span class="tile-sub">${t.sub}</span></button>`)}
+                </div>
+              </div>`)}
             </div>
             ${!tool && html`<p class="hint">Pick a tool. Each one saves a new copy; your originals stay as they are.</p>`}
 
@@ -579,6 +597,79 @@ class App extends Component {
             </div>`}
 
             ${tool && tool.id === 'pages' && organizer}
+
+            ${tool && tool.id === 'rename' && html`<div class="tool-panel tight">
+              <label class="ctl"><span class="field-label">Name pattern</span>
+                <input class="text-in mono" type="text" spellcheck="false" autocomplete="off" value=${rn.pat} onInput=${e => setRename({ pat: e.target.value })} /></label>
+              <div class="chips"><span class="chips-label">Insert</span>
+                ${T.RENAME_TOKENS.map(([t, what]) => html`<button key=${t} type="button" class="token" title=${what} onClick=${() => setRename({ pat: rn.pat + t })}>${t}</button>`)}
+                <span class="chips-label">${T.RENAME_TOKENS.map(x => x[1]).join(' · ')}</span>
+              </div>
+              <div class="switch-row">
+                ${[['lower', 'Lower case'], ['dash', 'Spaces → dashes']].map(([k, label]) => html`<button key=${k} type="button" role="switch" class="switch" aria-checked=${!!rn[k]} onClick=${() => setRename({ [k]: !rn[k] })}>
+                  ${label}<span class="switch-track" aria-hidden="true"><span></span></span></button>`)}
+              </div>
+              <div class="rn-list" role="table" aria-label="New names">
+                ${ok.map((f, i) => html`<div key=${f.id} class="rn-row" role="row">
+                  <span class="rn-from" role="cell">${f.name}</span><span aria-hidden="true" class="rn-arrow">→</span>
+                  <strong class=${`rn-to${renamed[i] && renamed[i].problem ? ' is-bad' : ''}`} role="cell">${renamed[i] && renamed[i].name}</strong>
+                </div>`)}
+              </div>
+              ${renameProblem && html`<div role="alert" class="rn-warn">${T.RENAME_PROBLEMS[renameProblem]}</div>`}
+              <div class="info muted">Renamed copies are saved to one folder, or one ZIP. Nothing is uploaded, and your originals keep their names.</div>
+            </div>`}
+
+            ${tool && tool.id === 'adjust' && html`<div class="tool-panel">
+              <svg class="svg-defs" aria-hidden="true" focusable="false"><filter id="fm-adjust" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=${T.adjustSvgValues(st.adjust)} /></filter></svg>
+              <div class="cmp">
+                ${pf && pf.thumb && html`<img src=${pf.thumb} alt=${`${pf.name}, after adjusting`} draggable="false" style="filter:url(#fm-adjust)" />
+                <span class="cmp-before" style=${`clip-path:inset(0 ${100 - st.adjSplit}% 0 0)`}><img src=${pf.thumb} alt="" draggable="false" /></span>`}
+                <span class="cmp-line" aria-hidden="true" style=${`left:${st.adjSplit}%`}></span>
+                <span class="cmp-tag is-left" aria-hidden="true">Before</span><span class="cmp-tag is-right" aria-hidden="true">After</span>
+              </div>
+              <input class="range" type="range" min="0" max="100" value=${st.adjSplit} aria-label="Before and after divider" onInput=${e => this.setState({ adjSplit: +e.target.value })} />
+              <div role="group" aria-label="Presets" class="chips">
+                ${[['none', 'Original'], ['bright', 'Brighter'], ['vivid', 'Vivid'], ['warm', 'Warm'], ['bw', 'Black & white']].map(([id, label]) => html`<button key=${id} type="button" class="pill" aria-pressed=${st.adjPreset === id}
+                  onClick=${() => { const [b, c, s, w] = T.ADJUST_PRESETS[id]; this.setState({ adjPreset: id, adjust: { b, c, s, w } }); }}>${label}</button>`)}
+              </div>
+              <div class="adj-grid">
+                ${[['b', 'Brightness'], ['c', 'Contrast'], ['s', 'Saturation'], ['w', 'Warmth']].map(([k, label]) => { const v = st.adjust[k]; return html`<label key=${k} class="ctl">
+                  <span class="q-head"><span>${label}</span><span class="tnum">${v > 0 ? `+${v}` : v}</span></span>
+                  <input class="range" type="range" min="-50" max="50" value=${v} onInput=${e => { const n = +e.target.value; this.setState(s => ({ adjPreset: 'custom', adjust: { ...s.adjust, [k]: n } })); }} />
+                </label>`; })}
+              </div>
+              <div class="crop-foot">
+                <span class="tnum">${m > 1 ? `Same settings for all ${m} photos` : 'Saves a new copy; the original stays as it is'}</span>
+                ${targets.length > 1 && html`<span class="pager">
+                  <button type="button" class="sq small" aria-label="Previous file" onClick=${() => this.setState({ prev: (pIdx - 1 + targets.length) % targets.length })}><${Icon} d=${P.chevL} size=${16} sw=${2.25} /></button>
+                  <span class="pager-label">${pIdx + 1} of ${targets.length}</span>
+                  <button type="button" class="sq small" aria-label="Next file" onClick=${() => this.setState({ prev: (pIdx + 1) % targets.length })}><${Icon} d=${P.chevR} size=${16} sw=${2.25} /></button>
+                </span>`}
+              </div>
+            </div>`}
+
+            ${tool && tool.id === 'protect' && html`<div class="tool-panel prot">
+              <div class="prot-page" aria-hidden="true" style=${protectThumb ? `background-image:url(${protectThumb})` : ''}>
+                ${pr.wm && html`<span class="prot-wm" style=${`font-size:${Math.min(40, 250 / (Math.max(pr.text.trim().length, 1) * .74)).toFixed(1)}px`}>${pr.text}</span>`}
+                ${pr.num && html`<span class="prot-num" style=${`text-align:${pr.pos}`}>1 / ${(protectFile && protectFile.pages) || 1}</span>`}
+                ${pr.pw && !pwShort && html`<span class="prot-lock">Password</span>`}
+              </div>
+              <div class="prot-ctl">
+                ${[['wm', 'Watermark'], ['num', 'Page numbers'], ['pw', 'Password to open']].map(([k, label]) => html`<button key=${k} type="button" role="switch" class="switch" aria-checked=${!!pr[k]} onClick=${() => setProtect({ [k]: !pr[k] })}>
+                  ${label}<span class="switch-track" aria-hidden="true"><span></span></span></button>`)}
+                ${pr.wm && html`<label class="ctl"><span class="field-label">Watermark text</span>
+                  <input class="text-in" type="text" maxlength="24" value=${pr.text} onInput=${e => setProtect({ text: e.target.value })} /></label>`}
+                ${pr.num && html`<div class="ctl"><span class="field-label">Page number position</span>
+                  <div role="group" aria-label="Page number position" class="chips">
+                    ${[['left', 'Left'], ['center', 'Centre'], ['right', 'Right']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${pr.pos === id} onClick=${() => setProtect({ pos: id })}>${label}</button>`)}
+                  </div></div>`}
+                ${pr.pw && html`<label class="ctl"><span class="field-label">Open password</span>
+                  <input class="text-in" type="password" autocomplete="new-password" maxlength="128" value=${pr.pass} onInput=${e => setProtect({ pass: e.target.value })} />
+                  <span class=${`pw-hint${pwShort ? ' is-warn' : ''}`}>${pwShort ? 'At least 8 characters' : 'Long enough'}</span></label>`}
+                ${!pr.wm && !pr.num && !pr.pw && html`<div class="info muted">Turn on at least one.</div>`}
+              </div>
+              <div class="info muted prot-note">FileMill never stores the password, so a lost password means the PDF can't be opened.</div>
+            </div>`}
 
             ${tool && tool.id === 'trim' && html`<div class=${`note-box${trimCount ? '' : ' is-warn'}`}><strong>${trimCount ? `${trimCount} of ${m} file${m > 1 ? 's have' : ' has'} transparency.` : 'No transparency found in these files.'}</strong> <span>Cuts away fully transparent edges, e.g. around logos. Files without transparency come back unchanged.</span></div>`}
           </div>`}

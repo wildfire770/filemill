@@ -129,12 +129,13 @@ test('Edit shows the tools that fit the files, and each tool skips the others', 
   await addFiles(page, 'two_pages.pdf');
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await expect(tiles).toHaveText(['PDF pages', 'Split PDF', 'Compress PDF']);
+  await expect(tiles).toHaveText(['PDF pages', 'Split PDF', 'Protect PDF', 'Compress PDF', 'Rename files']);
   await page.getByRole('button', { name: 'Back' }).click();
   await page.locator('input[type=file]').setInputFiles([fx('logo_padded.png')]);
   await expect(page.locator('.file')).toHaveCount(2);
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await expect(tiles).toHaveCount(8);
+  await expect(tiles).toHaveCount(11);
+  await expect(page.getByRole('group', { name: 'Edit tools' }).locator('.tile-group > .field-label')).toHaveText(['Pictures', 'PDF', 'Any file']);
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Resize/ }).click();
   await expect(page.getByText('Resize works on pictures only, so it skips the 1 PDF.')).toBeVisible();
   await page.getByRole('button', { name: 'Resize 1 file' }).click();
@@ -395,4 +396,89 @@ test('an advanced editor link appears when IT sets one', async ({ page }) => {
   await expect(card).toHaveAttribute('href', 'https://pdf.corp.example.com/');
   await expect(card).toHaveAttribute('target', '_blank');
   await expect(card).toContainText('opens pdf.corp.example.com in a new tab');
+});
+
+test('Protect PDF: watermark, page numbers and a password', async ({ page }) => {
+  await page.getByRole('button', { name: /Protect PDF/ }).click();
+  await addFiles(page, 'two_pages.pdf');
+  await page.getByRole('button', { name: 'Next: protect the PDF' }).click();
+  await expect(page.getByRole('switch', { name: 'Watermark' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('.prot-wm')).toHaveText('DRAFT');
+  await expect(page.locator('.prot-num')).toHaveText('1 / 2');
+  await page.getByLabel('Watermark text').fill('CONFIDENTIAL');
+  await page.getByRole('button', { name: 'Right' }).click();
+  await page.getByRole('switch', { name: 'Password to open' }).click();
+  const run = page.getByRole('button', { name: 'Protect 1 PDF' });
+  await page.getByLabel('Open password').fill('short');
+  await expect(page.getByText('At least 8 characters')).toBeVisible();
+  await expect(run).toBeDisabled();
+  await page.getByLabel('Open password').fill('correct horse');
+  await expect(page.locator('.prot-lock')).toBeVisible();
+  await shot(page, 'step2-protect');
+  await run.click();
+  await expect(page.locator('.job-title')).toHaveText('two_pages_protected.pdf');
+  await expect(page.locator('.job-note')).toContainText("doesn't store it");
+});
+
+test('Adjust photo: presets, sliders and a before/after divider', async ({ page }) => {
+  await page.getByRole('button', { name: /Adjust photo/ }).click();
+  await addFiles(page, 'photo_rotated.jpg');
+  await page.getByRole('button', { name: 'Next: adjust photo' }).click();
+  await expect(page.getByRole('button', { name: 'Original' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Black & white' }).click();
+  await expect(page.locator('.adj-grid .tnum')).toHaveText(['0', '+12', '-50', '0']);
+  await expect(page.locator('feColorMatrix')).toHaveAttribute('values', /^0\.238/);
+  await page.getByLabel('Warmth').fill('20');
+  await expect(page.getByRole('button', { name: 'Black & white' })).toHaveAttribute('aria-pressed', 'false');
+  await page.getByLabel('Before and after divider').fill('30');
+  await expect(page.locator('.cmp-before')).toHaveAttribute('style', /inset\(0px 70% 0px 0px\)|inset\(0 70% 0 0\)/);
+  await shot(page, 'step2-adjust');
+  await page.getByRole('button', { name: 'Adjust 1 file' }).click();
+  await expect(page.locator('.job-title')).toHaveText('photo_rotated_adjusted.jpg');
+});
+
+test('Adjust photo works in browser mode too', async ({ page }) => {
+  await page.goto('/?mode=browser');
+  await addFiles(page, 'logo_padded.png');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Adjust photo/ }).click();
+  await page.getByRole('button', { name: 'Vivid' }).click();
+  await page.getByRole('button', { name: 'Adjust 1 file' }).click();
+  await expect(page.locator('.job-title')).toHaveText('logo_padded_adjusted.png');
+});
+
+test('Rename files: pattern, live preview, clash warning, then renamed copies', async ({ page }) => {
+  await page.getByRole('button', { name: /Rename files/ }).click();
+  await addFiles(page, 'photo_rotated.jpg', 'two_pages.pdf', 'logo_padded.png', 'logo_padded.png');
+  await page.getByRole('button', { name: 'Next: rename files' }).click();
+  const after = page.locator('.rn-to');
+  await expect(after).toHaveText(['photo_rotated_01.jpg', 'two_pages_02.pdf', 'logo_padded_03.png', 'logo_padded_04.png']);
+  const pattern = page.getByLabel('Name pattern');
+  await pattern.fill('Site Visit');
+  await expect(page.getByRole('alert')).toHaveText('Some files would get the same name. Add {n} or {name}.');
+  await expect(page.locator('.rn-to.is-bad')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Rename 4 files' })).toBeDisabled();
+  await page.getByRole('button', { name: '{n}' }).click();
+  await page.getByRole('switch', { name: 'Lower case' }).click();
+  await page.getByRole('switch', { name: 'Spaces → dashes' }).click();
+  await expect(after).toHaveText(['site-visit01.jpg', 'site-visit02.pdf', 'site-visit03.png', 'site-visit04.png']);
+  await pattern.fill('a:b');
+  await expect(page.getByRole('alert')).toContainText("Names can't contain");
+  await pattern.fill('visit_{n}');
+  await shot(page, 'step2-rename');
+  await page.getByRole('button', { name: 'Rename 4 files' }).click();
+  await expect(page.getByText('4 files ready')).toBeVisible();
+  await expect(page.locator('.job-title')).toHaveText(['visit_01.jpg', 'visit_02.pdf', 'visit_03.png', 'visit_04.png']);
+});
+
+test('Rename files works without the server', async ({ page }) => {
+  await page.goto('/?mode=browser');
+  await addFiles(page, 'logo_padded.png');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Rename files/ }).click();
+  await page.getByLabel('Name pattern').fill('logo');
+  await page.getByRole('button', { name: 'Rename 1 file' }).click();
+  await expect(page.locator('.job-title')).toHaveText('logo.png');
 });

@@ -7,16 +7,23 @@ export const TOOLS = [
   { id: 'compress', label: 'Compress', verb: 'Compress', sub: 'Same format, smaller', suffix: 'compressed', icon: 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7' },
   { id: 'clean', label: 'Remove location', verb: 'Clean', sub: 'Strip GPS & camera data', suffix: 'clean', icon: 'M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0ZM2 2l20 20' },
   { id: 'trim', label: 'Trim borders', verb: 'Trim', sub: 'Transparent edges', suffix: 'trimmed', icon: 'M5 3a2 2 0 0 0-2 2M19 3a2 2 0 0 1 2 2M21 19a2 2 0 0 1-2 2M5 21a2 2 0 0 1-2-2M9 3h1M14 3h1M9 21h1M14 21h1M3 9v1M21 9v1M3 14v1M21 14v1' },
+  { id: 'adjust', label: 'Adjust photo', verb: 'Adjust', sub: 'Light and colour', suffix: 'adjusted', icon: 'M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4' },
+  // Works on every added file and never uploads anything (mock 6d).
+  { id: 'rename', any: true, label: 'Rename files', verb: 'Rename', sub: 'Many at once', suffix: 'renamed', icon: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z' },
   // PDF tools (server only). `want` finishes "Add the PDFs you want to …".
   { id: 'pages', pdf: true, label: 'PDF pages', verb: 'Save', sub: 'Reorder, rotate, delete', want: 'rearrange', suffix: 'organized', icon: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01' },
   { id: 'split', pdf: true, label: 'Split PDF', verb: 'Split', sub: 'Pull out pages', want: 'split', suffix: 'split', icon: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12' },
+  { id: 'protect', pdf: true, label: 'Protect PDF', verb: 'Protect', sub: 'Watermark, numbers, password', want: 'protect', suffix: 'protected', icon: 'M5 11h14v10H5zM7 11V7a5 5 0 0 1 10 0v4' },
   { id: 'pdfcompress', pdf: true, label: 'Compress PDF', verb: 'Compress', sub: 'Smaller for email', want: 'compress', suffix: 'compressed', icon: 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7' },
 ];
 export const isPdf = f => f.cat === 'pdf';
-// Which added files a tool works on: PDF tools take PDFs, picture tools take everything else.
-export const fitsTool = (t, f) => !!t.pdf === isPdf(f);
+// Which added files a tool works on: PDF tools take PDFs, picture tools everything else, "any" tools all of them.
+export const fitsTool = (t, f) => !!t.any || !!t.pdf === isPdf(f);
 export const RATIOS = { orig: null, sq: 1, '32': 3 / 2, '43': 4 / 3, '169': 16 / 9 };
-export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, cx: .5, cy: .5, rot: 0, flipH: false, flipV: false, gray: false }, resize: { max: 1920 }, compress: { quality: 75 }, split: { mode: 'each', ranges: '' }, pdfcompress: { level: 'balanced' } };
+export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, cx: .5, cy: .5, rot: 0, flipH: false, flipV: false, gray: false }, resize: { max: 1920 }, compress: { quality: 75 }, split: { mode: 'each', ranges: '' }, pdfcompress: { level: 'balanced' },
+  adjust: { b: 0, c: 0, s: 0, w: 0 },
+  rename: { pat: '{name}_{n}', lower: false, dash: false },
+  protect: { wm: true, text: 'DRAFT', num: true, pos: 'center', pw: false, pass: '' } };
 
 export function cropRect(W, H, p) {
   const rot = ((p.rot % 360) + 360) % 360, side = rot % 180 !== 0, Wr = side ? H : W, Hr = side ? W : H;
@@ -24,6 +31,29 @@ export function cropRect(W, H, p) {
   let w = p.scale * Wr, h = w / a; if (h > p.scale * Hr) { h = p.scale * Hr; w = h * a; }
   const x = Math.min(Math.max(p.cx * Wr - w / 2, 0), Wr - w), y = Math.min(Math.max(p.cy * Hr - h / 2, 0), Hr - h);
   return { Wr, Hr, x, y, w, h, rot, side };
+}
+// Mock 4a presets: [brightness, contrast, saturation, warmth].
+export const ADJUST_PRESETS = { none: [0, 0, 0, 0], bright: [18, 6, 4, 0], vivid: [4, 14, 30, 6], warm: [6, 4, 8, 28], bw: [0, 12, -50, 0] };
+// One 3x4 colour matrix on 0–1 RGB, rows [r, g, b, offset]: brightness, contrast, saturation (CSS saturate()), then warmth.
+// adjust_matrix() in app/tools.py must stay identical (see tests/test_tools.py).
+export function adjustMatrix(p) {
+  const mul = (a, b) => a.map((row, i) => row.map((_, j) => a[i].reduce((t, _, k) => t + a[i][k] * b[k][j], 0)));
+  const diag = (r, g, b, off = 0) => [[r, 0, 0, off], [0, g, 0, off], [0, 0, b, off], [0, 0, 0, 1]];
+  const kb = 1 + p.b / 100, kc = 1 + p.c / 100, ks = Math.max(0, 1 + p.s / 50), kw = p.w / 200, lr = .2126, lg = .7152, lb = .0722;
+  const sat = [[lr + (1 - lr) * ks, lg - lg * ks, lb - lb * ks, 0], [lr - lr * ks, lg + (1 - lg) * ks, lb - lb * ks, 0], [lr - lr * ks, lg - lg * ks, lb + (1 - lb) * ks, 0], [0, 0, 0, 1]];
+  let m = diag(kb, kb, kb);
+  m = mul(diag(kc, kc, kc, .5 * (1 - kc)), m); m = mul(sat, m); m = mul(diag(1 + kw, 1, 1 - kw), m);
+  return m.slice(0, 3).flat();
+}
+// The same matrix as SVG feColorMatrix values (4x5, alpha row unchanged), for the live preview.
+export const adjustSvgValues = p => { const m = adjustMatrix(p); return [0, 1, 2].map(i => `${m[i * 4]} ${m[i * 4 + 1]} ${m[i * 4 + 2]} 0 ${m[i * 4 + 3]}`).join(' ') + ' 0 0 0 1 0'; };
+function applyAdjust(ctx, w, h, p) {
+  const m = adjustMatrix(p), img = ctx.getImageData(0, 0, w, h), d = img.data, c = v => v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    d[i] = c(m[0] * r + m[1] * g + m[2] * b + m[3] * 255); d[i + 1] = c(m[4] * r + m[5] * g + m[6] * b + m[7] * 255); d[i + 2] = c(m[8] * r + m[9] * g + m[10] * b + m[11] * 255);
+  }
+  ctx.putImageData(img, 0, 0);
 }
 export function resizeDims(W, H, max) { const s = Math.min(1, max / Math.max(W, H)); return { w: Math.round(W * s), h: Math.round(H * s), s }; }
 
@@ -58,7 +88,38 @@ function grayscale(ctx, w, h) {
 }
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 
+// Bulk renamer (FM-061). Tokens: {name} original name, {n} 01, 02… (wider for 100+ files), {date} the file's own date.
+// The extension is always kept. Returns [{ name, problem }] in file order; problem is '' when the name is fine.
+const BAD_CHARS = /[\\/:*?"<>|]/;
+export const RENAME_TOKENS = [['{name}', 'original name'], ['{n}', '01, 02…'], ['{date}', "file's date"]];
+export function renameAll(files, o) {
+  const width = Math.max(2, String(files.length).length), pad = n => String(n).padStart(width, '0');
+  const day = t => { const d = new Date(t || Date.now()), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+  const names = files.map((f, i) => {
+    const dot = f.name.lastIndexOf('.'), base = dot > 0 ? f.name.slice(0, dot) : f.name, ext = dot > 0 ? f.name.slice(dot) : '';
+    let out = o.pat.split('{name}').join(base).split('{n}').join(pad(i + 1)).split('{date}').join(day(f.lastModified));
+    if (o.dash) out = out.trim().replace(/\s+/g, '-');
+    if (o.lower) out = out.toLowerCase();
+    return out + (o.lower ? ext.toLowerCase() : ext);
+  });
+  // Windows treats names that differ only in case as the same file.
+  const seen = {}; for (const n of names) seen[n.toLowerCase()] = (seen[n.toLowerCase()] || 0) + 1;
+  return names.map(name => {
+    const stem = name.replace(/\.[^.]*$/, '');
+    const problem = !o.pat.trim() ? 'empty' : BAD_CHARS.test(stem) ? 'chars' : /[ .]$/.test(stem) || !stem ? 'ends' : name.length > 200 ? 'long' : seen[name.toLowerCase()] > 1 ? 'same' : '';
+    return { name, problem };
+  });
+}
+export const RENAME_PROBLEMS = {
+  empty: 'Enter a pattern.',
+  chars: 'Names can\'t contain \\ / : * ? " < > |',
+  ends: "Names can't end with a space or a dot.",
+  long: 'Some names are over 200 characters.',
+  same: 'Some files would get the same name. Add {n} or {name}.',
+};
+
 export async function runTool(file, tool, params, mode, base) {
+  if (tool === 'rename') return { blob: file, name: params.name, note: '' }; // a renamed copy; nothing leaves the browser
   if (TOOLS.find(t => t.id === tool).pdf && mode !== 'server') throw new Error("PDF tools need the FileMill server, which isn't connected here.");
   if (mode === 'server') {
     const fd = new FormData(); fd.append('file', file, file.name); fd.append('params', JSON.stringify(params || {}));
@@ -87,6 +148,12 @@ export async function runTool(file, tool, params, mode, base) {
   if (tool === 'compress') {
     const q = ((params && params.quality) || DEFAULTS.compress.quality) / 100, b = await encode(full, type, q);
     return b.size >= file.size ? keep('Already as small as it gets. You get the original.') : done(b);
+  }
+  if (tool === 'adjust') {
+    const p = { ...DEFAULTS.adjust, ...params };
+    if (!p.b && !p.c && !p.s && !p.w) return keep('No changes made. You get the original.');
+    applyAdjust(full.getContext('2d'), W, H, p);
+    return done(await encode(full, type, .92));
   }
   if (tool === 'clean') return done(await encode(full, type, .95), 'Location, camera and date data removed.');
   if (tool === 'trim') {

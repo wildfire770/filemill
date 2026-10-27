@@ -45,7 +45,7 @@ Open http://localhost:8000. Add `?mode=browser` to the URL to try the in-browser
 ## Tests
 
 ```
-uv run python -m pytest -q                 # unit + API (208 tests)
+uv run python -m pytest -q                 # unit + API (229 tests)
 
 cd e2e
 npm install
@@ -114,7 +114,7 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 | `GET /api/health` | Server mode check, engine availability, deployed flag, limits |
 | `POST /api/convert` | `file` + `to` (`png`, `jpg`, `webp`, `pdf`, `tiff`, `gif`, `bmp`, `ico`); optional `quality`, `dpi`, `ico_sizes` |
 | `POST /api/combine` | `files` (2–50, in order): pictures and PDFs into one PDF |
-| `POST /api/tools/{tool}` | `file` + `params` JSON; picture tools `crop`, `resize`, `compress`, `clean`, `trim`; PDF tools `split`, `pdfcompress`, `pages` |
+| `POST /api/tools/{tool}` | `file` + `params` JSON; picture tools `crop`, `resize`, `compress`, `clean`, `trim`, `adjust`; PDF tools `split`, `pdfcompress`, `pages`, `protect` |
 | `POST /api/pdf/thumbs` | Page thumbnails for the PDF page organizer |
 | `GET /api/metrics` | Usage counters (Prometheus format); see [docs/operations.md](docs/operations.md) |
 | `GET /` | The page (`web/`) |
@@ -137,7 +137,9 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 
 **PDF tools:** add PDFs and choose Edit: **PDF pages** (reorder, rotate, delete, with undo), **Split PDF** (every page, pull out pages, or split into parts) and **Compress PDF** (three levels). Server mode only.
 
-**Planned tools** (shown greyed out on the page): protect a PDF, searchable PDF, redact a PDF. The formats catalog also lists Office, video and audio as "Not yet". See the [backlog](docs/backlog.md) for build notes.
+**Adjust photo** (brightness, contrast, saturation, warmth, five presets, before/after) and **Rename files** (a pattern with `{name}`, `{n}` and `{date}`, done in the browser) work in both server and browser mode. **Protect PDF** adds a watermark, page numbers and/or an open password.
+
+**Planned tools** (shown greyed out on the page): searchable PDF, redact a PDF. The formats catalog also lists Office, video and audio as "Not yet". See the [backlog](docs/backlog.md) for build notes.
 
 ## Layout
 

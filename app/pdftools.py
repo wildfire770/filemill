@@ -1,4 +1,4 @@
-"""PDF tools: split (FM-055), compress (FM-064) and the page organizer (FM-054). Contract in docs/api.md.
+"""PDF tools: split (FM-055), compress (FM-064), the page organizer (FM-054) and protect (FM-057). Contract in docs/api.md.
 Built on PyMuPDF (ADR 0003). Each tool takes one PDF and returns one PDF, or a ZIP when there are several."""
 import base64
 import re
@@ -32,6 +32,25 @@ class PdfCompressParams(_Strict):
     level: Literal["small", "balanced", "light"] = "balanced"
 
 
+class ProtectParams(_Strict):
+    """Mock 6c. Empty watermark or password, or numbers "off", leaves that part out; at least one must be on."""
+    watermark: str = Field("", max_length=24)
+    numbers: Literal["off", "left", "center", "right"] = "off"
+    password: str = Field("", max_length=128)
+
+    @field_validator("watermark", "password")
+    @classmethod
+    def _strip(cls, v: str) -> str:
+        return v.strip()
+
+    @field_validator("password")
+    @classmethod
+    def _long_enough(cls, v: str) -> str:
+        if v and len(v) < 8:
+            raise ValueError("password too short")
+        return v
+
+
 class PageSpec(_Strict):
     n: int = Field(ge=1)
     rot: int = 0
@@ -48,7 +67,7 @@ class PagesParams(_Strict):
     pages: list[PageSpec] = Field(min_length=1, max_length=MAX_ORGANIZE_PAGES)
 
 
-PARAMS: dict[str, type[_Strict]] = {"split": SplitParams, "pdfcompress": PdfCompressParams, "pages": PagesParams}
+PARAMS: dict[str, type[_Strict]] = {"split": SplitParams, "pdfcompress": PdfCompressParams, "pages": PagesParams, "protect": ProtectParams}
 
 
 def parse_ranges(text: str, count: int) -> list[tuple[int, int]]:
@@ -155,6 +174,47 @@ def organize(p: PagesParams, src: Path, base: str, job: Path) -> Result:
     return Result(out, PDF, f"{base}_organized.pdf")
 
 
+WATERMARK_RGB = (0.63, 0.15, 0.13)  # --color-error, drawn at 22% opacity as in mock 6c
+
+
+def _stamp(page, text: str, at, size: float, font: str, color, opacity: float = 1, angle: float = 0, pivot=None) -> None:
+    """Write text so it reads upright as the page is shown, even on pages with their own /Rotate.
+    `at` and `pivot` are in the visible page's coordinates."""
+    d = page.derotation_matrix
+    morph = (pivot * d, imaging.fitz.Matrix(angle)) if angle else None
+    page.insert_text(at * d, text, fontsize=size, fontname=font, color=color, fill_opacity=opacity, rotate=page.rotation, morph=morph)
+
+
+def protect(p: ProtectParams, src: Path, base: str, job: Path) -> Result:
+    if not (p.watermark or p.numbers != "off" or p.password):
+        raise errors.bad_params("protect")
+    fitz = imaging.fitz
+    out = job / "output.pdf"
+    with _open(src) as doc:
+        count = doc.page_count
+        for i, page in enumerate(doc, 1):
+            vis = page.rect
+            if p.watermark:
+                # Diagonal, rising left to right, sized to the page and kept inside it.
+                diag = (vis.width ** 2 + vis.height ** 2) ** 0.5
+                size = min(min(vis.width, vis.height) * 0.16, 0.7 * diag / max(fitz.get_text_length(p.watermark, fontname="hebo", fontsize=1), 1))
+                w = fitz.get_text_length(p.watermark, fontname="hebo", fontsize=size)
+                c = fitz.Point(vis.width / 2, vis.height / 2)
+                _stamp(page, p.watermark, fitz.Point(c.x - w / 2, c.y + size * 0.35), size, "hebo", WATERMARK_RGB, 0.22, 35, c)
+            if p.numbers != "off":
+                label, size, margin = f"{i} / {count}", 9, 24
+                w = fitz.get_text_length(label, fontname="helv", fontsize=size)
+                x = {"left": margin, "center": (vis.width - w) / 2, "right": vis.width - margin - w}[p.numbers]
+                _stamp(page, label, fitz.Point(x, vis.height - 16), size, "helv", (0.34, 0.33, 0.45))
+        opts = {}
+        if p.password:
+            # AES-256. FileMill never keeps the password: it's only in this request.
+            opts = {"encryption": fitz.PDF_ENCRYPT_AES_256, "user_pw": p.password, "owner_pw": p.password}
+        doc.save(out, garbage=3, deflate=True, **opts)
+    note = "Keep the password safe: FileMill doesn't store it, so it can't be recovered." if p.password else ""
+    return Result(out, PDF, f"{base}_protected.pdf", note)
+
+
 def run(tool: str, params: _Strict, src: Path, kind: Kind, base: str, job: Path) -> Result:
     if kind.family != "pdf":
         imaging.check_engine(kind)
@@ -166,6 +226,8 @@ def run(tool: str, params: _Strict, src: Path, kind: Kind, base: str, job: Path)
         return compress(params, src, base, job)  # type: ignore[arg-type]
     if tool == "pages":
         return organize(params, src, base, job)  # type: ignore[arg-type]
+    if tool == "protect":
+        return protect(params, src, base, job)  # type: ignore[arg-type]
     raise errors.unknown_tool(tool)
 
 

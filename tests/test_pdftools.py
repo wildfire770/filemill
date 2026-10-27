@@ -187,3 +187,74 @@ def test_thumbs_limit(client, tmp_path, monkeypatch):
         r = client.post("/api/pdf/thumbs", files={"file": ("report.pdf", fh)})
     assert r.status_code == 413
     assert r.json()["detail"] == "The page organizer handles up to 3 pages. Split this PDF first."
+
+
+# Protect a PDF (FM-057, mock 6c)
+
+def dark_pixels(pix, box):
+    """Count dark pixels inside box (x0, y0, x1, y1) of a rendered page."""
+    x0, y0, x1, y1 = box
+    n = 0
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            r, g, b = pix.pixel(x, y)[:3]
+            n += r + g + b < 450
+    return n
+
+
+def test_protect_watermark_and_numbers(client, tmp_path):
+    r = post(client, "protect", five_pages(tmp_path / "report.pdf"), {"watermark": " DRAFT ", "numbers": "center"})
+    assert r.status_code == 200, r.text
+    assert 'filename="report_protected.pdf"' in r.headers["content-disposition"]
+    doc = pymupdf.open(stream=r.content, filetype="pdf")
+    assert not doc.needs_pass
+    for i, page in enumerate(doc, 1):
+        text = page.get_text()
+        assert "DRAFT" in text and f"{i} / 5" in text and f"Page {i}" in text
+    # Centred footer near the bottom edge.
+    box = doc[0].search_for("1 / 5")[0]
+    assert abs((box.x0 + box.x1) / 2 - 150) < 2 and box.y1 > 380
+    # Watermark rises left to right: its left end sits lower on the page than its right end.
+    words = [w for w in doc[0].get_text("words") if w[4] == "DRAFT"]
+    assert words
+    pix = doc[0].get_pixmap()
+    reds = [(x, y) for y in range(pix.height) for x in range(pix.width) if (lambda c: c[0] > 200 and c[1] < 225 and c[0] - c[1] > 15)(pix.pixel(x, y))]
+    left = [y for x, y in reds if x < pix.width / 2]
+    right = [y for x, y in reds if x >= pix.width / 2]
+    assert sum(left) / len(left) > sum(right) / len(right)
+
+
+@pytest.mark.parametrize("pos, check", [("left", lambda b: abs(b.x0 - 24) < 1), ("right", lambda b: abs(b.x1 - 276) < 1)])
+def test_protect_number_positions(client, tmp_path, pos, check):
+    r = post(client, "protect", five_pages(tmp_path / "report.pdf"), {"numbers": pos})
+    assert check(pymupdf.open(stream=r.content, filetype="pdf")[0].search_for("1 / 5")[0])
+
+
+def test_protect_numbers_upright_on_rotated_pages(client, tmp_path):
+    src = tmp_path / "turned.pdf"
+    doc = pymupdf.open(five_pages(tmp_path / "report.pdf"))
+    doc[0].set_rotation(90)
+    doc.save(src)
+    r = post(client, "protect", src, {"numbers": "center"})
+    page = pymupdf.open(stream=r.content, filetype="pdf")[0]
+    pix = page.get_pixmap(dpi=144)  # rendered as shown: landscape
+    assert (pix.width, pix.height) == (800, 600)
+    # The number sits bottom-centre as the page is shown, not along a side or the top.
+    assert dark_pixels(pix, (320, 528, 480, 600)) > 20
+    assert dark_pixels(pix, (0, 0, 800, 60)) == dark_pixels(pix, (0, 0, 64, 600)) == dark_pixels(pix, (736, 0, 800, 600)) == 0
+
+
+def test_protect_password(client, tmp_path):
+    r = post(client, "protect", five_pages(tmp_path / "report.pdf"), {"password": "correct horse"})
+    assert r.status_code == 200
+    doc = pymupdf.open(stream=r.content, filetype="pdf")
+    assert doc.needs_pass and not doc.authenticate("wrong password")
+    assert doc.authenticate("correct horse") and doc.page_count == 5
+    assert "doesn't store it" in r.headers["x-filemill-note"]
+
+
+@pytest.mark.parametrize("params", [{}, {"watermark": "   "}, {"password": "short"}, {"watermark": "x" * 25}, {"numbers": "top"}])
+def test_protect_rejects_bad_settings(client, tmp_path, params):
+    r = post(client, "protect", five_pages(tmp_path / "report.pdf"), params)
+    assert r.status_code == 400
+    assert r.json()["detail"] == "The protect settings weren't valid. Reload the page and try again."

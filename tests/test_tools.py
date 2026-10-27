@@ -147,3 +147,52 @@ def test_ico_tools_save_png(client):
 def test_tools_reject_pdf(client):
     r = tool(client, "crop", "two_pages.pdf")
     assert r.status_code == 415
+
+
+# Adjust photo (FM-050, mock 4a)
+
+# Outputs of adjustMatrix() in web/filemill-tools.js, computed with Node. If either side changes, this breaks.
+JS_ADJUST = [
+    [{"b": 18, "c": 6, "s": 4, "w": 0}, [1.3295903935999998, -0.07156577280000005, -0.007224620800000004, -0.03000000000000002, -0.021273606400000027, 1.2792982272, -0.007224620800000004, -0.030000000000000027, -0.021273606400000027, -0.07156577280000005, 1.3436393792, -0.030000000000000023]],
+    [{"b": 4, "c": 14, "s": 30, "w": 6}, [1.7980966099200006, -0.5240276121600003, -0.05290099776000002, -0.07210000000000007, -0.15123513600000005, 1.3881953280000001, -0.05136019200000002, -0.07000000000000005, -0.14669808192000003, -0.4935017318400002, 1.7902318137600004, -0.06790000000000006]],
+    [{"b": -50, "c": 50, "s": -50, "w": -50}, [0.11958750000000001, 0.4023, 0.0406125, -0.1875, 0.15945, 0.5364, 0.054150000000000004, -0.25, 0.1993125, 0.6705, 0.06768750000000001, -0.3125]],
+    [{"b": 0, "c": 12, "s": -50, "w": 0}, [0.23811200000000005, 0.8010240000000001, 0.080864, -0.060000000000000046, 0.23811200000000005, 0.8010240000000001, 0.080864, -0.060000000000000046, 0.23811200000000005, 0.8010240000000001, 0.080864, -0.060000000000000046]],
+]
+
+
+@pytest.mark.parametrize("params, expected", JS_ADJUST)
+def test_adjust_matrix_matches_js(params, expected):
+    from app.tools import AdjustParams, adjust_matrix
+    assert adjust_matrix(AdjustParams(**params)) == pytest.approx(expected, abs=1e-12)
+
+
+def test_adjust_black_and_white_preset(client):
+    out = img_of(tool(client, "adjust", "photo_rotated.jpg", {"c": 12, "s": -50})).convert("RGB")
+    assert out.size == (200, 300)  # upright, like the other tools
+    assert all(max(px) - min(px) <= 2 for px in out.get_flattened_data())  # grey, allowing JPEG noise
+    assert "filename=\"photo_rotated_adjusted.jpg\"" in tool(client, "adjust", "photo_rotated.jpg", {"b": 5}).headers["content-disposition"]
+
+
+def test_adjust_brighter_and_warmer(client, tmp_path):
+    path = tmp_path / "grey.png"
+    Image.new("RGB", (8, 8), (100, 100, 100)).save(path)
+    with open(path, "rb") as fh:
+        r = client.post("/api/tools/adjust", files={"file": ("grey.png", fh)}, data={"params": json.dumps({"b": 20, "w": 40})})
+    red, green, blue = img_of(r).convert("RGB").getpixel((4, 4))
+    assert green == 120 and red == 144 and blue == 96  # 100 x 1.2, then red x 1.2 and blue x 0.8
+
+
+def test_adjust_keeps_transparency(client):
+    out = img_of(tool(client, "adjust", "logo_transparent.png", {"b": -30})).convert("RGBA")
+    src = Image.open(fixture("logo_transparent.png")).convert("RGBA")
+    assert list(out.getchannel("A").get_flattened_data()) == list(src.getchannel("A").get_flattened_data())
+
+
+def test_adjust_without_changes_returns_original(client):
+    r = tool(client, "adjust", "logo_padded.png", {})
+    assert r.headers["x-filemill-note"] == "No changes made. You get the original."
+
+
+@pytest.mark.parametrize("params", [{"b": 51}, {"w": -51}, {"x": 1}])
+def test_adjust_rejects_bad_settings(client, params):
+    assert tool(client, "adjust", "logo_padded.png", params).status_code == 400

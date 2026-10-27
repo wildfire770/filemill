@@ -43,7 +43,7 @@ const Wordmark = ({ size = 30 }) => html`
 const PLANNED = [
   ['Searchable PDF', 'Text recognition for scans', 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6'],
 ];
-const BUSY_VERB = { cutout: 'Cutting out', rename: 'Renaming', adjust: 'Adjusting', crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming', pages: 'Saving', split: 'Splitting', pdfcompress: 'Compressing', protect: 'Protecting', redact: 'Redacting' };
+const BUSY_VERB = { trace: 'Tracing', cutout: 'Cutting out', rename: 'Renaming', adjust: 'Adjusting', crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming', pages: 'Saving', split: 'Splitting', pdfcompress: 'Compressing', protect: 'Protecting', redact: 'Redacting' };
 const COMMON = ['png', 'jpg', 'webp', 'pdf'], MORE = ['tiff', 'gif', 'bmp', 'ico'];
 // "More options" on Convert (mock 6e, FM-065). Quality defaults match imaging.save() on the server.
 const Q_DEFAULT = { jpg: 90, webp: 85 }, DPIS = [[72, '72 · screen'], [200, '200 · standard'], [300, '300 · print']], ICO_SIZES = [16, 32, 48, 64, 128, 256];
@@ -58,7 +58,7 @@ class App extends Component {
     adjust: { ...T.DEFAULTS.adjust }, adjPreset: 'none', adjSplit: 50,
     protect: { ...T.DEFAULTS.protect }, split: { ...T.DEFAULTS.split }, level: T.DEFAULTS.pdfcompress.level, org: {},
     red: {}, redKinds: { ...T.DEFAULTS.redact }, redTerms: '', redDraw: null,
-    cut: {}, cutOpts: { ...T.DEFAULTS.cutout }, cutView: false,
+    cut: {}, cutOpts: { ...T.DEFAULTS.cutout }, cutView: false, trace: { ...T.DEFAULTS.trace },
   };
   uid = 0; dc = 0; input = null; stage = null;
   // Files added before detection finishes wait for it, so PDFs and the preview fallback get the right mode.
@@ -191,7 +191,7 @@ class App extends Component {
     }
     if (s.tool === 'redact') return { boxes: this.redactBoxes(f.id).map(b => ({ page: b.page, x0: b.rect[0], y0: b.rect[1], x1: b.rect[2], y1: b.rect[3] })) };
     return s.tool === 'crop' ? (s.cropEach && s.cropFrames[f.id]) || s.crop : s.tool === 'resize' ? { max: s.max } : s.tool === 'compress' ? { quality: s.quality }
-      : s.tool === 'adjust' ? s.adjust : s.tool === 'split' ? s.split : s.tool === 'pdfcompress' ? { level: s.level }
+      : s.tool === 'adjust' ? s.adjust : s.tool === 'trace' ? s.trace : s.tool === 'split' ? s.split : s.tool === 'pdfcompress' ? { level: s.level }
       : s.tool === 'protect' ? { watermark: s.protect.wm ? s.protect.text : '', numbers: s.protect.num ? s.protect.pos : 'off', password: s.protect.pw ? s.protect.pass : '' } : {};
   }
 
@@ -306,7 +306,7 @@ class App extends Component {
     if (document.documentElement.getAttribute('data-theme') !== theme) document.documentElement.setAttribute('data-theme', theme);
     const ok = st.files.filter(f => f.status !== 'rejected'), analyzed = ok.filter(f => f.kind);
     // Edit shows the tools that fit the added files: picture tools, PDF tools, or both for a mix.
-    const shown = TL.filter(t => !ok.length || ok.some(f => T.fitsTool(t, f)));
+    const shown = TL.filter(t => (!t.server || st.mode === 'server') && (!ok.length || ok.some(f => T.fitsTool(t, f))));
     const fmt = FM.find(x => x.id === st.fmt), tool = shown.find(x => x.id === st.tool), isEdit = st.act === 'edit';
     const tileGroups = [{ name: 'Pictures', tools: shown.filter(t => !t.pdf && !t.any) }, { name: 'PDF', tools: shown.filter(t => t.pdf) }, { name: 'Any file', tools: shown.filter(t => t.any) }].filter(g => g.tools.length);
     const rn = st.rename, renamed = tool && tool.id === 'rename' ? T.renameAll(ok.map(f => f.file), rn) : [];
@@ -600,7 +600,7 @@ class App extends Component {
 
     const nav = [['convert', 'Convert', '#top'], ['how', 'How it works', '#how'], ['tools', 'Tools', '#tools'], ['formats', 'Formats', '#formats']];
     const toggleTheme = () => { const t = isDark ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); };
-    const next1Label = !n ? 'Add a file to continue' : isEdit && tool ? `Next: ${tool.pdf ? `${tool.want} the PDF` : tool.label.toLowerCase()}` : 'Next: choose what to do';
+    const next1Label = !n ? 'Add a file to continue' : isEdit && tool ? `Next: ${tool.pdf ? `${tool.want} the PDF` : (tool.lower || tool.label.toLowerCase())}` : 'Next: choose what to do';
     const runLabel = isEdit ? (!tool ? 'Pick a tool first' : tool.id === 'pages' ? (m > 1 ? `Save ${m} new PDFs` : 'Save as new PDF') : tool.id === 'redact' ? (redTotal ? `Redact ${redTotal} area${redTotal === 1 ? '' : 's'}` : 'Mark something to redact') : `${tool.verb} ${mPlural}`) : merging ? `Combine ${plural} into one PDF` : (fmt ? `Convert ${plural} to ${fmt.label}` : 'Pick a format first');
     const busyTitle = st.merged ? `Combining ${st.merged.count} files…` : `${isEdit && tool ? BUSY_VERB[tool.id] : 'Converting'} ${Math.min(settled + 1, jobsList.length)} of ${jobsList.length}…`;
     const doneTitle = st.merged ? 'One PDF ready' : done.length === jobsList.length ? `${done.length} file${done.length > 1 ? 's' : ''} ready` : `${done.length} of ${jobsList.length} ready`;
@@ -616,7 +616,7 @@ class App extends Component {
     const modeText = { checking: 'Checking for server…', server: 'Working on the FileMill server', browser: 'Server not connected · working in this browser' }[st.mode];
     const pdfGo = () => { this.setState({ act: 'convert', fmt: 'pdf', combine: true, step: n ? 2 : 1 }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
     const pdfCard = { label: 'Images → one PDF', sub: 'Photos and PDFs as one document', icon: P.file, planned: st.mode !== 'server', go: pdfGo };
-    const card = t => ({ label: t.label, sub: t.sub, icon: t.icon, planned: !!t.pdf && st.mode !== 'server', go: toolGo(t.id) });
+    const card = t => ({ label: t.label, sub: t.sub, icon: t.icon, planned: (!!t.pdf || !!t.server) && st.mode !== 'server', go: toolGo(t.id) });
     const editor = st.mode === 'server' && st.editor;
     let editorHost = ''; try { editorHost = editor ? new URL(editor.url).host : ''; } catch (e) {}
     const toolCards = [...TL.filter(t => !t.pdf).map(card), pdfCard, ...TL.filter(t => t.pdf).map(card), ...PLANNED.map(p => ({ label: p[0], sub: `Planned · ${p[1]}`, icon: p[2], planned: true }))];
@@ -668,7 +668,7 @@ class App extends Component {
       </ol>
       <div class="card-body">
         ${st.step === 1 && html`<div class="panel">
-          ${isEdit && tool && html`<div class="pretool"><span>${tool.pdf ? html`Add the PDFs you want to <strong>${tool.want}</strong>.` : html`Add the files you want to <strong>${tool.label.toLowerCase()}</strong>.`}</span><button type="button" class="link-btn" onClick=${() => this.setState({ act: 'convert', tool: null })}>Just convert</button></div>`}
+          ${isEdit && tool && html`<div class="pretool"><span>${tool.pdf ? html`Add the PDFs you want to <strong>${tool.want}</strong>.` : html`Add the files you want to <strong>${(tool.lower || tool.label.toLowerCase())}</strong>.`}</span><button type="button" class="link-btn" onClick=${() => this.setState({ act: 'convert', tool: null })}>Just convert</button></div>`}
           <div class=${`drop${st.files.length ? ' has-files' : ''}`} onDragOver=${e => e.preventDefault()}>
             ${!st.files.length && html`<span class="drop-icon"><${Icon} d=${P.upload} size=${26} /></span>`}
             <span class="drop-title">${st.files.length ? 'Drop more files anywhere' : 'Drag files anywhere on this page'}</span>
@@ -859,6 +859,17 @@ class App extends Component {
             </div>`}
 
             ${tool && tool.id === 'cutout' && cutter}
+            ${tool && tool.id === 'trace' && html`<div class="tool-panel tight">
+              <div class="ctl"><span class="field-label">Colours</span>
+                <div role="group" aria-label="Colours" class="chips">
+                  ${[['color', 'Full colour'], ['bw', 'Black & white']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${st.trace.colors === id} onClick=${() => this.setState(s => ({ trace: { ...s.trace, colors: id } }))}>${label}</button>`)}
+                </div></div>
+              <div class="ctl"><span class="field-label">Detail</span>
+                <div role="group" aria-label="Detail" class="chips">
+                  ${[['simple', 'Simple'], ['balanced', 'Balanced'], ['detailed', 'Detailed']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${st.trace.detail === id} onClick=${() => this.setState(s => ({ trace: { ...s.trace, detail: id } }))}>${label}</button>`)}
+                </div></div>
+              <div class="info muted">${st.trace.colors === 'bw' ? 'Black & white suits signatures, stamps and line drawings.' : 'Full colour suits logos and icons with a few flat colours.'} You get an SVG that stays sharp at any size. Photos don't trace well.</div>
+            </div>`}
             ${tool && tool.id === 'pages' && organizer}
             ${tool && tool.id === 'redact' && redactor}
 

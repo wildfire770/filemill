@@ -18,6 +18,7 @@ FileMill is licensed under the GNU Affero General Public License v3.0 (see `LICE
 | pillow-heif | BSD-3-Clause; its binary wheels bundle libheif and libde265 (LGPL-3.0) and the x265 HEVC encoder (GPL-2.0-or-later) |
 | img2pdf | LGPL-3.0 |
 | Pillow | MIT-CMU (HPND) |
+| vtracer (Trace to SVG) | MIT, © Vision Cortex |
 | FastAPI | MIT |
 | Starlette | BSD-3-Clause |
 | Uvicorn | BSD-3-Clause |

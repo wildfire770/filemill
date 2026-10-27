@@ -1,9 +1,11 @@
-"""Edit tools: crop, resize, compress, clean, trim, adjust, cut out. Contract in docs/api.md."""
+"""Edit tools: crop, resize, compress, clean, trim, adjust, cut out, trace. Contract in docs/api.md."""
+import io
 import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+import vtracer
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
@@ -13,8 +15,14 @@ from .convert import Result
 from .imaging import FORMATS, HEIC, ICO, Fmt
 from .sniff import Kind
 
-SUFFIX = {"crop": "cropped", "resize": "resized", "compress": "compressed", "clean": "clean", "trim": "trimmed", "adjust": "adjusted", "cutout": "cutout"}
+SUFFIX = {"crop": "cropped", "resize": "resized", "compress": "compressed", "clean": "clean", "trim": "trimmed", "adjust": "adjusted", "cutout": "cutout", "trace": "traced"}
 PDF_TOOLS = set(pdftools.PARAMS)
+# Trace to SVG (FM-067): pictures are traced at up to TRACE_PX on the long side (more only adds noise and time),
+# and a result over TRACE_MAX_MB means the picture is a photo, not a logo.
+TRACE_PX = 1200
+TRACE_MAX_MB = 15
+# vtracer settings per detail level: speckle size dropped (px), colour precision (bits), gap between colour layers.
+TRACE_DETAIL = {"simple": (10, 4, 32), "balanced": (4, 6, 16), "detailed": (2, 7, 8)}
 WAND_PX = 1000  # the magic wand finds connected areas at this size, then sharpens the edges at full resolution
 RATIOS = {"orig": None, "sq": 1.0, "32": 3 / 2, "43": 4 / 3, "169": 16 / 9}
 # Rec. 709 luma, the weights CSS grayscale() uses, so server and browser results match.
@@ -172,12 +180,51 @@ def cutout_mask(W: int, H: int, p: CutoutParams, wand: Image.Image | None = None
     return ImageOps.invert(mask) if p.keep == "out" else mask
 
 
+class TraceParams(_Strict):
+    colors: Literal["color", "bw"] = "color"
+    detail: Literal["simple", "balanced", "detailed"] = "balanced"
+
+
+def trace(img: Image.Image, p: TraceParams) -> tuple[bytes, str]:
+    """An SVG of the upright picture, the same size as the picture. Returns (svg, note)."""
+    note = ""
+    w, h = img.size
+    if max(w, h) > TRACE_PX:
+        img = img.copy()
+        img.thumbnail((TRACE_PX, TRACE_PX), Image.Resampling.LANCZOS)
+        note = f"Traced at {img.width} x {img.height} px; an SVG can be scaled to any size."  # headers are ASCII
+    rgba = img.convert("RGBA")
+    if p.colors == "bw":
+        # Black and white: flatten onto white first, so transparent areas count as background, then split halfway between
+        # the darkest and lightest tone (not at 50% grey: a light-coloured logo would vanish).
+        flat = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+        flat.alpha_composite(rgba)
+        grey = flat.convert("L")
+        lo, hi = grey.getextrema()  # type: ignore[misc]
+        if hi - lo < 16:
+            raise errors.nothing_to_trace()
+        cut = (lo + hi) // 2
+        rgba = grey.point(lambda v: 0 if v <= cut else 255).convert("RGBA")
+    buf = io.BytesIO()
+    rgba.save(buf, "PNG")
+    speckle, precision, gap = TRACE_DETAIL[p.detail]
+    svg = vtracer.convert_raw_image_to_svg(buf.getvalue(), img_format="png", colormode="binary" if p.colors == "bw" else "color",
+                                           hierarchical="stacked", mode="spline", filter_speckle=speckle, color_precision=precision,
+                                           layer_difference=gap)
+    data = svg.encode("utf-8")
+    if "<path" not in svg:
+        raise errors.nothing_to_trace()
+    if len(data) > TRACE_MAX_MB * 1024 * 1024:
+        raise errors.too_detailed()
+    return data, note
+
+
 class NoParams(_Strict):
     pass
 
 
 PARAMS: dict[str, type[BaseModel]] = {"crop": CropParams, "resize": ResizeParams, "compress": CompressParams, "clean": NoParams, "trim": NoParams,
-                                     "adjust": AdjustParams, "cutout": CutoutParams,
+                                     "adjust": AdjustParams, "cutout": CutoutParams, "trace": TraceParams,
                                      **pdftools.PARAMS}
 
 
@@ -342,6 +389,13 @@ def run(tool: str, params: BaseModel, src: Path, kind: Kind, base: str, job: Pat
             flat.info = cut.info
             return finish(flat, quality=92, as_fmt=FORMATS["jpg"])
         return finish(cut, as_fmt=FORMATS["png"])
+
+    if tool == "trace":
+        p: TraceParams = params  # type: ignore[assignment]
+        svg, note = trace(imaging.upright(img), p)
+        path = job / "output.svg"
+        path.write_bytes(svg)
+        return Result(path, "image/svg+xml", f"{base}_{SUFFIX[tool]}.svg", " ".join(n for n in [note] if n))
 
     if tool == "trim":
         if not imaging.has_alpha(img):

@@ -22,11 +22,12 @@ The suite should run with no warnings; treat a new one as a bug.
 | `tests/test_pdftools.py` | Page ranges, split, compress (JPEG and lossless pictures), page organizer (order, rotation, links, bookmarks), protect (watermark, numbers on rotated pages, password), page thumbnails |
 | `tests/test_audit.py` | One audit line per job, never file names, user header, metrics counters, switching both off |
 | `tests/test_cutout.py` | Lasso cut-out: keep inside (trimmed PNG, upright dimensions) or outside, white JPG, soft edge, existing transparency, HEIC, empty outlines, bad settings, box parity with JS (4 cases); magic wand (backdrop removed but enclosed areas kept, sharp edges after the 1000 px pass, tolerance, trimming, with an outline) and wand parity with JS (3 cases) |
+| `tests/test_trace.py` | Trace to SVG: logo → SVG at the picture's size, upright, black and white, big pictures traced at 1200 px with a note, too much detail, nothing to trace, bad settings, PDFs refused |
 | `tests/test_redact.py` | Finding patterns (and ordinary text they must ignore), marks and page pictures, scanned pages, redaction on pages rotated 0/90/270 (text gone, area black, comment and author gone, the rest kept), drawn boxes over pictures, nothing marked, failing closed |
 | `tests/test_cleanup.py` | TTL sweep |
 | `tests/test_preview.py` | Preview for HEIC, rotated JPG, transparent PNG, TIFF, large images and PDF; errors; nothing left on disk |
 | `tests/test_scan.py` | ClamAV gate against a fake clamd: clean, infected, scanner down, bad replies, startup rules |
-| `e2e/filemill.spec.ts` | Layout (no horizontal scroll or clipped buttons), theme, convert and More options, every tool panel (crop, cut out, adjust, rename, PDF pages, split, compress, protect, redact), Images → one PDF, tools shown per file type, server errors, rejection, HEIC and PDF previews, paste, drag from another web page (copied, blocked, own page ignored), editor link, Download all (one ZIP / one folder, no overwrites), drop overlay, reduced motion, browser mode |
+| `e2e/filemill.spec.ts` | Layout (no horizontal scroll or clipped buttons), theme, convert and More options, every tool panel (crop, cut out, trace, adjust, rename, PDF pages, split, compress, protect, redact), Images → one PDF, tools shown per file type, server errors, rejection, HEIC and PDF previews, paste, drag from another web page (copied, blocked, own page ignored), editor link, Download all (one ZIP / one folder, no overwrites), drop overlay, reduced motion, browser mode |
 
 ## Fixtures (`tests/fixtures/`, small and committed)
 

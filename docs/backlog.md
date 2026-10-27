@@ -128,7 +128,7 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 | FM-064 | Compress a PDF | M | done | 2026-10-27. `pdfcompress` tool: Smallest / Balanced / Best quality resample images (PyMuPDF `rewrite_images`) and rewrite the file compactly; the original comes back if it isn't smaller. A 290 DPI photo scan shrinks well over 30% at every level. Ghostscript `/ebook` not needed so far. |
 | FM-065 | Output options on Convert | S | done | 2026-10-27, mock 6e. "More options" disclosure, shown only when the format has settings: JPG/WEBP quality, PDF page resolution (72 / 200 / 300; 200 is the existing default, so the mock's 150 became 200), and ICO icon sizes. ICO added as an output format (server only). TIFF compression stays LZW (not exposed). Route display waits for FM-066. |
 | FM-066 | Multi-step conversion routes (e.g. DOCX → PDF → PNG) | M | todo | From Filee research. Once FM-058 (Office) exists, chain engines on the server so any input reaches any image output. **Mock 6e** (turn 6, 2026-10-27). |
-| FM-067 | Trace to SVG for logos | M | idea | From Filee research. potrace or vtracer on the server; best for flat logos and signatures. |
+| FM-067 | Trace to SVG for logos | M | done | 2026-10-27. `trace` tool on vtracer (MIT; potrace is GPL and black-and-white only). Full colour or black and white (split halfway between the darkest and lightest tone, so light logos don't vanish), three detail levels. Traced at up to 1200 px; results over 15 MB are refused as "too much detail" (photos). Server only; the tile is hidden in browser mode. |
 | FM-068 | Drag an image straight from another web page | S | done | 2026-10-27, decided browser-only to keep "no outbound network calls": the page copies the picture from the dropped `<img src>` or `text/uri-list` (http(s) or `data:` images only) with a CORS fetch. When the site doesn't allow it, the row says to save the picture first. Drags that start on FileMill's own page are ignored. A server-side fetch (opt-in, allow-list, private addresses refused; mock 6h) stays an idea if staff hit blocked sites often. |
 | FM-069 | Install as an app (PWA) with a share target | M | idea | From Filee research. The browser equivalent of Filee's Send To: "Share → FileMill" from the OS and other apps. Manifest + `share_target` + service worker. **Mock 6h (notes)** (turn 6, 2026-10-27). |
 
@@ -177,3 +177,4 @@ _Finished items stay in their milestone tables with status `done`; this table re
 | FM-068 | Drag a picture from another web page (browser-only); uploads must declare their size | 2026-10-27 | 8186374 |
 | FM-056 | Redact PDF | 2026-10-27 | a8d4891 |
 | FM-051, 080 | Cut out: lasso and magic wand | 2026-10-27 | 06b824d, 666e353 |
+| FM-067 | Trace to SVG | 2026-10-27 | this commit |

@@ -134,7 +134,7 @@ test('Edit shows the tools that fit the files, and each tool skips the others', 
   await page.locator('input[type=file]').setInputFiles([fx('logo_padded.png')]);
   await expect(page.locator('.file')).toHaveCount(2);
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await expect(tiles).toHaveCount(13);
+  await expect(tiles).toHaveCount(14);
   await expect(page.getByRole('group', { name: 'Edit tools' }).locator('.tile-group > .field-label')).toHaveText(['Pictures', 'PDF', 'Any file']);
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Resize/ }).click();
   await expect(page.getByText('Resize works on pictures only, so it skips the 1 PDF.')).toBeVisible();
@@ -553,6 +553,27 @@ test('The magic wand works in browser mode too', async ({ page }) => {
   await page.getByRole('button', { name: 'Cut out 1 file' }).click();
   await expect(page.locator('.job-title')).toHaveText('logo_padded_cutout.png');
   await expect(page.locator('.job-sub')).toContainText('→'); // the lime block alone, trimmed: smaller than the picture
+});
+
+test('Trace to SVG: black and white, simple detail', async ({ page }) => {
+  await page.getByRole('button', { name: /Trace to SVG/ }).click();
+  await addFiles(page, 'logo_padded.png');
+  await page.getByRole('button', { name: 'Next: trace to SVG' }).click();
+  await expect(page.getByText('Full colour suits logos')).toBeVisible();
+  await page.getByRole('button', { name: 'Black & white' }).click();
+  await page.getByRole('button', { name: 'Simple', exact: true }).click();
+  await expect(page.getByText('Black & white suits signatures')).toBeVisible();
+  await page.getByRole('button', { name: 'Trace 1 file' }).click();
+  await expect(page.locator('.job-title')).toHaveText('logo_padded_traced.svg');
+});
+
+test('Trace to SVG is server only', async ({ page }) => {
+  await page.goto('/?mode=browser');
+  await expect(page.getByRole('button', { name: /Trace to SVG/ })).toBeDisabled();
+  await addFiles(page, 'logo_padded.png');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('group', { name: 'Edit tools' }).getByText('Trace to SVG')).toHaveCount(0);
 });
 
 test('Adjust photo: presets, sliders and a before/after divider', async ({ page }) => {

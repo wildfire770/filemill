@@ -8,6 +8,8 @@ export const TOOLS = [
   { id: 'clean', label: 'Remove location', verb: 'Clean', sub: 'Strip GPS & camera data', suffix: 'clean', icon: 'M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0ZM2 2l20 20' },
   { id: 'trim', label: 'Trim borders', verb: 'Trim', sub: 'Transparent edges', suffix: 'trimmed', icon: 'M5 3a2 2 0 0 0-2 2M19 3a2 2 0 0 1 2 2M21 19a2 2 0 0 1-2 2M5 21a2 2 0 0 1-2-2M9 3h1M14 3h1M9 21h1M14 21h1M3 9v1M21 9v1M3 14v1M21 14v1' },
   { id: 'cutout', label: 'Cut out', verb: 'Cut out', sub: 'Lasso around it', suffix: 'cutout', icon: 'M7 22a5 5 0 0 1-2-4M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8-4.5 8-10 8a12 12 0 0 1-5-1M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z' },
+  // Server only: tracing needs vtracer.
+  { id: 'trace', server: true, label: 'Trace to SVG', lower: 'trace to SVG', verb: 'Trace', sub: 'Logos and signatures', suffix: 'traced', icon: 'M12 19l7-7 3 3-7 7-3-3zM18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5zM2 2l7.586 7.586M11 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4z' },
   { id: 'adjust', label: 'Adjust photo', verb: 'Adjust', sub: 'Light and colour', suffix: 'adjusted', icon: 'M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4' },
   // Works on every added file and never uploads anything (mock 6d).
   { id: 'rename', any: true, label: 'Rename files', verb: 'Rename', sub: 'Many at once', suffix: 'renamed', icon: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z' },
@@ -27,6 +29,7 @@ export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, cx: .5, cy: .5, rot:
   rename: { pat: '{name}_{n}', lower: false, dash: false },
   protect: { wm: true, text: 'DRAFT', num: true, pos: 'center', pw: false, pass: '' },
   redact: { phone: true, email: true, account: false },
+  trace: { colors: 'color', detail: 'balanced' },
   cutout: { mode: 'free', keep: 'in', feather: 2, background: 'transparent', tolerance: 32 } };
 // What "Find and mark" can look for (mock 3d). Typed names or words come back as kind 'term'.
 export const REDACT_KINDS = [['phone', 'Phone numbers'], ['email', 'Email addresses'], ['account', 'Account and ID numbers']];
@@ -179,9 +182,10 @@ export const RENAME_PROBLEMS = {
 export async function runTool(file, tool, params, mode, base) {
   if (tool === 'rename') return { blob: file, name: params.name, note: '' }; // a renamed copy; nothing leaves the browser
   if (TOOLS.find(t => t.id === tool).pdf && mode !== 'server') throw new Error("PDF tools need the FileMill server, which isn't connected here.");
+  if (tool === 'trace' && mode !== 'server') throw new Error("Tracing needs the FileMill server, which isn't connected here.");
   if (mode === 'server') {
     const fd = new FormData(); fd.append('file', file, file.name); fd.append('params', JSON.stringify(params || {}));
-    const { blob, name, note } = await serverPost(`${base}/api/tools/${tool}`, fd), ext = Object.keys(MIME).find(k => MIME[k] === blob.type) || srcExt(file);
+    const { blob, name, note } = await serverPost(`${base}/api/tools/${tool}`, fd), ext = blob.type === 'image/svg+xml' ? 'svg' : Object.keys(MIME).find(k => MIME[k] === blob.type) || srcExt(file);
     return { blob, name: name || outName(file, tool, ext), note };
   }
   const bmp = await createImageBitmap(file), W = bmp.width, H = bmp.height, type = outType(file);

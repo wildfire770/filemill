@@ -50,6 +50,14 @@ def fully_transparent() -> FileMillError:
     return FileMillError(422, "The picture is fully transparent.")
 
 
+def nothing_to_trace() -> FileMillError:
+    return FileMillError(422, "There's nothing to trace: the picture is one plain colour.")
+
+
+def too_detailed() -> FileMillError:
+    return FileMillError(422, "This picture has too much detail to trace. Tracing works best on logos, signatures and simple drawings.")
+
+
 def empty_selection() -> FileMillError:
     return FileMillError(422, "Nothing is left inside the selection. Draw it again around the part to keep.")
 

@@ -21,7 +21,7 @@ The suite should run with no warnings; treat a new one as a bug.
 | `tests/test_tools.py` | Crop parity with JS (7 cases), flips and grayscale, adjust-matrix parity with JS (4 cases), each picture tool's normal and "returns original" paths |
 | `tests/test_pdftools.py` | Page ranges, split, compress (JPEG and lossless pictures), page organizer (order, rotation, links, bookmarks), protect (watermark, numbers on rotated pages, password), page thumbnails |
 | `tests/test_audit.py` | One audit line per job, never file names, user header, metrics counters, switching both off |
-| `tests/test_cutout.py` | Lasso cut-out: keep inside (trimmed PNG, upright dimensions) or outside, white JPG, soft edge, existing transparency, HEIC, empty outlines, bad settings, box parity with JS (4 cases) |
+| `tests/test_cutout.py` | Lasso cut-out: keep inside (trimmed PNG, upright dimensions) or outside, white JPG, soft edge, existing transparency, HEIC, empty outlines, bad settings, box parity with JS (4 cases); magic wand (backdrop removed but enclosed areas kept, sharp edges after the 1000 px pass, tolerance, trimming, with an outline) and wand parity with JS (3 cases) |
 | `tests/test_redact.py` | Finding patterns (and ordinary text they must ignore), marks and page pictures, scanned pages, redaction on pages rotated 0/90/270 (text gone, area black, comment and author gone, the rest kept), drawn boxes over pictures, nothing marked, failing closed |
 | `tests/test_cleanup.py` | TTL sweep |
 | `tests/test_preview.py` | Preview for HEIC, rotated JPG, transparent PNG, TIFF, large images and PDF; errors; nothing left on disk |
@@ -49,6 +49,6 @@ Prefer generating fixtures with `tests/fixtures/make_fixtures.py` so they can be
 
 ## Layers
 
-- **Unit:** every input × every `FMTS` output; orientation; JPG alpha flattening; each tool's params and edge cases; JS parity for crop (`cropRect()`), adjust (`adjustMatrix()`) and cut-out (`cutoutBox()`), with the JS results computed in Node and stored in the test; limits; the cleanup TTL.
+- **Unit:** every input × every `FMTS` output; orientation; JPG alpha flattening; each tool's params and edge cases; JS parity for crop (`cropRect()`), adjust (`adjustMatrix()`) and cut-out (`cutoutBox()`, `wandFull()`), with the JS results computed in Node and stored in the test; limits; the cleanup TTL.
 - **API:** status codes and exact `detail` text from [api.md](api.md); `Content-Disposition` names; `X-FileMill-Note`; audit lines.
 - **E2E:** 1440×900 and 375×812, light and dark. Screenshots go in `e2e/screenshots/`.

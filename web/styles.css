@@ -441,4 +441,7 @@ a.tool-card { text-decoration: none; }
 .cut-hint { position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 20px); padding: 4px 10px; border-radius: 999px; background: rgba(21,19,46,.8); color: #fff; font-size: 13px; font-weight: 600; pointer-events: none; }
 .cut-side { flex: 1 1 240px; max-width: 300px; display: flex; flex-direction: column; gap: 14px; }
 .seg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.seg-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.seg-grid .chip { padding: 0 6px; }
+.cut-seed { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #4B3FD6; box-shadow: 0 0 0 2px #fff; pointer-events: none; }
 @media (max-width: 520px) { .cut-side { max-width: none; } }

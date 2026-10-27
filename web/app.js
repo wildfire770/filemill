@@ -185,7 +185,10 @@ class App extends Component {
     const s = this.state, o = s.org[f.id];
     if (s.tool === 'rename') { const all = s.files.filter(x => x.status !== 'rejected'); return { name: T.renameAll(all.map(x => x.file), s.rename)[all.findIndex(x => x.id === f.id)].name }; }
     if (s.tool === 'pages') return { pages: o && o.pages ? o.pages.map(p => ({ n: p.n, rot: p.rot })) : [] };
-    if (s.tool === 'cutout') { const o = s.cutOpts; return { points: (s.cut[f.id] || {}).pts || [], keep: o.keep, feather: o.feather, background: o.background }; }
+    if (s.tool === 'cutout') {
+      const o = s.cutOpts, c = s.cut[f.id] || {};
+      return { points: c.closed ? c.pts : [], wand: c.seeds || [], tolerance: o.tolerance, keep: o.keep, feather: o.feather, background: o.background };
+    }
     if (s.tool === 'redact') return { boxes: this.redactBoxes(f.id).map(b => ({ page: b.page, x0: b.rect[0], y0: b.rect[1], x1: b.rect[2], y1: b.rect[3] })) };
     return s.tool === 'crop' ? (s.cropEach && s.cropFrames[f.id]) || s.crop : s.tool === 'resize' ? { max: s.max } : s.tool === 'compress' ? { quality: s.quality }
       : s.tool === 'adjust' ? s.adjust : s.tool === 'split' ? s.split : s.tool === 'pdfcompress' ? { level: s.level }
@@ -233,6 +236,28 @@ class App extends Component {
   setRed(id, p) { this.setState(s => ({ red: { ...s.red, [id]: { ...(s.red[id] || {}), ...p } } })); }
   redactMarks(id) { const r = this.state.red[id], k = this.state.redKinds; return r && r.marks ? r.marks.filter(m => m.kind === 'term' || k[m.kind]) : []; }
   redactBoxes(id) { const r = this.state.red[id]; return r && r.marks ? [...this.redactMarks(id).filter(m => !r.skip[T.markKey(m)]), ...r.boxes] : []; }
+  // Magic wand preview (FM-080): the selected area as see-through images for the SVG overlay and mask.
+  wandPreview(f, seeds, tol) {
+    const key = `${f.id}|${tol}|${seeds.join(';')}`;
+    if (!seeds.length || !f.thumb) return null;
+    if (this.wandKey === key) return this.wandImgs;
+    if (this.wandBusy !== key) {
+      this.wandBusy = key;
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, T.WAND_PX / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
+        const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+        const sel = T.wandMask(x.getImageData(0, 0, c.width, c.height), seeds, tol);
+        const paint = rgba => { const d = x.createImageData(c.width, c.height); for (let i = 0; i < sel.length; i++) if (sel[i]) d.data.set(rgba, i * 4); x.putImageData(d, 0, 0); return c.toDataURL(); };
+        if (this.wandBusy !== key) return;
+        this.wandImgs = { white: paint([255, 255, 255, 255]), black: paint([0, 0, 0, 255]), tint: paint([75, 63, 214, 110]) };
+        this.wandKey = key; this.wandBusy = null; this.forceUpdate();
+      };
+      img.src = f.thumb;
+    }
+    return this.wandKey && this.wandKey.startsWith(`${f.id}|`) ? this.wandImgs : null; // keep the last one on screen meanwhile
+  }
   setOrg(id, p) { this.setState(s => ({ org: { ...s.org, [id]: { ...(s.org[id] || {}), ...p } } })); }
   orgPush(id, pages, extra = {}) { this.setState(s => { const o = s.org[id]; return { org: { ...s.org, [id]: { ...o, hist: [...o.hist, o.pages], pages, ...extra } } }; }); }
 
@@ -300,7 +325,7 @@ class App extends Component {
     const splitNeedsPages = tool && tool.id === 'split' && st.split.mode !== 'each' && !st.split.ranges.trim();
     const pr = st.protect, pwShort = pr.pw && pr.pass.length < 8;
     const protectBad = tool && tool.id === 'protect' && (pwShort || (pr.wm && !pr.text.trim()) || (!pr.wm && !pr.num && !pr.pw));
-    const cutDone = tool && tool.id === 'cutout' ? targets.filter(f => st.cut[f.id] && st.cut[f.id].closed).length : 0;
+    const cutDone = tool && tool.id === 'cutout' ? targets.filter(f => st.cut[f.id] && (st.cut[f.id].closed || (st.cut[f.id].seeds || []).length)).length : 0;
     const redTotal = tool && tool.id === 'redact' ? targets.reduce((a, f) => a + this.redactBoxes(f.id).length, 0) : 0;
     const chosen = isEdit ? !!tool && m > 0 && !splitNeedsPages && !protectBad && !renameProblem && !(tool.id === 'redact' && !redTotal) && !(tool.id === 'cutout' && cutDone < m) : !!fmt;
     const doneFlags = [n > 0, chosen, finished && done.length > 0];
@@ -399,9 +424,12 @@ class App extends Component {
     // Lasso cut-out (mock 5a): one outline per picture, drawn freehand or point by point, in fractions of the picture.
     let cutter = null;
     if (tool && tool.id === 'cutout' && pf) {
-      const co = st.cutOpts, c = st.cut[pf.id] || { pts: [], closed: false }, live = st.cutLive && st.cutLive.id === pf.id ? st.cutLive.pts : null;
-      const pts = live || c.pts, preview = st.cutView && c.closed;
-      const setCut = next => { this.cutLive = null; this.setState(s => ({ cutLive: null, cut: { ...s.cut, [pf.id]: next } })); };
+      const co = st.cutOpts, c = { pts: [], closed: false, seeds: [], ...st.cut[pf.id] }, live = st.cutLive && st.cutLive.id === pf.id ? st.cutLive.pts : null;
+      const pts = live || c.pts, has = c.closed || c.seeds.length > 0, preview = st.cutView && has;
+      const wnd = this.wandPreview(pf, c.seeds, co.tolerance);
+      // The outline and the wand's clicks are kept separately; setCut changes the outline only.
+      const setCut = next => { this.cutLive = null; this.setState(s => ({ cutLive: null, cut: { ...s.cut, [pf.id]: { seeds: [], ...s.cut[pf.id], ...next } } })); };
+      const setSeeds = seeds => this.setState(s => ({ cut: { ...s.cut, [pf.id]: { pts: [], closed: false, ...s.cut[pf.id], seeds } } }));
       const setOpts = o => this.setState(s => ({ cutOpts: { ...s.cutOpts, ...o } }));
       const at = e => { const r = this.cutStage.getBoundingClientRect(); return [Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1), Math.min(Math.max((e.clientY - r.top) / r.height, 0), 1)]; };
       const px = (a, b) => { const r = this.cutStage.getBoundingClientRect(); return Math.hypot((a[0] - b[0]) * r.width, (a[1] - b[1]) * r.height); };
@@ -409,6 +437,7 @@ class App extends Component {
       const down = e => {
         if (e.button || preview) return;
         const p = at(e);
+        if (co.mode === 'wand') { if (c.seeds.length < 20) setSeeds([...c.seeds, p.map(v => +v.toFixed(5))]); return; }
         if (co.mode === 'free') { e.currentTarget.setPointerCapture(e.pointerId); this.cutLive = { id: pf.id, pts: [p] }; this.setState({ cutLive: this.cutLive }); return; }
         if (c.closed) return;
         if (c.pts.length > 2 && px(p, c.pts[0]) < 12) return setCut({ pts: c.pts, closed: true });
@@ -422,12 +451,14 @@ class App extends Component {
       };
       const up = () => { const l = this.cutLive; if (!l) return; setCut(l.pts.length > 4 ? { pts: T.smoothOutline(l.pts), closed: true } : { pts: [], closed: false }); };
       const key = e => {
-        if (e.key === 'Escape') { e.preventDefault(); setCut({ pts: [], closed: false }); }
+        if (e.key === 'Escape') { e.preventDefault(); setCut({ pts: [], closed: false, seeds: [] }); }
+        else if (e.key === 'Backspace' && co.mode === 'wand' && c.seeds.length) { e.preventDefault(); setSeeds(c.seeds.slice(0, -1)); }
         else if (e.key === 'Backspace' && co.mode === 'poly' && c.pts.length) { e.preventDefault(); setCut({ pts: c.pts.slice(0, -1), closed: false }); }
         else if (e.key === 'Enter' && co.mode === 'poly' && c.pts.length > 2) { e.preventDefault(); setCut({ pts: c.pts, closed: true }); }
       };
       const d = pts.length ? `M${pts.map(q => `${(q[0] * W).toFixed(1)} ${(q[1] * H).toFixed(1)}`).join('L')}${c.closed && !live ? 'Z' : ''}` : '';
-      const hint = preview ? 'Preview · transparent areas show as a checkerboard' : c.closed && !live ? 'Selection closed · preview or cut out' : co.mode === 'free' ? 'Drag around the part to keep'
+      const hint = preview ? 'Preview · transparent areas show as a checkerboard' : co.mode === 'wand' ? (c.seeds.length ? 'Click another area to add it' : 'Click a plain area, like the sky or a wall')
+        : c.closed && !live ? 'Selection closed · preview or cut out' : co.mode === 'free' ? 'Drag around the part to keep'
         : c.pts.length ? 'Click the first point or double-click to close' : 'Click to place the first point';
       const softPx = co.feather; // full-resolution pixels; the SVG below works in those units too
       cutter = html`<div class="tool-panel">
@@ -442,24 +473,33 @@ class App extends Component {
                 <filter id="fm-cut-soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation=${softPx} /></filter>
                 <mask id="fm-cut-mask" maskUnits="userSpaceOnUse" x="0" y="0" width=${W} height=${H}>
                   <rect width=${W} height=${H} fill=${co.keep === 'out' ? '#fff' : '#000'} />
-                  <path d=${d} fill=${co.keep === 'out' ? '#000' : '#fff'} filter=${softPx ? 'url(#fm-cut-soft)' : undefined} />
+                  <g filter=${softPx ? 'url(#fm-cut-soft)' : undefined}>
+                    ${c.closed && html`<path d=${d} fill=${co.keep === 'out' ? '#000' : '#fff'} />`}
+                    ${wnd && html`<image href=${co.keep === 'out' ? wnd.black : wnd.white} width=${W} height=${H} preserveAspectRatio="none" />`}
+                  </g>
                 </mask>
                 <mask id="fm-cut-dim" maskUnits="userSpaceOnUse" x="0" y="0" width=${W} height=${H}><rect width=${W} height=${H} fill="#fff" /><path d=${d} fill="#000" /></mask>
               </defs>
               ${preview ? html`<image href=${pf.thumb} width=${W} height=${H} preserveAspectRatio="none" mask="url(#fm-cut-mask)" />` : html`
-                ${c.closed && !live && (co.keep === 'in' ? html`<rect width=${W} height=${H} class="cut-dim" mask="url(#fm-cut-dim)" />` : html`<path d=${d} class="cut-dim" />`)}
+                ${c.closed && !live && !c.seeds.length && (co.keep === 'in' ? html`<rect width=${W} height=${H} class="cut-dim" mask="url(#fm-cut-dim)" />` : html`<path d=${d} class="cut-dim" />`)}
+                ${wnd && c.seeds.length > 0 && html`<image href=${wnd.tint} width=${W} height=${H} preserveAspectRatio="none" />`}
                 <path d=${d} class="cut-line" />
                 <path d=${d} class="cut-ants" />`}
             </svg>
+            ${!preview && c.seeds.map((q, i) => html`<span key=${`w${i}`} class="cut-seed" style=${`left:${q[0] * 100}%;top:${q[1] * 100}%`}></span>`)}
             ${co.mode === 'poly' && !preview && c.pts.map((q, i) => html`<span key=${i} class=${`cut-dot${i === 0 && c.pts.length > 2 && !c.closed ? ' is-first' : ''}`} style=${`left:${q[0] * 100}%;top:${q[1] * 100}%`}></span>`)}
             <span class="cut-hint">${hint}</span>
           </div>
           <div class="cut-side">
             <div class="ctl"><span class="field-label">Tool</span>
-              <div role="group" aria-label="Selection tool" class="seg-grid">
-                ${[['free', 'Freehand'], ['poly', 'Points']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${co.mode === id}
+              <div role="group" aria-label="Selection tool" class="seg-grid three">
+                ${[['free', 'Freehand'], ['poly', 'Points'], ['wand', 'Magic wand']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${co.mode === id}
                   onClick=${() => { if (co.mode !== id) { setOpts({ mode: id }); if (!c.closed) setCut({ pts: [], closed: false }); } }}>${label}</button>`)}
               </div></div>
+            ${co.mode === 'wand' && html`<label class="ctl">
+              <span class="q-head"><span>Tolerance · ${co.tolerance}</span><span>${co.tolerance < 20 ? 'Exact colour' : co.tolerance < 50 ? 'Similar colours' : 'Broad'}</span></span>
+              <input class="range" type="range" min="0" max="100" value=${co.tolerance} onInput=${e => setOpts({ tolerance: +e.target.value })} />
+            </label>`}
             <div class="ctl"><span class="field-label">Keep</span>
               <div role="group" aria-label="Keep" class="seg-grid">
                 ${[['in', 'Inside'], ['out', 'Outside']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${co.keep === id} onClick=${() => setOpts({ keep: id })}>${label}</button>`)}
@@ -472,12 +512,12 @@ class App extends Component {
               <div role="group" aria-label="Background" class="seg-grid">
                 ${[['transparent', 'See-through'], ['white', 'White']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${co.background === id} onClick=${() => setOpts({ background: id })}>${label}</button>`)}
               </div></div>
-            <button type="button" class="btn-sec" disabled=${!c.closed} onClick=${() => this.setState({ cutView: !st.cutView })}>${preview ? 'Back to selection' : 'Preview cut-out'}</button>
-            <button type="button" class="link-btn" disabled=${!c.pts.length} onClick=${() => { setCut({ pts: [], closed: false }); this.setState({ cutView: false }); }}>Clear selection</button>
+            <button type="button" class="btn-sec" disabled=${!has} onClick=${() => this.setState({ cutView: !st.cutView })}>${preview ? 'Back to selection' : 'Preview cut-out'}</button>
+            <button type="button" class="link-btn" disabled=${!c.pts.length && !c.seeds.length} onClick=${() => { setCut({ pts: [], closed: false, seeds: [] }); this.setState({ cutView: false }); }}>Clear selection</button>
           </div>
         </div>
         <div class="crop-foot">
-          <span class="tnum">${m > 1 ? `${cutDone} of ${m} pictures have an outline` : c.closed ? `Saves a full-resolution ${co.background === 'white' ? 'JPG' : 'PNG'} ${co.keep === 'in' ? 'trimmed to the outline' : 'of the whole picture'}` : 'Draw an outline to continue'}</span>
+          <span class="tnum">${m > 1 ? `${cutDone} of ${m} pictures have an outline` : has ? `Saves a full-resolution ${co.background === 'white' ? 'JPG' : 'PNG'} ${co.keep === 'in' ? 'trimmed to what you keep' : 'of the whole picture'}` : 'Draw an outline to continue'}</span>
           ${targets.length > 1 && html`<span class="pager">
             <button type="button" class="sq small" aria-label="Previous file" onClick=${() => this.setState({ prev: (pIdx - 1 + targets.length) % targets.length })}><${Icon} d=${P.chevL} size=${16} sw=${2.25} /></button>
             <span class="pager-label">${pIdx + 1} of ${targets.length}</span>

@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-10-27
 
 #### Added
+- **Magic wand** in Cut out (FM-080): click a plain area (a sky, a wall, a backdrop) to select it and everything connected of a similar colour, with a tolerance slider. Combine it with the lasso, and keep the inside or the outside.
 - **Cut out** (FM-051, mock 5a): a lasso for pictures, freehand or point by point. Keep the inside or the outside, soften the edge, and save a see-through PNG or a JPG on white, at full resolution. Works with or without the server.
 - **Redact PDF** (FM-056, mock 3d): find and mark phone numbers, email addresses, account numbers and typed names, skip any mark, or drag boxes over anything (including scanned pages). Redacting really deletes what's underneath, clears the document's details, comments and attachments, and refuses to hand out a file if any text is still under a mark. `POST /api/pdf/find` supplies the page pictures and suggested marks.
 - **PDF tools** in Edit, shown when PDFs are added:

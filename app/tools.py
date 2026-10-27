@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Literal
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from . import errors, imaging, pdftools
 from .config import Settings
@@ -15,6 +15,7 @@ from .sniff import Kind
 
 SUFFIX = {"crop": "cropped", "resize": "resized", "compress": "compressed", "clean": "clean", "trim": "trimmed", "adjust": "adjusted", "cutout": "cutout"}
 PDF_TOOLS = set(pdftools.PARAMS)
+WAND_PX = 1000  # the magic wand finds connected areas at this size, then sharpens the edges at full resolution
 RATIOS = {"orig": None, "sq": 1.0, "32": 3 / 2, "43": 4 / 3, "169": 16 / 9}
 # Rec. 709 luma, the weights CSS grayscale() uses, so server and browser results match.
 GRAY = (0.2126, 0.7152, 0.0722, 0)
@@ -93,33 +94,79 @@ def adjust(img: Image.Image, p: AdjustParams) -> Image.Image:
 
 
 class CutoutParams(_Strict):
-    """Lasso cut-out (FM-051, mock 5a). `points` is the closed outline as fractions 0–1 of the upright picture
-    (the browser smooths freehand drawing before sending it), so the server can mask at full resolution."""
-    points: list[tuple[float, float]] = Field(min_length=3, max_length=4000)
+    """Lasso cut-out (FM-051, mock 5a) and magic wand (FM-080). `points` is the closed outline as fractions 0–1 of the
+    upright picture (the browser smooths freehand drawing before sending it), so the server can mask at full resolution.
+    `wand` holds the places clicked with the magic wand; each selects the connected area of similar colour around it.
+    The selection is the outline and the wand areas together."""
+    points: list[tuple[float, float]] = Field(default_factory=list, max_length=4000)
+    wand: list[tuple[float, float]] = Field(default_factory=list, max_length=20)
+    tolerance: int = Field(32, ge=0, le=100)
     keep: Literal["in", "out"] = "in"
     feather: int = Field(0, ge=0, le=10)  # px at full resolution
     background: Literal["transparent", "white"] = "transparent"
 
-    @field_validator("points")
+    @field_validator("points", "wand")
     @classmethod
     def _inside(cls, v: list[tuple[float, float]]) -> list[tuple[float, float]]:
         if any(not (-0.01 <= c <= 1.01) for pt in v for c in pt):  # NaN fails too
             raise ValueError("points must be 0–1")
         return [(min(max(x, 0.0), 1.0), min(max(y, 0.0), 1.0)) for x, y in v]
 
+    @model_validator(mode="after")
+    def _something(self) -> "CutoutParams":
+        if not self.wand and len(self.points) < 3:
+            raise ValueError("draw an outline or use the magic wand")
+        if 0 < len(self.points) < 3:
+            raise ValueError("an outline needs at least 3 points")
+        return self
+
+
+def _similar(img: Image.Image, colour: tuple[int, ...], limit: int) -> Image.Image:
+    """255 where every channel (RGBA) is within `limit` of `colour`, else 0. similarTo() in web/filemill-tools.js is the same rule."""
+    diff = None
+    for band, c in zip(img.split(), colour):
+        d = ImageChops.difference(band, Image.new("L", img.size, c))
+        diff = d if diff is None else ImageChops.lighter(diff, d)
+    return diff.point(lambda v: 255 if v <= limit else 0)  # type: ignore[union-attr]
+
+
+def wand_mask(rgba: Image.Image, p: CutoutParams) -> Image.Image:
+    """The areas the magic wand selects: for each click, the connected area whose colour is within the tolerance of
+    the clicked colour. Connectivity is worked out at WAND_PX (fast enough in Pillow), then the edges are taken from
+    the full-resolution colours, so the result is as sharp as the picture."""
+    W, H = rgba.size
+    s = min(1.0, WAND_PX / max(W, H))
+    small = rgba.resize((max(1, round(W * s)), max(1, round(H * s))), Image.Resampling.BILINEAR) if s < 1 else rgba
+    limit = math.floor(p.tolerance * 2.55 + 0.5)  # not round(): it rounds halves to even, JS rounds them up
+    region = Image.new("L", small.size, 0)
+    full = Image.new("L", (W, H), 0)
+    for x, y in p.wand:
+        at = (min(int(x * small.width), small.width - 1), min(int(y * small.height), small.height - 1))
+        colour = small.getpixel(at)
+        sim = _similar(small, colour, limit)  # type: ignore[arg-type]
+        ImageDraw.floodfill(sim, at, 128, thresh=0)
+        region = ImageChops.lighter(region, sim.point(lambda v: 255 if v == 128 else 0))
+        full = ImageChops.lighter(full, _similar(rgba, colour, limit))  # type: ignore[arg-type]
+    # Grow the coarse area by one step so its edge pixels can be decided at full resolution.
+    grown = region.filter(ImageFilter.MaxFilter(3)).resize((W, H), Image.Resampling.NEAREST)
+    return ImageChops.multiply(grown, full)
+
 
 def cutout_box(W: int, H: int, p: CutoutParams) -> tuple[int, int, int, int]:
-    """What's kept: the outline's bounding box plus room for the soft edge (the whole picture when keeping the outside).
-    cutoutBox() in web/filemill-tools.js is the same."""
-    if p.keep == "out":
+    """What's kept: the outline's bounding box plus room for the soft edge (the whole picture when keeping the outside,
+    or when the magic wand is used: then the area kept is trimmed afterwards). cutoutBox() in web/filemill-tools.js is the same."""
+    if p.keep == "out" or p.wand:
         return 0, 0, W, H
     xs, ys, pad = [x * W for x, _ in p.points], [y * H for _, y in p.points], 2 * p.feather
     return (max(0, math.floor(min(xs)) - pad), max(0, math.floor(min(ys)) - pad), min(W, math.ceil(max(xs)) + pad), min(H, math.ceil(max(ys)) + pad))
 
 
-def cutout_mask(W: int, H: int, p: CutoutParams) -> Image.Image:
+def cutout_mask(W: int, H: int, p: CutoutParams, wand: Image.Image | None = None) -> Image.Image:
     mask = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(mask).polygon([(x * W, y * H) for x, y in p.points], fill=255)
+    if p.points:
+        ImageDraw.Draw(mask).polygon([(x * W, y * H) for x, y in p.points], fill=255)
+    if wand is not None:
+        mask = ImageChops.lighter(mask, wand)
     if p.feather:
         mask = mask.filter(ImageFilter.GaussianBlur(p.feather))
     return ImageOps.invert(mask) if p.keep == "out" else mask
@@ -276,12 +323,15 @@ def run(tool: str, params: BaseModel, src: Path, kind: Kind, base: str, job: Pat
         up = imaging.upright(img)
         pts = [(x * up.width, y * up.height) for x, y in p.points]
         area = abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]))) / 2
-        if area < 4:  # a line or a dot, not an outline
+        if pts and area < 4 and not p.wand:  # a line or a dot, not an outline
             raise errors.empty_selection()
         rgba = up.convert("RGBA")
-        mask = cutout_mask(up.width, up.height, p)
+        mask = cutout_mask(up.width, up.height, p, wand_mask(rgba, p) if p.wand else None)
         rgba.putalpha(ImageChops.multiply(rgba.getchannel("A"), mask))
         box = cutout_box(up.width, up.height, p)
+        if p.wand and p.keep == "in":
+            # Trim to what the wand and outline kept (the soft edge is already part of it).
+            box = rgba.getchannel("A").getbbox() or box
         if box[2] - box[0] < 1 or box[3] - box[1] < 1 or rgba.crop(box).getchannel("A").getbbox() is None:
             raise errors.empty_selection()
         cut = rgba.crop(box)

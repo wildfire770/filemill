@@ -514,6 +514,24 @@ test('Cut out: points mode, Backspace and Enter, keep outside on white', async (
   await expect(page.locator('.job-title')).toHaveText('photo_rotated_cutout.jpg');
 });
 
+test('Cut out: the magic wand selects an area of similar colour, and Backspace takes a click back', async ({ page }) => {
+  await page.getByRole('button', { name: /Cut out/ }).first().click();
+  await addFiles(page, 'photo_rotated.jpg');
+  await page.getByRole('button', { name: 'Next: cut out' }).click();
+  await page.getByRole('button', { name: 'Magic wand' }).click();
+  await expect(page.locator('.cut-hint')).toHaveText('Click a plain area, like the sky or a wall');
+  await expect(page.getByText('Tolerance · 32')).toBeVisible();
+  await lasso(page, [[0.5, 0.2], [0.5, 0.8]]);
+  await expect(page.locator('.cut-seed')).toHaveCount(2);
+  await expect(page.locator('.cut-stage svg > image')).toHaveCount(1); // the tinted area
+  await page.keyboard.press('Backspace');
+  await expect(page.locator('.cut-seed')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Outside' }).click();
+  await shot(page, 'step2-wand');
+  await page.getByRole('button', { name: 'Cut out 1 file' }).click();
+  await expect(page.locator('.job-title')).toHaveText('photo_rotated_cutout.png');
+});
+
 test('Cut out works in browser mode too', async ({ page }) => {
   await page.goto('/?mode=browser');
   await page.getByRole('button', { name: /Cut out/ }).first().click();
@@ -523,6 +541,18 @@ test('Cut out works in browser mode too', async ({ page }) => {
   await page.getByRole('button', { name: 'Cut out 1 file' }).click();
   await expect(page.locator('.job-title')).toHaveText('logo_padded_cutout.png');
   await expect(page.locator('.job-sub')).not.toContainText("Didn't work");
+});
+
+test('The magic wand works in browser mode too', async ({ page }) => {
+  await page.goto('/?mode=browser');
+  await page.getByRole('button', { name: /Cut out/ }).first().click();
+  await addFiles(page, 'logo_padded.png');
+  await page.getByRole('button', { name: 'Next: cut out' }).click();
+  await page.getByRole('button', { name: 'Magic wand' }).click();
+  await lasso(page, [[0.5, 0.5]]);
+  await page.getByRole('button', { name: 'Cut out 1 file' }).click();
+  await expect(page.locator('.job-title')).toHaveText('logo_padded_cutout.png');
+  await expect(page.locator('.job-sub')).toContainText('→'); // the lime block alone, trimmed: smaller than the picture
 });
 
 test('Adjust photo: presets, sliders and a before/after divider', async ({ page }) => {

@@ -27,7 +27,7 @@ export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, cx: .5, cy: .5, rot:
   rename: { pat: '{name}_{n}', lower: false, dash: false },
   protect: { wm: true, text: 'DRAFT', num: true, pos: 'center', pw: false, pass: '' },
   redact: { phone: true, email: true, account: false },
-  cutout: { mode: 'free', keep: 'in', feather: 2, background: 'transparent' } };
+  cutout: { mode: 'free', keep: 'in', feather: 2, background: 'transparent', tolerance: 32 } };
 // What "Find and mark" can look for (mock 3d). Typed names or words come back as kind 'term'.
 export const REDACT_KINDS = [['phone', 'Phone numbers'], ['email', 'Email addresses'], ['account', 'Account and ID numbers']];
 export const markKey = m => `${m.page}:${m.kind}:${m.rect.join(',')}`;
@@ -65,11 +65,43 @@ function applyAdjust(ctx, w, h, p) {
 // Lasso cut-out (FM-051, mock 5a). Points are fractions 0–1 of the upright picture.
 // What's kept: the outline's bounding box plus room for the soft edge. cutout_box() in app/tools.py is the same (parity test).
 export function cutoutBox(W, H, p) {
-  if (p.keep === 'out') return [0, 0, W, H];
+  if (p.keep === 'out' || (p.wand && p.wand.length)) return [0, 0, W, H];
   const xs = p.points.map(q => q[0] * W), ys = p.points.map(q => q[1] * H), pad = 2 * (p.feather || 0);
   return [Math.max(0, Math.floor(Math.min(...xs)) - pad), Math.max(0, Math.floor(Math.min(...ys)) - pad),
     Math.min(W, Math.ceil(Math.max(...xs)) + pad), Math.min(H, Math.ceil(Math.max(...ys)) + pad)];
 }
+// Magic wand (FM-080), the same steps as wand_mask() in app/tools.py. `img` is { data, width, height } (ImageData).
+// wandMask: for each click, the 4-connected area whose every channel (RGBA) is within the tolerance of the clicked colour.
+export const wandLimit = tol => Math.floor(tol * 2.55 + .5);
+const near = (d, j, c, lim) => Math.abs(d[j] - c[0]) <= lim && Math.abs(d[j + 1] - c[1]) <= lim && Math.abs(d[j + 2] - c[2]) <= lim && Math.abs(d[j + 3] - c[3]) <= lim;
+const seedColour = (img, [x, y]) => { const i = (Math.min(Math.floor(y * img.height), img.height - 1) * img.width + Math.min(Math.floor(x * img.width), img.width - 1)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2], img.data[i + 3]]; };
+export function wandMask(img, seeds, tol) {
+  const { data, width: w, height: h } = img, lim = wandLimit(tol), out = new Uint8Array(w * h);
+  for (const seed of seeds) {
+    const c = seedColour(img, seed), start = Math.min(Math.floor(seed[1] * h), h - 1) * w + Math.min(Math.floor(seed[0] * w), w - 1);
+    const seen = new Uint8Array(w * h), stack = [start]; seen[start] = 1;
+    while (stack.length) {
+      const i = stack.pop(), x = i % w; out[i] = 255;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < w * h && !seen[j]) { seen[j] = 1; if (near(data, j * 4, c, lim)) stack.push(j); }
+    }
+  }
+  return out;
+}
+// Full resolution: the connected area found on `small`, grown by one pixel and scaled up, keeping only full-size pixels
+// near one of the clicked colours. The edges are as sharp as the picture.
+export function wandFull(full, small, seeds, tol) {
+  const region = wandMask(small, seeds, tol), w = small.width, h = small.height, W = full.width, H = full.height, lim = wandLimit(tol);
+  const grown = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let v = 0; for (let dy = -1; dy <= 1 && !v; dy++) for (let dx = -1; dx <= 1 && !v; dx++) { const yy = y + dy, xx = x + dx; if (yy >= 0 && yy < h && xx >= 0 && xx < w) v = region[yy * w + xx]; }
+    grown[y * w + x] = v;
+  }
+  const colours = seeds.map(sd => seedColour(small, sd)), out = new Uint8Array(W * H);
+  for (let Y = 0; Y < H; Y++) { const sy = Math.min(Math.floor((Y + .5) * h / H), h - 1);
+    for (let X = 0; X < W; X++) { const i = Y * W + X; if (grown[sy * w + Math.min(Math.floor((X + .5) * w / W), w - 1)] && colours.some(c => near(full.data, i * 4, c, lim))) out[i] = 255; } }
+  return out;
+}
+export const WAND_PX = 1000;
 // Freehand drawing jitters: average each point with its neighbours (the outline is closed, so it wraps), then keep
 // at most 800 points. The smoothed outline is what's previewed and what's sent, so they always match.
 export function smoothOutline(pts) {
@@ -182,13 +214,30 @@ export async function runTool(file, tool, params, mode, base) {
     return done(await encode(full, type, .92));
   }
   if (tool === 'cutout') {
-    const p = { ...DEFAULTS.cutout, ...params }, b = cutoutBox(W, H, p), m = canvasOf(W, H), mx = m.getContext('2d');
+    const p = { ...DEFAULTS.cutout, points: [], wand: [], ...params }, empty = 'Nothing is left inside the selection. Draw it again around the part to keep.';
+    let b = cutoutBox(W, H, p);
+    const m = canvasOf(W, H), mx = m.getContext('2d');
     const area = Math.abs(p.points.reduce((a, [x, y], i) => { const [u, v] = p.points[(i + 1) % p.points.length]; return a + (x * v - u * y) * W * H; }, 0)) / 2;
-    if (area < 4) throw new Error('Nothing is left inside the selection. Draw it again around the part to keep.');
+    if (p.points.length && area < 4 && !p.wand.length) throw new Error(empty);
+    mx.fillStyle = '#000';
+    if (p.points.length) { mx.beginPath(); p.points.forEach(([x, y], i) => i ? mx.lineTo(x * W, y * H) : mx.moveTo(x * W, y * H)); mx.closePath(); mx.fill(); }
+    if (p.wand.length) {
+      const fd = full.getContext('2d').getImageData(0, 0, W, H), s = Math.min(1, WAND_PX / Math.max(W, H)), sm = canvasOf(W * s, H * s);
+      sm.getContext('2d').drawImage(full, 0, 0, sm.width, sm.height);
+      const sel = wandFull(fd, sm.getContext('2d').getImageData(0, 0, sm.width, sm.height), p.wand, p.tolerance), md = mx.getImageData(0, 0, W, H);
+      for (let i = 0; i < sel.length; i++) if (sel[i]) md.data[i * 4 + 3] = 255;
+      mx.putImageData(md, 0, 0);
+    }
     // A soft edge needs ctx.filter; browsers without it get a hard edge (the server always does it).
-    if (p.feather && 'filter' in mx) mx.filter = `blur(${p.feather}px)`;
-    mx.beginPath(); p.points.forEach(([x, y], i) => i ? mx.lineTo(x * W, y * H) : mx.moveTo(x * W, y * H)); mx.closePath(); mx.fill();
-    const fx = full.getContext('2d'); fx.globalCompositeOperation = p.keep === 'out' ? 'destination-out' : 'destination-in'; fx.drawImage(m, 0, 0);
+    let mask = m;
+    if (p.feather && 'filter' in mx) { mask = canvasOf(W, H); const bx = mask.getContext('2d'); bx.filter = `blur(${p.feather}px)`; bx.drawImage(m, 0, 0); }
+    const fx = full.getContext('2d'); fx.globalCompositeOperation = p.keep === 'out' ? 'destination-out' : 'destination-in'; fx.drawImage(mask, 0, 0);
+    if (p.wand.length && p.keep === 'in') {
+      const a = fx.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (a[(y * W + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 < 0) throw new Error(empty);
+      b = [x0, y0, x1 + 1, y1 + 1];
+    }
     const out = canvasOf(b[2] - b[0], b[3] - b[1]), ox = out.getContext('2d');
     if (p.background === 'white') { ox.fillStyle = '#fff'; ox.fillRect(0, 0, out.width, out.height); }
     ox.drawImage(full, b[0], b[1], out.width, out.height, 0, 0, out.width, out.height);

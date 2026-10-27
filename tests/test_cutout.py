@@ -91,3 +91,73 @@ def test_bad_settings(client, params):
 ])
 def test_cutout_box_matches_js(W, H, params, expected):
     assert list(cutout_box(W, H, CutoutParams(**params))) == expected
+
+
+def ring_png(path, size=(2000, 1500)):
+    """White, with a red ring whose inside is also white: the wand outside the ring must not reach in."""
+    from PIL import ImageDraw
+    im = Image.new("RGB", size, "white")
+    d = ImageDraw.Draw(im)
+    d.ellipse([500, 300, 1500, 1200], outline=(200, 30, 30), width=40)
+    d.rectangle([1700, 100, 1900, 300], fill=(250, 250, 250))  # near-white: in with tolerance, out without
+    im.save(path)
+    return path
+
+
+def wand(client, path, **params):
+    with open(path, "rb") as fh:
+        return client.post("/api/tools/cutout", files={"file": (path.name, fh)}, data={"params": json.dumps(params)})
+
+
+def test_magic_wand_removes_a_backdrop_but_not_enclosed_areas(client, tmp_path):
+    out = img(wand(client, ring_png(tmp_path / "ring.png"), wand=[[0.02, 0.02]], keep="out"))
+    assert out.size == (2000, 1500)
+    assert out.getpixel((50, 50))[3] == 0  # backdrop gone
+    assert out.getpixel((1000, 750))[3] == 255  # white inside the ring: not connected, kept
+    assert out.getpixel((1000, 320))[3] == 255  # the ring itself
+    assert out.getpixel((1800, 200))[3] == 0  # near-white square: within the default tolerance
+    # Edges come from the full-resolution colours: the pixel just outside the ring is gone, the ring's edge stays.
+    assert out.getpixel((1000, 299))[3] == 0 and out.getpixel((1000, 301))[3] == 255
+
+
+def test_magic_wand_tolerance(client, tmp_path):
+    out = img(wand(client, ring_png(tmp_path / "ring.png"), wand=[[0.02, 0.02]], tolerance=0, keep="out"))
+    assert out.getpixel((1800, 200))[3] == 255
+
+
+def test_magic_wand_keep_inside_is_trimmed(client, tmp_path):
+    out = img(wand(client, ring_png(tmp_path / "ring.png"), wand=[[0.5, 0.5]]))
+    assert abs(out.width - 920) <= 2 and abs(out.height - 820) <= 2  # just the white inside the ring, trimmed to it
+    assert out.getpixel((460, 410))[3] == 255 and out.getpixel((0, 0))[3] == 0
+
+
+def test_magic_wand_with_an_outline(client, tmp_path):
+    out = img(wand(client, ring_png(tmp_path / "ring.png"), wand=[[0.02, 0.02]], points=[[0.4, 0.4], [0.6, 0.4], [0.6, 0.6], [0.4, 0.6]], keep="out"))
+    assert out.getpixel((50, 50))[3] == 0 and out.getpixel((1000, 750))[3] == 0  # both selected, both gone
+    assert out.getpixel((1000, 320))[3] == 255
+
+
+def test_cutout_needs_an_outline_or_the_wand(client, tmp_path):
+    assert wand(client, ring_png(tmp_path / "ring.png"), keep="out").status_code == 400
+
+
+def _pattern():
+    """12×8: a stripy pattern, a red wall at x=6 with a gap in the bottom row, and a grey block top right."""
+    im = Image.new("RGBA", (12, 8))
+    for y in range(8):
+        for x in range(12):
+            v = (x * 37 + y * 91) % 7 * 12
+            im.putpixel((x, y), (200, 0, 0, 255) if x == 6 and y < 7 else (90, 90, 90, 255) if x > 8 and y < 3 else (v, v, 40, 255))
+    return im
+
+
+@pytest.mark.parametrize("seeds, tol, rows", [
+    # Computed with wandFull() in web/filemill-tools.js (node), on the same picture.
+    ([[0.05, 0.05]], 20, ["###........."] * 8),
+    ([[0.05, 0.05]], 40, ["######.#####"] * 7 + ["############"]),
+    ([[0.9, 0.1], [0.05, 0.9]], 10, ["##......####"] * 3 + ["##......#..#"] + ["##.........."] * 4),
+])
+def test_wand_mask_matches_js(seeds, tol, rows):
+    from app.tools import wand_mask
+    m = wand_mask(_pattern(), CutoutParams(wand=seeds, tolerance=tol))
+    assert ["".join("#" if m.getpixel((x, y)) else "." for x in range(12)) for y in range(8)] == rows

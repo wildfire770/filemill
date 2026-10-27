@@ -24,7 +24,7 @@ Where the code is (useful to read or port with attribution under the MIT option)
 | What | File | Notes |
 | --- | --- | --- |
 | Magnetic Lasso | `crates/algo/src/magnetic.rs` (~600 lines, depends only on `std` plus a `Rect` type) | "Live wire" (Mortensen & Barrett, SIGGRAPH 1995). Sobel edge strength, non-maximum suppression with sub-pixel edge centres, node cost (centre 0.43, strength 0.43, length 0.02, guide pull 0.4) plus a direction cost (0.14). Dijkstra over 8-connected pixels inside a corridor around the pointer's path. `snap()` moves fastening points onto the strongest nearby edge. Settings: `width` 1–256 px (default 10), `contrast` 0.01–1 (default 0.1). Includes Ramer–Douglas–Peucker `simplify()` |
-| Lasso / polygon selection | `crates/algo/src/selection/lasso.rs` | Not read yet |
+| Lasso / polygon selection | `crates/algo/src/selection/lasso.rs` (~290 lines) | Freehand and polygonal are both just a point list, filled with the even-odd rule. Anti-aliased by analytic horizontal coverage over 4 sub-rows per pixel, giving an 8-bit mask; only tiles the edge crosses are rasterised. No feathering or add/subtract here; those live elsewhere. For FileMill, Pillow's `ImageDraw.polygon` on a 4× mask then downscale gives the same result |
 | Marquee | `crates/algo/src/selection/marquee.rs` | Not read yet |
 | Selection distance / feather | `crates/algo/src/selection/distance.rs`, `selection_blur.rs` | Not read yet |
 | Matting, segmentation | `crates/algo/src/matting.rs`, `segment.rs` | Possible reference for Select Subject / refine edge |
@@ -35,4 +35,4 @@ Where the code is (useful to read or port with attribution under the MIT option)
 
 ## Possible shortcut (not decided)
 
-PdfCraft and PhotoCraft ship self-hostable WebAssembly builds. An "Advanced editor" link on FileMill's intranet to a self-hosted PdfCraft could cover power users without FileMill growing into a full editor. Before considering it, check the licence (not named on the site), maturity (early alpha) and whether it really makes no network calls. Tracked as FM-082.
+PdfCraft and PhotoCraft ship self-hostable WebAssembly builds. An "Advanced editor" link on FileMill's intranet to a self-hosted PdfCraft could cover power users without FileMill growing into a full editor. Before considering it, check each app's licence (PhotoCraft is MIT/Apache-2.0; others show Apache-2.0), maturity (early alpha) and whether it really makes no network calls. Tracked as FM-082.

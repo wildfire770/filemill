@@ -17,7 +17,10 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest", "httpx"]
+dev = [
+    "httpx2>=2.16.0",
+    "pytest",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

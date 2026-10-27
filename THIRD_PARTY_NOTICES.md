@@ -24,7 +24,7 @@ FileMill is licensed under the GNU Affero General Public License v3.0 (see `LICE
 | Pydantic, pydantic-core | MIT |
 | python-multipart | Apache-2.0 |
 
-Development only (not in the image): pytest (MIT), httpx (BSD-3-Clause), Playwright (Apache-2.0).
+Development only (not in the image): pytest (MIT), httpx2 (BSD-3-Clause), Playwright (Apache-2.0).
 
 ## Docker image
 

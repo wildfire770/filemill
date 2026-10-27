@@ -11,7 +11,7 @@ New ideas that aren't committed yet go in the [idea kit](ideas.md) first; promot
 **Status key:** `todo` · `doing` · `done` · `blocked` · `idea` (not yet committed to)
 **Size key:** S ≤ ½ day · M ≈ 1 day · L ≈ 2+ days
 
-Last reviewed: 2026-10-27 (quick-wins batch: FM-062, 063, 065, 076, 082 done; FM-048 waiting on approval)
+Last reviewed: 2026-10-27 (quick-wins batch: FM-048, 062, 063, 065, 076, 082 done)
 
 ---
 
@@ -140,7 +140,7 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 | FM-045 | `docker compose up --build`; confirm the ImageMagick ICO/TIFF fallback | done | 2026-10-26: image builds, healthcheck goes healthy, HEIC/ICO/TIFF/PDF/JPG convert, crop works, runs as non-root `filemill`, `magick` (IM 7) is on PATH. Docker program and data are on `L:\Docker`. |
 | FM-046 | Thumbnails and crop preview for HEIC/TIFF/PDF in server mode | done | `POST /api/preview` (`app/preview.py`) returns size, kind and an upright thumbnail; the page uses it when `analyze()` fails. 2026-10-26. |
 | FM-047 | Suggested format for files the browser can't analyse | done | Preview returns `alpha`/`kind` using Chrome-matching sampling (checked: 1228 vs 1223 colours on the HEIC fixture). 2026-10-26. |
-| FM-048 | Swap httpx for httpx2 in the test client | blocked | 2026-10-27: `httpx2` is Pydantic's maintained continuation of httpx and Starlette now imports it first, but installing it was blocked by the session's permission check; needs the user's OK (`uv remove --dev httpx` then `uv add --dev httpx2`). |
+| FM-048 | Swap httpx for httpx2 in the test client | done | 2026-10-27: `httpx2` (Pydantic's maintained continuation of httpx, which Starlette imports first) replaces `httpx` in the dev group, approved by the user. pytest now runs with no warnings. |
 | FM-049 | ClamAV scan code: every upload checked before it is accepted | done | `app/scan.py` and 17 tests against a fake clamd. Fails closed. Dormant until FM-049b. |
 | FM-049b | **Switch on ClamAV** | todo (deferred 2026-10-26) | Run with the `docker-compose.clamav.yml` overlay (clamav/clamav:1.4) and confirm against real clamd: EICAR blocked, `StreamMaxLength` ≥ 50 MB, health shows `scan.ok`. Needed before `FILEMILL_DEPLOYED=true`, because a deployed server won't start without a scanner (or `FILEMILL_SCAN=off`). Budget about 2–3 GB of RAM for clamd. |
 

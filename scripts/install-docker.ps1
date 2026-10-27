@@ -10,8 +10,8 @@
   You accept Docker's license yourself the first time Docker Desktop opens.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File scripts\install-docker.ps1
-  powershell -ExecutionPolicy Bypass -File scripts\install-docker.ps1 -Root D:\Docker
+  powershell -ExecutionPolicy Bypass -File scripts/install-docker.ps1
+  powershell -ExecutionPolicy Bypass -File scripts/install-docker.ps1 -Root D:\Docker
 #>
 param(
   [string]$Root = 'L:\Docker',

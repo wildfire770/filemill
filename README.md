@@ -33,7 +33,7 @@ E2E starts its own server on port 8766 and saves screenshots to `e2e/screenshots
 Install Docker Desktop once. This script puts the program and all Docker data on `L:\Docker` (pass `-Root D:\Docker` for another drive):
 
 ```
-powershell -ExecutionPolicy Bypass -File scripts\install-docker.ps1
+powershell -ExecutionPolicy Bypass -File scripts/install-docker.ps1
 ```
 
 Then, from this folder:

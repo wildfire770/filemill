@@ -174,4 +174,4 @@ _Finished items stay in their milestone tables with status `done`; this table re
 | FM-048, 062, 063, 065, 076, 082 | Quick wins: crop flips/3:2/per-file frames, convert options, paste, editor link, httpx2 | 2026-10-27 | 50b0288, 351216a |
 | FM-050, 057, 061 | Adjust photo, Protect PDF, Rename files | 2026-10-27 | ebb401d |
 | — | Doc and code audit (5 bugs fixed) | 2026-10-27 | f9898ca |
-| FM-068 | Drag a picture from another web page (browser-only); uploads must declare their size | 2026-10-27 | this batch |
+| FM-068 | Drag a picture from another web page (browser-only); uploads must declare their size | 2026-10-27 | 8186374 |

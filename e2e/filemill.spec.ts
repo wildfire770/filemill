@@ -129,12 +129,12 @@ test('Edit shows the tools that fit the files, and each tool skips the others', 
   await addFiles(page, 'two_pages.pdf');
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await expect(tiles).toHaveText(['PDF pages', 'Split PDF', 'Protect PDF', 'Compress PDF', 'Rename files']);
+  await expect(tiles).toHaveText(['PDF pages', 'Split PDF', 'Protect PDF', 'Redact PDF', 'Compress PDF', 'Rename files']);
   await page.getByRole('button', { name: 'Back' }).click();
   await page.locator('input[type=file]').setInputFiles([fx('logo_padded.png')]);
   await expect(page.locator('.file')).toHaveCount(2);
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await expect(tiles).toHaveCount(11);
+  await expect(tiles).toHaveCount(12);
   await expect(page.getByRole('group', { name: 'Edit tools' }).locator('.tile-group > .field-label')).toHaveText(['Pictures', 'PDF', 'Any file']);
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Resize/ }).click();
   await expect(page.getByText('Resize works on pictures only, so it skips the 1 PDF.')).toBeVisible();
@@ -418,6 +418,52 @@ test('Protect PDF: watermark, page numbers and a password', async ({ page }) => 
   await run.click();
   await expect(page.locator('.job-title')).toHaveText('two_pages_protected.pdf');
   await expect(page.locator('.job-note')).toContainText("doesn't store it");
+});
+
+test('Redact PDF: find and mark, skip a mark, draw a box on a scan, then redact', async ({ page }) => {
+  await page.getByRole('button', { name: /Redact PDF/ }).click();
+  await addFiles(page, 'agreement.pdf');
+  await page.getByRole('button', { name: 'Next: redact the PDF' }).click();
+  const marks = page.locator('.rd-page .rd-mark');
+  const find = (name: string) => page.locator('.rd-find', { hasText: name });
+  // Phone numbers and email addresses are on by default; account numbers are found but not marked until switched on.
+  await expect(marks).toHaveCount(2);
+  await expect(find('Account and ID numbers')).toContainText('1 found');
+  await expect(find('Account and ID numbers')).toHaveAttribute('aria-pressed', 'false');
+  await find('Account and ID numbers').click();
+  await expect(marks).toHaveCount(3);
+  await page.getByLabel('Names or words').fill('jordan mitchell');
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
+  await expect(page.getByText('1 found for “jordan mitchell”')).toBeVisible();
+  await expect(marks).toHaveCount(4);
+  const email = page.getByRole('button', { name: 'Email address “jordan.m@example.com”: marked' });
+  await email.click();
+  await expect(page.getByRole('button', { name: 'Email address “jordan.m@example.com”: skipped' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Redact 3 areas' })).toBeEnabled();
+  await shot(page, 'step2-redact');
+  // Page 2 is only a picture, so finding can't read it: draw a box instead.
+  await expect(page.getByText("Page 2 is a scan, so finding can't read it. Drag boxes over what to hide.")).toBeVisible();
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByText('Page 2 of 2')).toBeVisible();
+  await page.locator('.rd-page').scrollIntoViewIfNeeded();
+  const box = (await page.locator('.rd-page').boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.45);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.55, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: 'Area you drew. Select to remove it.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Redact 4 areas' }).click();
+  await expect(page.locator('.job-title')).toHaveText('agreement_redacted.pdf');
+  await expect(page.locator('.job-note')).toHaveText('4 areas removed for good. Check every page before you send it.');
+});
+
+test('Redact PDF: nothing marked means nothing to run', async ({ page }) => {
+  await page.getByRole('button', { name: /Redact PDF/ }).click();
+  await addFiles(page, 'two_pages.pdf');
+  await page.getByRole('button', { name: 'Next: redact the PDF' }).click();
+  await expect(page.locator('.rd-page img')).toBeVisible();
+  await expect(page.getByText('Pick what to find, or drag over the page.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mark something to redact' })).toBeDisabled();
 });
 
 test('Adjust photo: presets, sliders and a before/after divider', async ({ page }) => {

@@ -70,7 +70,7 @@ A job that times out gets its 504, but Python can't stop the worker thread, whic
 | --- | --- | --- |
 | Pillow + pillow-heif | All raster images, HEIC/HEIF, picture tools | `heic` |
 | img2pdf | Pictures → PDF | `pdf` |
-| PyMuPDF | PDF → pictures, combine, split, page organizer, compress, protect, previews ([ADR 0003](decisions/0003-pdf-engine.md)) | `pdf` |
+| PyMuPDF | PDF → pictures, combine, split, page organizer, compress, protect, redact, previews ([ADR 0003](decisions/0003-pdf-engine.md)) | `pdf` |
 | ImageMagick | Fallback for ICO and odd TIFFs | n/a |
 | LibreOffice, FFmpeg, OCRmyPDF, rembg | Planned (see [backlog](backlog.md)) | `office`, `media`, … |
 

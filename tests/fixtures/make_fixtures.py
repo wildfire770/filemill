@@ -24,6 +24,23 @@ def photo(w: int, h: int, seed: int = 7) -> Image.Image:
     return img
 
 
+def agreement() -> None:
+    """Mock 3d's agreement for the redaction browser tests: a name, a phone number, an email and an account number,
+    plus a second page that is only a picture (a "scan")."""
+    doc = pymupdf.open()
+    page = doc.new_page(width=420, height=595)  # A5 in points
+    lines = ["Equipment purchase agreement", "Buyer: Jordan Mitchell", "Phone: (402) 555-0148", "Email: jordan.m@example.com",
+             "Account no. 4417 2290 8813", "Delivery to the north yard."]
+    for i, line in enumerate(lines):
+        page.insert_text((40, 60 + 22 * i), line, fontsize=13 if i else 15)
+    scan = doc.new_page(width=420, height=595)
+    pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 340, 100), 0)
+    pix.clear_with(230)
+    scan.insert_image(pymupdf.Rect(40, 40, 380, 140), pixmap=pix)
+    doc.save(HERE / "agreement.pdf", garbage=3, deflate=True)
+    doc.close()
+
+
 def main() -> None:
     pillow_heif.register_heif_opener()
 
@@ -61,6 +78,7 @@ def main() -> None:
         page.insert_text((40, 60), f"FileMill test page {i + 1}", fontsize=14)
     doc.save(HERE / "two_pages.pdf")
     doc.close()
+    agreement()
 
     ico = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     ImageDraw.Draw(ico).rounded_rectangle([0, 0, 63, 63], radius=18, fill=(75, 63, 214, 255))

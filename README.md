@@ -114,8 +114,9 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 | `GET /api/health` | Server mode check, engine availability, deployed flag, limits, malware-scan status, optional editor link |
 | `POST /api/convert` | `file` + `to` (`png`, `jpg`, `webp`, `pdf`, `tiff`, `gif`, `bmp`, `ico`); optional `quality`, `dpi`, `ico_sizes` |
 | `POST /api/combine` | `files` (2–50, in order): pictures and PDFs into one PDF |
-| `POST /api/tools/{tool}` | `file` + `params` JSON; picture tools `crop`, `resize`, `compress`, `clean`, `trim`, `adjust`; PDF tools `split`, `pdfcompress`, `pages`, `protect` |
+| `POST /api/tools/{tool}` | `file` + `params` JSON; picture tools `crop`, `resize`, `compress`, `clean`, `trim`, `adjust`; PDF tools `split`, `pdfcompress`, `pages`, `protect`, `redact` |
 | `POST /api/pdf/thumbs` | Page thumbnails for the PDF page organizer |
+| `POST /api/pdf/find` | Page pictures and suggested marks (phone numbers, emails, account numbers, typed names) for Redact PDF |
 | `GET /api/metrics` | Usage counters (Prometheus format); see [docs/operations.md](docs/operations.md) |
 | `GET /` | The page (`web/`) |
 
@@ -131,17 +132,18 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 | Time per file | 60 seconds |
 | Combine | Up to 50 files at once |
 | PDF page organizer | Up to 300 pages |
+| Redact PDF | Up to 100 pages |
 | Malware scan | Off by default. Every upload goes through ClamAV when `FILEMILL_CLAMD` is set (see `docker-compose.clamav.yml`); required when deployed |
 
 **Crop & rotate** also flips and turns pictures grey, offers 3:2, and can keep a separate frame for each file. **More options** on Convert sets JPG/WEBP quality, PDF page resolution and icon sizes.
 
 **Images → one PDF:** pick PDF for two or more files and choose "All in one PDF" (PDFs can go in too), or use the tool card.
 
-**PDF tools:** add PDFs and choose Edit: **PDF pages** (reorder, rotate, delete, with undo), **Split PDF** (every page, pull out pages, or split into parts), **Protect PDF** (watermark, page numbers, open password) and **Compress PDF** (three levels). Server mode only.
+**PDF tools:** add PDFs and choose Edit: **PDF pages** (reorder, rotate, delete, with undo), **Split PDF** (every page, pull out pages, or split into parts), **Protect PDF** (watermark, page numbers, open password), **Redact PDF** (find phone numbers, emails, account numbers and typed names, or drag boxes; really deletes what's underneath and checks it's gone) and **Compress PDF** (three levels). Server mode only.
 
 **Adjust photo** (brightness, contrast, saturation, warmth, five presets, before/after) and **Rename files** (a pattern with `{name}`, `{n}` and `{date}`, done in the browser) work in both server and browser mode.
 
-**Planned tools** (shown greyed out on the page): searchable PDF, redact a PDF. The formats catalog also lists Office, video and audio as "Not yet". See the [backlog](docs/backlog.md) for build notes.
+**Planned tools** (shown greyed out on the page): searchable PDF. The formats catalog also lists Office, video and audio as "Not yet". See the [backlog](docs/backlog.md) for build notes.
 
 ## Layout
 

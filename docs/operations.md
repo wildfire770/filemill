@@ -18,7 +18,7 @@ One JSON line per `POST /api/...` request, written to standard output (so `docke
 | `ts` | When the request finished, UTC |
 | `rid` | Request id; the same value is in the `X-Request-Id` response header, so a user's error can be matched to its line |
 | `user` | The value of the `FILEMILL_USER_HEADER` header, when set (left out otherwise) |
-| `action` | `convert`, `tool`, `combine`, `preview` (thumbnail when a file is added) or `thumbs` (PDF page organizer) |
+| `action` | `convert`, `tool`, `combine`, `preview` (thumbnail when a file is added), `thumbs` (PDF page organizer) or `find` (Redact PDF: page pictures and suggested marks; the words searched for are never logged) |
 | `target` | Output format (`convert`), tool id (`tool`), or `pdf` (`combine`). Left out when the request named an unknown format or tool |
 | `kinds` | Detected type of each upload (`heic`, `pdf`, `jpg`…), from the file's bytes |
 | `files`, `bytes_in` | Number and total size of uploads |

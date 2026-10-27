@@ -14,6 +14,7 @@ export const TOOLS = [
   { id: 'pages', pdf: true, label: 'PDF pages', verb: 'Save', sub: 'Reorder, rotate, delete', want: 'rearrange', suffix: 'organized', icon: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01' },
   { id: 'split', pdf: true, label: 'Split PDF', verb: 'Split', sub: 'Pull out pages', want: 'split', suffix: 'split', icon: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12' },
   { id: 'protect', pdf: true, label: 'Protect PDF', verb: 'Protect', sub: 'Watermark, numbers, password', want: 'protect', suffix: 'protected', icon: 'M5 11h14v10H5zM7 11V7a5 5 0 0 1 10 0v4' },
+  { id: 'redact', pdf: true, label: 'Redact PDF', verb: 'Redact', sub: 'Remove names and numbers', want: 'redact', suffix: 'redacted', icon: 'M3 5h18v4H3zM3 13h10v4H3zM17 13h4v4h-4z' },
   { id: 'pdfcompress', pdf: true, label: 'Compress PDF', verb: 'Compress', sub: 'Smaller for email', want: 'compress', suffix: 'compressed', icon: 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7' },
 ];
 export const isPdf = f => f.cat === 'pdf';
@@ -23,7 +24,11 @@ export const RATIOS = { orig: null, sq: 1, '32': 3 / 2, '43': 4 / 3, '169': 16 /
 export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, cx: .5, cy: .5, rot: 0, flipH: false, flipV: false, gray: false }, resize: { max: 1920 }, compress: { quality: 75 }, split: { mode: 'each', ranges: '' }, pdfcompress: { level: 'balanced' },
   adjust: { b: 0, c: 0, s: 0, w: 0 },
   rename: { pat: '{name}_{n}', lower: false, dash: false },
-  protect: { wm: true, text: 'DRAFT', num: true, pos: 'center', pw: false, pass: '' } };
+  protect: { wm: true, text: 'DRAFT', num: true, pos: 'center', pw: false, pass: '' },
+  redact: { phone: true, email: true, account: false } };
+// What "Find and mark" can look for (mock 3d). Typed names or words come back as kind 'term'.
+export const REDACT_KINDS = [['phone', 'Phone numbers'], ['email', 'Email addresses'], ['account', 'Account and ID numbers']];
+export const markKey = m => `${m.page}:${m.kind}:${m.rect.join(',')}`;
 
 export function cropRect(W, H, p) {
   const rot = ((p.rot % 360) + 360) % 360, side = rot % 180 !== 0, Wr = side ? H : W, Hr = side ? W : H;

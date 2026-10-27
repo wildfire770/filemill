@@ -166,3 +166,13 @@ export async function convert(file, fmt, mode, base, opts = {}) {
   if (!b || b.type !== fmt.mime) throw new Error(`This browser can't write ${fmt.label}.`);
   return { blob: b, name, note: '' };
 }
+
+// Redact a PDF (FM-056): page pictures and suggested marks. { pages: [{ w, h, image, text }], marks: [{ page, kind, text, rect: [x0, y0, x1, y1] }] }.
+// Rects are fractions 0–1 of the page as shown. With images: false only the marks come back (for a new word search).
+export async function pdfFind(file, params, base) {
+  const fd = new FormData(); fd.append('file', file, file.name); fd.append('params', JSON.stringify(params || {}));
+  let r; try { r = await fetch(base + '/api/pdf/find', { method: 'POST', body: fd }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
+  let body = {}; try { body = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(body.detail || `The server couldn't read this PDF (error ${r.status}).`);
+  return body;
+}

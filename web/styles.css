@@ -401,3 +401,26 @@ a.tool-card { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0s !important; transition: none !important; }
 }
+/* Redact a PDF (mock 3d): page with outlined marks on the left, Find and mark on the right. */
+.rd { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.rd-view { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.rd-page { position: relative; width: min(100%, 460px); margin: 0 auto; aspect-ratio: 595 / 842; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 8px 20px -10px rgba(21,19,46,.3); overflow: hidden; touch-action: none; cursor: crosshair; user-select: none; }
+.rd-page img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.rd-mark { position: absolute; padding: 0; border: 0; border-radius: 2px; background: rgba(161,38,34,.14); outline: 2px solid #A12622; cursor: pointer; }
+.rd-mark:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+.rd-mark.is-off { background: transparent; outline: 2px dashed rgba(87,85,115,.7); }
+.rd-mark.is-drawn { background: rgba(21,19,46,.18); }
+.rd-mark.is-drawing { background: rgba(161,38,34,.08); outline-style: dashed; pointer-events: none; }
+.rd-side { flex: 1 1 260px; max-width: 340px; display: flex; flex-direction: column; gap: 14px; }
+.rd-find { min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 10px; border: 0; background: var(--color-base-300); color: var(--color-base-content); font: inherit; font-weight: 600; font-size: 15px; text-align: left; cursor: pointer; }
+.rd-find[aria-pressed="true"] { background: var(--tint); }
+.rd-tick { flex: none; width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--muted); color: #fff; font-size: 12px; font-weight: 800; }
+.rd-find[aria-pressed="true"] .rd-tick { background: var(--color-primary); box-shadow: inset 0 0 0 2px var(--color-primary); }
+.rd-find-label { flex: 1; }
+.rd-count { font-size: 13px; font-weight: 500; color: var(--muted); }
+.rd-terms { display: flex; gap: 8px; }
+.rd-terms .text-in { flex: 1; min-width: 0; }
+.rd-hint { font-size: 13px; color: var(--muted); }
+.rd-note { padding: 12px 14px; border-radius: 12px; background: var(--color-base-300); font-size: 14px; line-height: 1.45; }
+.rd-note.is-marked { background: var(--color-warning); color: var(--color-warning-content); }
+@media (max-width: 520px) { .rd-side { max-width: none; } }

@@ -42,9 +42,8 @@ const Wordmark = ({ size = 30 }) => html`
 
 const PLANNED = [
   ['Searchable PDF', 'Text recognition for scans', 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6'],
-  ['Redact a PDF', 'Remove names, numbers, accounts', 'M3 5h18v4H3zM3 13h10v4H3z'],
 ];
-const BUSY_VERB = { rename: 'Renaming', adjust: 'Adjusting', crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming', pages: 'Saving', split: 'Splitting', pdfcompress: 'Compressing', protect: 'Protecting' };
+const BUSY_VERB = { rename: 'Renaming', adjust: 'Adjusting', crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming', pages: 'Saving', split: 'Splitting', pdfcompress: 'Compressing', protect: 'Protecting', redact: 'Redacting' };
 const COMMON = ['png', 'jpg', 'webp', 'pdf'], MORE = ['tiff', 'gif', 'bmp', 'ico'];
 // "More options" on Convert (mock 6e, FM-065). Quality defaults match imaging.save() on the server.
 const Q_DEFAULT = { jpg: 90, webp: 85 }, DPIS = [[72, '72 · screen'], [200, '200 · standard'], [300, '300 · print']], ICO_SIZES = [16, 32, 48, 64, 128, 256];
@@ -58,6 +57,7 @@ class App extends Component {
     rename: { ...T.DEFAULTS.rename },
     adjust: { ...T.DEFAULTS.adjust }, adjPreset: 'none', adjSplit: 50,
     protect: { ...T.DEFAULTS.protect }, split: { ...T.DEFAULTS.split }, level: T.DEFAULTS.pdfcompress.level, org: {},
+    red: {}, redKinds: { ...T.DEFAULTS.redact }, redTerms: '', redDraw: null,
   };
   uid = 0; dc = 0; input = null; stage = null;
   // Files added before detection finishes wait for it, so PDFs and the preview fallback get the right mode.
@@ -184,6 +184,7 @@ class App extends Component {
     const s = this.state, o = s.org[f.id];
     if (s.tool === 'rename') { const all = s.files.filter(x => x.status !== 'rejected'); return { name: T.renameAll(all.map(x => x.file), s.rename)[all.findIndex(x => x.id === f.id)].name }; }
     if (s.tool === 'pages') return { pages: o && o.pages ? o.pages.map(p => ({ n: p.n, rot: p.rot })) : [] };
+    if (s.tool === 'redact') return { boxes: this.redactBoxes(f.id).map(b => ({ page: b.page, x0: b.rect[0], y0: b.rect[1], x1: b.rect[2], y1: b.rect[3] })) };
     return s.tool === 'crop' ? (s.cropEach && s.cropFrames[f.id]) || s.crop : s.tool === 'resize' ? { max: s.max } : s.tool === 'compress' ? { quality: s.quality }
       : s.tool === 'adjust' ? s.adjust : s.tool === 'split' ? s.split : s.tool === 'pdfcompress' ? { level: s.level }
       : s.tool === 'protect' ? { watermark: s.protect.wm ? s.protect.text : '', numbers: s.protect.num ? s.protect.pos : 'off', password: s.protect.pw ? s.protect.pass : '' } : {};
@@ -192,9 +193,14 @@ class App extends Component {
   // PDF page organizer (mock 4b): one arrangement per PDF, with an undo history behind every change.
   componentDidUpdate() {
     const s = this.state;
-    if (s.tool !== 'pages' || s.step !== 2 || s.act !== 'edit' || s.mode !== 'server') return;
+    if (s.step !== 2 || s.act !== 'edit' || s.mode !== 'server') return;
     const pdfs = s.files.filter(f => f.status !== 'rejected' && T.isPdf(f)), f = pdfs[s.prev % Math.max(pdfs.length, 1)];
-    if (f && !s.org[f.id]) this.loadPages(f);
+    if (s.tool === 'pages' && f && !s.org[f.id]) this.loadPages(f);
+    // Redaction reads every PDF (one at a time), so "Find and mark" covers all of them, not just the one on screen.
+    if (s.tool === 'redact' && !pdfs.some(x => s.red[x.id] && s.red[x.id].loading)) {
+      const next = (f && !s.red[f.id] && f) || pdfs.find(x => !s.red[x.id]);
+      if (next) this.loadRedact(next);
+    }
   }
   async loadPages(f) {
     this.setOrg(f.id, { loading: true });
@@ -203,6 +209,28 @@ class App extends Component {
       this.setOrg(f.id, { loading: false, thumbs: pages, pages: pages.map((_, i) => ({ n: i + 1, rot: 0 })), hist: [], sel: [] });
     } catch (e) { this.setOrg(f.id, { loading: false, err: e.message }); }
   }
+  // Redact a PDF (mock 3d): suggested marks (switched on by kind, each one can be skipped) plus boxes drawn by hand.
+  terms() { return this.state.redTerms.split(',').map(t => t.trim()).filter(t => t.length >= 2).slice(0, 20); }
+  async loadRedact(f) {
+    this.setRed(f.id, { loading: true });
+    try {
+      const { pages, marks } = await E.pdfFind(f.file, { terms: this.terms() }, API);
+      this.setRed(f.id, { loading: false, pages, marks, skip: {}, boxes: [], page: 0 });
+    } catch (e) { this.setRed(f.id, { loading: false, err: e.message }); }
+  }
+  // A new word search: only the marks change, and skipped marks stay skipped.
+  async findTerms() {
+    const terms = this.terms();
+    this.setState({ redSearching: true });
+    for (const f of this.state.files.filter(x => this.state.red[x.id] && this.state.red[x.id].pages)) {
+      try { const { marks } = await E.pdfFind(f.file, { terms, images: false }, API); this.setRed(f.id, { marks }); }
+      catch (e) { this.setRed(f.id, { err: e.message }); }
+    }
+    this.setState({ redSearching: false, redFound: terms.join(', ') });
+  }
+  setRed(id, p) { this.setState(s => ({ red: { ...s.red, [id]: { ...(s.red[id] || {}), ...p } } })); }
+  redactMarks(id) { const r = this.state.red[id], k = this.state.redKinds; return r && r.marks ? r.marks.filter(m => m.kind === 'term' || k[m.kind]) : []; }
+  redactBoxes(id) { const r = this.state.red[id]; return r && r.marks ? [...this.redactMarks(id).filter(m => !r.skip[T.markKey(m)]), ...r.boxes] : []; }
   setOrg(id, p) { this.setState(s => ({ org: { ...s.org, [id]: { ...(s.org[id] || {}), ...p } } })); }
   orgPush(id, pages, extra = {}) { this.setState(s => { const o = s.org[id]; return { org: { ...s.org, [id]: { ...o, hist: [...o.hist, o.pages], pages, ...extra } } }; }); }
 
@@ -270,7 +298,8 @@ class App extends Component {
     const splitNeedsPages = tool && tool.id === 'split' && st.split.mode !== 'each' && !st.split.ranges.trim();
     const pr = st.protect, pwShort = pr.pw && pr.pass.length < 8;
     const protectBad = tool && tool.id === 'protect' && (pwShort || (pr.wm && !pr.text.trim()) || (!pr.wm && !pr.num && !pr.pw));
-    const chosen = isEdit ? !!tool && m > 0 && !splitNeedsPages && !protectBad && !renameProblem : !!fmt;
+    const redTotal = tool && tool.id === 'redact' ? targets.reduce((a, f) => a + this.redactBoxes(f.id).length, 0) : 0;
+    const chosen = isEdit ? !!tool && m > 0 && !splitNeedsPages && !protectBad && !renameProblem && !(tool.id === 'redact' && !redTotal) : !!fmt;
     const doneFlags = [n > 0, chosen, finished && done.length > 0];
     const s2 = isEdit ? (tool ? tool.label : 'Choose an edit') : (fmt ? `Format: ${fmt.label}` : 'Choose format');
     const defs = [n ? `${plural} added` : 'Add files', s2, 'Download'];
@@ -364,10 +393,81 @@ class App extends Component {
       </div>`;
     }
 
+    let redactor = null;
+    const rf = tool && tool.id === 'redact' ? of : null, rd = rf && st.red[rf.id];
+    if (rf) {
+      const pages = (rd && rd.pages) || [], pi = rd ? Math.min(rd.page || 0, Math.max(pages.length - 1, 0)) : 0, pg = pages[pi];
+      const shown = this.redactMarks(rf.id), onPage = shown.filter(mk => mk.page === pi + 1), drawn = rd && rd.boxes ? rd.boxes.filter(b => b.page === pi + 1) : [];
+      const count = kind => rd && rd.marks ? rd.marks.filter(mk => mk.kind === kind).length : 0;
+      const marked = this.redactBoxes(rf.id).length, scans = pages.map((p, i) => p.text ? 0 : i + 1).filter(Boolean);
+      const at = e => { const r = this.redPage.getBoundingClientRect(); return [Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1), Math.min(Math.max((e.clientY - r.top) / r.height, 0), 1)]; };
+      // The box being drawn lives on `this` as well as in state: pointer events can arrive faster than renders.
+      const dDown = e => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); const p = at(e); this.redDraw = [p[0], p[1], p[0], p[1]]; this.setState({ redDraw: this.redDraw }); };
+      const dMove = e => { if (this.redDraw) { const p = at(e); this.redDraw = [this.redDraw[0], this.redDraw[1], p[0], p[1]]; this.setState({ redDraw: this.redDraw }); } };
+      const dUp = e => {
+        const d = this.redDraw; if (!d) return;
+        const p = at(e), rect = [Math.min(d[0], p[0]), Math.min(d[1], p[1]), Math.max(d[0], p[0]), Math.max(d[1], p[1])].map(v => +v.toFixed(5));
+        this.redDraw = null; this.setState({ redDraw: null });
+        if (rect[2] - rect[0] > 0.006 && rect[3] - rect[1] > 0.004) this.setState(s => ({ red: { ...s.red, [rf.id]: { ...s.red[rf.id], boxes: [...s.red[rf.id].boxes, { page: pi + 1, kind: 'box', rect }] } } }));
+      };
+      const pos = r => `left:${r[0] * 100}%;top:${r[1] * 100}%;width:${(r[2] - r[0]) * 100}%;height:${(r[3] - r[1]) * 100}%`;
+      const what = { phone: 'Phone number', email: 'Email address', account: 'Account or ID number', term: 'Word', box: 'Area you drew' };
+      const toPage = i => this.setRed(rf.id, { page: (i + pages.length) % pages.length });
+      const note = !rd || rd.loading ? 'Reading the PDF…' : marked ? `${marked} area${marked === 1 ? '' : 's'} marked${pdfs.length > 1 ? ' in this PDF' : ''}. Nothing is removed until you redact.` : 'Pick what to find, or drag over the page.';
+      redactor = html`<div class="tool-panel">
+        ${rd && rd.err ? html`<div role="alert" class="warn">${rf.name}: ${rd.err}</div>` : html`
+        <div class="rd">
+          <div class="rd-view">
+            <div ref=${el => (this.redPage = el)} class="rd-page" style=${pg ? `aspect-ratio:${pg.w} / ${pg.h};width:min(100%, 460px, ${(70 * pg.w / pg.h).toFixed(2)}vh)` : ''}
+              onPointerDown=${pg && dDown} onPointerMove=${dMove} onPointerUp=${dUp} onPointerCancel=${() => { this.redDraw = null; this.setState({ redDraw: null }); }}
+              role="group" aria-label=${pg ? `Page ${pi + 1} of ${rf.name}. Drag to mark an area; select a mark to skip or remove it.` : 'Reading the PDF'}>
+              ${pg && html`<img src=${pg.image} alt="" draggable="false" />`}
+              ${onPage.map(mk => { const k = T.markKey(mk), off = !!rd.skip[k]; return html`<button key=${k} type="button" class=${`rd-mark${off ? ' is-off' : ''}`} style=${pos(mk.rect)}
+                aria-pressed=${!off} aria-label=${`${what[mk.kind]} “${mk.text}”: ${off ? 'skipped' : 'marked'}`} title=${off ? 'Skipped. Select to mark again.' : 'Marked. Select to skip.'}
+                onPointerDown=${e => e.stopPropagation()} onClick=${() => this.setRed(rf.id, { skip: { ...rd.skip, [k]: !off } })}></button>`; })}
+              ${drawn.map((b, i) => html`<button key=${`b${i}:${b.rect.join()}`} type="button" class="rd-mark is-drawn" style=${pos(b.rect)} aria-label="Area you drew. Select to remove it." title="Select to remove"
+                onPointerDown=${e => e.stopPropagation()} onClick=${() => this.setRed(rf.id, { boxes: rd.boxes.filter(x => x !== b) })}></button>`)}
+              ${st.redDraw && html`<span class="rd-mark is-drawing" aria-hidden="true" style=${pos([Math.min(st.redDraw[0], st.redDraw[2]), Math.min(st.redDraw[1], st.redDraw[3]), Math.max(st.redDraw[0], st.redDraw[2]), Math.max(st.redDraw[1], st.redDraw[3])])}></span>`}
+            </div>
+            ${pages.length > 1 && html`<div class="crop-foot"><span class="tnum">${pg && !pg.text ? 'Scanned page: drag over anything to hide' : `${onPage.length + drawn.length} on this page`}</span><span class="pager">
+              <button type="button" class="sq small" aria-label="Previous page" onClick=${() => toPage(pi - 1)}><${Icon} d=${P.chevL} size=${16} sw=${2.25} /></button>
+              <span class="pager-label">Page ${pi + 1} of ${pages.length}</span>
+              <button type="button" class="sq small" aria-label="Next page" onClick=${() => toPage(pi + 1)}><${Icon} d=${P.chevR} size=${16} sw=${2.25} /></button>
+            </span></div>`}
+          </div>
+          <div class="rd-side">
+            <div class="ctl">
+              <span class="field-label">Find and mark</span>
+              ${T.REDACT_KINDS.map(([k, label]) => html`<button key=${k} type="button" class="rd-find" aria-pressed=${!!st.redKinds[k]} onClick=${() => this.setState(s => ({ redKinds: { ...s.redKinds, [k]: !s.redKinds[k] } }))}>
+                <span class="rd-tick" aria-hidden="true">${st.redKinds[k] ? '✓' : ''}</span><span class="rd-find-label">${label}</span><span class="rd-count tnum">${rd && rd.marks ? `${count(k)} found` : ''}</span></button>`)}
+            </div>
+            <form class="ctl" onSubmit=${e => { e.preventDefault(); this.findTerms(); }}>
+              <label class="field-label" for="rd-terms">Names or words</label>
+              <span class="rd-terms">
+                <input id="rd-terms" class="text-in" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. Jordan Mitchell, Acme" value=${st.redTerms} onInput=${e => this.setState({ redTerms: e.target.value })} />
+                <button type="submit" class="chip" disabled=${st.redSearching}>${st.redSearching ? 'Finding…' : 'Find'}</button>
+              </span>
+              <span class="rd-hint">${st.redFound && rd && rd.marks ? `${count('term')} found for “${st.redFound}”` : 'Separate with commas. Any capitals.'}</span>
+            </form>
+            <span class="info muted">Or drag a box over anything on the page. Select a mark to skip it.</span>
+            ${scans.length > 0 && html`<div class="warn">${scans.length === pages.length ? "This PDF is a scan, so finding can't read it"
+              : scans.length === 1 ? `Page ${scans[0]} is a scan, so finding can't read it` : `Pages ${scans.slice(0, 6).join(', ')}${scans.length > 6 ? '…' : ''} are scans, so finding can't read them`}. Drag boxes over what to hide.</div>`}
+            <div class=${`rd-note${marked ? ' is-marked' : ''}`} aria-live="polite">${note}</div>
+          </div>
+        </div>`}
+        ${pdfs.length > 1 && html`<div class="crop-foot"><span class="tnum">${rf.name}</span><span class="pager">
+          <button type="button" class="sq small" aria-label="Previous PDF" onClick=${() => this.setState({ prev: (oIdx - 1 + pdfs.length) % pdfs.length })}><${Icon} d=${P.chevL} size=${16} sw=${2.25} /></button>
+          <span class="pager-label">${oIdx + 1} of ${pdfs.length}</span>
+          <button type="button" class="sq small" aria-label="Next PDF" onClick=${() => this.setState({ prev: (oIdx + 1) % pdfs.length })}><${Icon} d=${P.chevR} size=${16} sw=${2.25} /></button>
+        </span></div>`}
+        <div class="info muted">Redacting really deletes the text, pictures and drawings under each mark, and clears the document's details, comments and attachments. Finding can miss things: check every page.</div>
+      </div>`;
+    }
+
     const nav = [['convert', 'Convert', '#top'], ['how', 'How it works', '#how'], ['tools', 'Tools', '#tools'], ['formats', 'Formats', '#formats']];
     const toggleTheme = () => { const t = isDark ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); };
     const next1Label = !n ? 'Add a file to continue' : isEdit && tool ? `Next: ${tool.pdf ? `${tool.want} the PDF` : tool.label.toLowerCase()}` : 'Next: choose what to do';
-    const runLabel = isEdit ? (!tool ? 'Pick a tool first' : tool.id === 'pages' ? (m > 1 ? `Save ${m} new PDFs` : 'Save as new PDF') : `${tool.verb} ${mPlural}`) : merging ? `Combine ${plural} into one PDF` : (fmt ? `Convert ${plural} to ${fmt.label}` : 'Pick a format first');
+    const runLabel = isEdit ? (!tool ? 'Pick a tool first' : tool.id === 'pages' ? (m > 1 ? `Save ${m} new PDFs` : 'Save as new PDF') : tool.id === 'redact' ? (redTotal ? `Redact ${redTotal} area${redTotal === 1 ? '' : 's'}` : 'Mark something to redact') : `${tool.verb} ${mPlural}`) : merging ? `Combine ${plural} into one PDF` : (fmt ? `Convert ${plural} to ${fmt.label}` : 'Pick a format first');
     const busyTitle = st.merged ? `Combining ${st.merged.count} files…` : `${isEdit && tool ? BUSY_VERB[tool.id] : 'Converting'} ${Math.min(settled + 1, jobsList.length)} of ${jobsList.length}…`;
     const doneTitle = st.merged ? 'One PDF ready' : done.length === jobsList.length ? `${done.length} file${done.length > 1 ? 's' : ''} ready` : `${done.length} of ${jobsList.length} ready`;
     const downloadAll = async () => {
@@ -625,6 +725,7 @@ class App extends Component {
             </div>`}
 
             ${tool && tool.id === 'pages' && organizer}
+            ${tool && tool.id === 'redact' && redactor}
 
             ${tool && tool.id === 'rename' && html`<div class="tool-panel tight">
               <label class="ctl"><span class="field-label">Name pattern</span>

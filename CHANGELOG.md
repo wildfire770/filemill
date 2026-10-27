@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-10-27
 
 #### Added
+- **Redact PDF** (FM-056, mock 3d): find and mark phone numbers, email addresses, account numbers and typed names, skip any mark, or drag boxes over anything (including scanned pages). Redacting really deletes what's underneath, clears the document's details, comments and attachments, and refuses to hand out a file if any text is still under a mark. `POST /api/pdf/find` supplies the page pictures and suggested marks.
 - **PDF tools** in Edit, shown when PDFs are added:
   - **Images → one PDF** (FM-053, and the combine half of FM-055): `POST /api/combine` puts pictures and PDFs, in the order you choose, into one PDF with a bookmark per file. Choosing PDF for two or more files offers "One PDF per file" or "All in one PDF", with a reorder list.
   - **PDF pages** (FM-054, mock 4b): page cards to select, drag to reorder, rotate, delete, move earlier or later, with undo. Saves a new PDF and keeps links and bookmarks. `POST /api/pdf/thumbs` supplies the page thumbnails.

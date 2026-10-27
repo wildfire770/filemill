@@ -71,8 +71,16 @@ def pages_not_in_pdf(token: str, count: int) -> FileMillError:
     return FileMillError(400, f"Pages \"{token}\" aren't in this PDF. It has {count} page{plural}.")
 
 
-def too_many_pages(n: int) -> FileMillError:
-    return FileMillError(413, f"The page organizer handles up to {n} pages. Split this PDF first.")
+def too_many_pages(n: int, tool: str = "The page organizer") -> FileMillError:
+    return FileMillError(413, f"{tool} handles up to {n} pages. Split this PDF first.")
+
+
+def nothing_marked() -> FileMillError:
+    return FileMillError(400, "Nothing is marked on this PDF, so nothing was removed. Mark what to hide, or leave this PDF out.")
+
+
+def redact_unconfirmed() -> FileMillError:
+    return FileMillError(422, "FileMill couldn't confirm the marked text was removed, so it didn't save a copy. Ask IT to look at this PDF.")
 
 
 def not_combinable() -> FileMillError:

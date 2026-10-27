@@ -191,6 +191,20 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             shutil.rmtree(job, ignore_errors=True)
         return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
+    @app.post("/api/pdf/find")
+    async def pdf_find(request: Request, file: UploadFile = File(...), params: str | None = Form(None)):
+        note(request, action="find")
+        try:
+            p = pdftools.FindParams.model_validate_json(params or "{}")
+        except ValidationError:
+            raise errors.bad_params("find")
+        job, src, kind = await accept(request, file)
+        try:
+            body = await run_job(pdftools.find, p, src, kind)
+        finally:
+            shutil.rmtree(job, ignore_errors=True)
+        return JSONResponse(body, headers={"Cache-Control": "no-store"})
+
     @app.post("/api/convert")
     async def convert(request: Request, file: UploadFile = File(...), to: str | None = Form(None), format: str | None = Form(None),
                       quality: str | None = Form(None), dpi: str | None = Form(None), ico_sizes: str | None = Form(None)):

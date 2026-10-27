@@ -1,4 +1,4 @@
-"""PDF tools: split (FM-055), compress (FM-064), the page organizer (FM-054) and protect (FM-057). Contract in docs/api.md.
+"""PDF tools: split (FM-055), compress (FM-064), the page organizer (FM-054), protect (FM-057) and redact (FM-056). Contract in docs/api.md.
 Built on PyMuPDF (ADR 0003). Each tool takes one PDF and returns one PDF, or a ZIP when there are several."""
 import base64
 import re
@@ -13,7 +13,10 @@ from .convert import Result
 from .sniff import Kind
 
 MAX_ORGANIZE_PAGES = 300
+MAX_REDACT_PAGES = 100
+MAX_MARKS = 2000
 THUMB_PX = 200
+PAGE_PX = 1000  # redaction preview: big enough to read the text you're marking
 PDF = "application/pdf"
 # Images above `threshold` DPI are resampled to `target` DPI and saved as JPEG at `quality`. Text and vector art are untouched.
 LEVELS = {"small": (110, 96, 60), "balanced": (170, 144, 75), "light": (240, 200, 85)}
@@ -67,7 +70,34 @@ class PagesParams(_Strict):
     pages: list[PageSpec] = Field(min_length=1, max_length=MAX_ORGANIZE_PAGES)
 
 
-PARAMS: dict[str, type[_Strict]] = {"split": SplitParams, "pdfcompress": PdfCompressParams, "pages": PagesParams, "protect": ProtectParams}
+class Box(_Strict):
+    """One area to remove, on page `page` (1-based), as fractions 0–1 of the page as it's shown (after its own rotation)."""
+    page: int = Field(ge=1)
+    x0: float = Field(ge=0, le=1)
+    y0: float = Field(ge=0, le=1)
+    x1: float = Field(ge=0, le=1)
+    y1: float = Field(ge=0, le=1)
+
+
+class RedactParams(_Strict):
+    boxes: list[Box] = Field(default_factory=list, max_length=MAX_MARKS)
+
+
+class FindParams(_Strict):
+    """Words or names to look for (whole phrases, any case), and whether to send page pictures back too."""
+    terms: list[str] = Field(default_factory=list, max_length=20)
+    images: bool = True
+
+    @field_validator("terms")
+    @classmethod
+    def _clean(cls, v: list[str]) -> list[str]:
+        out = [" ".join(t.split()) for t in v]
+        if any(len(t) > 100 for t in out):
+            raise ValueError("term too long")
+        return [t for t in out if len(t) >= 2]
+
+
+PARAMS: dict[str, type[_Strict]] = {"split": SplitParams, "pdfcompress": PdfCompressParams, "pages": PagesParams, "protect": ProtectParams, "redact": RedactParams}
 
 
 def parse_ranges(text: str, count: int) -> list[tuple[int, int]]:
@@ -216,6 +246,123 @@ def protect(p: ProtectParams, src: Path, base: str, job: Path) -> Result:
     return Result(out, PDF, f"{base}_protected.pdf", note)
 
 
+# What "Find and mark" looks for (mock 3d). Matching runs over each line of text, so a match never spans two lines.
+# Finding is a helper, not a guarantee: the page tells people to check every page before saving.
+PATTERNS = {
+    "email": re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"),
+    # (402) 555-0148 · 402-555-0148 · 402.555.0148 · 402 555 0148 · +44 20 7946 0958 · 01632 960983
+    "phone": re.compile(r"(?<![\w+])(?:\+\d{1,3}(?:[ .-]?\(?\d{1,5}\)?){2,5}|(?:\+?1[ .-]?)?\(\d{3}\)[ .-]?\d{3}[ .-]\d{4}"
+                        r"|\d{3}[.-]\d{3}[.-]\d{4}|\d{3} \d{3} \d{4}|0\d{3,4} ?\d{6})(?!\w)"),
+    # Cards and accounts in groups of four, long runs of digits, IBANs and US SSNs.
+    "account": re.compile(r"(?<![\w.-])(?:(?:\d{4}[ -]){2,4}\d{1,4}|\d{8,19}|[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?|\d{3}-\d{2}-\d{4})(?![\w-])"),
+}
+
+
+def _lines(page):
+    """Each line of text as (string, one bbox per character), in unrotated page coordinates."""
+    for block in page.get_text("rawdict", flags=0)["blocks"]:
+        for line in block.get("lines", []):
+            chars = [c for span in line["spans"] for c in span["chars"]]
+            if chars:
+                yield "".join(c["c"] for c in chars), [c["bbox"] for c in chars]
+
+
+def _shown(page, rect) -> list[float]:
+    """Unrotated page rect → fractions 0–1 of the page as it's shown."""
+    r = imaging.fitz.Rect(rect) * page.rotation_matrix
+    w, h = page.rect.width, page.rect.height
+    return [round(max(0, r.x0 / w), 5), round(max(0, r.y0 / h), 5), round(min(1, r.x1 / w), 5), round(min(1, r.y1 / h), 5)]
+
+
+def _unshown(page, b: Box):
+    """The reverse of _shown: a Box → an unrotated page rect."""
+    w, h = page.rect.width, page.rect.height
+    r = imaging.fitz.Rect(b.x0 * w, b.y0 * h, b.x1 * w, b.y1 * h) * page.derotation_matrix
+    return r.normalize()
+
+
+def find(p: FindParams, src: Path, kind: Kind) -> dict:
+    """Page pictures and the places "Find and mark" suggests, for the redaction panel. Nothing is changed or kept."""
+    if kind.family != "pdf":
+        raise errors.pdf_only()
+    imaging.check_engine(kind)
+    fitz = imaging.fitz
+    patterns = dict(PATTERNS)
+    if p.terms:
+        patterns["term"] = re.compile("|".join(r"\s+".join(map(re.escape, t.split())) for t in p.terms), re.IGNORECASE)
+    with _open(src) as doc:
+        if doc.page_count > MAX_REDACT_PAGES:
+            raise errors.too_many_pages(MAX_REDACT_PAGES, "Redact a PDF")
+        pages, marks = [], []
+        for n, page in enumerate(doc, 1):
+            info: dict = {"text": False}
+            for text, boxes in _lines(page):
+                if text.strip():
+                    info["text"] = True
+                for k, rx in patterns.items():
+                    for m in rx.finditer(text):
+                        r = fitz.Rect()
+                        for bb in boxes[m.start():m.end()]:
+                            r |= bb
+                        if r.is_empty or len(marks) >= MAX_MARKS:
+                            continue
+                        marks.append({"page": n, "kind": k, "text": m.group(0), "rect": _shown(page, r + (-1, -1, 1, 1))})
+            if p.images:
+                r = page.rect
+                zoom = PAGE_PX / max(r.width, r.height)
+                pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+                data = base64.b64encode(pix.tobytes("jpeg", jpg_quality=75)).decode()
+                info.update(w=pix.width, h=pix.height, image=f"data:image/jpeg;base64,{data}")
+            pages.append(info)
+    return {"pages": pages, "marks": marks}
+
+
+def redact(p: RedactParams, src: Path, base: str, job: Path) -> Result:
+    """Really remove what's under each box: text, picture pixels and drawings (PyMuPDF apply_redactions), then check
+    no text is left under any box before saving. Also clears metadata, comments, attachments, scripts and hidden text."""
+    fitz = imaging.fitz
+    if not p.boxes:
+        raise errors.nothing_marked()
+    out = job / "output.pdf"
+    with _open(src) as doc:
+        if any(b.page > doc.page_count for b in p.boxes):
+            raise errors.bad_params("redact")
+        areas: dict[int, list] = {}
+        for b in p.boxes:
+            r = _unshown(doc[b.page - 1], b)
+            if r.width > 0.5 and r.height > 0.5:
+                areas.setdefault(b.page - 1, []).append(r)
+        if not areas:
+            raise errors.nothing_marked()
+        for i, rects in areas.items():
+            page = doc[i]
+            def hit(other, rects=rects) -> bool:
+                return any(fitz.Rect(other).intersects(r) for r in rects)
+            for link in [lk for lk in page.get_links() if hit(lk["from"])]:
+                page.delete_link(link)
+            for w in [w for w in page.widgets() if hit(w.rect)]:
+                page.delete_widget(w)
+            for r in rects:
+                page.add_redact_annot(r, fill=(0, 0, 0), cross_out=False)
+            page.apply_redactions(images=fitz.PDF_REDACT_IMAGE_PIXELS, graphics=fitz.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED, text=fitz.PDF_REDACT_TEXT_REMOVE)
+        # Comments and other annotations can quote what was removed; form fields elsewhere are kept.
+        for page in doc:
+            for a in [a for a in page.annots() if a.type[0] != fitz.PDF_ANNOT_WIDGET]:
+                page.delete_annot(a)
+        doc.scrub(redactions=False, remove_links=False, reset_fields=False)
+        # Fail closed: if any character still sits inside a box, don't hand out the file.
+        for i, rects in areas.items():
+            for _, boxes in _lines(doc[i]):
+                for bb in boxes:
+                    c = fitz.Rect(bb)
+                    mid = fitz.Point((c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2)
+                    if any(mid in r for r in rects):
+                        raise errors.redact_unconfirmed()
+        doc.save(out, garbage=4, deflate=True, clean=True)
+    n = sum(len(r) for r in areas.values())
+    return Result(out, PDF, f"{base}_redacted.pdf", f"{n} area{'s' if n != 1 else ''} removed for good. Check every page before you send it.")
+
+
 def run(tool: str, params: _Strict, src: Path, kind: Kind, base: str, job: Path) -> Result:
     if kind.family != "pdf":
         imaging.check_engine(kind)
@@ -229,6 +376,8 @@ def run(tool: str, params: _Strict, src: Path, kind: Kind, base: str, job: Path)
         return organize(params, src, base, job)  # type: ignore[arg-type]
     if tool == "protect":
         return protect(params, src, base, job)  # type: ignore[arg-type]
+    if tool == "redact":
+        return redact(params, src, base, job)  # type: ignore[arg-type]
     raise errors.unknown_tool(tool)
 
 

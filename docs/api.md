@@ -79,8 +79,9 @@ Multipart: `file`, plus `params` (a JSON string). Params are validated with Pyda
 | `pdfcompress` | `level`: `small`, `balanced` (default) or `light` | Resamples images above 110/170/240 DPI down to 96/144/200 DPI as JPEG at quality 60/75/85, then rewrites the file compactly (object streams, deflate, clean). Text and vector art are untouched. Not at least 2% smaller: the original, with note "Already as small as it gets. You get the original." |
 | `pages` | `pages`: 1–300 entries `{"n": original page number, "rot": multiple of 90}` in the new order (pages left out are deleted) | `select()` keeps links and bookmarks that point at kept pages; `rot` adds to the page's own rotation. Unchanged order and no rotation: the original, with note "No changes made. You get the original." A page number beyond the PDF: 400 as for invalid params. |
 | `protect` | `watermark` (≤ 24 chars, empty = none), `numbers`: `off`, `left`, `center` or `right`, `password` (empty = none, else 8–128 chars); at least one must be on | Diagonal watermark at 22% opacity, sized to fit; footer `{page} / {pages}`; both upright on rotated pages. Password: AES-256 with the same open and owner password, never stored or logged; note "Keep the password safe: FileMill doesn't store it, so it can't be recovered." Output `{base}_protected.pdf` |
+| `redact` | `boxes`: up to 2000 `{"page": 1-based, "x0", "y0", "x1", "y1"}`, each 0–1 as fractions of the page *as shown* (after its own rotation); usually the marks from `/api/pdf/find` plus boxes drawn by hand | PyMuPDF `apply_redactions` on every box: text under it is deleted, picture pixels blacked out, drawings fully inside it removed, and the area filled black. Links and form fields touching a box are deleted; every comment and other annotation is deleted; `scrub()` clears metadata, XMP, attachments, embedded files, JavaScript and hidden text. **Fails closed:** if any character is still inside a box afterwards, no file is returned (422 `FileMill couldn't confirm the marked text was removed, so it didn't save a copy. Ask IT to look at this PDF.`). No boxes, or only zero-size ones: 400 `Nothing is marked on this PDF, so nothing was removed. Mark what to hide, or leave this PDF out.` Note "{N} areas removed for good. Check every page before you send it." Output `{base}_redacted.pdf` |
 
-Output names: `{base}_{cropped|resized|compressed|clean|trimmed|adjusted}.{ext}`; PDF tools as above, plus `{base}_compressed.pdf` and `{base}_organized.pdf`.
+Output names: `{base}_{cropped|resized|compressed|clean|trimmed|adjusted}.{ext}`; PDF tools as above, plus `{base}_compressed.pdf`, `{base}_organized.pdf` and `{base}_redacted.pdf`.
 
 Output format: the source format for PNG, JPG, WEBP, BMP, TIFF and GIF (first frame only); HEIC stays HEIC; ICO becomes PNG. The bulk renamer (FM-061) never calls the server: it renames copies in the browser, for pictures and PDFs alike. Picture tools only accept pictures; a PDF gets 415 "The edit tools work on pictures. Convert this file first." The page only offers the tools that fit the added files and skips the rest.
 
@@ -93,6 +94,21 @@ Multipart: `file` (a PDF). For the page organizer. Same intake as convert; the u
 ```
 
 Thumbnails are upright (the page's own rotation applied) with the longest side 200 px. Over 300 pages: 413 `The page organizer handles up to 300 pages. Split this PDF first.` A picture: 415 as for the PDF tools.
+
+## `POST /api/pdf/find`
+
+Multipart: `file` (a PDF) and optional `params` JSON `{"terms": [...], "images": true}`: up to 20 names or words to look for (2–100 characters each, matched as whole phrases in any case, with any spacing), and whether to send page pictures. For "Redact PDF"; nothing is changed, and the upload is deleted as soon as the answer is sent.
+
+```json
+200 {"pages": [{"text": true, "w": 707, "h": 1000, "image": "data:image/jpeg;base64,…"}, …],
+     "marks": [{"page": 1, "kind": "phone", "text": "(402) 555-0148", "rect": [0.09, 0.13, 0.31, 0.15]}, …]}
+```
+
+- `kind` is `phone`, `email`, `account` (cards and accounts in groups of four, runs of 8–19 digits, IBANs, US SSNs) or `term`. Matching runs line by line over the text layer, so a match never spans two lines. Finding is a helper: the page tells people to check every page.
+- `rect` is `[x0, y0, x1, y1]` as fractions of the page as shown, padded by 1 pt, ready to send back as a `redact` box.
+- `text` is `false` for pages with no text layer (scans): finding can't see them, and the page says so.
+- Page pictures are upright, longest side 1000 px; `"images": false` leaves them out (a new word search).
+- Over 100 pages: 413 `Redact a PDF handles up to 100 pages. Split this PDF first.` A picture: 415 as for the PDF tools. Bad params: 400 `The find settings weren't valid. Reload the page and try again.`
 
 ## `POST /api/combine`
 

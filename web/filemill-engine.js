@@ -109,6 +109,15 @@ export async function combine(files, mode, base) {
   return { ...r, name: r.name || files[0].name.replace(/\.[^.]+$/, '') + '_combined.pdf' };
 }
 
+// Page thumbnails for the PDF page organizer: { pages: [{ w, h, thumb }] }.
+export async function pdfThumbs(file, base) {
+  const fd = new FormData(); fd.append('file', file, file.name);
+  let r; try { r = await fetch(base + '/api/pdf/thumbs', { method: 'POST', body: fd }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
+  let body = {}; try { body = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(body.detail || `The server couldn't read this PDF (error ${r.status}).`);
+  return body;
+}
+
 // Returns { blob, name, note }.
 export async function convert(file, fmt, mode, base) {
   const name = file.name.replace(/\.[^.]+$/, '') + '.' + fmt.ext;

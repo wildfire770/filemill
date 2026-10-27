@@ -6,13 +6,14 @@ from typing import Literal
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from . import errors, imaging
+from . import errors, imaging, pdftools
 from .config import Settings
 from .convert import Result
 from .imaging import FORMATS, HEIC, ICO, Fmt
 from .sniff import Kind
 
 SUFFIX = {"crop": "cropped", "resize": "resized", "compress": "compressed", "clean": "clean", "trim": "trimmed"}
+PDF_TOOLS = set(pdftools.PARAMS)
 RATIOS = {"orig": None, "sq": 1.0, "43": 4 / 3, "169": 16 / 9}
 
 
@@ -47,10 +48,11 @@ class NoParams(_Strict):
     pass
 
 
-PARAMS: dict[str, type[_Strict]] = {"crop": CropParams, "resize": ResizeParams, "compress": CompressParams, "clean": NoParams, "trim": NoParams}
+PARAMS: dict[str, type[BaseModel]] = {"crop": CropParams, "resize": ResizeParams, "compress": CompressParams, "clean": NoParams, "trim": NoParams,
+                                     **pdftools.PARAMS}
 
 
-def parse_params(tool: str, raw: str | None) -> _Strict:
+def parse_params(tool: str, raw: str | None) -> BaseModel:
     if tool not in PARAMS:
         raise errors.unknown_tool(tool)
     try:
@@ -107,7 +109,9 @@ def _original(src: Path, kind: Kind, base: str, tool: str, note: str) -> Result:
     return Result(src, fmt.mime, f"{base}_{SUFFIX[tool]}.{fmt.ext}", note)
 
 
-def run(tool: str, params: _Strict, src: Path, kind: Kind, base: str, job: Path, settings: Settings) -> Result:
+def run(tool: str, params: BaseModel, src: Path, kind: Kind, base: str, job: Path, settings: Settings) -> Result:
+    if tool in PDF_TOOLS:
+        return pdftools.run(tool, params, src, kind, base, job)  # type: ignore[arg-type]
     if kind.family != "image":
         imaging.check_engine(kind)
         raise errors.FileMillError(415, "The edit tools work on pictures. Convert this file first.")

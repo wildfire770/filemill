@@ -7,9 +7,16 @@ export const TOOLS = [
   { id: 'compress', label: 'Compress', verb: 'Compress', sub: 'Same format, smaller', suffix: 'compressed', icon: 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7' },
   { id: 'clean', label: 'Remove location', verb: 'Clean', sub: 'Strip GPS & camera data', suffix: 'clean', icon: 'M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0ZM2 2l20 20' },
   { id: 'trim', label: 'Trim borders', verb: 'Trim', sub: 'Transparent edges', suffix: 'trimmed', icon: 'M5 3a2 2 0 0 0-2 2M19 3a2 2 0 0 1 2 2M21 19a2 2 0 0 1-2 2M5 21a2 2 0 0 1-2-2M9 3h1M14 3h1M9 21h1M14 21h1M3 9v1M21 9v1M3 14v1M21 14v1' },
+  // PDF tools (server only). `want` finishes "Add the PDFs you want to …".
+  { id: 'pages', pdf: true, label: 'PDF pages', verb: 'Save', sub: 'Reorder, rotate, delete', want: 'rearrange', suffix: 'organized', icon: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01' },
+  { id: 'split', pdf: true, label: 'Split PDF', verb: 'Split', sub: 'Pull out pages', want: 'split', suffix: 'split', icon: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12' },
+  { id: 'pdfcompress', pdf: true, label: 'Compress PDF', verb: 'Compress', sub: 'Smaller for email', want: 'compress', suffix: 'compressed', icon: 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7' },
 ];
+export const isPdf = f => f.cat === 'pdf';
+// Which added files a tool works on: PDF tools take PDFs, picture tools take everything else.
+export const fitsTool = (t, f) => !!t.pdf === isPdf(f);
 export const RATIOS = { orig: null, sq: 1, '43': 4 / 3, '169': 16 / 9 };
-export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, cx: .5, cy: .5, rot: 0 }, resize: { max: 1920 }, compress: { quality: 75 } };
+export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, cx: .5, cy: .5, rot: 0 }, resize: { max: 1920 }, compress: { quality: 75 }, split: { mode: 'each', ranges: '' }, pdfcompress: { level: 'balanced' } };
 
 export function cropRect(W, H, p) {
   const rot = ((p.rot % 360) + 360) % 360, side = rot % 180 !== 0, Wr = side ? H : W, Hr = side ? W : H;
@@ -46,6 +53,7 @@ async function encode(c, type, q) {
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 
 export async function runTool(file, tool, params, mode, base) {
+  if (TOOLS.find(t => t.id === tool).pdf && mode !== 'server') throw new Error("PDF tools need the FileMill server, which isn't connected here.");
   if (mode === 'server') {
     const fd = new FormData(); fd.append('file', file, file.name); fd.append('params', JSON.stringify(params || {}));
     const { blob, name, note } = await serverPost(`${base}/api/tools/${tool}`, fd), ext = Object.keys(MIME).find(k => MIME[k] === blob.type) || srcExt(file);

@@ -40,12 +40,11 @@ const Wordmark = ({ size = 30 }) => html`
   </span>`;
 
 const PLANNED = [
-  ['PDF pages', 'Merge, split, reorder, rotate', 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'],
   ['Protect a PDF', 'Watermark, page numbers, password', 'M5 11h14v10H5zM7 11V7a5 5 0 0 1 10 0v4'],
   ['Searchable PDF', 'Text recognition for scans', 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6'],
   ['Redact a PDF', 'Remove names, numbers, accounts', 'M3 5h18v4H3zM3 13h10v4H3z'],
 ];
-const BUSY_VERB = { crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming' };
+const BUSY_VERB = { crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming', pages: 'Saving', split: 'Splitting', pdfcompress: 'Compressing' };
 const COMMON = ['png', 'jpg', 'webp', 'pdf'], MORE = ['tiff', 'gif', 'bmp'];
 
 class App extends Component {
@@ -53,6 +52,7 @@ class App extends Component {
     mode: 'checking', deployed: false, files: [], fmt: null, step: 1, busy: false, theme: null, drag: false, dragN: 0, active: 'convert',
     act: 'convert', tool: null, crop: { ...T.DEFAULTS.crop }, max: T.DEFAULTS.resize.max, quality: T.DEFAULTS.compress.quality, prev: 0, cDrag: null,
     combine: false, merged: null,
+    split: { ...T.DEFAULTS.split }, level: T.DEFAULTS.pdfcompress.level, org: {},
   };
   uid = 0; dc = 0; input = null; stage = null;
   // Files added before detection finishes wait for it, so PDFs and the preview fallback get the right mode.
@@ -101,7 +101,7 @@ class App extends Component {
     if (this.state.step === 3) this.startOver(); else if (this.state.step !== 1) this.setState({ step: 1 });
     for (const file of list) {
       const id = ++this.uid, k = E.kindOfFile(file);
-      this.setState(s => ({ files: [...s.files, { id, file, name: file.name, ext: k.ext, bytes: file.size, status: k.ok ? 'ready' : 'rejected', err: k.reason, thumb: k.ok ? URL.createObjectURL(file) : '' }] }));
+      this.setState(s => ({ files: [...s.files, { id, file, name: file.name, ext: k.ext, cat: k.cat, bytes: file.size, status: k.ok ? 'ready' : 'rejected', err: k.reason, thumb: k.ok ? URL.createObjectURL(file) : '' }] }));
       if (!k.ok) continue;
       try { this.patch(id, await E.analyze(file)); }
       catch (e) {
@@ -124,7 +124,29 @@ class App extends Component {
       return { files: [...ok, ...s.files.filter(f => f.status === 'rejected')] };
     });
   }
-  toolParams() { const s = this.state; return s.tool === 'crop' ? s.crop : s.tool === 'resize' ? { max: s.max } : s.tool === 'compress' ? { quality: s.quality } : {}; }
+  toolParams(f) {
+    const s = this.state, o = s.org[f.id];
+    if (s.tool === 'pages') return { pages: o && o.pages ? o.pages.map(p => ({ n: p.n, rot: p.rot })) : [] };
+    return s.tool === 'crop' ? s.crop : s.tool === 'resize' ? { max: s.max } : s.tool === 'compress' ? { quality: s.quality }
+      : s.tool === 'split' ? s.split : s.tool === 'pdfcompress' ? { level: s.level } : {};
+  }
+
+  // PDF page organizer (mock 4b): one arrangement per PDF, with an undo history behind every change.
+  componentDidUpdate() {
+    const s = this.state;
+    if (s.tool !== 'pages' || s.step !== 2 || s.act !== 'edit' || s.mode !== 'server') return;
+    const pdfs = s.files.filter(f => f.status !== 'rejected' && T.isPdf(f)), f = pdfs[s.prev % Math.max(pdfs.length, 1)];
+    if (f && !s.org[f.id]) this.loadPages(f);
+  }
+  async loadPages(f) {
+    this.setOrg(f.id, { loading: true });
+    try {
+      const { pages } = await E.pdfThumbs(f.file, API);
+      this.setOrg(f.id, { loading: false, thumbs: pages, pages: pages.map((_, i) => ({ n: i + 1, rot: 0 })), hist: [], sel: [] });
+    } catch (e) { this.setOrg(f.id, { loading: false, err: e.message }); }
+  }
+  setOrg(id, p) { this.setState(s => ({ org: { ...s.org, [id]: { ...(s.org[id] || {}), ...p } } })); }
+  orgPush(id, pages, extra = {}) { this.setState(s => { const o = s.org[id]; return { org: { ...s.org, [id]: { ...o, hist: [...o.hist, o.pages], pages, ...extra } } }; }); }
 
   // Combining makes one result from every file, so step 3 shows a single job (`merged`) instead of one per file.
   async runCombine(todo) {
@@ -143,12 +165,13 @@ class App extends Component {
   async runAll() {
     const { act, tool } = this.state, fmt = E.FMTS.find(x => x.id === this.state.fmt);
     if (this.state.busy || (act === 'convert' ? !fmt : !tool)) return;
-    const params = this.toolParams(), todo = this.state.files.filter(f => f.status !== 'rejected');
-    this.revoke(todo, { thumbs: false }); this.dropMerged();
+    const t = T.TOOLS.find(x => x.id === tool), todo = this.state.files.filter(f => f.status !== 'rejected' && (act !== 'edit' || T.fitsTool(t, f)));
+    this.revoke(this.state.files, { thumbs: false }); this.dropMerged();
     if (this.combining()) return this.runCombine(todo);
-    this.setState(s => ({ busy: true, step: 3, saved: null, merged: null, files: s.files.map(f => f.status === 'rejected' ? f : { ...f, job: 'wait', err2: null, outUrl: null, note: '' }) }));
+    this.setState(s => ({ busy: true, step: 3, saved: null, merged: null, files: s.files.map(f => todo.includes(f) ? { ...f, job: 'wait', err2: null, outUrl: null, note: '' } : { ...f, job: null, outUrl: null }) }));
     for (const f of todo) {
       this.patch(f.id, { job: 'busy' });
+      const params = act === 'edit' ? this.toolParams(f) : null;
       const t0 = performance.now();
       try {
         const { blob, name, note } = act === 'convert'
@@ -168,8 +191,11 @@ class App extends Component {
     const FM = E.FMTS, TL = T.TOOLS;
     const theme = st.theme || (prefersDark() ? 'dark' : 'light'), isDark = theme === 'dark', deployed = st.deployed;
     if (document.documentElement.getAttribute('data-theme') !== theme) document.documentElement.setAttribute('data-theme', theme);
-    const fmt = FM.find(x => x.id === st.fmt), tool = TL.find(x => x.id === st.tool), isEdit = st.act === 'edit';
     const ok = st.files.filter(f => f.status !== 'rejected'), analyzed = ok.filter(f => f.kind);
+    // Edit shows the tools that fit the added files: picture tools, PDF tools, or both for a mix.
+    const shown = TL.filter(t => !ok.length || ok.some(f => T.fitsTool(t, f)));
+    const fmt = FM.find(x => x.id === st.fmt), tool = shown.find(x => x.id === st.tool), isEdit = st.act === 'edit';
+    const targets = isEdit && tool ? ok.filter(f => T.fitsTool(tool, f)) : ok;
     const rec = E.recommend(ok), recF = rec && FM.find(x => x.id === rec.fmt);
     const warn = E.warning(analyzed, fmt, st.mode);
     const merging = this.combining();
@@ -177,7 +203,9 @@ class App extends Component {
     const settled = jobsList.filter(f => f.job === 'done' || f.job === 'err').length;
     const finished = jobsList.length > 0 && settled === jobsList.length;
     const n = ok.length, kb = E.kb, plural = `${n} file${n > 1 ? 's' : ''}`;
-    const chosen = isEdit ? !!tool : !!fmt;
+    const m = targets.length, mPlural = tool && tool.pdf ? `${m} PDF${m > 1 ? 's' : ''}` : `${m} file${m > 1 ? 's' : ''}`;
+    const splitNeedsPages = tool && tool.id === 'split' && st.split.mode !== 'each' && !st.split.ranges.trim();
+    const chosen = isEdit ? !!tool && m > 0 && !splitNeedsPages : !!fmt;
     const doneFlags = [n > 0, chosen, finished && done.length > 0];
     const s2 = isEdit ? (tool ? tool.label : 'Choose an edit') : (fmt ? `Format: ${fmt.label}` : 'Choose format');
     const defs = [n ? `${plural} added` : 'Add files', s2, 'Download'];
@@ -193,7 +221,7 @@ class App extends Component {
     const dTot = totIn ? (totOut - totIn) / totIn * 100 : 0;
 
     // Crop preview: same frame for every file, previewed on one at a time.
-    const pIdx = Math.min(st.prev, Math.max(ok.length - 1, 0)), pf = ok[pIdx];
+    const pIdx = Math.min(st.prev, Math.max(targets.length - 1, 0)), pf = targets[pIdx];
     const cp = st.crop;
     const W = (pf && pf.w) || 4, H = (pf && pf.h) || 3;
     const R = T.cropRect(W, H, cp);
@@ -211,13 +239,64 @@ class App extends Component {
     };
     const snapped = !!st.cDrag && Math.abs(cp.cx - 0.5) < 0.001;
     const resizeFirst = pf ? T.resizeDims(W, H, st.max) : null;
-    const trimCount = ok.filter(f => f.alpha).length;
+    const trimCount = targets.filter(f => f.alpha).length;
     const toolGo = id => () => { this.setState({ act: 'edit', tool: id, step: n ? 2 : 1 }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+    const pdfs = targets.filter(T.isPdf), oIdx = pdfs.length ? st.prev % pdfs.length : 0, of = pdfs[oIdx], o = of && st.org[of.id];
+    let organizer = null;
+    if (tool && tool.id === 'pages' && of) {
+      const pages = (o && o.pages) || [], sel = (o && o.sel) || [], hist = (o && o.hist) || [], none = !sel.length;
+      const setSel = next => this.setOrg(of.id, { sel: next });
+      const toggle = num => setSel(sel.includes(num) ? sel.filter(x => x !== num) : [...sel, num]);
+      const rotate = () => this.orgPush(of.id, pages.map(p => sel.includes(p.n) ? { ...p, rot: (p.rot + 90) % 360 } : p));
+      const remove = () => { if (none || sel.length >= pages.length) return; this.orgPush(of.id, pages.filter(p => !sel.includes(p.n)), { sel: [] }); };
+      const undo = () => hist.length && this.setOrg(of.id, { pages: hist[hist.length - 1], hist: hist.slice(0, -1), sel: [] });
+      // Move the selected pages one place earlier or later, keeping their order (for touch and keyboard, where dragging doesn't work).
+      const shift = by => {
+        const next = [...pages], idx = next.map((p, i) => sel.includes(p.n) ? i : -1).filter(i => i >= 0);
+        if (!idx.length || (by < 0 ? idx[0] === 0 : idx[idx.length - 1] === next.length - 1)) return;
+        for (const i of by < 0 ? idx : [...idx].reverse()) [next[i], next[i + by]] = [next[i + by], next[i]];
+        this.orgPush(of.id, next);
+      };
+      const drop = to => e => {
+        e.preventDefault(); const from = this.pgDrag; this.pgDrag = null;
+        if (from == null || from === to) return;
+        const next = [...pages], [moved] = next.splice(from, 1); next.splice(to, 0, moved); this.orgPush(of.id, next);
+      };
+      const status = o && o.loading ? 'Reading pages…' : sel.length ? `${sel.length} selected` : `${pages.length} pages · click to select, drag to reorder`;
+      const all = sel.length >= pages.length;
+      organizer = html`<div class="tool-panel">
+        ${o && o.err ? html`<div role="alert" class="warn">${of.name}: ${o.err}</div>` : html`
+        <div class="org-bar">
+          <span class="org-status" aria-live="polite">${status}</span>
+          <span class="chips">
+            <button type="button" class="chip" disabled=${none} onClick=${rotate}>Rotate</button>
+            <button type="button" class="chip" disabled=${none} onClick=${() => shift(-1)} aria-label="Move earlier">Earlier</button>
+            <button type="button" class="chip" disabled=${none} onClick=${() => shift(1)} aria-label="Move later">Later</button>
+            <button type="button" class="chip is-danger" disabled=${none || all} onClick=${remove} title=${all ? 'A PDF needs at least one page' : undefined}>Delete</button>
+            <button type="button" class="chip" disabled=${!hist.length} onClick=${undo}>Undo</button>
+          </span>
+        </div>
+        <div class="org-grid" role="group" aria-label=${`Pages of ${of.name}`}>
+          ${pages.map((p, i) => { const t = o.thumbs[p.n - 1], on = sel.includes(p.n);
+            return html`<button key=${p.n} type="button" class="pg" aria-pressed=${on} aria-label=${`Page ${p.n}${p.rot ? `, turned ${p.rot}°` : ''}${on ? ', selected' : ''}`}
+              draggable="true" onDragStart=${() => { this.pgDrag = i; }} onDragOver=${e => e.preventDefault()} onDrop=${drop(i)} onClick=${() => toggle(p.n)}>
+              <span class="pg-paper"><img src=${t.thumb} alt="" draggable="false" style=${`aspect-ratio:${t.w} / ${t.h};${t.w >= t.h ? 'width' : 'height'}:100%;transform:rotate(${p.rot}deg)`} /></span>
+              <span class="pg-label">${p.n}</span>
+            </button>`; })}
+        </div>`}
+        ${pdfs.length > 1 && html`<div class="crop-foot"><span class="tnum">${of.name}</span><span class="pager">
+          <button type="button" class="sq small" aria-label="Previous PDF" onClick=${() => this.setState({ prev: (oIdx - 1 + pdfs.length) % pdfs.length })}><${Icon} d=${P.chevL} size=${16} sw=${2.25} /></button>
+          <span class="pager-label">${oIdx + 1} of ${pdfs.length}</span>
+          <button type="button" class="sq small" aria-label="Next PDF" onClick=${() => this.setState({ prev: (oIdx + 1) % pdfs.length })}><${Icon} d=${P.chevR} size=${16} sw=${2.25} /></button>
+        </span></div>`}
+      </div>`;
+    }
 
     const nav = [['convert', 'Convert', '#top'], ['how', 'How it works', '#how'], ['tools', 'Tools', '#tools'], ['formats', 'Formats', '#formats']];
     const toggleTheme = () => { const t = isDark ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); };
-    const next1Label = !n ? 'Add a file to continue' : isEdit && tool ? `Next: ${tool.label.toLowerCase()}` : 'Next: choose what to do';
-    const runLabel = isEdit ? (tool ? `${tool.verb} ${plural}` : 'Pick a tool first') : merging ? `Combine ${plural} into one PDF` : (fmt ? `Convert ${plural} to ${fmt.label}` : 'Pick a format first');
+    const next1Label = !n ? 'Add a file to continue' : isEdit && tool ? `Next: ${tool.pdf ? `${tool.want} the PDF` : tool.label.toLowerCase()}` : 'Next: choose what to do';
+    const runLabel = isEdit ? (!tool ? 'Pick a tool first' : tool.id === 'pages' ? (m > 1 ? `Save ${m} new PDFs` : 'Save as new PDF') : `${tool.verb} ${mPlural}`) : merging ? `Combine ${plural} into one PDF` : (fmt ? `Convert ${plural} to ${fmt.label}` : 'Pick a format first');
     const busyTitle = st.merged ? `Combining ${st.merged.count} files…` : `${isEdit && tool ? BUSY_VERB[tool.id] : 'Converting'} ${Math.min(settled + 1, jobsList.length)} of ${jobsList.length}…`;
     const doneTitle = st.merged ? 'One PDF ready' : done.length === jobsList.length ? `${done.length} file${done.length > 1 ? 's' : ''} ready` : `${done.length} of ${jobsList.length} ready`;
     const downloadAll = async () => {
@@ -232,7 +311,8 @@ class App extends Component {
     const modeText = { checking: 'Checking for server…', server: 'Working on the FileMill server', browser: 'Server not connected · working in this browser' }[st.mode];
     const pdfGo = () => { this.setState({ act: 'convert', fmt: 'pdf', combine: true, step: n ? 2 : 1 }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
     const pdfCard = { label: 'Images → one PDF', sub: 'Photos and PDFs as one document', icon: P.file, planned: st.mode !== 'server', go: pdfGo };
-    const toolCards = [...TL.map(t => ({ label: t.label, sub: t.sub, icon: t.icon, planned: false, go: toolGo(t.id) })), pdfCard, ...PLANNED.map(p => ({ label: p[0], sub: `Planned · ${p[1]}`, icon: p[2], planned: true }))];
+    const card = t => ({ label: t.label, sub: t.sub, icon: t.icon, planned: !!t.pdf && st.mode !== 'server', go: toolGo(t.id) });
+    const toolCards = [...TL.filter(t => !t.pdf).map(card), pdfCard, ...TL.filter(t => t.pdf).map(card), ...PLANNED.map(p => ({ label: p[0], sub: `Planned · ${p[1]}`, icon: p[2], planned: true }))];
 
     return html`
 <header class="hdr">
@@ -281,7 +361,7 @@ class App extends Component {
       </ol>
       <div class="card-body">
         ${st.step === 1 && html`<div class="panel">
-          ${isEdit && tool && html`<div class="pretool"><span>Add the files you want to <strong>${tool.label.toLowerCase()}</strong>.</span><button type="button" class="link-btn" onClick=${() => this.setState({ act: 'convert', tool: null })}>Just convert</button></div>`}
+          ${isEdit && tool && html`<div class="pretool"><span>${tool.pdf ? html`Add the PDFs you want to <strong>${tool.want}</strong>.` : html`Add the files you want to <strong>${tool.label.toLowerCase()}</strong>.`}</span><button type="button" class="link-btn" onClick=${() => this.setState({ act: 'convert', tool: null })}>Just convert</button></div>`}
           <div class=${`drop${st.files.length ? ' has-files' : ''}`} onDragOver=${e => e.preventDefault()}>
             ${!st.files.length && html`<span class="drop-icon"><${Icon} d=${P.upload} size=${26} /></span>`}
             <span class="drop-title">${st.files.length ? 'Drop more files anywhere' : 'Drag files anywhere on this page'}</span>
@@ -345,12 +425,12 @@ class App extends Component {
 
           ${isEdit && html`<div class="sub-panel">
             <div role="group" aria-label="Edit tools" class="tiles">
-              ${TL.map(t => html`<button key=${t.id} type="button" class="tile" aria-pressed=${st.tool === t.id} onClick=${() => this.setState({ tool: t.id })}>
+              ${shown.map(t => html`<button key=${t.id} type="button" class="tile" aria-pressed=${st.tool === t.id} onClick=${() => this.setState({ tool: t.id })}>
                 <span class="tile-icon"><${Icon} d=${t.icon} /></span><strong>${t.label}</strong><span class="tile-sub">${t.sub}</span></button>`)}
             </div>
             ${!tool && html`<p class="hint">Pick a tool. Each one saves a new copy; your originals stay as they are.</p>`}
 
-            ${st.tool === 'crop' && html`<div class="tool-panel">
+            ${tool && tool.id === 'crop' && html`<div class="tool-panel">
               <div ref=${el => (this.stage = el)} class="stage" style=${`width:${stageW};aspect-ratio:${R.Wr} / ${R.Hr}`}
                 onPointerDown=${cDown} onPointerMove=${cMove} onPointerUp=${cUp} onPointerCancel=${cUp} onKeyDown=${cKey}
                 tabindex="0" role="group" aria-roledescription="crop frame" aria-label="Crop frame. Drag it, or use the arrow keys to move it. Hold Shift to move further.">
@@ -378,16 +458,16 @@ class App extends Component {
                 </div>
               </div>
               <div class="crop-foot">
-                <span class="tnum"><strong>${Math.round(R.w)} × ${Math.round(R.h)} px</strong> · ${n > 1 ? `same frame for all ${n} files` : 'drag the frame to move it'}</span>
-                ${ok.length > 1 && html`<span class="pager">
-                  <button type="button" class="sq small" aria-label="Previous file" onClick=${() => this.setState({ prev: (pIdx - 1 + ok.length) % ok.length })}><${Icon} d=${P.chevL} size=${16} sw=${2.25} /></button>
-                  <span class="pager-label">${pIdx + 1} of ${ok.length}</span>
-                  <button type="button" class="sq small" aria-label="Next file" onClick=${() => this.setState({ prev: (pIdx + 1) % ok.length })}><${Icon} d=${P.chevR} size=${16} sw=${2.25} /></button>
+                <span class="tnum"><strong>${Math.round(R.w)} × ${Math.round(R.h)} px</strong> · ${m > 1 ? `same frame for all ${m} files` : 'drag the frame to move it'}</span>
+                ${targets.length > 1 && html`<span class="pager">
+                  <button type="button" class="sq small" aria-label="Previous file" onClick=${() => this.setState({ prev: (pIdx - 1 + targets.length) % targets.length })}><${Icon} d=${P.chevL} size=${16} sw=${2.25} /></button>
+                  <span class="pager-label">${pIdx + 1} of ${targets.length}</span>
+                  <button type="button" class="sq small" aria-label="Next file" onClick=${() => this.setState({ prev: (pIdx + 1) % targets.length })}><${Icon} d=${P.chevR} size=${16} sw=${2.25} /></button>
                 </span>`}
               </div>
             </div>`}
 
-            ${st.tool === 'resize' && html`<div class="tool-panel tight">
+            ${tool && tool.id === 'resize' && html`<div class="tool-panel tight">
               <span class="field-label">Longest side</span>
               <div role="group" aria-label="Longest side" class="chips">
                 ${[[3840, '4K'], [1920, 'HD'], [1280, 'Web'], [800, 'Email']].map(([v, sub]) => html`<button key=${v} type="button" class="chip size" aria-pressed=${st.max === v} onClick=${() => this.setState({ max: v })}>${v}<small>${sub}</small></button>`)}
@@ -396,10 +476,10 @@ class App extends Component {
               </div>
               ${resizeFirst && html`<div class="info tnum">${resizeFirst.s >= 1
                 ? `${pf.name} is already ${Math.max(W, H)} px or smaller and stays as it is.`
-                : `${pf.name}: ${W} × ${H} → ${resizeFirst.w} × ${resizeFirst.h} px${n > 1 ? `, and the same limit for the other ${n - 1}` : ''}`}</div>`}
+                : `${pf.name}: ${W} × ${H} → ${resizeFirst.w} × ${resizeFirst.h} px${m > 1 ? `, and the same limit for the other ${m - 1}` : ''}`}</div>`}
             </div>`}
 
-            ${st.tool === 'compress' && html`<div class="tool-panel tight">
+            ${tool && tool.id === 'compress' && html`<div class="tool-panel tight">
               <label class="ctl">
                 <span class="q-head"><span>Quality · ${st.quality}</span><span>${st.quality >= 85 ? 'Barely smaller' : st.quality >= 70 ? 'Balanced' : 'Much smaller'}</span></span>
                 <input class="range" type="range" min="40" max="95" step="5" value=${st.quality} onInput=${e => this.setState({ quality: +e.target.value })} />
@@ -408,9 +488,36 @@ class App extends Component {
               <div class="info muted">JPG and WEBP use this quality. PNG stays lossless. If a result isn't smaller, you get the original back.</div>
             </div>`}
 
-            ${st.tool === 'clean' && html`<div class="note-box"><strong>Removes location, camera and date data.</strong> <span>The picture looks the same. Use before sending photos outside the company.</span></div>`}
+            ${tool && tool.id === 'clean' && html`<div class="note-box"><strong>Removes location, camera and date data.</strong> <span>The picture looks the same. Use before sending photos outside the company.</span></div>`}
 
-            ${st.tool === 'trim' && html`<div class=${`note-box${trimCount ? '' : ' is-warn'}`}><strong>${trimCount ? `${trimCount} of ${n} file${n > 1 ? 's have' : ' has'} transparency.` : 'No transparency found in these files.'}</strong> <span>Cuts away fully transparent edges, e.g. around logos. Files without transparency come back unchanged.</span></div>`}
+            ${tool && m < n && html`<div class="info muted">${tool.label} works on ${tool.pdf ? 'PDFs' : 'pictures'} only, so it skips the ${n - m} ${tool.pdf ? 'picture' : 'PDF'}${n - m > 1 ? 's' : ''}.</div>`}
+
+            ${tool && tool.id === 'split' && html`<div class="tool-panel tight">
+              <div role="group" aria-label="How to split" class="chips">
+                ${[['each', 'Every page'], ['extract', 'Pull out pages'], ['ranges', 'Split into parts']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${st.split.mode === id} onClick=${() => this.setState(s => ({ split: { ...s.split, mode: id } }))}>${label}</button>`)}
+              </div>
+              ${st.split.mode !== 'each' && html`<label class="ctl">
+                <span class="field-label">Pages</span>
+                <input class="text-in" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 1-3, 5, 8-" value=${st.split.ranges}
+                  onInput=${e => { const v = e.target.value; this.setState(s => ({ split: { ...s.split, ranges: v } })); }} />
+              </label>`}
+              <div class="info muted">${{
+                each: 'Every page becomes its own PDF. You get them all in one ZIP.',
+                extract: 'The pages you list go into one new PDF, in that order. "8-" means page 8 to the end.',
+                ranges: 'Each group between commas becomes its own PDF, e.g. "1-3, 4-6" gives two. You get them in one ZIP.',
+              }[st.split.mode]}</div>
+            </div>`}
+
+            ${tool && tool.id === 'pdfcompress' && html`<div class="tool-panel tight">
+              <div role="group" aria-label="How small" class="chips">
+                ${[['small', 'Smallest'], ['balanced', 'Balanced'], ['light', 'Best quality']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${st.level === id} onClick=${() => this.setState({ level: id })}>${label}</button>`)}
+              </div>
+              <div class="info muted">Shrinks the photos and scans inside the PDF. Text stays sharp. If a result isn't smaller, you get the original back.</div>
+            </div>`}
+
+            ${tool && tool.id === 'pages' && organizer}
+
+            ${tool && tool.id === 'trim' && html`<div class=${`note-box${trimCount ? '' : ' is-warn'}`}><strong>${trimCount ? `${trimCount} of ${m} file${m > 1 ? 's have' : ' has'} transparency.` : 'No transparency found in these files.'}</strong> <span>Cuts away fully transparent edges, e.g. around logos. Files without transparency come back unchanged.</span></div>`}
           </div>`}
 
           <div class="step2-foot">

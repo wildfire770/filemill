@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import combine as combine_mod, config, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -123,6 +123,15 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             body = await run_job(preview_mod.preview, src, kind, settings)
         finally:
             # A preview is never downloaded, so nothing needs to wait for the TTL sweep.
+            shutil.rmtree(job, ignore_errors=True)
+        return JSONResponse(body, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/pdf/thumbs")
+    async def pdf_thumbs(request: Request, file: UploadFile = File(...)):
+        job, src, kind = await accept(request, file)
+        try:
+            body = await run_job(pdftools.thumbs, src, kind)
+        finally:
             shutil.rmtree(job, ignore_errors=True)
         return JSONResponse(body, headers={"Cache-Control": "no-store"})
 

@@ -26,7 +26,7 @@ Open http://localhost:8000. Add `?mode=browser` to the URL to try the in-browser
 ## Tests
 
 ```
-uv run python -m pytest -q                 # unit + API (146 tests)
+uv run python -m pytest -q                 # unit + API (175 tests)
 
 cd e2e
 npm install
@@ -93,7 +93,8 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 | `GET /api/health` | Server mode check, engine availability, deployed flag, limits |
 | `POST /api/convert` | `file` + `to` (`png`, `jpg`, `webp`, `pdf`, `tiff`, `gif`, `bmp`) |
 | `POST /api/combine` | `files` (2–50, in order): pictures and PDFs into one PDF |
-| `POST /api/tools/{tool}` | `file` + `params` JSON; tools `crop`, `resize`, `compress`, `clean`, `trim` |
+| `POST /api/tools/{tool}` | `file` + `params` JSON; picture tools `crop`, `resize`, `compress`, `clean`, `trim`; PDF tools `split`, `pdfcompress`, `pages` |
+| `POST /api/pdf/thumbs` | Page thumbnails for the PDF page organizer |
 | `GET /` | The page (`web/`) |
 
 **Inputs:** HEIC/HEIF, PNG, JPG, WEBP, GIF, BMP, TIFF, ICO and PDF, identified by their bytes, not their extension.
@@ -110,12 +111,14 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 
 **Images → one PDF:** pick PDF for two or more files and choose "All in one PDF" (PDFs can go in too), or use the tool card.
 
-**Planned tools** (shown greyed out on the page): PDF pages, protect a PDF, searchable PDF, redact a PDF. The formats catalog also lists Office, video and audio as "Not yet". See the [backlog](docs/backlog.md) for build notes.
+**PDF tools:** add PDFs and choose Edit: **PDF pages** (reorder, rotate, delete, with undo), **Split PDF** (every page, pull out pages, or split into parts) and **Compress PDF** (three levels). Server mode only.
+
+**Planned tools** (shown greyed out on the page): protect a PDF, searchable PDF, redact a PDF. The formats catalog also lists Office, video and audio as "Not yet". See the [backlog](docs/backlog.md) for build notes.
 
 ## Layout
 
 ```
-app/      FastAPI backend: main (routes), config, storage, sniff, imaging, convert, combine, tools, preview, scan, errors
+app/      FastAPI backend: main (routes), config, storage, sniff, imaging, convert, combine, tools, pdftools, preview, scan, errors
 web/      Static page: index.html, styles.css, app.js, filemill-engine.js, filemill-tools.js,
           vendor/ (Preact + htm), fonts/ (Sora, self-hosted), img/, icons
 tests/    pytest suite and fixtures

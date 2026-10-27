@@ -64,9 +64,27 @@ Multipart: `file`, plus `params` (a JSON string). Params are validated with Pyda
 | `clean` | none | Re-save without EXIF/XMP/IPTC, keeping ICC. Note: "Location, camera and date data removed." |
 | `trim` | none | Alpha bbox. JPG/BMP sources return PNG. No transparent edges: the original, with note "No transparent edges found. You get the original." |
 
-Output names: `{base}_{cropped|resized|compressed|clean|trimmed}.{ext}`.
+**PDF tools** take one PDF each (a picture gets 415 "This tool works on PDFs. Pictures have their own tools."):
 
-Output format: the source format for PNG, JPG, WEBP, BMP, TIFF and GIF (first frame only); HEIC stays HEIC; ICO becomes PNG. Tools only accept pictures; a PDF gets 415 "The edit tools work on pictures. Convert this file first."
+| Tool | Params | Behaviour |
+| --- | --- | --- |
+| `split` | `mode`: `each` (default), `extract` or `ranges`; `ranges`: text like `1-3, 5, 8-` (≤ 200 chars; `8-` = to the end, `-3` = 1–3; commas, semicolons or spaces separate groups) | `each`: a ZIP with one PDF per page (`{base}_page01.pdf`…), or the original for a one-page PDF. `extract`: one PDF with the listed pages in the listed order, `{base}_pages_1-3_5.pdf`. `ranges`: a ZIP with one PDF per group, `{base}_split.zip`; a single group gives a single PDF. Bad text: 400 `Type the pages like this: 1-3, 5, 8-`; pages outside the PDF: 400 `Pages "{group}" aren't in this PDF. It has {N} pages.` |
+| `pdfcompress` | `level`: `small`, `balanced` (default) or `light` | Resamples images above 110/170/240 DPI down to 96/144/200 DPI as JPEG at quality 60/75/85, then rewrites the file compactly (object streams, deflate, clean). Text and vector art are untouched. Not at least 2% smaller: the original, with note "Already as small as it gets. You get the original." |
+| `pages` | `pages`: 1–300 entries `{"n": original page number, "rot": multiple of 90}` in the new order (pages left out are deleted) | `select()` keeps links and bookmarks that point at kept pages; `rot` adds to the page's own rotation. Unchanged order and no rotation: the original, with note "No changes made. You get the original." A page number beyond the PDF: 400 as for invalid params. |
+
+Output names: `{base}_{cropped|resized|compressed|clean|trimmed}.{ext}`; PDF tools as above, plus `{base}_compressed.pdf` and `{base}_organized.pdf`.
+
+Output format: the source format for PNG, JPG, WEBP, BMP, TIFF and GIF (first frame only); HEIC stays HEIC; ICO becomes PNG. Picture tools only accept pictures; a PDF gets 415 "The edit tools work on pictures. Convert this file first." The page only offers the tools that fit the added files and skips the rest.
+
+## `POST /api/pdf/thumbs`
+
+Multipart: `file` (a PDF). For the page organizer. Same intake as convert; the upload is deleted as soon as the answer is sent.
+
+```json
+200 {"pages": [{"w": 150, "h": 200, "thumb": "data:image/jpeg;base64,…"}, …]}
+```
+
+Thumbnails are upright (the page's own rotation applied) with the longest side 200 px. Over 300 pages: 413 `The page organizer handles up to 300 pages. Split this PDF first.` A picture: 415 as for the PDF tools.
 
 ## `POST /api/combine`
 

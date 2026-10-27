@@ -115,10 +115,86 @@ test('server errors are shown word for word', async ({ page }) => {
   await addFiles(page, 'two_pages.pdf');
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Resize/ }).click();
-  await page.getByRole('button', { name: 'Resize 1 file' }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Split PDF/ }).click();
+  await page.getByRole('button', { name: 'Pull out pages', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Split 1 PDF' })).toBeDisabled(); // no pages typed yet
+  await page.getByLabel('Pages').fill('2-9');
+  await page.getByRole('button', { name: 'Split 1 PDF' }).click();
   await expect(page.getByText('Nothing was saved')).toBeVisible();
-  await expect(page.locator('.job-sub')).toHaveText("Didn't work. The edit tools work on pictures. Convert this file first.");
+  await expect(page.locator('.job-sub')).toHaveText(`Didn't work. Pages "2-9" aren't in this PDF. It has 2 pages.`);
+});
+
+test('Edit shows the tools that fit the files, and each tool skips the others', async ({ page }) => {
+  const tiles = page.getByRole('group', { name: 'Edit tools' }).locator('.tile strong');
+  await addFiles(page, 'two_pages.pdf');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(tiles).toHaveText(['PDF pages', 'Split PDF', 'Compress PDF']);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.locator('input[type=file]').setInputFiles([fx('logo_padded.png')]);
+  await expect(page.locator('.file')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await expect(tiles).toHaveCount(8);
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Resize/ }).click();
+  await expect(page.getByText('Resize works on pictures only, so it skips the 1 PDF.')).toBeVisible();
+  await page.getByRole('button', { name: 'Resize 1 file' }).click();
+  await expect(page.locator('.job')).toHaveCount(1);
+});
+
+test('Split PDF: every page as its own PDF, in one ZIP', async ({ page }) => {
+  await page.getByRole('button', { name: /Split PDF/ }).click();
+  await expect(page.getByText('Add the PDFs you want to split.')).toBeVisible();
+  await addFiles(page, 'two_pages.pdf');
+  await page.getByRole('button', { name: 'Next: split the PDF' }).click();
+  await page.getByRole('button', { name: 'Split 1 PDF' }).click();
+  await expect(page.locator('.job-title')).toHaveText('two_pages_split.zip');
+  await expect(page.locator('.job-note')).toHaveText('You get a ZIP with 2 PDFs, one per page.');
+});
+
+test('Compress PDF offers three levels', async ({ page }) => {
+  await addFiles(page, 'two_pages.pdf');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Compress PDF/ }).click();
+  await expect(page.getByRole('button', { name: 'Balanced', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Smallest', exact: true }).click();
+  await page.getByRole('button', { name: 'Compress 1 PDF' }).click();
+  await expect(page.locator('.job-title')).toHaveText('two_pages_compressed.pdf');
+});
+
+test('PDF pages: select, rotate, reorder, delete and undo, then save', async ({ page }) => {
+  await page.getByRole('button', { name: /PDF pages/ }).click();
+  await addFiles(page, 'two_pages.pdf');
+  await page.getByRole('button', { name: 'Next: rearrange the PDF' }).click();
+  const grid = page.getByRole('group', { name: 'Pages of two_pages.pdf' }), cards = grid.locator('.pg');
+  await expect(cards).toHaveCount(2);
+  await expect(page.locator('.org-status')).toHaveText('2 pages · click to select, drag to reorder');
+  await expect(page.getByRole('button', { name: 'Rotate', exact: true })).toBeDisabled();
+  await cards.nth(1).click();
+  await expect(page.locator('.org-status')).toHaveText('1 selected');
+  await page.getByRole('button', { name: 'Rotate', exact: true }).click();
+  await page.getByRole('button', { name: 'Move earlier' }).click();
+  await expect(grid.locator('.pg-label')).toHaveText(['2', '1']);
+  await expect(cards.first()).toHaveAccessibleName('Page 2, turned 90°, selected');
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(cards).toHaveCount(1);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(cards).toHaveCount(2);
+  await shot(page, 'step2-pages');
+  await page.getByRole('button', { name: 'Save as new PDF' }).click();
+  await expect(page.locator('.job-title')).toHaveText('two_pages_organized.pdf');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download' }).click()]);
+  expect(dl.suggestedFilename()).toBe('two_pages_organized.pdf');
+});
+
+test('PDF pages: a page can be dragged to a new place', async ({ page }) => {
+  await page.getByRole('button', { name: /PDF pages/ }).click();
+  await addFiles(page, 'two_pages.pdf');
+  await page.getByRole('button', { name: 'Next: rearrange the PDF' }).click();
+  const labels = page.locator('.pg-label');
+  await expect(labels).toHaveText(['1', '2']);
+  await page.locator('.pg').nth(1).dragTo(page.locator('.pg').nth(0));
+  await expect(labels).toHaveText(['2', '1']);
 });
 
 test('a disguised file is turned away when added, with the server reason', async ({ page }) => {

@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added (2026-10-27)
+- **PDF tools** in Edit, shown when PDFs are added (picture tools for pictures, both for a mix; each tool skips files it doesn't fit):
+  - **PDF pages** (FM-054, mock 4b): page cards to select, drag to reorder, rotate, delete, move earlier or later, with undo. Saves a new PDF and keeps links and bookmarks.
+  - **Split PDF** (FM-055): every page as its own PDF, pull out pages into one PDF, or split into parts. Pages typed like `1-3, 5, 8-`.
+  - **Compress PDF** (FM-064): Smallest / Balanced / Best quality, shrinking the photos and scans inside while text stays sharp. Gives the original back if it isn't smaller.
+  - `POST /api/pdf/thumbs` for the organizer's page thumbnails.
 - **Images → one PDF** (FM-053, and the combine half of FM-055): `POST /api/combine` puts pictures and PDFs, in the order you choose, into one PDF with a bookmark per file. Choosing PDF for two or more files now offers "One PDF per file" or "All in one PDF", with a reorder list. The tool card is live in server mode.
 - [ADR 0003](docs/decisions/0003-pdf-engine.md): the PDF tools are built on PyMuPDF rather than running Stirling-PDF behind FileMill (FM-091).
 

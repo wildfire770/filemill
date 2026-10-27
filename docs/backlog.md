@@ -11,7 +11,7 @@ New ideas that aren't committed yet go in the [idea kit](ideas.md) first; promot
 **Status key:** `todo` · `doing` · `done` · `blocked` · `idea` (not yet committed to)
 **Size key:** S ≤ ½ day · M ≈ 1 day · L ≈ 2+ days
 
-Last reviewed: 2026-10-27 (FM-091 decided; FM-053 done)
+Last reviewed: 2026-10-27 (FM-091 decided; FM-053, 054, 055, 064 done)
 
 ---
 
@@ -114,8 +114,8 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 | FM-083 | **Magnetic lasso** (Photoshop-style, snaps to edges) | L | idea | After FM-051. Port PhotoCraft's `crates/algo/src/magnetic.rs` (live wire: Sobel edges + Dijkstra in a corridor, `width`/`contrast` settings, edge-snapping anchors) to JS for live tracing on the preview; the server masks at full resolution. MIT option: keep its copyright notice in the port and in `THIRD_PARTY_NOTICES.md`. |
 | FM-084 | Selection modes: add, subtract, intersect (Shift / Alt like Photoshop) | M | idea | Combine several lasso, magic wand or marquee shapes into one mask. Needs FM-051. |
 | FM-053 | **Images → one PDF** | S | done | 2026-10-27. `POST /api/combine` (`app/combine.py`) takes pictures *and* PDFs in list order; one bookmark per file. On the page: PDF for 2+ files offers "One PDF per file / All in one PDF" with a reorder list, and the "Images → one PDF" tool card is live in server mode. |
-| FM-054 | **PDF page organizer** (mock 4b) | L | todo | pikepdf: reorder, rotate, delete; thumbnails via PyMuPDF. Borrowed from PdfCraft: an undo history behind every page change (rotate, delete, insert, reorder). |
-| FM-055 | PDF combine / split | M | doing | **Combine done** with FM-053 (links and annotations kept via PyMuPDF `insert_pdf`, original bookmarks nested under each file). Split still to do; builds on FM-054. Keep links, form fields and bookmarks intact when combining or splitting (pikepdf can; PdfCraft does). |
+| FM-054 | **PDF page organizer** (mock 4b) | L | done | 2026-10-27. `pages` tool (`app/pdftools.py`) + `POST /api/pdf/thumbs`. Page cards as in mock 4b: click to select, drag to reorder, Rotate / Delete / Undo (an undo history behind every change), plus Earlier / Later buttons for touch and keyboard. One arrangement per PDF, with a pager for several. PyMuPDF `select()` keeps links and bookmarks. Up to 300 pages. Insert pages from another file: later. |
+| FM-055 | PDF combine / split | M | done | 2026-10-27. Combine with FM-053 (`/api/combine`). Split is the `split` tool: every page, pull out pages into one PDF, or split into parts (a ZIP). Ranges like `1-3, 5, 8-`. Form fields across split parts: untested. |
 | FM-056 | **Redact a PDF** | M | todo | PyMuPDF `add_redact_annot` + `apply_redactions`, then re-extract the text to verify it's gone. Fail closed if any text survives. |
 | FM-057 | Protect a PDF (watermark, page numbers, password) | M | idea | pikepdf encryption; watermark via a PyMuPDF overlay. |
 | FM-058 | Office docs → PDF | M | todo | LibreOffice headless in its own container; adds `engines.office`. |
@@ -124,7 +124,7 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 | FM-061 | **Bulk file renamer** (also covers Filee-style file-name presets) | M | todo | Suggested by the user 2026-10-26. Browser-only: renaming needs no server, so it works in both modes and with no upload. A web page can't rename files on disk, so the result is renamed copies saved through `filemill-save.js` (one folder or one ZIP). Rules, applied in order: find/replace (optional regex), prefix/suffix, numbering with a start value and zero padding (`{n:3}` → 001), date (`{date}` from file modified time, or EXIF date for photos), case (lower/UPPER/Title), and keep or replace the extension. Live before → after table, with clashes and characters Windows forbids (`\ / : * ? " < > \|`) flagged before saving; reorder files to control numbering. Open question for an ADR: accept any file type (not just pictures) for this tool only, which changes `kindOfFile()` rejection for that path. Bonus: the same rules can rename converted results at step 3 before "Download all". Add a "Rename" tile to the Edit tools and the tools grid. |
 | FM-062 | Flip (horizontal/vertical) and grayscale in Crop & rotate | S | todo | From [Filee research](research/filee.md). Add `flip` and `gray` to crop params, keeping Python and JS in step and extending the crop parity test. |
 | FM-063 | 3:2 crop ratio and per-file framing ("Crop & Next") | S | todo | From Filee research. Today one frame applies to every file; add "Frame each file" so the pager keeps a frame per file and sends per-file params. |
-| FM-064 | Compress a PDF | M | todo | From Filee research. A frequent reason people buy PDF software. pikepdf object-stream compression plus image downsampling (PyMuPDF), or Ghostscript `/ebook`; return the original if it isn't smaller. |
+| FM-064 | Compress a PDF | M | done | 2026-10-27. `pdfcompress` tool: Smallest / Balanced / Best quality resample images (PyMuPDF `rewrite_images`) and rewrite the file compactly; the original comes back if it isn't smaller. A 290 DPI photo scan shrinks well over 30% at every level. Ghostscript `/ebook` not needed so far. |
 | FM-065 | Output options on Convert: quality, DPI, ICO sizes, TIFF compression | S | todo | From Filee research. A "More options" disclosure on step 2, with sensible defaults hidden. Server params on `/api/convert`. |
 | FM-066 | Multi-step conversion routes (e.g. DOCX → PDF → PNG) | M | todo | From Filee research. Once FM-058 (Office) exists, chain engines on the server so any input reaches any image output. |
 | FM-067 | Trace to SVG for logos | M | idea | From Filee research. potrace or vtracer on the server; best for flat logos and signatures. |

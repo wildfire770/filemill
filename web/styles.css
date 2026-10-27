@@ -248,6 +248,19 @@ svg.i { display: block; flex: none; }
 .order-n { flex: none; width: 22px; color: var(--muted); font-weight: 700; font-size: 14px; }
 .order-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .order .sq:disabled { opacity: .35; cursor: default; }
+.text-in { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 2px solid var(--line); background: var(--color-base-100); color: var(--color-base-content); font: inherit; font-size: 16px; }
+.text-in:focus { border-color: var(--brand); outline: none; }
+.chip:disabled { opacity: .45; cursor: default; }
+.chip.is-danger { color: var(--color-error); }
+.org-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.org-status { font-size: 14px; color: var(--muted); }
+.org-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; min-height: 120px; max-height: 460px; overflow-y: auto; padding: 4px; }
+.pg { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border-radius: 12px; border: 0; background: var(--color-base-200); cursor: grab; transition: background .2s, box-shadow .2s; animation: rowIn .25s ease-out both; }
+.pg[aria-pressed="true"] { background: var(--tint); box-shadow: 0 0 0 2px var(--brand); }
+.pg-paper { width: 100%; aspect-ratio: 1; display: grid; place-items: center; }
+.pg-paper img { max-width: 76%; max-height: 76%; background: #fff; border-radius: 3px; box-shadow: 0 0 0 1px var(--line), 0 4px 10px -6px rgba(16,34,47,.4); transition: transform .35s var(--ease); }
+.pg-label { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) { .org-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } }
 .info { padding: 12px 14px; border-radius: 12px; background: var(--color-base-300); font-size: 15px; line-height: 1.45; }
 .info.muted { color: var(--muted); }
 .q-head, .q-foot { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }

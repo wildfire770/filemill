@@ -56,6 +56,23 @@ def scanner_down() -> FileMillError:
     return FileMillError(503, "FileMill can't check files for viruses right now, so it isn't accepting uploads. Try again in a few minutes.")
 
 
+def pdf_only() -> FileMillError:
+    return FileMillError(415, "This tool works on PDFs. Pictures have their own tools.")
+
+
+def bad_ranges() -> FileMillError:
+    return FileMillError(400, "Type the pages like this: 1-3, 5, 8-")
+
+
+def pages_not_in_pdf(token: str, count: int) -> FileMillError:
+    plural = "s" if count != 1 else ""
+    return FileMillError(400, f"Pages \"{token}\" aren't in this PDF. It has {count} page{plural}.")
+
+
+def too_many_pages(n: int) -> FileMillError:
+    return FileMillError(413, f"The page organizer handles up to {n} pages. Split this PDF first.")
+
+
 def not_combinable() -> FileMillError:
     return FileMillError(415, "Only pictures and PDFs can go into one PDF.")
 

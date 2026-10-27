@@ -7,6 +7,7 @@ The [backlog](backlog.md) is what we're building; this page is what we *might* b
 ## How to add and evaluate an idea
 
 - Give it the next free `IK-` ID (never reuse IDs) and put it in the section where it fits best. A short name and one line on why it helps is enough to start.
+- **The 10% rule:** for any app or file type, look for the everyday 10% that non-technical staff actually use (and that companies buy licences for) and make that easy. The advanced 90% stays out on purpose. See the backlog's guiding principle.
 - Before promoting an idea to the backlog, run the **fit test**, which comes from the guiding principle at the top of the backlog:
   1. **Common job?** Do ordinary, non-technical staff need this often, not just power users?
   2. **Simple?** Can it be done in FileMill's three steps without new jargon?
@@ -56,7 +57,7 @@ The [backlog](backlog.md) is what we're building; this page is what we *might* b
 
 ## By file type
 
-Room for ideas about *what kinds of files* FileMill handles and *which simple edits* make sense for each. The [ArtCraft suite](research/artcraft.md) maps neatly onto these (PhotoCraft ≈ Photoshop, PdfCraft ≈ Acrobat, WordCraft ≈ Word and so on) and is a good source of inspiration. Remember the fit test: the simple, everyday 10% of each app, not the whole app.
+Room for ideas about *what kinds of files* FileMill handles and *which simple edits* make sense for each. The [ArtCraft suite](research/artcraft.md) maps neatly onto these (PhotoCraft ≈ Photoshop, PdfCraft ≈ Acrobat, WordCraft ≈ Word and so on) and is a good source of inspiration. For each one, the question is: **what's the 10% of this app that ordinary staff use, and that a company pays a licence for?** Capture that, not the advanced features.
 
 ### Images (PhotoCraft, LightCraft)
 

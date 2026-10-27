@@ -6,6 +6,8 @@ Internal file converter with crop, resize, compress and clean-up tools. One page
 
 Most people at work only need simple things: turn an iPhone photo into something that opens, shrink a picture for email, crop a logo, combine a few scans into a PDF. Today that means installing a desktop tool on every computer, using outside converter websites (which sends company files to strangers), or buying PDF licences for features nobody uses.
 
+Professional suites like Acrobat and Photoshop are mostly advanced features that everyday staff never touch. The 10% they do use (merge or sign a PDF, crop a photo, shrink a file) is often the whole reason a company pays for licences. FileMill delivers that 10%, made easy.
+
 FileMill is one internal intranet site the company hosts itself. Everyone gets the same simple tools in the browser, nothing is installed on their computers, and files never leave company servers. The idea came from local, single-computer file tools such as filee.sh; FileMill offers the same convenience, centrally hosted for a whole business.
 
 **Documentation:** start at [`docs/README.md`](docs/README.md). Work is tracked in [`docs/backlog.md`](docs/backlog.md).

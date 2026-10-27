@@ -134,7 +134,7 @@ test('Edit shows the tools that fit the files, and each tool skips the others', 
   await page.locator('input[type=file]').setInputFiles([fx('logo_padded.png')]);
   await expect(page.locator('.file')).toHaveCount(2);
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await expect(tiles).toHaveCount(12);
+  await expect(tiles).toHaveCount(13);
   await expect(page.getByRole('group', { name: 'Edit tools' }).locator('.tile-group > .field-label')).toHaveText(['Pictures', 'PDF', 'Any file']);
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Resize/ }).click();
   await expect(page.getByText('Resize works on pictures only, so it skips the 1 PDF.')).toBeVisible();
@@ -464,6 +464,65 @@ test('Redact PDF: nothing marked means nothing to run', async ({ page }) => {
   await expect(page.locator('.rd-page img')).toBeVisible();
   await expect(page.getByText('Pick what to find, or drag over the page.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mark something to redact' })).toBeDisabled();
+});
+
+async function lasso(page: Page, pts: [number, number][], opts: { hold?: boolean } = {}) {
+  const stage = page.locator('.cut-stage');
+  await stage.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  const b = (await stage.boundingBox())!, at = ([x, y]: [number, number]) => [b.x + b.width * x, b.y + b.height * y] as const;
+  if (opts.hold) {
+    await page.mouse.move(...at(pts[0])); await page.mouse.down();
+    for (const p of pts.slice(1)) await page.mouse.move(...at(p), { steps: 4 });
+    await page.mouse.up();
+  } else for (const p of pts) await page.mouse.click(...at(p));
+}
+// A rough circle around the middle of the picture, as someone would drag it.
+const ring = Array.from({ length: 24 }, (_, i) => [0.5 + 0.3 * Math.cos(i / 24 * 2 * Math.PI), 0.5 + 0.3 * Math.sin(i / 24 * 2 * Math.PI)] as [number, number]);
+
+test('Cut out: freehand lasso, preview, then a transparent PNG', async ({ page }) => {
+  await page.getByRole('button', { name: /Cut out/ }).first().click();
+  await addFiles(page, 'photo_rotated.jpg');
+  await page.getByRole('button', { name: 'Next: cut out' }).click();
+  await expect(page.locator('.cut-hint')).toHaveText('Drag around the part to keep');
+  await expect(page.getByRole('button', { name: 'Cut out 1 file' })).toBeDisabled();
+  await lasso(page, ring, { hold: true });
+  await expect(page.locator('.cut-hint')).toHaveText('Selection closed · preview or cut out');
+  await page.getByRole('button', { name: 'Preview cut-out' }).click();
+  await expect(page.locator('.cut-stage svg image')).toHaveCount(1);
+  await shot(page, 'step2-cutout');
+  await page.getByRole('button', { name: 'Back to selection' }).click();
+  await page.getByRole('button', { name: 'Cut out 1 file' }).click();
+  await expect(page.locator('.job-title')).toHaveText('photo_rotated_cutout.png');
+});
+
+test('Cut out: points mode, Backspace and Enter, keep outside on white', async ({ page }) => {
+  await page.getByRole('button', { name: /Cut out/ }).first().click();
+  await addFiles(page, 'photo_rotated.jpg');
+  await page.getByRole('button', { name: 'Next: cut out' }).click();
+  await page.getByRole('button', { name: 'Points', exact: true }).click();
+  await expect(page.locator('.cut-hint')).toHaveText('Click to place the first point');
+  await lasso(page, [[0.2, 0.2], [0.8, 0.2], [0.8, 0.6], [0.5, 0.9]]);
+  await expect(page.locator('.cut-dot')).toHaveCount(4);
+  await page.keyboard.press('Backspace');
+  await expect(page.locator('.cut-dot')).toHaveCount(3);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.cut-hint')).toHaveText('Selection closed · preview or cut out');
+  await page.getByRole('button', { name: 'Outside' }).click();
+  await page.getByRole('button', { name: 'White', exact: true }).click();
+  await expect(page.getByText('Saves a full-resolution JPG of the whole picture')).toBeVisible();
+  await page.getByRole('button', { name: 'Cut out 1 file' }).click();
+  await expect(page.locator('.job-title')).toHaveText('photo_rotated_cutout.jpg');
+});
+
+test('Cut out works in browser mode too', async ({ page }) => {
+  await page.goto('/?mode=browser');
+  await page.getByRole('button', { name: /Cut out/ }).first().click();
+  await addFiles(page, 'logo_padded.png');
+  await page.getByRole('button', { name: 'Next: cut out' }).click();
+  await lasso(page, ring, { hold: true });
+  await page.getByRole('button', { name: 'Cut out 1 file' }).click();
+  await expect(page.locator('.job-title')).toHaveText('logo_padded_cutout.png');
+  await expect(page.locator('.job-sub')).not.toContainText("Didn't work");
 });
 
 test('Adjust photo: presets, sliders and a before/after divider', async ({ page }) => {

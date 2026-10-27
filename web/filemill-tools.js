@@ -7,6 +7,7 @@ export const TOOLS = [
   { id: 'compress', label: 'Compress', verb: 'Compress', sub: 'Same format, smaller', suffix: 'compressed', icon: 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7' },
   { id: 'clean', label: 'Remove location', verb: 'Clean', sub: 'Strip GPS & camera data', suffix: 'clean', icon: 'M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0ZM2 2l20 20' },
   { id: 'trim', label: 'Trim borders', verb: 'Trim', sub: 'Transparent edges', suffix: 'trimmed', icon: 'M5 3a2 2 0 0 0-2 2M19 3a2 2 0 0 1 2 2M21 19a2 2 0 0 1-2 2M5 21a2 2 0 0 1-2-2M9 3h1M14 3h1M9 21h1M14 21h1M3 9v1M21 9v1M3 14v1M21 14v1' },
+  { id: 'cutout', label: 'Cut out', verb: 'Cut out', sub: 'Lasso around it', suffix: 'cutout', icon: 'M7 22a5 5 0 0 1-2-4M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8-4.5 8-10 8a12 12 0 0 1-5-1M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z' },
   { id: 'adjust', label: 'Adjust photo', verb: 'Adjust', sub: 'Light and colour', suffix: 'adjusted', icon: 'M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4' },
   // Works on every added file and never uploads anything (mock 6d).
   { id: 'rename', any: true, label: 'Rename files', verb: 'Rename', sub: 'Many at once', suffix: 'renamed', icon: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z' },
@@ -25,7 +26,8 @@ export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, cx: .5, cy: .5, rot:
   adjust: { b: 0, c: 0, s: 0, w: 0 },
   rename: { pat: '{name}_{n}', lower: false, dash: false },
   protect: { wm: true, text: 'DRAFT', num: true, pos: 'center', pw: false, pass: '' },
-  redact: { phone: true, email: true, account: false } };
+  redact: { phone: true, email: true, account: false },
+  cutout: { mode: 'free', keep: 'in', feather: 2, background: 'transparent' } };
 // What "Find and mark" can look for (mock 3d). Typed names or words come back as kind 'term'.
 export const REDACT_KINDS = [['phone', 'Phone numbers'], ['email', 'Email addresses'], ['account', 'Account and ID numbers']];
 export const markKey = m => `${m.page}:${m.kind}:${m.rect.join(',')}`;
@@ -59,6 +61,25 @@ function applyAdjust(ctx, w, h, p) {
     d[i] = c(m[0] * r + m[1] * g + m[2] * b + m[3] * 255); d[i + 1] = c(m[4] * r + m[5] * g + m[6] * b + m[7] * 255); d[i + 2] = c(m[8] * r + m[9] * g + m[10] * b + m[11] * 255);
   }
   ctx.putImageData(img, 0, 0);
+}
+// Lasso cut-out (FM-051, mock 5a). Points are fractions 0–1 of the upright picture.
+// What's kept: the outline's bounding box plus room for the soft edge. cutout_box() in app/tools.py is the same (parity test).
+export function cutoutBox(W, H, p) {
+  if (p.keep === 'out') return [0, 0, W, H];
+  const xs = p.points.map(q => q[0] * W), ys = p.points.map(q => q[1] * H), pad = 2 * (p.feather || 0);
+  return [Math.max(0, Math.floor(Math.min(...xs)) - pad), Math.max(0, Math.floor(Math.min(...ys)) - pad),
+    Math.min(W, Math.ceil(Math.max(...xs)) + pad), Math.min(H, Math.ceil(Math.max(...ys)) + pad)];
+}
+// Freehand drawing jitters: average each point with its neighbours (the outline is closed, so it wraps), then keep
+// at most 800 points. The smoothed outline is what's previewed and what's sent, so they always match.
+export function smoothOutline(pts) {
+  const n = pts.length, k = n > 12 ? 2 : 0, out = [];
+  for (let i = 0; i < n; i++) {
+    let x = 0, y = 0; for (let j = -k; j <= k; j++) { const q = pts[(i + j + n) % n]; x += q[0]; y += q[1]; }
+    out.push([+(x / (2 * k + 1)).toFixed(5), +(y / (2 * k + 1)).toFixed(5)]);
+  }
+  const step = Math.ceil(out.length / 800);
+  return step > 1 ? out.filter((_, i) => i % step === 0) : out;
 }
 export function resizeDims(W, H, max) { const s = Math.min(1, max / Math.max(W, H)); return { w: Math.round(W * s), h: Math.round(H * s), s }; }
 
@@ -159,6 +180,20 @@ export async function runTool(file, tool, params, mode, base) {
     if (!p.b && !p.c && !p.s && !p.w) return keep('No changes made. You get the original.');
     applyAdjust(full.getContext('2d'), W, H, p);
     return done(await encode(full, type, .92));
+  }
+  if (tool === 'cutout') {
+    const p = { ...DEFAULTS.cutout, ...params }, b = cutoutBox(W, H, p), m = canvasOf(W, H), mx = m.getContext('2d');
+    const area = Math.abs(p.points.reduce((a, [x, y], i) => { const [u, v] = p.points[(i + 1) % p.points.length]; return a + (x * v - u * y) * W * H; }, 0)) / 2;
+    if (area < 4) throw new Error('Nothing is left inside the selection. Draw it again around the part to keep.');
+    // A soft edge needs ctx.filter; browsers without it get a hard edge (the server always does it).
+    if (p.feather && 'filter' in mx) mx.filter = `blur(${p.feather}px)`;
+    mx.beginPath(); p.points.forEach(([x, y], i) => i ? mx.lineTo(x * W, y * H) : mx.moveTo(x * W, y * H)); mx.closePath(); mx.fill();
+    const fx = full.getContext('2d'); fx.globalCompositeOperation = p.keep === 'out' ? 'destination-out' : 'destination-in'; fx.drawImage(m, 0, 0);
+    const out = canvasOf(b[2] - b[0], b[3] - b[1]), ox = out.getContext('2d');
+    if (p.background === 'white') { ox.fillStyle = '#fff'; ox.fillRect(0, 0, out.width, out.height); }
+    ox.drawImage(full, b[0], b[1], out.width, out.height, 0, 0, out.width, out.height);
+    const as = p.background === 'white' ? 'jpg' : 'png';
+    return { blob: await encode(out, as, .92), name: outName(file, tool, as), note: '' };
   }
   if (tool === 'clean') return done(await encode(full, type, .95), 'Location, camera and date data removed.');
   if (tool === 'trim') {

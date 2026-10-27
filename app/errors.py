@@ -50,6 +50,10 @@ def fully_transparent() -> FileMillError:
     return FileMillError(422, "The picture is fully transparent.")
 
 
+def empty_selection() -> FileMillError:
+    return FileMillError(422, "Nothing is left inside the selection. Draw it again around the part to keep.")
+
+
 def malware() -> FileMillError:
     return FileMillError(422, "This file was blocked because it contains malware. It has been deleted.")
 

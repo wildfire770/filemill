@@ -1,9 +1,10 @@
-"""Edit tools: crop, resize, compress, clean, trim, adjust. Contract in docs/api.md."""
+"""Edit tools: crop, resize, compress, clean, trim, adjust, cut out. Contract in docs/api.md."""
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from . import errors, imaging, pdftools
@@ -12,7 +13,7 @@ from .convert import Result
 from .imaging import FORMATS, HEIC, ICO, Fmt
 from .sniff import Kind
 
-SUFFIX = {"crop": "cropped", "resize": "resized", "compress": "compressed", "clean": "clean", "trim": "trimmed", "adjust": "adjusted"}
+SUFFIX = {"crop": "cropped", "resize": "resized", "compress": "compressed", "clean": "clean", "trim": "trimmed", "adjust": "adjusted", "cutout": "cutout"}
 PDF_TOOLS = set(pdftools.PARAMS)
 RATIOS = {"orig": None, "sq": 1.0, "32": 3 / 2, "43": 4 / 3, "169": 16 / 9}
 # Rec. 709 luma, the weights CSS grayscale() uses, so server and browser results match.
@@ -91,12 +92,45 @@ def adjust(img: Image.Image, p: AdjustParams) -> Image.Image:
     return out
 
 
+class CutoutParams(_Strict):
+    """Lasso cut-out (FM-051, mock 5a). `points` is the closed outline as fractions 0–1 of the upright picture
+    (the browser smooths freehand drawing before sending it), so the server can mask at full resolution."""
+    points: list[tuple[float, float]] = Field(min_length=3, max_length=4000)
+    keep: Literal["in", "out"] = "in"
+    feather: int = Field(0, ge=0, le=10)  # px at full resolution
+    background: Literal["transparent", "white"] = "transparent"
+
+    @field_validator("points")
+    @classmethod
+    def _inside(cls, v: list[tuple[float, float]]) -> list[tuple[float, float]]:
+        if any(not (-0.01 <= c <= 1.01) for pt in v for c in pt):  # NaN fails too
+            raise ValueError("points must be 0–1")
+        return [(min(max(x, 0.0), 1.0), min(max(y, 0.0), 1.0)) for x, y in v]
+
+
+def cutout_box(W: int, H: int, p: CutoutParams) -> tuple[int, int, int, int]:
+    """What's kept: the outline's bounding box plus room for the soft edge (the whole picture when keeping the outside).
+    cutoutBox() in web/filemill-tools.js is the same."""
+    if p.keep == "out":
+        return 0, 0, W, H
+    xs, ys, pad = [x * W for x, _ in p.points], [y * H for _, y in p.points], 2 * p.feather
+    return (max(0, math.floor(min(xs)) - pad), max(0, math.floor(min(ys)) - pad), min(W, math.ceil(max(xs)) + pad), min(H, math.ceil(max(ys)) + pad))
+
+
+def cutout_mask(W: int, H: int, p: CutoutParams) -> Image.Image:
+    mask = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(mask).polygon([(x * W, y * H) for x, y in p.points], fill=255)
+    if p.feather:
+        mask = mask.filter(ImageFilter.GaussianBlur(p.feather))
+    return ImageOps.invert(mask) if p.keep == "out" else mask
+
+
 class NoParams(_Strict):
     pass
 
 
 PARAMS: dict[str, type[BaseModel]] = {"crop": CropParams, "resize": ResizeParams, "compress": CompressParams, "clean": NoParams, "trim": NoParams,
-                                     "adjust": AdjustParams,
+                                     "adjust": AdjustParams, "cutout": CutoutParams,
                                      **pdftools.PARAMS}
 
 
@@ -236,6 +270,28 @@ def run(tool: str, params: BaseModel, src: Path, kind: Kind, base: str, job: Pat
         out = adjust(up, p)
         out.info = dict(up.info)
         return finish(out, quality=92)
+
+    if tool == "cutout":
+        p: CutoutParams = params  # type: ignore[assignment]
+        up = imaging.upright(img)
+        pts = [(x * up.width, y * up.height) for x, y in p.points]
+        area = abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]))) / 2
+        if area < 4:  # a line or a dot, not an outline
+            raise errors.empty_selection()
+        rgba = up.convert("RGBA")
+        mask = cutout_mask(up.width, up.height, p)
+        rgba.putalpha(ImageChops.multiply(rgba.getchannel("A"), mask))
+        box = cutout_box(up.width, up.height, p)
+        if box[2] - box[0] < 1 or box[3] - box[1] < 1 or rgba.crop(box).getchannel("A").getbbox() is None:
+            raise errors.empty_selection()
+        cut = rgba.crop(box)
+        cut.info = {k: v for k, v in up.info.items() if k in ("icc_profile", "dpi")}
+        if p.background == "white":
+            flat = Image.new("RGB", cut.size, (255, 255, 255))
+            flat.paste(cut, mask=cut.getchannel("A"))
+            flat.info = cut.info
+            return finish(flat, quality=92, as_fmt=FORMATS["jpg"])
+        return finish(cut, as_fmt=FORMATS["png"])
 
     if tool == "trim":
         if not imaging.has_alpha(img):

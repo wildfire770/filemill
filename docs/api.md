@@ -70,6 +70,7 @@ Multipart: `file`, plus `params` (a JSON string). Params are validated with Pyda
 | `clean` | none | Re-save without EXIF/XMP/IPTC, keeping ICC. Note: "Location, camera and date data removed." |
 | `trim` | none | Alpha bbox. JPG/BMP sources return PNG. No transparent edges: the original, with note "No transparent edges found. You get the original." |
 | `adjust` | `b`, `c`, `s`, `w` (brightness, contrast, saturation, warmth), each −50…50, default 0 | One 3×4 colour matrix on RGB (brightness, then contrast, then CSS `saturate()`, then warmth: red ×(1+w/200), blue ×(1−w/200)), applied with Pillow; transparency kept. `adjustMatrix()` in `filemill-tools.js` is the same function (parity test) and drives the preview's SVG `feColorMatrix`. All zero: the original, with note "No changes made. You get the original." |
+| `cutout` | `points`: 3–4000 `[x, y]` pairs, the closed outline as fractions 0–1 of the upright picture (the page smooths freehand drawing first); `keep`: `in` (default) or `out`; `feather` 0–10 px; `background`: `transparent` (default) or `white` | EXIF transpose, then a full-resolution mask from the outline (Pillow `ImageDraw.polygon`, `GaussianBlur(feather)` for a soft edge), combined with any transparency already there. `in` is trimmed to the outline's box plus 2×feather (never past the picture); `out` keeps the whole picture. `transparent` → PNG `{base}_cutout.png`; `white` → JPG `{base}_cutout.jpg`. `cutoutBox()` in `filemill-tools.js` is the same box (parity test). An outline with almost no area: 422 `Nothing is left inside the selection. Draw it again around the part to keep.` |
 
 **PDF tools** take one PDF each (a picture gets 415 "This tool works on PDFs. Pictures have their own tools."):
 
@@ -81,7 +82,7 @@ Multipart: `file`, plus `params` (a JSON string). Params are validated with Pyda
 | `protect` | `watermark` (≤ 24 chars, empty = none), `numbers`: `off`, `left`, `center` or `right`, `password` (empty = none, else 8–128 chars); at least one must be on | Diagonal watermark at 22% opacity, sized to fit; footer `{page} / {pages}`; both upright on rotated pages. Password: AES-256 with the same open and owner password, never stored or logged; note "Keep the password safe: FileMill doesn't store it, so it can't be recovered." Output `{base}_protected.pdf` |
 | `redact` | `boxes`: up to 2000 `{"page": 1-based, "x0", "y0", "x1", "y1"}`, each 0–1 as fractions of the page *as shown* (after its own rotation); usually the marks from `/api/pdf/find` plus boxes drawn by hand | PyMuPDF `apply_redactions` on every box: text under it is deleted, picture pixels blacked out, drawings fully inside it removed, and the area filled black. Links and form fields touching a box are deleted; every comment and other annotation is deleted; `scrub()` clears metadata, XMP, attachments, embedded files, JavaScript and hidden text. **Fails closed:** if any character is still inside a box afterwards, no file is returned (422 `FileMill couldn't confirm the marked text was removed, so it didn't save a copy. Ask IT to look at this PDF.`). No boxes, or only zero-size ones: 400 `Nothing is marked on this PDF, so nothing was removed. Mark what to hide, or leave this PDF out.` Note "{N} areas removed for good. Check every page before you send it." Output `{base}_redacted.pdf` |
 
-Output names: `{base}_{cropped|resized|compressed|clean|trimmed|adjusted}.{ext}`; PDF tools as above, plus `{base}_compressed.pdf`, `{base}_organized.pdf` and `{base}_redacted.pdf`.
+Output names: `{base}_{cropped|resized|compressed|clean|trimmed|adjusted|cutout}.{ext}`; PDF tools as above, plus `{base}_compressed.pdf`, `{base}_organized.pdf` and `{base}_redacted.pdf`.
 
 Output format: the source format for PNG, JPG, WEBP, BMP, TIFF and GIF (first frame only); HEIC stays HEIC; ICO becomes PNG. The bulk renamer (FM-061) never calls the server: it renames copies in the browser, for pictures and PDFs alike. Picture tools only accept pictures; a PDF gets 415 "The edit tools work on pictures. Convert this file first." The page only offers the tools that fit the added files and skips the rest.
 
@@ -147,6 +148,7 @@ All errors are JSON `{"detail": "..."}`. The page shows `detail` word for word. 
 | Over pixel limit | 413 | `This picture is over {N} megapixels. Try a smaller one.` |
 | Password-protected PDF | 422 | `This PDF is password-protected. Remove the password and try again.` |
 | Fully transparent (trim) | 422 | `The picture is fully transparent.` |
+| Empty outline (cutout) | 422 | `Nothing is left inside the selection. Draw it again around the part to keep.` |
 | Invalid tool params | 400 | `The {tool} settings weren't valid. Reload the page and try again.` |
 | Unknown tool | 404 | `Unknown tool "{tool}".` |
 | PDF tool given a picture | 415 | `This tool works on PDFs. Pictures have their own tools.` |

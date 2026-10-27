@@ -43,7 +43,7 @@ const Wordmark = ({ size = 30 }) => html`
 const PLANNED = [
   ['Searchable PDF', 'Text recognition for scans', 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6'],
 ];
-const BUSY_VERB = { rename: 'Renaming', adjust: 'Adjusting', crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming', pages: 'Saving', split: 'Splitting', pdfcompress: 'Compressing', protect: 'Protecting', redact: 'Redacting' };
+const BUSY_VERB = { cutout: 'Cutting out', rename: 'Renaming', adjust: 'Adjusting', crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming', pages: 'Saving', split: 'Splitting', pdfcompress: 'Compressing', protect: 'Protecting', redact: 'Redacting' };
 const COMMON = ['png', 'jpg', 'webp', 'pdf'], MORE = ['tiff', 'gif', 'bmp', 'ico'];
 // "More options" on Convert (mock 6e, FM-065). Quality defaults match imaging.save() on the server.
 const Q_DEFAULT = { jpg: 90, webp: 85 }, DPIS = [[72, '72 · screen'], [200, '200 · standard'], [300, '300 · print']], ICO_SIZES = [16, 32, 48, 64, 128, 256];
@@ -58,6 +58,7 @@ class App extends Component {
     adjust: { ...T.DEFAULTS.adjust }, adjPreset: 'none', adjSplit: 50,
     protect: { ...T.DEFAULTS.protect }, split: { ...T.DEFAULTS.split }, level: T.DEFAULTS.pdfcompress.level, org: {},
     red: {}, redKinds: { ...T.DEFAULTS.redact }, redTerms: '', redDraw: null,
+    cut: {}, cutOpts: { ...T.DEFAULTS.cutout }, cutView: false,
   };
   uid = 0; dc = 0; input = null; stage = null;
   // Files added before detection finishes wait for it, so PDFs and the preview fallback get the right mode.
@@ -184,6 +185,7 @@ class App extends Component {
     const s = this.state, o = s.org[f.id];
     if (s.tool === 'rename') { const all = s.files.filter(x => x.status !== 'rejected'); return { name: T.renameAll(all.map(x => x.file), s.rename)[all.findIndex(x => x.id === f.id)].name }; }
     if (s.tool === 'pages') return { pages: o && o.pages ? o.pages.map(p => ({ n: p.n, rot: p.rot })) : [] };
+    if (s.tool === 'cutout') { const o = s.cutOpts; return { points: (s.cut[f.id] || {}).pts || [], keep: o.keep, feather: o.feather, background: o.background }; }
     if (s.tool === 'redact') return { boxes: this.redactBoxes(f.id).map(b => ({ page: b.page, x0: b.rect[0], y0: b.rect[1], x1: b.rect[2], y1: b.rect[3] })) };
     return s.tool === 'crop' ? (s.cropEach && s.cropFrames[f.id]) || s.crop : s.tool === 'resize' ? { max: s.max } : s.tool === 'compress' ? { quality: s.quality }
       : s.tool === 'adjust' ? s.adjust : s.tool === 'split' ? s.split : s.tool === 'pdfcompress' ? { level: s.level }
@@ -298,8 +300,9 @@ class App extends Component {
     const splitNeedsPages = tool && tool.id === 'split' && st.split.mode !== 'each' && !st.split.ranges.trim();
     const pr = st.protect, pwShort = pr.pw && pr.pass.length < 8;
     const protectBad = tool && tool.id === 'protect' && (pwShort || (pr.wm && !pr.text.trim()) || (!pr.wm && !pr.num && !pr.pw));
+    const cutDone = tool && tool.id === 'cutout' ? targets.filter(f => st.cut[f.id] && st.cut[f.id].closed).length : 0;
     const redTotal = tool && tool.id === 'redact' ? targets.reduce((a, f) => a + this.redactBoxes(f.id).length, 0) : 0;
-    const chosen = isEdit ? !!tool && m > 0 && !splitNeedsPages && !protectBad && !renameProblem && !(tool.id === 'redact' && !redTotal) : !!fmt;
+    const chosen = isEdit ? !!tool && m > 0 && !splitNeedsPages && !protectBad && !renameProblem && !(tool.id === 'redact' && !redTotal) && !(tool.id === 'cutout' && cutDone < m) : !!fmt;
     const doneFlags = [n > 0, chosen, finished && done.length > 0];
     const s2 = isEdit ? (tool ? tool.label : 'Choose an edit') : (fmt ? `Format: ${fmt.label}` : 'Choose format');
     const defs = [n ? `${plural} added` : 'Add files', s2, 'Download'];
@@ -390,6 +393,97 @@ class App extends Component {
           <span class="pager-label">${oIdx + 1} of ${pdfs.length}</span>
           <button type="button" class="sq small" aria-label="Next PDF" onClick=${() => this.setState({ prev: (oIdx + 1) % pdfs.length })}><${Icon} d=${P.chevR} size=${16} sw=${2.25} /></button>
         </span></div>`}
+      </div>`;
+    }
+
+    // Lasso cut-out (mock 5a): one outline per picture, drawn freehand or point by point, in fractions of the picture.
+    let cutter = null;
+    if (tool && tool.id === 'cutout' && pf) {
+      const co = st.cutOpts, c = st.cut[pf.id] || { pts: [], closed: false }, live = st.cutLive && st.cutLive.id === pf.id ? st.cutLive.pts : null;
+      const pts = live || c.pts, preview = st.cutView && c.closed;
+      const setCut = next => { this.cutLive = null; this.setState(s => ({ cutLive: null, cut: { ...s.cut, [pf.id]: next } })); };
+      const setOpts = o => this.setState(s => ({ cutOpts: { ...s.cutOpts, ...o } }));
+      const at = e => { const r = this.cutStage.getBoundingClientRect(); return [Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1), Math.min(Math.max((e.clientY - r.top) / r.height, 0), 1)]; };
+      const px = (a, b) => { const r = this.cutStage.getBoundingClientRect(); return Math.hypot((a[0] - b[0]) * r.width, (a[1] - b[1]) * r.height); };
+      // Like the redaction boxes, the outline being drawn lives on `this` too: pointer events outrun renders.
+      const down = e => {
+        if (e.button || preview) return;
+        const p = at(e);
+        if (co.mode === 'free') { e.currentTarget.setPointerCapture(e.pointerId); this.cutLive = { id: pf.id, pts: [p] }; this.setState({ cutLive: this.cutLive }); return; }
+        if (c.closed) return;
+        if (c.pts.length > 2 && px(p, c.pts[0]) < 12) return setCut({ pts: c.pts, closed: true });
+        if (c.pts.length && px(p, c.pts[c.pts.length - 1]) < 4) return; // the second click of a double-click
+        setCut({ pts: [...c.pts, p.map(v => +v.toFixed(5))], closed: false });
+      };
+      const move = e => {
+        const l = this.cutLive; if (!l) return;
+        const p = at(e); if (px(p, l.pts[l.pts.length - 1]) < 3) return;
+        this.cutLive = { id: l.id, pts: [...l.pts, p] }; this.setState({ cutLive: this.cutLive });
+      };
+      const up = () => { const l = this.cutLive; if (!l) return; setCut(l.pts.length > 4 ? { pts: T.smoothOutline(l.pts), closed: true } : { pts: [], closed: false }); };
+      const key = e => {
+        if (e.key === 'Escape') { e.preventDefault(); setCut({ pts: [], closed: false }); }
+        else if (e.key === 'Backspace' && co.mode === 'poly' && c.pts.length) { e.preventDefault(); setCut({ pts: c.pts.slice(0, -1), closed: false }); }
+        else if (e.key === 'Enter' && co.mode === 'poly' && c.pts.length > 2) { e.preventDefault(); setCut({ pts: c.pts, closed: true }); }
+      };
+      const d = pts.length ? `M${pts.map(q => `${(q[0] * W).toFixed(1)} ${(q[1] * H).toFixed(1)}`).join('L')}${c.closed && !live ? 'Z' : ''}` : '';
+      const hint = preview ? 'Preview · transparent areas show as a checkerboard' : c.closed && !live ? 'Selection closed · preview or cut out' : co.mode === 'free' ? 'Drag around the part to keep'
+        : c.pts.length ? 'Click the first point or double-click to close' : 'Click to place the first point';
+      const softPx = co.feather; // full-resolution pixels; the SVG below works in those units too
+      cutter = html`<div class="tool-panel">
+        <div class="cut">
+          <div ref=${el => (this.cutStage = el)} class=${`cut-stage${preview && co.background === 'white' ? ' is-white' : ''}`} style=${`width:min(100%, ${Math.round(340 * W / H)}px);aspect-ratio:${W} / ${H}`}
+            onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${() => { this.cutLive = null; this.setState({ cutLive: null }); }}
+            onDblClick=${() => co.mode === 'poly' && c.pts.length > 2 && !c.closed && setCut({ pts: c.pts, closed: true })} onKeyDown=${key}
+            tabindex="0" role="group" aria-label=${`Picture to cut out: ${pf.name}. ${co.mode === 'free' ? 'Drag around the part to keep.' : 'Click corner by corner; Enter or a click on the first point closes the outline, Backspace removes the last point.'} Escape clears.`}>
+            ${pf.thumb && !preview && html`<img src=${pf.thumb} alt="" draggable="false" />`}
+            <svg viewBox=${`0 0 ${W} ${H}`} aria-hidden="true">
+              <defs>
+                <filter id="fm-cut-soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation=${softPx} /></filter>
+                <mask id="fm-cut-mask" maskUnits="userSpaceOnUse" x="0" y="0" width=${W} height=${H}>
+                  <rect width=${W} height=${H} fill=${co.keep === 'out' ? '#fff' : '#000'} />
+                  <path d=${d} fill=${co.keep === 'out' ? '#000' : '#fff'} filter=${softPx ? 'url(#fm-cut-soft)' : undefined} />
+                </mask>
+                <mask id="fm-cut-dim" maskUnits="userSpaceOnUse" x="0" y="0" width=${W} height=${H}><rect width=${W} height=${H} fill="#fff" /><path d=${d} fill="#000" /></mask>
+              </defs>
+              ${preview ? html`<image href=${pf.thumb} width=${W} height=${H} preserveAspectRatio="none" mask="url(#fm-cut-mask)" />` : html`
+                ${c.closed && !live && (co.keep === 'in' ? html`<rect width=${W} height=${H} class="cut-dim" mask="url(#fm-cut-dim)" />` : html`<path d=${d} class="cut-dim" />`)}
+                <path d=${d} class="cut-line" />
+                <path d=${d} class="cut-ants" />`}
+            </svg>
+            ${co.mode === 'poly' && !preview && c.pts.map((q, i) => html`<span key=${i} class=${`cut-dot${i === 0 && c.pts.length > 2 && !c.closed ? ' is-first' : ''}`} style=${`left:${q[0] * 100}%;top:${q[1] * 100}%`}></span>`)}
+            <span class="cut-hint">${hint}</span>
+          </div>
+          <div class="cut-side">
+            <div class="ctl"><span class="field-label">Tool</span>
+              <div role="group" aria-label="Selection tool" class="seg-grid">
+                ${[['free', 'Freehand'], ['poly', 'Points']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${co.mode === id}
+                  onClick=${() => { if (co.mode !== id) { setOpts({ mode: id }); if (!c.closed) setCut({ pts: [], closed: false }); } }}>${label}</button>`)}
+              </div></div>
+            <div class="ctl"><span class="field-label">Keep</span>
+              <div role="group" aria-label="Keep" class="seg-grid">
+                ${[['in', 'Inside'], ['out', 'Outside']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${co.keep === id} onClick=${() => setOpts({ keep: id })}>${label}</button>`)}
+              </div></div>
+            <label class="ctl">
+              <span class="q-head"><span>Soft edge · ${co.feather} px</span><span>${co.feather ? 'Feathered' : 'Sharp'}</span></span>
+              <input class="range" type="range" min="0" max="10" value=${co.feather} onInput=${e => setOpts({ feather: +e.target.value })} />
+            </label>
+            <div class="ctl"><span class="field-label">Background</span>
+              <div role="group" aria-label="Background" class="seg-grid">
+                ${[['transparent', 'See-through'], ['white', 'White']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${co.background === id} onClick=${() => setOpts({ background: id })}>${label}</button>`)}
+              </div></div>
+            <button type="button" class="btn-sec" disabled=${!c.closed} onClick=${() => this.setState({ cutView: !st.cutView })}>${preview ? 'Back to selection' : 'Preview cut-out'}</button>
+            <button type="button" class="link-btn" disabled=${!c.pts.length} onClick=${() => { setCut({ pts: [], closed: false }); this.setState({ cutView: false }); }}>Clear selection</button>
+          </div>
+        </div>
+        <div class="crop-foot">
+          <span class="tnum">${m > 1 ? `${cutDone} of ${m} pictures have an outline` : c.closed ? `Saves a full-resolution ${co.background === 'white' ? 'JPG' : 'PNG'} ${co.keep === 'in' ? 'trimmed to the outline' : 'of the whole picture'}` : 'Draw an outline to continue'}</span>
+          ${targets.length > 1 && html`<span class="pager">
+            <button type="button" class="sq small" aria-label="Previous file" onClick=${() => this.setState({ prev: (pIdx - 1 + targets.length) % targets.length })}><${Icon} d=${P.chevL} size=${16} sw=${2.25} /></button>
+            <span class="pager-label">${pIdx + 1} of ${targets.length}</span>
+            <button type="button" class="sq small" aria-label="Next file" onClick=${() => this.setState({ prev: (pIdx + 1) % targets.length })}><${Icon} d=${P.chevR} size=${16} sw=${2.25} /></button>
+          </span>`}
+        </div>
       </div>`;
     }
 
@@ -724,6 +818,7 @@ class App extends Component {
               <div class="info muted">Shrinks the photos and scans inside the PDF. Text stays sharp. If a result isn't smaller, you get the original back.</div>
             </div>`}
 
+            ${tool && tool.id === 'cutout' && cutter}
             ${tool && tool.id === 'pages' && organizer}
             ${tool && tool.id === 'redact' && redactor}
 

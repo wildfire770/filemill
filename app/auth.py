@@ -229,6 +229,7 @@ def _ldap(settings: Settings, username: str, password: str) -> User:
         if settings.ldap_allowed_group and not admin and not member(settings.ldap_allowed_group):
             raise errors.not_allowed()
         return User(username, _first(entry, "displayName", "cn") or username, admin, "ldap")
-    except LDAPException:
-        log.exception("directory error during sign-in")
+    except LDAPException as e:
+        # One line, not a traceback: if a domain controller is down, every sign-in would log one.
+        log.warning("sign-in couldn't use the directory at %s: %s: %s", settings.ldap_url, type(e).__name__, e)
         raise errors.directory_down()

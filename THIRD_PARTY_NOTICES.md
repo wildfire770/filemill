@@ -19,6 +19,8 @@ FileMill is licensed under the GNU Affero General Public License v3.0 (see `LICE
 | img2pdf | LGPL-3.0 |
 | Pillow | MIT-CMU (HPND) |
 | vtracer (Trace to SVG) | MIT, © Vision Cortex |
+| ldap3 (LDAP sign-in) | LGPL-3.0, used unmodified as a library |
+| pyasn1 (needed by ldap3) | BSD-2-Clause |
 | FastAPI | MIT |
 | Starlette | BSD-3-Clause |
 | Uvicorn | BSD-3-Clause |

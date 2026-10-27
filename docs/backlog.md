@@ -2,6 +2,8 @@
 
 The working plan for FileMill. Items are worked top to bottom within a milestone, and a milestone's exit check must pass before the next one starts.
 
+**Guiding principle (2026-10-26):** FileMill is *the one obvious internal page for everyday file jobs, built for non-technical staff*. Simplicity is the product. Say no to most format and feature requests; a new tool has to be a common job for ordinary staff, not a power-user feature. If a request fails that test, point power users elsewhere (FM-082). Rationale: [honest assessment](#milestone-v15-adoption--it-readiness).
+
 **Status key:** `todo` · `doing` · `done` · `blocked` · `idea` (not yet committed to)
 **Size key:** S ≤ ½ day · M ≈ 1 day · L ≈ 2+ days
 
@@ -76,6 +78,24 @@ Last reviewed: 2026-10-26 (v1 build)
 
 ---
 
+## Milestone v1.5: Adoption & IT readiness
+
+From the 2026-10-26 assessment. Free self-hosted tools already exist (Stirling-PDF for PDFs; ConvertX, Transmute, VERT and HRConvert2 for conversion), so FileMill won't win on number of formats. It wins by being the simplest, safest option for non-technical staff, *and* by passing IT's checks, since IT decides whether it gets deployed. Do this milestone alongside the PDF basics (FM-053–055, FM-064), ahead of new image tools such as the lasso. Malware scanning (FM-049b, under follow-ups) also counts toward this milestone.
+
+| ID | Item | Size | Status | Notes |
+| --- | --- | --- | --- | --- |
+| FM-090 | Write the positioning down where people see it | S | todo | README "Why FileMill" plus a short "What FileMill is not" (not a Photoshop/Acrobat replacement, not a 1000-format converter). The guiding principle at the top of this backlog is the rule for triaging requests. |
+| FM-091 | **Decide: Stirling-PDF as the PDF engine behind FileMill's simple UI?** | M | todo | ADR before building FM-053–055/064. Compare (a) building on pikepdf/PyMuPDF ourselves with (b) running Stirling-PDF as an internal container and calling its API, so FileMill stays the simple front end. Weigh licence (check Stirling-PDF's current terms; some features may be non-open), image size and RAM, API stability, upgrades, and whether its error messages can be made friendly. |
+| FM-073 | **Sign-in via the company's existing system** | M | todo | Moved from ideas. FileMill doesn't do logins itself: put a standard proxy in front (oauth2-proxy / Authelia for Entra ID, Google or Okta; IIS or nginx with Windows authentication on-prem) and read a trusted user header. Document recipes; reject requests without the header when `FILEMILL_REQUIRE_USER=true`. |
+| FM-098 | Audit log | S | todo | One line per job: time, user (from FM-073), tool or format, sizes, result, request id. Never file names or contents. JSON lines to stdout so any log stack can collect them. |
+| FM-072 | Usage metrics | S | todo | Moved from ideas. Counts per tool/format, failures and bytes saved; a `/api/metrics` (Prometheus) or a small admin page. Shows which tools to build next and makes the case for it to management. |
+| FM-092 | **Lock down file reading** | M | todo | Image and PDF reading libraries regularly get security fixes. Run conversions in a separate worker process with memory/CPU/time limits and no network. Harden the container: `read_only` root filesystem with a tmpfs work dir, `cap_drop: [ALL]`, `no-new-privileges`, non-root (already done). Automated dependency updates (Dependabot/Renovate) and a scheduled image rebuild; a `SECURITY.md` with how to report issues. |
+| FM-093 | **One-command install guide** | S | todo | Publish the image (GHCR) so install is one `docker run`. Guide: compose with ClamAV, a reverse-proxy and sign-in example, HTTPS, upgrades, sizing (CPU/RAM per user count), and where temp files live. |
+| FM-094 | **Company branding** | M | todo | Company name, logo, colours (primary/band) and footer/strip text from a mounted `branding.json` or env vars, so it feels like *their* tool. Keep the contrast checks: refuse colours below 4.5:1 or derive readable text colours automatically. |
+| FM-095 | Choose an open-source licence | S | todo | ADR: MIT/Apache-2.0 (easy adoption, anyone can fork) vs AGPL-3.0 (changes to a hosted version must be shared; ConvertX uses it). Add `LICENSE` and `THIRD_PARTY_NOTICES.md` (Sora OFL, Preact/htm MIT, PhotoCraft MIT if ported). |
+| FM-096 | Screenshots and a public demo | S | todo | README gallery from the Playwright screenshots. The demo can be the page in browser mode on static hosting (GitHub Pages), since browser mode needs no server and no uploads: a zero-cost, zero-risk demo. |
+| FM-097 | Honest comparison table | S | todo | FileMill vs Stirling-PDF, ConvertX, Transmute/VERT and Filee (desktop): who it's for, hosting, formats, PDF tools, sign-in, simplicity. Writing it forces the "why this one" answer. Keep it factual and dated. |
+
 ## Milestone v2: Next tools (Phase 5+)
 
 Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tools.js`, a section in [api.md](api.md), a fixture and a test, and must come off the "planned" list on the page. Mocks are in `design/FileMill Tools Research.dc.html`.
@@ -126,8 +146,6 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 | --- | --- | --- |
 | FM-070 | Job queue (e.g. RQ/Arq) instead of in-request processing | Needed once OCR, video or Office jobs exceed request timeouts |
 | FM-071 | ~~Server-side ZIP for "Download all"~~ | Done differently on 2026-10-26: `web/filemill-save.js` writes to one picked folder (Chrome/Edge) or builds a ZIP in the browser, so it works in browser mode too and needs no server round trip. |
-| FM-072 | Usage metrics (counts per format/tool, no file data) | Shows which planned tools to build next |
-| FM-073 | SSO in front of the app | Needed if it's exposed beyond the internal network |
 | FM-074 | Crop variants from the research page (free aspect, handles) | Polishes the crop UX |
 | FM-075 | Move tokens to daisyUI/Tailwind | Token names already match, so it's a rename-free swap |
 | FM-076 | Paste from clipboard (Ctrl+V) to add files | A quick win for screenshot workflows |

@@ -1,0 +1,66 @@
+# HTTP API
+
+Same-origin JSON and multipart. The front end depends on these paths and shapes, so any change needs a matching change in `web/` and in this file.
+
+## `GET /api/health`
+
+```json
+200 {"ok": true, "engines": {"heic": true, "pdf": true, "office": false, "media": false}}
+```
+
+Any 200 means server mode. `engines` drives the "Available / Not yet" labels in the formats catalog.
+
+## `POST /api/convert`
+
+Multipart form:
+
+| Field | Required | Value |
+| --- | --- | --- |
+| `file` | yes | The upload |
+| `to` | yes | Format id: `png`, `jpg`, `webp`, `pdf`, `tiff`, `gif`, `bmp` |
+
+`format` is accepted as an alias for `to` (the current client sends `format`; see backlog FM-002).
+
+**Success:** the converted file, with the correct `Content-Type` and `Content-Disposition: attachment; filename="{base}.{ext}"`. Optionally an `X-FileMill-Note` header with one short sentence.
+
+**Conversion rules**
+
+- Apply `ImageOps.exif_transpose` first.
+- JPG/BMP output: flatten transparency onto white. Note: "Transparency replaced with white for JPG."
+- Animated GIF/WEBP to a still format: first frame only, with a note.
+- PDF output: one page per image (img2pdf), page size = image size at 150 DPI.
+- PDF input: the first page at 200 DPI; for several pages, a ZIP of all pages with a note.
+- Keep the ICC profile. Drop EXIF only in `clean`.
+
+## `POST /api/tools/{tool}`
+
+Multipart: `file`, plus `params` (a JSON string). Params are validated with Pydantic and unknown keys are rejected. The source format is kept unless noted.
+
+| Tool | Params | Behaviour |
+| --- | --- | --- |
+| `crop` | `ratio` (`orig`,`sq`,`43`,`169`), `scale` 0.3–1, `cx`,`cy` 0–1, `rot` (multiple of 90) | EXIF transpose, `rotate(-rot, expand=True)`, then the rect from `cropRect()` |
+| `resize` | `max` 16–10000 | `thumbnail((max,max), LANCZOS)`. If already smaller: the original, with note "Already {N} px or smaller. You get the original." |
+| `compress` | `quality` 40–95 | JPEG/WEBP `quality=`; PNG `optimize=True`. If it isn't smaller: the original, with note "Already as small as it gets. You get the original." |
+| `clean` | none | Re-save without EXIF/XMP/IPTC, keeping ICC. Note: "Location, camera and date data removed." |
+| `trim` | none | Alpha bbox. JPG/BMP sources return PNG. No transparent edges: the original, with note "No transparent edges found. You get the original." |
+
+Output names: `{base}_{cropped|resized|compressed|clean|trimmed}.{ext}`.
+
+## Errors
+
+All errors are JSON `{"detail": "..."}`. The page shows `detail` word for word.
+
+| Case | Status | `detail` |
+| --- | --- | --- |
+| Over size limit | 413 | `This file is over {N} MB. Try a smaller one.` |
+| Unknown type | 415 | `FileMill can't read this kind of file yet.` |
+| Engine missing | 501 | `{Type} files need {engine} on the server. Not set up yet.` |
+| Corrupt file | 422 | `This file looks damaged and couldn't be opened.` |
+| Unknown format id | 400 | `Unknown format "{to}".` |
+
+## Adding an endpoint or tool
+
+1. Add a section or row here.
+2. Add the `TOOLS` entry in `web/filemill-tools.js`.
+3. Add a fixture and tests (see [testing.md](testing.md)).
+4. Update the backlog item and the CHANGELOG.

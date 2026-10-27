@@ -1,0 +1,33 @@
+# FileMill documentation
+
+Start here. Each document has one job; if two disagree, the order below decides which wins.
+
+| Document | Purpose | Update when |
+| --- | --- | --- |
+| [backlog.md](backlog.md) | What to build, in what order, and how we know it's done | An item starts, finishes, or a new idea comes up |
+| [architecture.md](architecture.md) | How the pieces fit: stack, layout, request flow, modes | A module, engine or data flow changes |
+| [api.md](api.md) | HTTP contract between the page and the server | Any route, field, header or error text changes |
+| [configuration.md](configuration.md) | Environment variables and limits | A setting is added or a default changes |
+| [testing.md](testing.md) | Fixtures, test layers, commands | Tests or fixtures are added |
+| [design.md](design.md) | Brand, tokens, motion and accessibility rules | The visual spec changes |
+| [decisions/](decisions/) | Architecture decision records (ADRs) | A choice is made that someone might later question |
+| [../CHANGELOG.md](../CHANGELOG.md) | What shipped, per version | Every merged change that users or operators notice |
+
+## Source material
+
+The original handoff lives in [`../design/`](../design/) and is **read-only reference**:
+
+- `BUILD-PLAN.md`: the original phased plan. [backlog.md](backlog.md) is the working copy, so track progress there, not in the plan.
+- `FileMill B5.dc.html`: the visual and interaction spec.
+- `FileMill Logo.dc.html`: the logo (variant `word`).
+- `TOOLS-API.md`: the original tools contract, now folded into [api.md](api.md).
+- `FileMill Tools Research.dc.html`: mocks for Phase 5+ tools.
+
+To read a `.dc.html` file: the markup between `<x-dc>` and `</x-dc>` is the template, and `{{ name }}` holes are filled by `renderVals()` in the `<script data-dc-script>` block.
+
+## Conventions
+
+- Write for people: short sentences, and user-facing error text exactly as the page will show it.
+- Dates are absolute (`2026-10-26`), never "last week".
+- Backlog IDs (`FM-012`) are permanent. Don't reuse or renumber them.
+- A change to the API, configuration or behaviour updates its doc in the same commit.

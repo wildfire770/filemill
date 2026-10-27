@@ -1,0 +1,119 @@
+# Backlog
+
+The working plan for FileMill. Items are worked top to bottom within a milestone, and a milestone's exit check must pass before the next one starts.
+
+**Status key:** `todo` · `doing` · `done` · `blocked` · `idea` (not yet committed to)
+**Size key:** S ≤ ½ day · M ≈ 1 day · L ≈ 2+ days
+
+Last reviewed: 2026-10-26
+
+---
+
+## Open issues (fix before or during Phase 1)
+
+| ID | Item | Status | Notes |
+| --- | --- | --- | --- |
+| FM-001 | Point `detectServer()` at `GET /api/health` | todo | Engine still probes `/api/demo/samples/field.jpg`. Treat any 200 as server mode. |
+| FM-002 | Reconcile the convert field name (`format` vs `to`) | todo | Client sends `format`, plan says `to`. Server accepts both and docs name `to` as canonical. See [api.md](api.md). |
+| FM-003 | Replace the hero illustration | todo | `tractor.png` is watermarked stock, so it's excluded from the repo. Needs a licensed or original image at `web/img/hero.png`. |
+| FM-004 | Install `uv` on dev machines | todo | Not on the primary Windows box yet. |
+| FM-005 | Self-host Sora woff2 (400–800) | todo | No Google Fonts calls in production. |
+
+---
+
+## Milestone v1: Phases 1–4
+
+### Phase 1: Skeleton (S–M)
+
+| ID | Item | Status |
+| --- | --- | --- |
+| FM-010 | FastAPI app, `GET /api/health`, static mount of `web/` | todo |
+| FM-011 | Port B5 markup into `web/index.html` and `styles.css` with Ink tokens | todo |
+| FM-012 | `app.js`: one state object, `render()` and the renderVals helpers ported | todo |
+| FM-013 | Theme toggle (system default, `localStorage['filemill-theme']`, `data-theme` on `<html>`) | todo |
+| FM-014 | Logo SVG component, `favicon.svg`, PNG 32 and 180 | todo |
+
+**Exit check:** the page matches B5 at 1440 and 375 px in light and dark.
+
+### Phase 2: Convert (M–L)
+
+| ID | Item | Status |
+| --- | --- | --- |
+| FM-020 | `sniff.py`: magic-byte detection and size/pixel limits | todo |
+| FM-021 | `convert.py`: all `FMTS` targets, EXIF transpose, alpha flatten, first-frame rule, ICC kept | todo |
+| FM-022 | PDF output via img2pdf at 150 DPI; PDF input via PyMuPDF at 200 DPI (ZIP if multipage) | todo |
+| FM-023 | `POST /api/convert` with `X-FileMill-Note` and `Content-Disposition` | todo |
+| FM-024 | `errors.py`: the user-facing error table (413/415/501/422/400) | todo |
+| FM-025 | `storage.py`: per-request temp dirs, 5-minute sweep, 60-minute TTL | todo |
+| FM-026 | Thread pool and a 60-second per-job timeout | todo |
+| FM-027 | Wire the front end to the server, with 450 ms minimum per file | todo |
+
+**Exit check:** every fixture × format pair converts; every error case returns its exact `detail`; the cleanup test passes.
+
+### Phase 3: Edit tools (M–L)
+
+| ID | Item | Status |
+| --- | --- | --- |
+| FM-030 | `tools.py`: crop, resize, compress, clean, trim | todo |
+| FM-031 | `POST /api/tools/{tool}` with Pydantic params (reject unknown keys) | todo |
+| FM-032 | Crop parity test: Python matches JS `cropRect()` on 5 stored inputs | todo |
+| FM-033 | Front-end tool panels wired: crop stage drag, centre snap, keyboard arrows | todo |
+| FM-034 | "Returns original" notes for resize, compress and trim | todo |
+
+**Exit check:** each tool works in server and browser mode on the fixtures.
+
+### Phase 4: Status and rollout (S)
+
+| ID | Item | Status |
+| --- | --- | --- |
+| FM-040 | Catalog "Available / Not yet" driven by the `/api/health` `engines` map | todo |
+| FM-041 | `FILEMILL_DEPLOYED` switches the copy to "Runs on company servers" | todo |
+| FM-042 | Dockerfile (python:3.12-slim + libheif + ImageMagick) with a healthcheck | todo |
+| FM-043 | README "Current behaviour": routes, limits, planned tools | todo |
+| FM-044 | Playwright E2E at 1440×900 and 375×812 in both themes, with screenshots | todo |
+
+**Exit check (v1 definition of done):** all tests are green; the page matches B5; there are no Sandhills references, external calls or watermarked images; README is complete.
+
+---
+
+## Milestone v2: Next tools (Phase 5+)
+
+Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tools.js`, a section in [api.md](api.md), a fixture and a test, and must come off the "planned" list on the page. Mocks are in `design/FileMill Tools Research.dc.html`.
+
+| ID | Item | Size | Status | Build notes |
+| --- | --- | --- | --- | --- |
+| FM-050 | **Adjust photo** with a before/after compare (mock 4a) | M | todo | Brightness, contrast, saturation and warmth, plus 5 presets. Pillow `ImageEnhance`; warmth via R/B channel scaling. |
+| FM-051 | **Cut out** with a freehand and point lasso (mock 5a) | L | todo | The polygon is drawn in the browser and sent in normalised coordinates; the server masks at full resolution and returns PNG with alpha. |
+| FM-052 | Background removal | M | idea | rembg. Shown as planned until the model is installed; this adds `engines.bgremove`. |
+| FM-053 | **Images → one PDF** | S | todo | img2pdf with several inputs; ordering comes from the file list. Needs a multi-file endpoint (decide in an ADR). |
+| FM-054 | **PDF page organizer** (mock 4b) | L | todo | pikepdf: reorder, rotate, delete; thumbnails via PyMuPDF. |
+| FM-055 | PDF combine / split | M | todo | Builds on FM-054. |
+| FM-056 | **Redact a PDF** | M | todo | PyMuPDF `add_redact_annot` + `apply_redactions`, then re-extract the text to verify it's gone. Fail closed if any text survives. |
+| FM-057 | Protect a PDF (watermark, page numbers, password) | M | idea | pikepdf encryption; watermark via a PyMuPDF overlay. |
+| FM-058 | Office docs → PDF | M | todo | LibreOffice headless in its own container; adds `engines.office`. |
+| FM-059 | Searchable PDF (OCR) | M | todo | OCRmyPDF + Tesseract; adds `engines.ocr`. Slow, so it needs a longer timeout. |
+| FM-060 | Video and audio conversion | L | todo | FFmpeg; adds `engines.media`. Needs streaming upload and higher size limits. |
+
+---
+
+## Later / ideas (not committed)
+
+| ID | Idea | Why it might matter |
+| --- | --- | --- |
+| FM-070 | Job queue (e.g. RQ/Arq) instead of in-request processing | Needed once OCR, video or Office jobs exceed request timeouts |
+| FM-071 | Server-side ZIP for "Download all" | Browsers throttle many sequential downloads |
+| FM-072 | Usage metrics (counts per format/tool, no file data) | Shows which planned tools to build next |
+| FM-073 | SSO in front of the app | Needed if it's exposed beyond the internal network |
+| FM-074 | Crop variants from the research page (free aspect, handles) | Polishes the crop UX |
+| FM-075 | Move tokens to daisyUI/Tailwind | Token names already match, so it's a rename-free swap |
+| FM-076 | Paste from clipboard (Ctrl+V) to add files | A quick win for screenshot workflows |
+
+---
+
+## Done
+
+_Move finished items here with the date and the commit._
+
+| ID | Item | Done | Commit |
+| --- | --- | --- | --- |
+| FM-000 | Repo scaffold and source material imported | 2026-10-26 | 6dcbc22 |

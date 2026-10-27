@@ -36,13 +36,45 @@ Install Docker Desktop once. This script puts the program and all Docker data on
 powershell -ExecutionPolicy Bypass -File scripts/install-docker.ps1
 ```
 
-Then, from this folder:
+Docker Desktop must be running (bottom-left says **Engine running**) before any `docker` command works.
+
+### Everyday commands
+
+Run these from this folder:
+
+| Task | Command |
+| --- | --- |
+| Start, or rebuild after code changes | `docker compose up --build -d` |
+| Check it's up (look for `healthy`) | `docker compose ps` |
+| Watch the logs (Ctrl+C to stop watching) | `docker compose logs -f filemill` |
+| Stop | `docker compose down` |
+| Open a shell inside the container | `docker compose exec filemill sh` |
+
+FileMill runs at http://localhost:8000. Results are kept inside the container, so `down` also clears them. The image is `python:3.12-slim` with ImageMagick, runs as a non-root user and has a healthcheck on `/api/health`.
+
+### Malware scanning (ClamAV): off for now
+
+Scanning is coded and tested (`app/scan.py`) but **off by default**; switching it on is backlog **FM-049b**.
+
+> **Before deploying to a company server** (`FILEMILL_DEPLOYED=true`), switch scanning on. A deployed server refuses to start without a scanner, unless `FILEMILL_SCAN=off` is set on purpose.
+
+To run with ClamAV:
 
 ```
-docker compose up --build
+docker compose -f docker-compose.yml -f docker-compose.clamav.yml up --build -d
 ```
 
-This starts FileMill on http://localhost:8000. Malware scanning is off by default (backlog FM-049b). To add a ClamAV container that scans every upload before it's accepted, use `docker compose -f docker-compose.yml -f docker-compose.clamav.yml up --build`; the first start waits a few minutes for virus definitions. The FileMill image is `python:3.12-slim` with ImageMagick, runs as a non-root user and has a healthcheck on `/api/health`.
+The first start waits about 3–5 minutes while ClamAV downloads its virus definitions, and ClamAV needs about 2–3 GB of RAM. `curl localhost:8000/api/health` should then show `"scan": {"enabled": true, "ok": true}`. FM-049b lists the remaining checks: the EICAR test file is blocked, and uploads near 50 MB pass.
+
+### Disk space
+
+Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
+
+| Task | Command |
+| --- | --- |
+| See what Docker is using | `docker system df` |
+| Remove the ClamAV image (377 MB) until FM-049b | `docker image rm clamav/clamav:1.4` |
+| Remove old build layers and stopped containers | `docker system prune` |
 
 ## Current behaviour
 

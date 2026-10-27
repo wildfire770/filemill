@@ -93,3 +93,11 @@ test('company branding: name, logo and a readable main colour', async ({ page })
   await expect(button).toHaveCSS('color', dark ? 'rgb(30, 26, 17)' : 'rgb(41, 36, 26)'); // a near-black tinted to the yellow, not FileMill's purple
   await expect(page.locator('footer')).toContainText('FileMill · file tools for Acme Equipment');
 });
+
+test('on a 1366×768 laptop the sign-in fields are on the first screen', async ({ page }) => {
+  test.skip(test.info().project.name !== 'desktop-light', 'one theme is enough for layout');
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/');
+  await expect(page.getByLabel('Your name')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeInViewport({ ratio: 1 });
+});

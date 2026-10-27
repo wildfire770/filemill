@@ -31,6 +31,7 @@ The suite should run with no warnings; treat a new one as a bug.
 | `tests/test_cleanup.py` | TTL sweep |
 | `tests/test_preview.py` | Preview for HEIC, rotated JPG, transparent PNG, TIFF, large images and PDF; errors; nothing left on disk |
 | `tests/test_scan.py` | ClamAV gate against a fake clamd: clean, infected, scanner down, bad replies, startup rules |
+| `e2e/desktop-sizes.spec.ts` | Desktop window sizes and 200% zoom (see Layers) |
 | `e2e/signin.spec.ts` | Against a second server in trial mode with "Acme Equipment" branding in yellow (port 8767): branding (title, strip, logo, dark button text on yellow), the sign-in card, a wrong password, your recent jobs (no file names), admin Usage and Audit log with CSV, sign out, and an ended session going back to sign-in |
 | `e2e/filemill.spec.ts` | Layout (no horizontal scroll or clipped buttons), theme, convert and More options, every tool panel (crop, cut out, trace, adjust, rename, PDF pages, split, compress, protect, redact), Images → one PDF, tools shown per file type, server errors, rejection, HEIC and PDF previews, paste, drag from another web page (copied, blocked, own page ignored), editor link, Download all (one ZIP / one folder, no overwrites), drop overlay, reduced motion, browser mode |
 
@@ -57,4 +58,4 @@ Prefer generating fixtures with `tests/fixtures/make_fixtures.py` so they can be
 
 - **Unit:** every input × every `FMTS` output; orientation; JPG alpha flattening; each tool's params and edge cases; JS parity for crop (`cropRect()`), adjust (`adjustMatrix()`) and cut-out (`cutoutBox()`, `wandFull()`), with the JS results computed in Node and stored in the test; limits; the cleanup TTL.
 - **API:** status codes and exact `detail` text from [api.md](api.md); `Content-Disposition` names; `X-FileMill-Note`; audit lines.
-- **E2E:** 1440×900 and 375×812, light and dark. Screenshots go in `e2e/screenshots/`.
+- **E2E:** desktop only. Every spec runs at 1440×900 in light and dark; `desktop-sizes.spec.ts` checks 1366×768, 1440×900, 1920×1080, a 1024×768 window and 200% zoom (no sideways scrolling, no clipped buttons, Choose files on the first screen). Chromium only, so far. Screenshots go in `e2e/screenshots/`.

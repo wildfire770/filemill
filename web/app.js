@@ -472,7 +472,7 @@ class App extends Component {
       const rotate = () => this.orgPush(of.id, pages.map(p => sel.includes(p.n) ? { ...p, rot: (p.rot + 90) % 360 } : p));
       const remove = () => { if (none || sel.length >= pages.length) return; this.orgPush(of.id, pages.filter(p => !sel.includes(p.n)), { sel: [] }); };
       const undo = () => hist.length && this.setOrg(of.id, { pages: hist[hist.length - 1], hist: hist.slice(0, -1), sel: [] });
-      // Move the selected pages one place earlier or later, keeping their order (for touch and keyboard, where dragging doesn't work).
+      // Move the selected pages one place earlier or later, keeping their order (for keyboard users and anyone who finds dragging hard).
       const shift = by => {
         const next = [...pages], idx = next.map((p, i) => sel.includes(p.n) ? i : -1).filter(i => i >= 0);
         if (!idx.length || (by < 0 ? idx[0] === 0 : idx[idx.length - 1] === next.length - 1)) return;

@@ -27,6 +27,10 @@ Radius: 12px for cards and buttons, 10px for small controls, 999px for pills. Us
 - Hero demo: 3.4 s after a 0.8 s delay, once.
 - `prefers-reduced-motion: reduce`: all durations are 1 ms and the demo shows its end state.
 
+## Supported screens
+
+**Desktop browsers only** (owner decision 2026-10-27, replacing B5's 375 px phone layout). Design and test for 1366×768, 1440×900 and 1920×1080; the page must also work in a 1024×768 window and at 200% zoom (a 1440×900 window then lays out like 720×450): no sideways scrolling, no clipped buttons, controls wrap rather than hide. Don't add phone or tablet layouts, device detection or a "use a desktop" screen. Pointer events and keyboard alternatives to dragging stay, because mice and keyboard users need them. B5's phone frames in `design/` are history, not spec.
+
 ## Accessibility
 
 - Hit targets ≥ 44 px (40 px for secondary pills, chips and token buttons; 36 px only for the small pager arrows from B5).

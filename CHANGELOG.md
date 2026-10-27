@@ -37,6 +37,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Decisions: [ADR 0003](docs/decisions/0003-pdf-engine.md), the PDF tools are built on PyMuPDF rather than running Stirling-PDF behind FileMill (FM-091); [ADR 0004](docs/decisions/0004-licence.md), licensed under AGPL-3.0, with `THIRD_PARTY_NOTICES.md` (FM-095).
 
 #### Changed
+- **Desktop browsers only** (owner's decision): the phone and tablet layouts, the mobile Playwright projects and the phone screenshot are gone. A new test checks common desktop sizes, a 1024×768 window and 200% zoom instead.
 - Tests use `httpx2` instead of `httpx` (FM-048); the suite runs with no warnings.
 - Uploads whose declared size is already over the limit are refused (413) before the body is read, so an oversized request can't fill the server's temp disk first. Uploads that don't declare a size at all are refused (411).
 - Hero and page description now say "simple picture and PDF tools" instead of listing only the first picture tools.

@@ -26,8 +26,10 @@ How FileMill compares with similar tools: [docs/comparison.md](docs/comparison.m
 | Convert in three steps | Combine pictures and PDFs |
 | --- | --- |
 | ![FileMill home page with the three-step converter](docs/img/home-light.png) | ![Choosing All in one PDF, with a reorder list](docs/img/combine-light.png) |
-| **PDF page organizer (dark theme)** | **Phone** |
-| ![PDF page cards with Rotate, Delete and Undo](docs/img/pdf-pages-dark.png) | ![FileMill on a phone in dark theme](docs/img/mobile-dark.png) |
+| **PDF page organizer (dark theme)** | **Redact a PDF** |
+| ![PDF page cards with Rotate, Delete and Undo](docs/img/pdf-pages-dark.png) | ![Redact PDF: found phone number, email and account number marked on the page](docs/img/redact-light.png) |
+
+FileMill is for **desktop browsers** (Chrome and Edge first; tested in Chromium). There's no phone or tablet layout; windows from 1024 px wide and 200% zoom are supported.
 
 **Demo:** the page can run without a server ("browser mode", common picture formats only, nothing uploaded). `.github/workflows/demo.yml` publishes it to GitHub Pages when started by hand.
 
@@ -50,7 +52,7 @@ uv run python -m pytest -q                 # unit + API (235 tests)
 cd e2e
 npm install
 npx playwright install chromium
-npx playwright test                        # E2E at 1440×900 and 375×812, light and dark
+npx playwright test                        # E2E at 1440×900 in light and dark, plus other desktop sizes and 200% zoom
 ```
 
 E2E starts its own server on port 8766 and saves screenshots to `e2e/screenshots/`. Rebuild the test fixtures with `uv run python tests/fixtures/make_fixtures.py`.

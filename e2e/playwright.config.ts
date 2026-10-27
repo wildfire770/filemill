@@ -43,7 +43,6 @@ export default defineConfig({
   projects: [
     { name: 'desktop-light', use: { viewport: { width: 1440, height: 900 }, colorScheme: 'light' } },
     { name: 'desktop-dark', use: { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' } },
-    { name: 'mobile-light', use: { viewport: { width: 375, height: 812 }, colorScheme: 'light', hasTouch: true } },
-    { name: 'mobile-dark', use: { viewport: { width: 375, height: 812 }, colorScheme: 'dark', hasTouch: true } },
+    // Desktop browsers only (owner decision 2026-10-27): no phone or tablet projects. desktop-sizes.spec.ts covers other window sizes and zoom.
   ],
 });

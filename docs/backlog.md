@@ -6,6 +6,8 @@ The working plan for FileMill. Items are worked top to bottom within a milestone
 
 **The 10% rule:** professional suites (Acrobat, Photoshop, Office and their open-source counterparts like the [ArtCraft suite](research/artcraft.md)) are mostly advanced features that non-technical staff never touch. The everyday 10% (merge a PDF, sign it, crop a photo, shrink a file, cut out a logo) is what people actually use, and it's often the only reason a company pays for a licence. FileMill delivers that 10%, made easy, and leaves the other 90% out on purpose.
 
+**Desktop browsers only (2026-10-27, owner's decision):** FileMill is for staff at desktop browsers. No phone or tablet layouts or tests; test desktop sizes, a 1024 px window and 200% zoom instead ([design.md](design.md#supported-screens)).
+
 **Settings live in the app (2026-10-27, owner's direction):** anything an admin would reasonably change is editable on the page by admins, not only through `FILEMILL_*` settings. The env settings become the defaults IT starts from; saved changes are checked on the server, admin-only and audited, with a "Reset to defaults". Secrets and infrastructure (secret key, directory credentials, ClamAV address, deployed mode) stay in the environment.
 
 New ideas that aren't committed yet go in the [idea kit](ideas.md) first; promote them here when chosen.
@@ -41,7 +43,7 @@ Last reviewed: 2026-10-27 (doc and code audit; FM-068 browser-only)
 | FM-013 | Theme toggle (system default, `localStorage['filemill-theme']`, `data-theme` on `<html>`) | done |
 | FM-014 | Logo SVG component, `favicon.svg`, PNG 32 and 180 | done |
 
-**Exit check:** the page matches B5 at 1440 and 375 px in light and dark.
+**Exit check:** the page matches B5 at 1440 and 375 px in light and dark. (The 375 px phone layout was dropped on 2026-10-27: desktop browsers only.)
 
 ### Phase 2: Convert (M–L)
 
@@ -78,7 +80,7 @@ Last reviewed: 2026-10-27 (doc and code audit; FM-068 browser-only)
 | FM-041 | `FILEMILL_DEPLOYED` switches the copy to "Runs on company servers" | done |
 | FM-042 | Dockerfile (python:3.12-slim + libheif + ImageMagick) with a healthcheck | done |
 | FM-043 | README "Current behaviour": routes, limits, planned tools | done |
-| FM-044 | Playwright E2E at 1440×900 and 375×812 in both themes, with screenshots | done |
+| FM-044 | Playwright E2E at 1440×900 and 375×812 in both themes, with screenshots | done (mobile projects removed 2026-10-27) |
 
 **Exit check (v1 definition of done):** all tests are green; the page matches B5; there are no Sandhills references, external calls or watermarked images; README is complete.
 

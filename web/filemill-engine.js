@@ -91,6 +91,16 @@ export async function serverPost(url, fd) {
   return { blob: await r.blob(), name: fileNameFrom(r.headers.get('Content-Disposition')), note: r.headers.get('X-FileMill-Note') || '' };
 }
 
+// For files the browser can't decode (HEIC, most TIFFs, PDF): the server measures them the way analyze()
+// does and sends a small upright thumbnail. Returns { w, h, alpha, kind, thumb (data URL), pages? }.
+export async function preview(file, base) {
+  const fd = new FormData(); fd.append('file', file, file.name);
+  let r; try { r = await fetch(base + '/api/preview', { method: 'POST', body: fd }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
+  let body = {}; try { body = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(body.detail || `The server couldn't read this file (error ${r.status}).`);
+  return body;
+}
+
 // Returns { blob, name, note }.
 export async function convert(file, fmt, mode, base) {
   const name = file.name.replace(/\.[^.]+$/, '') + '.' + fmt.ext;

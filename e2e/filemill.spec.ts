@@ -83,12 +83,41 @@ test('tool card opens the converter with the tool chosen', async ({ page }) => {
 });
 
 test('server errors are shown word for word', async ({ page }) => {
-  await addFiles(page, 'fake.png');
+  await addFiles(page, 'two_pages.pdf');
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: /^JPG/ }).click();
-  await page.getByRole('button', { name: 'Convert 1 file to JPG' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Resize/ }).click();
+  await page.getByRole('button', { name: 'Resize 1 file' }).click();
   await expect(page.getByText('Nothing was saved')).toBeVisible();
-  await expect(page.locator('.job-sub')).toHaveText("Didn't work. FileMill can't read this kind of file yet.");
+  await expect(page.locator('.job-sub')).toHaveText("Didn't work. The edit tools work on pictures. Convert this file first.");
+});
+
+test('a disguised file is turned away when added, with the server reason', async ({ page }) => {
+  await addFiles(page, 'fake.png');
+  await expect(page.locator('.file-err')).toHaveText("FileMill can't read this kind of file yet.");
+  await expect(page.getByRole('button', { name: 'Add a file to continue' })).toBeDisabled();
+});
+
+test('HEIC gets a server preview: thumbnail, suggestion and crop stage', async ({ page }) => {
+  await addFiles(page, 'photo.heic');
+  await expect(page.locator('.file-meta')).toHaveText(/^HEIC · 400×300 · .* · photo$/);
+  await expect(page.locator('.thumb > span')).toHaveAttribute('style', /data:image\/jpeg;base64/);
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await expect(page.getByRole('button', { name: /WEBP\s*Suggested/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('These look like photos.', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
+  await expect(page.getByRole('img', { name: 'Preview of photo.heic' })).toBeVisible();
+  await expect(page.locator('.crop-foot strong')).toHaveText('360 × 270 px');
+  await shot(page, 'heic-crop');
+  await page.getByRole('button', { name: 'Crop 1 file' }).click();
+  await expect(page.locator('.job-title')).toHaveText('photo_cropped.heic');
+});
+
+test('PDF gets a preview with its page count', async ({ page }) => {
+  await addFiles(page, 'two_pages.pdf');
+  await expect(page.locator('.file-meta')).toContainText('PDF · 828×1167 · 2 pages');
+  await expect(page.locator('.thumb > span')).toHaveAttribute('style', /data:image\/jpeg;base64/);
 });
 
 test('unsupported files are rejected with a reason', async ({ page }) => {

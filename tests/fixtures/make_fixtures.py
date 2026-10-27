@@ -16,11 +16,11 @@ def photo(w: int, h: int, seed: int = 7) -> Image.Image:
     px = img.load()
     for y in range(h):
         for x in range(w):
-            n = rnd.randint(-14, 14)
+            r, g, b = (rnd.randint(-60, 60) for _ in range(3))  # per-channel sensor grain
             if y < h * 0.55:
-                px[x, y] = (110 + n + y // 4, 150 + n + y // 6, 210 + n - y // 8)
+                px[x, y] = (110 + r + y // 4, 150 + g + y // 6, 210 + b - y // 8)
             else:
-                px[x, y] = (90 + n + x // 20, 130 + n, 50 + n)
+                px[x, y] = (90 + r + x // 20, 130 + g, 50 + b)
     return img
 
 

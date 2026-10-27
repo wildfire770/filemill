@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- `POST /api/preview`: HEIC, TIFF and PDF files now get a thumbnail, a crop preview and a suggested format in server mode. Disguised or unreadable files are turned away as soon as they're added, with the server's reason.
 - ClamAV malware scanning of every upload before anything reads it (`FILEMILL_CLAMD`, `FILEMILL_SCAN`). Fails closed, and the app refuses to start when deployed without a scanner. Off by default; `docker-compose.clamav.yml` adds ClamAV (switching it on is backlog FM-049b).
 - The page, ported from design B5 with the Ink brand and 2e wordmark: sticky header with scroll-spy nav and theme toggle, play-once HEIC → PNG demo, 3-step converter, trust strip, edit tools grid and formats catalog, full-page drop overlay. Sora is self-hosted.
 - `GET /api/health` with an engines map, deployed flag and limits; the catalog's "Available / Not yet" and the "Runs on company servers" copy come from it.

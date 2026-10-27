@@ -52,6 +52,13 @@ class App extends Component {
     act: 'convert', tool: null, crop: { ...T.DEFAULTS.crop }, max: T.DEFAULTS.resize.max, quality: T.DEFAULTS.compress.quality, prev: 0, cDrag: null,
   };
   uid = 0; dc = 0; input = null; stage = null;
+  // Files added before detection finishes wait for it, so PDFs and the preview fallback get the right mode.
+  detecting = (async () => {
+    await null; // never setState from the constructor, before the component has mounted
+    const s = FORCE_BROWSER ? { mode: 'browser', engines: {}, deployed: false } : await E.detectServer(API);
+    E.applyEngines(s.engines);
+    this.setState({ mode: s.mode, deployed: s.deployed });
+  })();
 
   hasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
   onEnter = e => { if (!this.hasFiles(e)) return; e.preventDefault(); this.dc++; if (!this.state.drag) this.setState({ drag: true, dragN: (e.dataTransfer.items || []).length }); };
@@ -68,9 +75,7 @@ class App extends Component {
     this.mq = window.matchMedia && matchMedia('(prefers-color-scheme: dark)');
     if (this.mq) this.mq.addEventListener('change', this.onScheme);
     try { const t = localStorage.getItem('filemill-theme'); if (t === 'light' || t === 'dark') this.setState({ theme: t }); } catch (e) {}
-    const s = FORCE_BROWSER ? { mode: 'browser', engines: {}, deployed: false } : await E.detectServer(API);
-    E.applyEngines(s.engines);
-    this.setState({ mode: s.mode, deployed: s.deployed });
+    await this.detecting;
   }
   componentWillUnmount() {
     window.removeEventListener('dragenter', this.onEnter); window.removeEventListener('dragover', this.onOver);
@@ -80,11 +85,15 @@ class App extends Component {
   }
 
   patch(id, p) { this.setState(s => ({ files: s.files.map(f => f.id === id ? { ...f, ...p } : f) })); }
-  revoke(files, { thumbs = true } = {}) { for (const f of files) { if (thumbs && f.thumb) URL.revokeObjectURL(f.thumb); if (f.outUrl) URL.revokeObjectURL(f.outUrl); } }
+  revoke(files, { thumbs = true } = {}) {
+    const drop = u => u && u.startsWith('blob:') && URL.revokeObjectURL(u); // server previews are data: URLs
+    for (const f of files) { if (thumbs) drop(f.thumb); drop(f.outUrl); }
+  }
   startOver() { this.revoke(this.state.files); this.setState({ step: 1, files: [], fmt: null, prev: 0 }); }
 
   async addFiles(list) {
     if (!list.length) return;
+    await this.detecting;
     if (this.state.step === 3) this.startOver(); else if (this.state.step !== 1) this.setState({ step: 1 });
     for (const file of list) {
       const id = ++this.uid, k = E.kindOfFile(file);
@@ -92,9 +101,12 @@ class App extends Component {
       if (!k.ok) continue;
       try { this.patch(id, await E.analyze(file)); }
       catch (e) {
-        // The browser can't decode it (HEIC, PDF, TIFF in most browsers). The server can, so keep it, minus the thumbnail.
-        const f = this.state.files.find(x => x.id === id); if (f && f.thumb) URL.revokeObjectURL(f.thumb);
-        this.patch(id, this.state.mode === 'server' ? { thumb: '' } : { status: 'rejected', thumb: '', err: `This browser can't open ${k.ext.toUpperCase()} files. The FileMill server can.` });
+        // The browser can't decode it (HEIC, PDF, TIFF in most browsers). Ask the server to measure it instead.
+        const f = this.state.files.find(x => x.id === id); this.revoke(f ? [f] : []);
+        if (this.state.mode !== 'server') { this.patch(id, { status: 'rejected', thumb: '', err: `This browser can't open ${k.ext.toUpperCase()} files. The FileMill server can.` }); continue; }
+        this.patch(id, { thumb: '', reading: true });
+        try { this.patch(id, { ...(await E.preview(file, API)), reading: false }); }
+        catch (err) { this.patch(id, { status: 'rejected', reading: false, err: err.message }); }
       }
     }
   }
@@ -245,7 +257,7 @@ class App extends Component {
               <span class="file-text">
                 <span class="file-name">${f.name}</span>
                 ${f.status !== 'rejected'
-                  ? html`<span class="file-meta">${(f.ext || '').toUpperCase()}${f.w ? ` · ${f.w}×${f.h}` : ''} · ${kb(f.bytes)}${f.kind ? ` · ${f.alpha ? 'transparent' : f.kind}` : ''}</span>`
+                  ? html`<span class="file-meta">${(f.ext || '').toUpperCase()}${f.w ? ` · ${f.w}×${f.h}` : ''}${f.pages > 1 ? ` · ${f.pages} pages` : ''} · ${kb(f.bytes)}${f.kind ? ` · ${f.alpha ? 'transparent' : f.kind}` : ''}${f.reading ? ' · reading…' : ''}</span>`
                   : html`<span class="file-err">${f.err}</span>`}
               </span>
               <button type="button" class="rm" aria-label=${`Remove ${f.name}`} onClick=${() => { this.revoke([f]); this.setState(s => ({ files: s.files.filter(x => x.id !== f.id), prev: 0 })); }}><${Icon} d=${P.x} /></button>

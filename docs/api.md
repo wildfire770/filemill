@@ -13,6 +13,21 @@ Same-origin JSON and multipart. The front end depends on these paths and shapes,
 
 `scan.ok` is a live `PING` to clamd (`null` when scanning is off). Any 200 means server mode. `engines` drives the "Available / Not yet" labels in the formats catalog (`pdf` also lets PDFs past the page's file check). `deployed` (from `FILEMILL_DEPLOYED`) switches the page copy to "Runs on company servers".
 
+## `POST /api/preview`
+
+Multipart: `file`. For files the browser can't decode (HEIC, most TIFFs, PDF), the page asks the server to measure them. The upload goes through the same intake as convert (size limit, malware scan, byte sniffing) and is deleted as soon as the answer is sent.
+
+```json
+200 {"w": 4032, "h": 3024, "alpha": false, "kind": "photo", "thumb": "data:image/jpeg;base64,…", "pages": 2}
+```
+
+- `w`, `h`: upright size in pixels (EXIF orientation applied). For a PDF, the first page's size at 200 DPI, which is what it converts to.
+- `alpha`, `kind`: the same measurement as `analyze()` in `filemill-engine.js` (transparent if any sampled alpha < 250; `photo` if > 700 distinct 15-bit colours in a 48×48 sample). Sampling copies Chrome's canvas downscale, so the server and browser agree on the suggested format.
+- `thumb`: upright, longest side ≤ 800 px. PNG when transparent, otherwise JPEG.
+- `pages`: PDF only.
+
+Errors are the same as for convert. The page shows them in the file's row and rejects the file.
+
 ## `POST /api/convert`
 
 Multipart form:

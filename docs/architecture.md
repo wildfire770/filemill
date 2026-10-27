@@ -29,6 +29,8 @@ On load the page calls `detectServer()`, which requests `GET /api/health`. `?mod
 
 The footer always shows the current mode.
 
+When the browser can't decode a file in server mode, the page calls `POST /api/preview` for its size, transparency, photo/graphic kind and a thumbnail. That drives the row thumbnail, the crop stage and the suggested format, just as `analyze()` does for files the browser can read.
+
 ## Repository layout
 
 | Path | Contents |

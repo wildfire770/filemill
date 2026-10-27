@@ -17,13 +17,15 @@ npx playwright test            # end-to-end; starts its own server on :8766
 | `tests/test_errors.py` | Every row of the error table with its exact text |
 | `tests/test_tools.py` | Crop parity with JS (5 cases), each tool's normal and "returns original" paths |
 | `tests/test_cleanup.py` | TTL sweep |
-| `e2e/filemill.spec.ts` | Layout (no horizontal scroll or clipped buttons), theme, convert, crop, tool cards, server errors, rejection, drop overlay, reduced motion, browser mode |
+| `tests/test_preview.py` | Preview for HEIC, rotated JPG, transparent PNG, TIFF, large images and PDF; errors; nothing left on disk |
+| `tests/test_scan.py` | ClamAV gate against a fake clamd: clean, infected, scanner down, bad replies, startup rules |
+| `e2e/filemill.spec.ts` | Layout (no horizontal scroll or clipped buttons), theme, convert, crop, tool cards, server errors, rejection, HEIC and PDF previews, drop overlay, reduced motion, browser mode |
 
 ## Fixtures (`tests/fixtures/`, small and committed)
 
 | File | Exercises |
 | --- | --- |
-| `photo.heic` | HEIC decoding |
+| `photo.heic` | HEIC decoding; grainy enough that both Chromium and the server class it as a photo (~1200 colours vs the 700 cutoff) |
 | `photo_rotated.jpg` | EXIF orientation 6 is applied |
 | `logo_transparent.png` | Alpha flattening, trim with nothing to trim |
 | `logo_padded.png` | Trim removes the transparent border |

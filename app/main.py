@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config, convert as convert_mod, errors, imaging, scan, storage, tools
+from . import config, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -73,23 +73,25 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             "scan": {"enabled": scanner is not None, "ok": await scanner.ping() if scanner else None},
         }
 
-    async def process(request: Request, upload: UploadFile, work):
+    async def accept(request: Request, upload: UploadFile):
+        """Save, malware-scan and identify an upload. Anything refused here is deleted straight away."""
         job = storage.new_job_dir(settings)
         try:
             src = await storage.save_upload(upload, job, settings)
             # Nothing reads the upload (not even the type sniffer) until ClamAV has passed it.
             await scan.check(scanner, src, request.state.rid)
+            with src.open("rb") as fh:
+                head = fh.read(64)
+            if not head:
+                raise errors.unknown_type()
+            return job, src, sniff(head)
         except errors.FileMillError:
             shutil.rmtree(job, ignore_errors=True)
             raise
-        with src.open("rb") as fh:
-            head = fh.read(64)
-        if not head:
-            raise errors.unknown_type()
-        kind = sniff(head)
-        base = safe_base(upload.filename)
+
+    async def run_job(fn, *args):
         try:
-            result = await asyncio.wait_for(run_in_threadpool(work, src, kind, base, job), settings.job_timeout_s)
+            return await asyncio.wait_for(run_in_threadpool(fn, *args), settings.job_timeout_s)
         except asyncio.TimeoutError:
             raise errors.timed_out()
         except errors.FileMillError:
@@ -97,10 +99,24 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         except Exception:
             log.exception("job failed")
             raise errors.damaged()
+
+    async def process(request: Request, upload: UploadFile, work):
+        job, src, kind = await accept(request, upload)
+        result = await run_job(work, src, kind, safe_base(upload.filename), job)
         headers = {"Content-Disposition": content_disposition(result.filename), "Cache-Control": "no-store"}
         if result.note:
             headers["X-FileMill-Note"] = result.note
         return FileResponse(result.path, media_type=result.media_type, headers=headers)
+
+    @app.post("/api/preview")
+    async def make_preview(request: Request, file: UploadFile = File(...)):
+        job, src, kind = await accept(request, file)
+        try:
+            body = await run_job(preview_mod.preview, src, kind, settings)
+        finally:
+            # A preview is never downloaded, so nothing needs to wait for the TTL sweep.
+            shutil.rmtree(job, ignore_errors=True)
+        return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
     @app.post("/api/convert")
     async def convert(request: Request, file: UploadFile = File(...), to: str | None = Form(None), format: str | None = Form(None)):

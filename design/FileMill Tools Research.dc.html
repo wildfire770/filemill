@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="design_doc_mode" content="canvas">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700;800&amp;display=swap">
+<style>
+*{box-sizing:border-box}
+:root{--band:#2B5370;--onBand:#FFFFFF;--onBandMuted:#D3E1EB;--bandLine:#4A7393;--bandTint:rgba(255,255,255,.09);--color-base-100:#FFFFFF;--color-base-200:#F5F8FA;--color-base-300:#EEF3F7;--line:#D9E2E9;--color-base-content:#10222F;--muted:#51626F;--brand:#3A6A8B;--color-primary:#2B5370;--color-primary-content:#FFFFFF;--tint:#E3EDF4;--color-success:#1F6B48;--okTint:#E5F2EA;--color-warning-content:#6B4A00;--color-warning:#FFF3D6;--color-error:#A12622;--shadow:0 1px 2px rgba(16,34,47,.06),0 8px 24px -12px rgba(16,34,47,.18)}
+html,body{margin:0;font-family:'Source Sans 3',system-ui,sans-serif;-webkit-font-smoothing:antialiased;background:#E9EEF2;color:#10222F}
+a{color:var(--brand);text-underline-offset:3px}
+a:hover{color:var(--color-base-content)}
+button{font:inherit}
+@keyframes rowIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:1ms!important;animation-delay:0s!important;transition:none!important}}
+</style>
+</helmet>
+
+<section id="turn-5" aria-label="Turn 5: cut-out tools" style="padding:48px 48px 0;display:flex;flex-direction:column;gap:40px;max-width:1240px">
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <span style="font-size:14px;font-weight:700;color:var(--brand)">FileMill · Turn 5 · Research</span>
+    <h1 style="margin:0;font-size:40px;font-weight:800;letter-spacing:-.02em">Cut-out tools: lasso, outline, background</h1>
+    <p style="margin:0;font-size:17px;color:var(--muted);max-width:72ch;line-height:1.5">Cut a machine out of its background, or remove something from a photo. Results save as PNG with transparency, which pairs with the Trim borders tool already in B4.</p>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+    <sc-for list="{{ cutIdeas }}" as="i" hint-placeholder-count="5">
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px 18px;border-radius:12px;background:var(--color-base-100);box-shadow:var(--shadow)">
+        <span style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><strong style="font-size:16px">{{ i.name }}</strong><span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:{{ i.pillBg }};color:{{ i.pillFg }};white-space:nowrap">{{ i.fit }}</span></span>
+        <span style="font-size:14px;line-height:1.45;color:var(--muted)">{{ i.what }}</span>
+        <span style="font-size:13px;font-weight:700;color:var(--brand)">{{ i.engine }}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <div id="5a" style="display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">5a</span><strong style="font-size:16px">Lasso cut-out, working</strong></div>
+    <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);padding:20px;width:fit-content">
+      <div onPointerDown="{{ lsDown }}" onPointerMove="{{ lsMove }}" onPointerUp="{{ lsUp }}" onDoubleClick="{{ lsDbl }}" style="position:relative;width:560px;height:340px;border-radius:10px;overflow:hidden;touch-action:none;user-select:none;cursor:{{ lsCursor }};background-color:#fff;background-image:{{ lsChecker }};background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0">
+        <img ref="{{ lsImgRef }}" src="assets/tractor.png" alt="Photo to cut out" draggable="false" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:{{ lsImgBg }};clip-path:{{ lsClip }};pointer-events:none;transition:clip-path .3s">
+        <svg viewBox="0 0 560 340" width="560" height="340" aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;opacity:{{ lsSvgOp }};transition:opacity .25s">
+          <defs><mask id="lsMask"><rect width="560" height="340" fill="#fff"></rect><path d="{{ lsD }}" fill="#000"></path></mask></defs>
+          <rect width="560" height="340" fill="rgba(12,23,31,.5)" mask="url(#lsMask)" opacity="{{ lsDim }}"></rect>
+          <path d="{{ lsD }}" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"></path>
+          <path d="{{ lsD }}" fill="none" stroke="#2B5370" stroke-width="2.5" stroke-dasharray="6 6" stroke-linejoin="round"></path>
+          <sc-for list="{{ lsDots }}" as="d" hint-placeholder-count="0"><circle cx="{{ d.x }}" cy="{{ d.y }}" r="{{ d.r }}" fill="#fff" stroke="#2B5370" stroke-width="2"></circle></sc-for>
+        </svg>
+        <span style="position:absolute;left:10px;bottom:10px;padding:4px 10px;border-radius:999px;background:rgba(16,34,47,.8);color:#fff;font-size:13px;font-weight:600">{{ lsHint }}</span>
+      </div>
+      <div style="width:260px;display:flex;flex-direction:column;gap:16px">
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <span style="font-size:14px;font-weight:700;color:var(--muted)">Tool</span>
+          <div role="group" aria-label="Selection tool" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">
+            <sc-for list="{{ lsModes }}" as="m" hint-placeholder-count="2">
+              <button type="button" onClick="{{ m.pick }}" aria-pressed="{{ m.on }}" style="min-height:44px;border-radius:10px;border:0;background:{{ m.bg }};color:{{ m.fg }};font-weight:700;font-size:15px;cursor:pointer;transition:background .2s,color .2s">{{ m.label }}</button>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <span style="font-size:14px;font-weight:700;color:var(--muted)">Keep</span>
+          <div role="group" aria-label="Keep" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">
+            <sc-for list="{{ lsKeeps }}" as="k" hint-placeholder-count="2">
+              <button type="button" onClick="{{ k.pick }}" aria-pressed="{{ k.on }}" style="min-height:44px;border-radius:10px;border:0;background:{{ k.bg }};color:{{ k.fg }};font-weight:700;font-size:14px;cursor:pointer;transition:background .2s,color .2s">{{ k.label }}</button>
+            </sc-for>
+          </div>
+        </div>
+        <button type="button" onClick="{{ lsToggleView }}" disabled="{{ lsNotClosed }}" style="min-height:48px;border-radius:12px;border:0;background:var(--color-base-300);color:var(--color-base-content);font-weight:700;font-size:15px;cursor:pointer;opacity:{{ lsBtnOp }}">{{ lsViewLabel }}</button>
+        <button type="button" onClick="{{ lsDownload }}" disabled="{{ lsNotClosed }}" style="min-height:52px;border-radius:12px;border:0;background:{{ lsDlBg }};color:{{ lsDlFg }};font-weight:700;font-size:17px;cursor:pointer">Download PNG</button>
+        <button type="button" onClick="{{ lsClear }}" style="min-height:40px;border:0;background:transparent;color:var(--brand);font-weight:700;font-size:15px;cursor:pointer">Clear selection</button>
+      </div>
+    </div>
+    <p style="margin:0;font-size:14px;line-height:1.5;color:var(--muted);max-width:76ch">Freehand: drag around the subject. Points: click corner by corner, then click the first point or double-click to close. "Preview" shows the result on a transparent checkerboard; Download saves a real transparent PNG at full resolution.</p>
+  </div>
+</section>
+
+<section id="turn-4" aria-label="Turn 4: ArtCraft ideas" style="padding:48px 48px 0;display:flex;flex-direction:column;gap:48px;max-width:1240px">
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <span style="font-size:14px;font-weight:700;color:var(--brand)">FileMill · Turn 4 · Research</span>
+    <h1 style="margin:0;font-size:40px;font-weight:800;letter-spacing:-.02em">Ideas from ArtCraft's Crafting Apps</h1>
+    <p style="margin:0;font-size:17px;color:var(--muted);max-width:72ch;line-height:1.5">ArtCraft lists thirteen open-source desktop apps. Three overlap with FileMill: LightCraft (photo adjustments), PdfCraft (PDF organize, combine, split, secure) and PhotoCraft (image editor). The rest (video, CAD, audio, slides, page layout) are full authoring apps and out of scope for a converter.</p>
+  </div>
+
+  <div data-screen-label="T4 Ideas" style="display:flex;flex-direction:column;gap:16px">
+    <h2 style="margin:0;font-size:22px;font-weight:800;display:flex;gap:10px;align-items:baseline"><span style="color:var(--muted);font-size:15px">01</span>What to borrow</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px">
+      <sc-for list="{{ acIdeas }}" as="i" hint-placeholder-count="6">
+        <div style="display:flex;flex-direction:column;gap:8px;padding:16px 18px;border-radius:12px;background:{{ i.bg }};box-shadow:{{ i.sh }}">
+          <span style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><strong style="font-size:16px">{{ i.name }}</strong><span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:{{ i.pillBg }};color:{{ i.pillFg }};white-space:nowrap">{{ i.fit }}</span></span>
+          <span style="font-size:14px;line-height:1.45;color:var(--muted)">{{ i.what }}</span>
+          <span style="font-size:13px;font-weight:700;color:var(--brand)">From {{ i.from }} · {{ i.engine }}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div data-screen-label="T4 Mocks" style="display:flex;flex-direction:column;gap:16px">
+    <h2 style="margin:0;font-size:22px;font-weight:800;display:flex;gap:10px;align-items:baseline"><span style="color:var(--muted);font-size:15px">02</span>Two working mocks</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start">
+      <div id="4a" style="width:600px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">4a</span><strong style="font-size:16px">Adjust photo, with before/after</strong></div>
+        <div style="background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);padding:18px;display:flex;flex-direction:column;gap:14px">
+          <div style="position:relative;height:300px;border-radius:10px;overflow:hidden;background:#EEF3F7;user-select:none">
+            <img src="assets/tractor.png" alt="Photo after adjustment" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:{{ adjFilter }};transition:filter .25s">
+            <span style="position:absolute;inset:0;clip-path:inset(0 {{ adjClip }} 0 0)"><img src="assets/tractor.png" alt="" style="width:100%;height:100%;object-fit:contain;display:block;background:#EEF3F7"></span>
+            <span aria-hidden="true" style="position:absolute;top:0;bottom:0;left:{{ adjSplit }};width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.4)"></span>
+            <span style="position:absolute;left:10px;top:10px;padding:2px 8px;border-radius:999px;background:rgba(16,34,47,.75);color:#fff;font-size:12px;font-weight:700">Before</span>
+            <span style="position:absolute;right:10px;top:10px;padding:2px 8px;border-radius:999px;background:rgba(16,34,47,.75);color:#fff;font-size:12px;font-weight:700">After</span>
+          </div>
+          <input type="range" min="0" max="100" value="{{ adjSplitVal }}" onInput="{{ setSplit }}" aria-label="Before and after divider" style="width:100%">
+          <div role="group" aria-label="Presets" style="display:flex;flex-wrap:wrap;gap:6px">
+            <sc-for list="{{ adjPresets }}" as="p" hint-placeholder-count="5">
+              <button type="button" onClick="{{ p.pick }}" aria-pressed="{{ p.on }}" style="min-height:40px;padding:0 14px;border-radius:999px;border:0;background:{{ p.bg }};color:{{ p.fg }};font-weight:700;font-size:14px;cursor:pointer;transition:background .2s,color .2s">{{ p.label }}</button>
+            </sc-for>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px">
+            <sc-for list="{{ adjSliders }}" as="s" hint-placeholder-count="4">
+              <label style="display:flex;flex-direction:column;gap:2px"><span style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--muted)"><span>{{ s.label }}</span><span style="font-variant-numeric:tabular-nums">{{ s.shown }}</span></span><input type="range" min="-50" max="50" value="{{ s.val }}" onInput="{{ s.set }}" style="width:100%;accent-color:#2B5370"></label>
+            </sc-for>
+          </div>
+        </div>
+        <p style="margin:0;font-size:14px;line-height:1.5;color:var(--muted)">LightCraft-style light and colour sliders plus presets, cut down to four controls. Drag the divider to compare. Saves a new copy, like every FileMill tool. Runs in the browser; Pillow's ImageEnhance on the server.</p>
+      </div>
+
+      <div id="4b" style="width:560px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">4b</span><strong style="font-size:16px">Organize PDF pages like cards</strong></div>
+        <div style="background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);padding:18px;display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between">
+            <span style="font-size:14px;color:var(--muted)">{{ pgStatus }}</span>
+            <span style="display:flex;gap:6px">
+              <button type="button" onClick="{{ pgRotate }}" disabled="{{ pgNoSel }}" style="min-height:40px;padding:0 12px;border-radius:10px;border:0;background:var(--color-base-300);color:var(--color-base-content);font-weight:700;font-size:14px;cursor:pointer;opacity:{{ pgSelOp }}">Rotate</button>
+              <button type="button" onClick="{{ pgDelete }}" disabled="{{ pgNoSel }}" style="min-height:40px;padding:0 12px;border-radius:10px;border:0;background:var(--color-base-300);color:var(--color-error);font-weight:700;font-size:14px;cursor:pointer;opacity:{{ pgSelOp }}">Delete</button>
+              <button type="button" onClick="{{ pgUndo }}" disabled="{{ pgNoUndo }}" style="min-height:40px;padding:0 12px;border-radius:10px;border:0;background:var(--color-base-300);color:var(--color-base-content);font-weight:700;font-size:14px;cursor:pointer;opacity:{{ pgUndoOp }}">Undo</button>
+            </span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;min-height:180px">
+            <sc-for list="{{ pages }}" as="p" hint-placeholder-count="6">
+              <button type="button" draggable="true" onDragStart="{{ p.dragStart }}" onDragOver="{{ p.dragOver }}" onDrop="{{ p.drop }}" onClick="{{ p.toggle }}" aria-pressed="{{ p.sel }}" aria-label="{{ p.aria }}" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border-radius:12px;border:0;background:{{ p.bg }};box-shadow:{{ p.ring }};cursor:grab;transition:background .2s,box-shadow .2s;animation:rowIn .25s ease-out both">
+                <span style="width:72px;height:94px;border-radius:4px;background:#fff;box-shadow:0 0 0 1px var(--line),0 4px 10px -6px rgba(16,34,47,.4);display:flex;flex-direction:column;gap:5px;padding:10px 9px;transform:rotate({{ p.rot }});transition:transform .35s cubic-bezier(.3,.7,.2,1)">
+                  <span style="height:6px;width:70%;border-radius:2px;background:{{ p.tone }}"></span>
+                  <span style="height:4px;border-radius:2px;background:#E4EAEF"></span><span style="height:4px;border-radius:2px;background:#E4EAEF"></span><span style="height:4px;width:80%;border-radius:2px;background:#E4EAEF"></span>
+                  <span style="flex:1;border-radius:3px;background:#EEF3F7"></span>
+                </span>
+                <span style="font-size:13px;font-weight:700;color:var(--color-base-content)">{{ p.label }}</span>
+              </button>
+            </sc-for>
+          </div>
+          <span style="min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:var(--color-primary);color:#fff;font-weight:700;font-size:16px">Save as new PDF</span>
+        </div>
+        <p style="margin:0;font-size:14px;line-height:1.5;color:var(--muted)">PdfCraft's page organizer: click to select, drag to reorder, rotate or delete, with undo behind every change. This is the "PDF pages" tool already planned in B4. Server: pikepdf, keeping links, bookmarks and form fields.</p>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:8px;max-width:76ch;padding-bottom:8px;border-bottom:1px solid var(--line)">
+    <h2 style="margin:0;font-size:18px;font-weight:800">About embedding the apps themselves</h2>
+    <p style="margin:0;font-size:15px;line-height:1.5;color:var(--muted)">PdfCraft and LightCraft offer self-hostable WebAssembly builds, but PdfCraft is labelled early alpha and LightCraft in development. Borrow the interaction patterns now; evaluate embedding once they reach a stable release and IT has reviewed the licences.</p>
+  </div>
+</section>
+
+<section id="turn-3" aria-label="Turn 3: tools research" style="padding:48px;display:flex;flex-direction:column;gap:56px;max-width:1240px">
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <span style="font-size:14px;font-weight:700;color:var(--brand)">FileMill · Turn 3 · Research</span>
+    <h1 style="margin:0;font-size:40px;font-weight:800;letter-spacing:-.02em">Tools beyond conversion</h1>
+    <p style="margin:0;font-size:17px;color:var(--muted);max-width:70ch;line-height:1.5">Ideas taken from Filee 2.1.0 (Oct 2026), an open-source offline converter. Filee added crop and page editing for PDFs, OCR, compress and merge presets, metadata removal, watermark/page numbers/password, PDF tables to Excel, and clip cutting. Below: which ones fit FileMill, what server engine each needs, and how they could appear in B3.</p>
+  </div>
+
+  <div data-screen-label="01 Shortlist" style="display:flex;flex-direction:column;gap:16px">
+    <h2 style="margin:0;font-size:22px;font-weight:800;display:flex;gap:10px;align-items:baseline"><span style="color:var(--muted);font-size:15px">01</span>Shortlist, by effort</h2>
+    <p style="margin:0;font-size:15px;color:var(--muted);max-width:70ch;line-height:1.5">Engine names are suggestions for the FastAPI backend, not taken from Filee. "Browser" means it also runs in the current preview mode.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;align-items:start">
+      <sc-for list="{{ tiers }}" as="t" hint-placeholder-count="3">
+        <div style="background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);overflow:hidden">
+          <div style="padding:14px 18px;background:{{ t.headBg }};color:{{ t.headFg }};display:flex;justify-content:space-between;align-items:baseline;gap:8px"><strong style="font-size:17px">{{ t.name }}</strong><span style="font-size:13px;font-weight:600">{{ t.note }}</span></div>
+          <ul style="list-style:none;margin:0;padding:8px;display:flex;flex-direction:column;gap:2px">
+            <sc-for list="{{ t.items }}" as="i" hint-placeholder-count="4">
+              <li style="display:flex;flex-direction:column;gap:4px;padding:10px 10px;border-radius:10px" style-hover="background:var(--color-base-300)">
+                <span style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><strong style="font-size:15px">{{ i.name }}</strong><span style="font-size:12px;font-weight:700;color:var(--brand);white-space:nowrap">{{ i.engine }}</span></span>
+                <span style="font-size:14px;line-height:1.4;color:var(--muted)">{{ i.why }}</span>
+              </li>
+            </sc-for>
+          </ul>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div data-screen-label="02 Placement" style="display:flex;flex-direction:column;gap:16px">
+    <h2 style="margin:0;font-size:22px;font-weight:800;display:flex;gap:10px;align-items:baseline"><span style="color:var(--muted);font-size:15px">02</span>Where tools live in B3</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:32px">
+      <div id="3a" style="width:560px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">3a</span><strong style="font-size:16px">Step 2 becomes "What should happen?"</strong></div>
+        <div style="border-radius:12px;background:var(--color-base-100);box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:14px">
+          <div style="position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:4px;border-radius:14px;background:var(--color-base-300)">
+            <span aria-hidden="true" style="position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/2);border-radius:10px;background:var(--color-primary);transform:translateX({{ modeX }});transition:transform .35s cubic-bezier(.3,.7,.2,1)"></span>
+            <sc-for list="{{ modes }}" as="m" hint-placeholder-count="2">
+              <button type="button" onClick="{{ m.pick }}" aria-pressed="{{ m.on }}" style="position:relative;min-height:48px;border:0;background:transparent;font-size:16px;font-weight:800;color:{{ m.fg }};cursor:pointer;transition:color .25s">{{ m.label }}</button>
+            </sc-for>
+          </div>
+          <sc-if value="{{ isEdit }}">
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+              <sc-for list="{{ editTools }}" as="e" hint-placeholder-count="6">
+                <span style="display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:12px;background:{{ e.bg }};animation:rowIn .3s ease-out {{ e.d }} both">
+                  <span style="width:32px;height:32px;border-radius:8px;background:var(--tint);color:var(--brand);display:grid;place-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ e.icon }}"></path></svg></span>
+                  <strong style="font-size:15px">{{ e.name }}</strong><span style="font-size:12px;color:var(--muted);line-height:1.3">{{ e.sub }}</span>
+                </span>
+              </sc-for>
+            </div>
+          </sc-if>
+          <sc-if value="{{ isConvert }}" hint-placeholder-val="{{ true }}">
+            <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;animation:rowIn .3s ease-out both">
+              <span style="min-height:56px;display:grid;place-items:center;border-radius:10px;background:var(--color-base-300);font-weight:800">PNG</span>
+              <span style="min-height:56px;display:grid;place-items:center;border-radius:10px;background:var(--tint);box-shadow:inset 0 0 0 2px var(--color-primary);font-weight:800">JPG</span>
+              <span style="min-height:56px;display:grid;place-items:center;border-radius:10px;background:var(--color-base-300);font-weight:800">WEBP</span>
+              <span style="min-height:56px;display:grid;place-items:center;border-radius:10px;background:var(--color-base-300);font-weight:800">PDF</span>
+            </div>
+          </sc-if>
+        </div>
+        <p style="margin:0;font-size:14px;line-height:1.5;color:var(--muted)">Same three steps. Step 2 gets a Convert / Edit switch; Edit only lists tools that fit the files added, like Filee's donut. Try the switch.</p>
+      </div>
+      <div id="3b" style="width:560px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">3b</span><strong style="font-size:16px">A tools section with its own pages</strong></div>
+        <div style="border-radius:12px;background:var(--color-base-200);box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:12px">
+          <strong style="font-size:20px">Other tools</strong>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+            <sc-for list="{{ toolCards }}" as="c" hint-placeholder-count="6">
+              <span style="display:flex;gap:12px;align-items:center;padding:12px;border-radius:12px;background:{{ c.bg }};box-shadow:{{ c.sh }};animation:rowIn .3s ease-out {{ c.d }} both">
+                <span style="flex:none;width:36px;height:36px;border-radius:10px;background:var(--tint);color:var(--brand);display:grid;place-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ c.icon }}"></path></svg></span>
+                <span style="display:flex;flex-direction:column;min-width:0"><strong style="font-size:15px">{{ c.name }}</strong><span style="font-size:12px;font-weight:700;color:{{ c.stC }}">{{ c.status }}</span></span>
+              </span>
+            </sc-for>
+          </div>
+        </div>
+        <p style="margin:0;font-size:14px;line-height:1.5;color:var(--muted)">Converter stays the hero. Each tool opens its own focused page (like the crop mock below) with the same header and safety notes. Easier to link to from Teams or the intranet.</p>
+      </div>
+    </div>
+  </div>
+
+  <div data-screen-label="03 Crop tool" style="display:flex;flex-direction:column;gap:16px">
+    <h2 style="margin:0;font-size:22px;font-weight:800;display:flex;gap:10px;align-items:baseline"><span style="color:var(--muted);font-size:15px">03</span>Crop tool mock</h2>
+    <div id="3c" style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">3c</span><strong style="font-size:16px">Crop &amp; rotate, working</strong></div>
+      <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);padding:20px;width:fit-content">
+        <div ref="{{ stageRef }}" onPointerDown="{{ down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onPointerCancel="{{ up }}" style="position:relative;width:560px;height:360px;border-radius:12px;overflow:hidden;background:#1d2a33;touch-action:none;user-select:none">
+          <img src="assets/tractor.png" alt="Photo being cropped" draggable="false" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#EEF3F7;transform:rotate({{ rot }}) scale({{ rotScale }});transition:transform .45s cubic-bezier(.3,.7,.2,1)">
+          <sc-if value="{{ snapped }}"><span aria-hidden="true" style="position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed #FFD666;z-index:2"></span></sc-if>
+          <span style="position:absolute;left:{{ fx }};top:{{ fy }};width:{{ fw }};height:{{ fh }};box-shadow:0 0 0 9999px rgba(12,23,31,.55);outline:2px solid #fff;cursor:{{ cursor }};transition:{{ frameTr }}">
+            <span aria-hidden="true" style="position:absolute;left:33.33%;top:0;bottom:0;border-left:1px solid rgba(255,255,255,.5)"></span>
+            <span aria-hidden="true" style="position:absolute;left:66.66%;top:0;bottom:0;border-left:1px solid rgba(255,255,255,.5)"></span>
+            <span aria-hidden="true" style="position:absolute;top:33.33%;left:0;right:0;border-top:1px solid rgba(255,255,255,.5)"></span>
+            <span aria-hidden="true" style="position:absolute;top:66.66%;left:0;right:0;border-top:1px solid rgba(255,255,255,.5)"></span>
+            <span aria-hidden="true" style="position:absolute;left:-4px;top:-4px;width:16px;height:16px;border-left:4px solid #fff;border-top:4px solid #fff"></span>
+            <span aria-hidden="true" style="position:absolute;right:-4px;top:-4px;width:16px;height:16px;border-right:4px solid #fff;border-top:4px solid #fff"></span>
+            <span aria-hidden="true" style="position:absolute;left:-4px;bottom:-4px;width:16px;height:16px;border-left:4px solid #fff;border-bottom:4px solid #fff"></span>
+            <span aria-hidden="true" style="position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;border-right:4px solid #fff;border-bottom:4px solid #fff"></span>
+          </span>
+        </div>
+        <div style="width:260px;display:flex;flex-direction:column;gap:18px">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <span style="font-size:14px;font-weight:700;color:var(--muted)">Shape</span>
+            <div role="group" aria-label="Aspect ratio" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">
+              <sc-for list="{{ ratios }}" as="r" hint-placeholder-count="4">
+                <button type="button" onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="min-height:44px;border-radius:10px;border:0;background:{{ r.bg }};color:{{ r.fg }};font-weight:700;font-size:15px;cursor:pointer;transition:background .2s,color .2s">{{ r.label }}</button>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <span style="font-size:14px;font-weight:700;color:var(--muted)">Rotate</span>
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">
+              <button type="button" onClick="{{ rotL }}" aria-label="Rotate left" style="min-height:44px;border-radius:10px;border:0;background:var(--color-base-300);color:var(--color-base-content);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700" style-hover="background:var(--tint)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>Left</button>
+              <button type="button" onClick="{{ rotR }}" aria-label="Rotate right" style="min-height:44px;border-radius:10px;border:0;background:var(--color-base-300);color:var(--color-base-content);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700" style-hover="background:var(--tint)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path></svg>Right</button>
+            </div>
+          </div>
+          <div style="padding:12px 14px;border-radius:12px;background:var(--color-base-300);display:flex;flex-direction:column;gap:2px;font-size:14px">
+            <span style="color:var(--muted)">Result</span>
+            <strong style="font-size:17px;font-variant-numeric:tabular-nums">{{ outPx }}</strong>
+            <span style="color:var(--muted)">Original stays unchanged</span>
+          </div>
+          <span style="min-height:52px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:var(--color-primary);color:#fff;font-weight:700;font-size:17px">Crop &amp; download</span>
+          <button type="button" onClick="{{ reset }}" style="min-height:40px;border:0;background:transparent;color:var(--brand);font-weight:700;font-size:15px;cursor:pointer">Reset</button>
+        </div>
+      </div>
+      <p style="margin:0;font-size:14px;line-height:1.5;color:var(--muted);max-width:70ch">Drag the frame. It snaps to the centre with a dashed guide, as in Filee 2.1.0. Shape changes animate the frame; rotation turns the photo in 90° steps. Pixel sizes assume a 4032 × 3024 iPhone photo.</p>
+    </div>
+  </div>
+
+  <div data-screen-label="04 Redaction" style="display:flex;flex-direction:column;gap:16px">
+    <h2 style="margin:0;font-size:22px;font-weight:800;display:flex;gap:10px;align-items:baseline"><span style="color:var(--muted);font-size:15px">04</span>PDF redaction</h2>
+    <div id="3d" style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">3d</span><strong style="font-size:16px">Mark, review, apply</strong></div>
+      <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);padding:20px;width:fit-content">
+        <div aria-label="Page preview" style="width:400px;height:500px;border-radius:8px;background:#fff;box-shadow:0 0 0 1px var(--line),0 8px 20px -10px rgba(16,34,47,.3);padding:32px 36px;display:flex;flex-direction:column;gap:10px;font-size:12px;line-height:1.5;color:#33434F">
+          <strong style="font-size:16px;color:#10222F">Equipment purchase agreement</strong>
+          <span>Buyer: <span style="position:relative;display:inline-block">Jordan Mitchell<sc-for list="{{ rdA }}" as="b" hint-placeholder-count="0"><span style="position:absolute;inset:-1px -3px;background:{{ b.bg }};outline:{{ b.ol }};border-radius:2px;transition:background .3s"></span></sc-for></span></span>
+          <span>Phone: <span style="position:relative;display:inline-block">(402) 555-0148<sc-for list="{{ rdB }}" as="b" hint-placeholder-count="0"><span style="position:absolute;inset:-1px -3px;background:{{ b.bg }};outline:{{ b.ol }};border-radius:2px;transition:background .3s .1s"></span></sc-for></span></span>
+          <span>Email: <span style="position:relative;display:inline-block">jordan.m@example.com<sc-for list="{{ rdC }}" as="b" hint-placeholder-count="0"><span style="position:absolute;inset:-1px -3px;background:{{ b.bg }};outline:{{ b.ol }};border-radius:2px;transition:background .3s .2s"></span></sc-for></span></span>
+          <span style="height:1px;background:var(--line);margin:6px 0"></span>
+          <span style="height:8px;border-radius:2px;background:#E4EAEF;width:92%"></span>
+          <span style="height:8px;border-radius:2px;background:#E4EAEF;width:86%"></span>
+          <span style="height:8px;border-radius:2px;background:#E4EAEF;width:95%"></span>
+          <span style="height:8px;border-radius:2px;background:#E4EAEF;width:60%"></span>
+          <span style="margin-top:8px">Account no. <span style="position:relative;display:inline-block">4417 2290 8813<sc-for list="{{ rdD }}" as="b" hint-placeholder-count="0"><span style="position:absolute;inset:-1px -3px;background:{{ b.bg }};outline:{{ b.ol }};border-radius:2px;transition:background .3s .3s"></span></sc-for></span></span>
+          <span style="height:8px;border-radius:2px;background:#E4EAEF;width:88%"></span>
+          <span style="height:8px;border-radius:2px;background:#E4EAEF;width:74%"></span>
+        </div>
+        <div style="width:280px;display:flex;flex-direction:column;gap:16px">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <span style="font-size:14px;font-weight:700;color:var(--muted)">Find and mark</span>
+            <sc-for list="{{ rdFind }}" as="f" hint-placeholder-count="4">
+              <button type="button" onClick="{{ f.toggle }}" aria-pressed="{{ f.on }}" style="min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;border-radius:10px;border:0;background:{{ f.bg }};color:var(--color-base-content);font-weight:600;font-size:15px;cursor:pointer;text-align:left;transition:background .2s">
+                <span style="display:flex;align-items:center;gap:10px"><span style="width:18px;height:18px;border-radius:5px;display:grid;place-items:center;background:{{ f.boxBg }};box-shadow:inset 0 0 0 2px {{ f.boxRing }};color:#fff;font-size:12px;font-weight:800">{{ f.tick }}</span>{{ f.label }}</span>
+                <span style="font-size:13px;color:var(--muted)">{{ f.count }}</span>
+              </button>
+            </sc-for>
+            <span style="font-size:13px;color:var(--muted)">Or drag a box over anything on the page.</span>
+          </div>
+          <div style="padding:12px 14px;border-radius:12px;background:{{ rdNoteBg }};color:{{ rdNoteFg }};font-size:14px;line-height:1.45;transition:background .3s">{{ rdNote }}</div>
+          <button type="button" onClick="{{ rdApply }}" disabled="{{ rdApplyDisabled }}" style="min-height:52px;border-radius:12px;border:0;background:{{ rdBtnBg }};color:{{ rdBtnFg }};font-weight:700;font-size:17px;cursor:pointer;transition:background .2s">{{ rdBtn }}</button>
+          <sc-if value="{{ rdDone }}"><button type="button" onClick="{{ rdReset }}" style="min-height:40px;border:0;background:transparent;color:var(--brand);font-weight:700;font-size:15px;cursor:pointer">Start again</button></sc-if>
+        </div>
+      </div>
+      <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.5;color:var(--muted);max-width:76ch">
+        <li><strong style="color:var(--color-base-content)">Real removal.</strong> Applying deletes the text, images and vector content under each box (PyMuPDF's apply-redactions), so copy-paste and search find nothing. Black rectangles alone are not redaction.</li>
+        <li><strong style="color:var(--color-base-content)">Two-stage.</strong> Marks are outlined and reversible; only "Apply" makes them black and permanent. The download is a new file named <code>name_redacted.pdf</code>.</li>
+        <li><strong style="color:var(--color-base-content)">Also clears</strong> document metadata, comments and hidden layers. Scanned pages need OCR first so text search can find matches.</li>
+        <li><strong style="color:var(--color-base-content)">Server only</strong>, with the 1-hour deletion rule. Needs a review pass by legal/IT before rollout.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div data-screen-label="05 Not recommended" style="display:flex;flex-direction:column;gap:12px;max-width:760px">
+    <h2 style="margin:0;font-size:22px;font-weight:800;display:flex;gap:10px;align-items:baseline"><span style="color:var(--muted);font-size:15px">05</span>Filee features to skip</h2>
+    <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.5;color:var(--muted)">
+      <li><strong style="color:var(--color-base-content)">"Replace the original"</strong> conflicts with FileMill's promise that originals never change.</li>
+      <li><strong style="color:var(--color-base-content)">Watch folders and the drag-donut</strong> are desktop-app features; a web tool can't hook the cursor or file system.</li>
+      <li><strong style="color:var(--color-base-content)">Niche formats</strong> (FITS, embroidery, game video, HWP) add engine weight for few users. Add on request.</li>
+    </ul>
+  </div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  state = { mode: 'edit', ratio: 'orig', rot: 0, cx: 280, cy: 180, drag: null };
+  stageRef = React.createRef();
+  W = 560; H = 360;
+  dims(r) { const a = { orig: this.W / this.H, sq: 1, '43': 4 / 3, '169': 16 / 9 }[r]; let fw = this.W * .8, fh = fw / a; if (fh > this.H * .8) { fh = this.H * .8; fw = fh * a; } return { fw, fh }; }
+  clamp(cx, cy, r) { const { fw, fh } = this.dims(r); return { cx: Math.min(Math.max(cx, fw / 2), this.W - fw / 2), cy: Math.min(Math.max(cy, fh / 2), this.H - fh / 2) }; }
+  renderVals() {
+    const st = this.state;
+    const P = { crop: 'M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2', rot: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5', resize: 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7', comp: 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7', pin: 'M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0ZM2 2l20 20', trim: 'M5 3a2 2 0 0 0-2 2M19 3a2 2 0 0 1 2 2M21 19a2 2 0 0 1-2 2M5 21a2 2 0 0 1-2-2M9 3h1M14 3h1M9 21h1M14 21h1M3 9v1M21 9v1M3 14v1M21 14v1', merge: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01', ocr: 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6', lock: 'M5 11h14v10H5zM7 11V7a5 5 0 0 1 10 0v4', sheet: 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18' };
+    const tiers = [
+      { name: 'Quick wins', note: 'Pillow, can run in browser', headBg: 'var(--okTint)', headFg: 'var(--color-success)', items: [
+        { name: 'Crop & rotate', engine: 'Pillow · Browser', why: 'Most-asked edit after conversion. Filee added centre-snap cropping in 2.1.0.' },
+        { name: 'Resize', engine: 'Pillow · Browser', why: 'Set a max width or a file size limit for email and uploads.' },
+        { name: 'Compress image', engine: 'Pillow', why: 'Same format, smaller. Filee keeps the original if the result isn\'t smaller.' },
+        { name: 'Remove location & metadata', engine: 'Pillow · Browser', why: 'Strips GPS and camera data from phone photos before sharing outside the company.' },
+        { name: 'Trim transparent borders', engine: 'Pillow · Browser', why: 'Crops logos and cut-outs to their visible pixels.' },
+      ] },
+      { name: 'Next', note: 'Light server work', headBg: 'var(--tint)', headFg: 'var(--brand)', items: [
+        { name: 'Images → one PDF', engine: 'img2pdf', why: 'Several phone photos of a form become one document.' },
+        { name: 'PDF pages: merge, split, reorder, rotate', engine: 'pypdf / pikepdf', why: 'Filee\'s page editor uses thumbnails with a large preview. Rotation keeps text sharp.' },
+        { name: 'Watermark, page numbers, password', engine: 'pikepdf', why: '"DRAFT" across pages, "3 / 10" footers, AES-256 open password.' },
+        { name: 'Searchable PDF (OCR)', engine: 'Tesseract / OCRmyPDF', why: 'Scans become text you can search and copy. Pages that already have text are left alone.' },
+        { name: 'Redact a PDF', engine: 'PyMuPDF', why: 'Black out names, phone numbers, account details. Must delete the text underneath, not just cover it. See 3d.' },
+      ] },
+      { name: 'Later', note: 'Heavy engines', headBg: 'var(--color-base-300)', headFg: 'var(--muted)', items: [
+        { name: 'PDF tables → Excel', engine: 'pdfplumber / Camelot', why: 'Ruled tables become sheets with real numbers and dates. Doesn\'t work on scans.' },
+        { name: 'Office → PDF', engine: 'LibreOffice', why: 'Already planned in the formats list.' },
+        { name: 'Cut a clip, compress video, extract audio', engine: 'FFmpeg', why: 'Trim a walkaround video or pull its sound. Heavy on server CPU.' },
+      ] },
+    ];
+    const editTools = [['Crop', 'Shape and frame', P.crop], ['Rotate', '90° steps', P.rot], ['Resize', 'Max width or size', P.resize], ['Compress', 'Same format, smaller', P.comp], ['Remove location', 'Strip GPS & EXIF', P.pin], ['Trim borders', 'Transparent edges', P.trim]];
+    const cards = [['Crop & rotate', 1, P.crop], ['Compress image', 1, P.comp], ['Remove location', 1, P.pin], ['Images → one PDF', 0, P.merge], ['Searchable PDF', 0, P.ocr], ['Protect a PDF', 0, P.lock]];
+    const { fw, fh } = this.dims(st.ratio);
+    const snapped = !!st.drag && Math.abs(st.cx - this.W / 2) < 1;
+    const sideways = st.rot % 180 !== 0;
+    const srcW = sideways ? 3024 : 4032, srcH = sideways ? 4032 : 3024;
+    const outW = Math.round(fw / this.W * srcW), outH = Math.round(fh / this.H * srcH);
+    const pt = e => { const r = this.stageRef.current.getBoundingClientRect(); return { x: (e.clientX - r.left) * this.W / r.width, y: (e.clientY - r.top) * this.H / r.height }; };
+    const rf = st.rf || { names: true, phones: true, emails: false, accounts: false }, applied = !!st.rdApplied;
+    const mk = on => on ? [{ bg: applied ? '#10222F' : 'rgba(161,38,34,.14)', ol: applied ? 'none' : '2px solid #A12622' }] : [];
+    const nMarked = Object.values(rf).filter(Boolean).length;
+    const finds = [['names', 'Names', '1'], ['phones', 'Phone numbers', '1'], ['emails', 'Email addresses', '1'], ['accounts', 'Account numbers', '1']];
+    const fitStyle = { 'Quick win': ['var(--okTint)', 'var(--color-success)'], 'Next': ['var(--tint)', 'var(--brand)'], 'Later': ['var(--color-base-300)', 'var(--muted)'] };
+    const acIdeas = [
+      ['Adjust photo', 'Brightness, contrast, saturation and warmth, plus a few one-click presets. Fixes dark or dull site photos without opening an editor. See 4a.', 'LightCraft', 'Canvas · Pillow', 'Quick win'],
+      ['Before / after compare', 'A split divider on every image tool result, so people can check a crop, compress or adjustment before downloading.', 'LightCraft', 'Browser only', 'Quick win'],
+      ['Organize PDF pages like cards', 'Rotate, delete, insert and reorder pages with undo. Same as the planned PDF pages tool. See 4b.', 'PdfCraft', 'pikepdf', 'Next'],
+      ['Combine, extract, split', 'Merge PDFs or pull pages out while keeping links, form fields and bookmarks.', 'PdfCraft', 'pikepdf', 'Next'],
+      ['Command palette', 'Ctrl+K, type "crop" or "to pdf". Useful once there are more than ten tools.', 'PdfCraft', 'Front end', 'Later'],
+      ['Open encrypted PDFs', 'Accept password-protected PDFs (RC4 to AES-256) and respect the author\'s permissions.', 'PdfCraft', 'pikepdf', 'Later'],
+    ];
+    const adj = st.adj || { b: 0, c: 0, s: 0, w: 0 }, preset = st.adjPreset || 'none', split = st.adjSplit ?? 50;
+    const PRE = { none: [0, 0, 0, 0], bright: [18, 6, 4, 0], vivid: [4, 14, 30, 6], warm: [6, 4, 8, 28], bw: [0, 12, -50, 0] };
+    const pages = st.pages || [1, 2, 3, 4, 5, 6].map(n => ({ n, rot: 0 })), sel = st.pgSel || [], hist = st.pgHist || [];
+    const pgPush = next => this.setState({ pgHist: [...hist, pages], pages: next });
+    const tones = ['#2B5370', '#1F6B48', '#A12622', '#6B4A00', '#3A6A8B', '#51626F'];
+    const cutIdeas = [
+      ['Remove background (auto)', 'One click: the subject stays, the background goes. Filee 2.1.0 ships a Remove background preset. Best first tool; most people won\'t trace by hand.', 'rembg (U²-Net) on the server', 'Next'],
+      ['Freehand lasso', 'Drag around what to keep or remove. Fast for rough cut-outs.', 'Canvas · Browser', 'Quick win'],
+      ['Point lasso', 'Click corner to corner. Precise for straight-edged machines, signs and documents.', 'Canvas · Browser', 'Quick win'],
+      ['Magic wand', 'Click a plain area (sky, wall, studio backdrop) to select similar colours.', 'Flood fill · Browser', 'Next'],
+      ['Refine edge brush', 'Paint to add or remove from an automatic cut-out where it missed.', 'Canvas + server mask', 'Later'],
+    ];
+    const ls = st.ls || { mode: 'free', pts: [], closed: false, drawing: false, view: 'edit', keep: 'in' };
+    const setLs = p => this.setState({ ls: { ...ls, ...p } });
+    const lsPt = e => { const r = e.currentTarget.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * 560 / r.width), Math.round((e.clientY - r.top) * 340 / r.height)]; };
+    const lsD = ls.pts.length ? 'M' + ls.pts.map(p => p.join(' ')).join('L') + (ls.closed ? 'Z' : '') : '';
+    const preview = ls.view === 'result' && ls.closed;
+    const lsClip = !preview ? 'none' : ls.keep === 'in' ? `path('${lsD}')` : `path(evenodd, 'M0 0H560V340H0Z ${lsD}')`;
+    const near0 = p => ls.pts.length > 2 && Math.hypot(p[0] - ls.pts[0][0], p[1] - ls.pts[0][1]) < 12;
+    const lsDownload = () => {
+      const img = this.lsImgRef.current; if (!img || !ls.closed) return;
+      const nw = img.naturalWidth, nh = img.naturalHeight, s = Math.min(560 / nw, 340 / nh), ox = (560 - nw * s) / 2, oy = (340 - nh * s) / 2;
+      const c = document.createElement('canvas'); c.width = nw; c.height = nh; const x = c.getContext('2d');
+      x.beginPath(); if (ls.keep === 'out') x.rect(0, 0, nw, nh);
+      ls.pts.forEach((p, i) => { const px = (p[0] - ox) / s, py = (p[1] - oy) / s; i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.closePath();
+      x.clip(ls.keep === 'out' ? 'evenodd' : 'nonzero'); x.drawImage(img, 0, 0);
+      c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'tractor_cutout.png'; document.body.appendChild(a); a.click(); a.remove(); }, 'image/png');
+    };
+    return {
+      cutIdeas: cutIdeas.map(([name, what, engine, fit]) => ({ name, what, engine, fit, pillBg: fitStyle[fit][0], pillFg: fitStyle[fit][1] })),
+      lsImgRef: this.lsImgRef || (this.lsImgRef = React.createRef()),
+      lsD, lsClip, lsDim: ls.closed ? 1 : 0, lsSvgOp: preview ? 0 : 1, lsImgBg: preview ? 'transparent' : '#EEF3F7',
+      lsChecker: 'linear-gradient(45deg,#E4EAEF 25%,transparent 25%),linear-gradient(-45deg,#E4EAEF 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#E4EAEF 75%),linear-gradient(-45deg,transparent 75%,#E4EAEF 75%)',
+      lsCursor: preview ? 'default' : 'crosshair',
+      lsDots: ls.mode === 'poly' && !preview ? ls.pts.map((p, i) => ({ x: p[0], y: p[1], r: i === 0 && ls.pts.length > 2 && !ls.closed ? 7 : 4 })) : [],
+      lsHint: preview ? 'Preview · transparent areas show as a checkerboard' : ls.closed ? 'Selection closed · preview or download' : ls.mode === 'free' ? 'Drag around the part to keep' : ls.pts.length ? 'Click the first point or double-click to close' : 'Click to place the first point',
+      lsDown: e => { if (preview) return; const p = lsPt(e);
+        if (ls.mode === 'free') { e.currentTarget.setPointerCapture(e.pointerId); setLs({ pts: [p], closed: false, drawing: true }); }
+        else if (ls.closed) setLs({ pts: [p], closed: false });
+        else if (near0(p)) setLs({ closed: true });
+        else setLs({ pts: [...ls.pts, p] }); },
+      lsMove: e => { if (!ls.drawing) return; const p = lsPt(e), l = ls.pts[ls.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 4) setLs({ pts: [...ls.pts, p] }); },
+      lsUp: () => { if (ls.drawing) setLs({ drawing: false, closed: ls.pts.length > 4, pts: ls.pts.length > 4 ? ls.pts : [] }); },
+      lsDbl: () => { if (ls.mode === 'poly' && ls.pts.length > 2) setLs({ closed: true }); },
+      lsModes: [['free', 'Freehand'], ['poly', 'Points']].map(([id, label]) => ({ label, on: ls.mode === id, bg: ls.mode === id ? 'var(--color-primary)' : 'var(--color-base-300)', fg: ls.mode === id ? '#fff' : 'var(--color-base-content)', pick: () => setLs({ mode: id, pts: [], closed: false, view: 'edit' }) })),
+      lsKeeps: [['in', 'Inside'], ['out', 'Outside']].map(([id, label]) => ({ label, on: ls.keep === id, bg: ls.keep === id ? 'var(--color-primary)' : 'var(--color-base-300)', fg: ls.keep === id ? '#fff' : 'var(--color-base-content)', pick: () => setLs({ keep: id }) })),
+      lsNotClosed: !ls.closed, lsBtnOp: ls.closed ? 1 : .5, lsViewLabel: preview ? 'Back to selection' : 'Preview cut-out',
+      lsToggleView: () => setLs({ view: preview ? 'edit' : 'result' }), lsDownload,
+      lsDlBg: ls.closed ? 'var(--color-primary)' : 'var(--color-base-300)', lsDlFg: ls.closed ? '#fff' : 'var(--muted)',
+      lsClear: () => setLs({ pts: [], closed: false, drawing: false, view: 'edit' }),
+      acIdeas: acIdeas.map(([name, what, from, engine, fit]) => ({ name, what, from, engine, fit, pillBg: fitStyle[fit][0], pillFg: fitStyle[fit][1], bg: 'var(--color-base-100)', sh: 'var(--shadow)' })),
+      adjFilter: `brightness(${1 + adj.b / 100}) contrast(${1 + adj.c / 100}) saturate(${Math.max(0, 1 + adj.s / 50)}) sepia(${Math.max(0, adj.w) / 100}) hue-rotate(${-Math.max(0, adj.w) / 5}deg)`,
+      adjClip: `${100 - split}%`, adjSplit: `${split}%`, adjSplitVal: split, setSplit: e => this.setState({ adjSplit: +e.target.value }),
+      adjPresets: [['none', 'Original'], ['bright', 'Brighter'], ['vivid', 'Vivid'], ['warm', 'Warm'], ['bw', 'Black & white']].map(([id, label]) => ({ label, on: preset === id, bg: preset === id ? 'var(--color-primary)' : 'var(--color-base-300)', fg: preset === id ? '#fff' : 'var(--color-base-content)',
+        pick: () => { const [b, c, s, w] = PRE[id]; this.setState({ adjPreset: id, adj: { b, c, s, w } }); } })),
+      adjSliders: [['b', 'Brightness'], ['c', 'Contrast'], ['s', 'Saturation'], ['w', 'Warmth']].map(([k, label]) => ({ label, val: adj[k], shown: adj[k] > 0 ? `+${adj[k]}` : `${adj[k]}`, set: e => this.setState({ adjPreset: 'custom', adj: { ...adj, [k]: +e.target.value } }) })),
+      pages: pages.map((p, i) => { const on = sel.includes(p.n);
+        return { label: `Page ${i + 1}`, aria: `Page ${i + 1}${on ? ', selected' : ''}`, sel: on, rot: `${p.rot}deg`, tone: tones[(p.n - 1) % tones.length],
+          bg: on ? 'var(--tint)' : 'var(--color-base-300)', ring: on ? 'inset 0 0 0 2px var(--color-primary)' : 'none',
+          toggle: () => this.setState({ pgSel: on ? sel.filter(x => x !== p.n) : [...sel, p.n] }),
+          dragStart: e => { e.dataTransfer.effectAllowed = 'move'; this.pgDrag = i; }, dragOver: e => e.preventDefault(),
+          drop: e => { e.preventDefault(); const from = this.pgDrag; if (from == null || from === i) return; const next = [...pages]; const [m] = next.splice(from, 1); next.splice(i, 0, m); this.pgDrag = null; pgPush(next); } }; }),
+      pgStatus: sel.length ? `${sel.length} selected` : `${pages.length} pages · click to select, drag to reorder`,
+      pgNoSel: !sel.length, pgSelOp: sel.length ? 1 : .5, pgNoUndo: !hist.length, pgUndoOp: hist.length ? 1 : .5,
+      pgRotate: () => sel.length && pgPush(pages.map(p => sel.includes(p.n) ? { ...p, rot: p.rot + 90 } : p)),
+      pgDelete: () => { if (!sel.length || sel.length >= pages.length) return; pgPush(pages.filter(p => !sel.includes(p.n))); this.setState({ pgSel: [] }); },
+      pgUndo: () => hist.length && this.setState({ pages: hist[hist.length - 1], pgHist: hist.slice(0, -1), pgSel: [] }),
+      rdA: mk(rf.names), rdB: mk(rf.phones), rdC: mk(rf.emails), rdD: mk(rf.accounts),
+      rdFind: finds.map(([id, label, count]) => { const on = rf[id];
+        return { label, count: `${count} found`, on, tick: on ? '✓' : '', bg: on ? 'var(--tint)' : 'var(--color-base-300)', boxBg: on ? 'var(--color-primary)' : 'transparent', boxRing: on ? 'var(--color-primary)' : 'var(--muted)',
+          toggle: () => !applied && this.setState({ rf: { ...rf, [id]: !on } }) }; }),
+      rdNote: applied ? `${nMarked} area${nMarked === 1 ? '' : 's'} removed permanently. The hidden text is gone too.` : nMarked ? `${nMarked} area${nMarked === 1 ? '' : 's'} marked. Nothing is removed until you apply.` : 'Pick what to find, or drag over the page.',
+      rdNoteBg: applied ? 'var(--okTint)' : 'var(--color-warning)', rdNoteFg: applied ? 'var(--color-success)' : 'var(--color-warning-content)',
+      rdBtn: applied ? 'Download redacted PDF' : `Apply ${nMarked} redaction${nMarked === 1 ? '' : 's'}`,
+      rdApply: () => !applied && nMarked && this.setState({ rdApplied: true }), rdApplyDisabled: !applied && !nMarked,
+      rdBtnBg: applied ? 'var(--color-success)' : nMarked ? 'var(--color-primary)' : 'var(--color-base-300)', rdBtnFg: nMarked || applied ? '#fff' : 'var(--muted)',
+      rdDone: applied, rdReset: () => this.setState({ rdApplied: false }),
+      tiers,
+      modes: [['convert', 'Convert'], ['edit', 'Edit']].map(([id, label]) => ({ label, on: st.mode === id, fg: st.mode === id ? '#fff' : 'var(--color-base-content)', pick: () => this.setState({ mode: id }) })),
+      modeX: st.mode === 'edit' ? '100%' : '0%', isEdit: st.mode === 'edit', isConvert: st.mode === 'convert',
+      editTools: editTools.map((t, i) => ({ name: t[0], sub: t[1], icon: t[2], bg: 'var(--color-base-300)', d: `${i * .05}s` })),
+      toolCards: cards.map((c, i) => ({ name: c[0], icon: c[2], status: c[1] ? 'Available' : 'Planned', stC: c[1] ? 'var(--color-success)' : 'var(--muted)', bg: c[1] ? 'var(--color-base-100)' : 'var(--color-base-300)', sh: c[1] ? 'var(--shadow)' : 'none', d: `${i * .05}s` })),
+      stageRef: this.stageRef,
+      fx: `${st.cx - fw / 2}px`, fy: `${st.cy - fh / 2}px`, fw: `${fw}px`, fh: `${fh}px`,
+      frameTr: st.drag ? 'none' : 'left .35s cubic-bezier(.3,.7,.2,1),top .35s cubic-bezier(.3,.7,.2,1),width .35s cubic-bezier(.3,.7,.2,1),height .35s cubic-bezier(.3,.7,.2,1)',
+      cursor: st.drag ? 'grabbing' : 'grab', snapped,
+      down: e => { const p = pt(e); e.currentTarget.setPointerCapture(e.pointerId); this.setState({ drag: { dx: p.x - st.cx, dy: p.y - st.cy } }); },
+      move: e => { if (!st.drag) return; const p = pt(e); let cx = p.x - st.drag.dx; if (Math.abs(cx - this.W / 2) < 10) cx = this.W / 2; this.setState(this.clamp(cx, p.y - st.drag.dy, st.ratio)); },
+      up: () => this.setState({ drag: null }),
+      ratios: [['orig', 'Original'], ['sq', 'Square'], ['43', '4:3'], ['169', '16:9']].map(([id, label]) => ({ label, on: st.ratio === id, bg: st.ratio === id ? 'var(--color-primary)' : 'var(--color-base-300)', fg: st.ratio === id ? '#fff' : 'var(--color-base-content)', pick: () => this.setState({ ratio: id, ...this.clamp(st.cx, st.cy, id) }) })),
+      rot: `${st.rot}deg`, rotScale: sideways ? 1.6 : 1,
+      rotL: () => this.setState({ rot: st.rot - 90 }), rotR: () => this.setState({ rot: st.rot + 90 }),
+      outPx: `${outW} × ${outH} px`,
+      reset: () => this.setState({ ratio: 'orig', rot: 0, cx: this.W / 2, cy: this.H / 2 }),
+    };
+  }
+}
+
+</script>
+</body>
+</html>

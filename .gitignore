@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+node_modules/
+e2e/screenshots/
+e2e/test-results/
+.env

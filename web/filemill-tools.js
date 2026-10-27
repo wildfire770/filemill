@@ -1,0 +1,85 @@
+// FileMill edit tools ("quick wins"). Browser fallback via <canvas>; server mode posts to /api/tools/{id}.
+export const TOOLS = [
+  { id: 'crop', label: 'Crop & rotate', verb: 'Crop', sub: 'Shape and frame', suffix: 'cropped', icon: 'M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2' },
+  { id: 'resize', label: 'Resize', verb: 'Resize', sub: 'Longest side', suffix: 'resized', icon: 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7' },
+  { id: 'compress', label: 'Compress', verb: 'Compress', sub: 'Same format, smaller', suffix: 'compressed', icon: 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7' },
+  { id: 'clean', label: 'Remove location', verb: 'Clean', sub: 'Strip GPS & camera data', suffix: 'clean', icon: 'M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0ZM2 2l20 20' },
+  { id: 'trim', label: 'Trim borders', verb: 'Trim', sub: 'Transparent edges', suffix: 'trimmed', icon: 'M5 3a2 2 0 0 0-2 2M19 3a2 2 0 0 1 2 2M21 19a2 2 0 0 1-2 2M5 21a2 2 0 0 1-2-2M9 3h1M14 3h1M9 21h1M14 21h1M3 9v1M21 9v1M3 14v1M21 14v1' },
+];
+export const RATIOS = { orig: null, sq: 1, '43': 4 / 3, '169': 16 / 9 };
+export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, cx: .5, cy: .5, rot: 0 }, resize: { max: 1920 }, compress: { quality: 75 } };
+
+export function cropRect(W, H, p) {
+  const rot = ((p.rot % 360) + 360) % 360, side = rot % 180 !== 0, Wr = side ? H : W, Hr = side ? W : H;
+  const a = RATIOS[p.ratio] || Wr / Hr;
+  let w = p.scale * Wr, h = w / a; if (h > p.scale * Hr) { h = p.scale * Hr; w = h * a; }
+  const x = Math.min(Math.max(p.cx * Wr - w / 2, 0), Wr - w), y = Math.min(Math.max(p.cy * Hr - h / 2, 0), Hr - h);
+  return { Wr, Hr, x, y, w, h, rot, side };
+}
+export function resizeDims(W, H, max) { const s = Math.min(1, max / Math.max(W, H)); return { w: Math.round(W * s), h: Math.round(H * s), s }; }
+
+const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', bmp: 'image/bmp' };
+const srcExt = f => (f.name.split('.').pop() || '').toLowerCase();
+const outType = f => { const e = srcExt(f); return e === 'jpeg' || e === 'jpg' ? 'jpg' : ['png', 'webp', 'bmp'].includes(e) ? e : 'png'; };
+export function outName(file, tool, type) {
+  const t = TOOLS.find(x => x.id === tool), e = srcExt(file), base = file.name.replace(/\.[^.]+$/, '');
+  return `${base}_${t.suffix}.${type === outType(file) && e !== 'jpeg' && MIME[e] ? e : type}`;
+}
+const toBlob = (c, t, q) => new Promise(r => c.toBlob(r, t, q));
+function bmp24(c) {
+  const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data, row = Math.ceil(w * 3 / 4) * 4, size = 54 + row * h;
+  const buf = new ArrayBuffer(size), dv = new DataView(buf), u8 = new Uint8Array(buf);
+  u8[0] = 0x42; u8[1] = 0x4D; dv.setUint32(2, size, true); dv.setUint32(10, 54, true); dv.setUint32(14, 40, true);
+  dv.setInt32(18, w, true); dv.setInt32(22, h, true); dv.setUint16(26, 1, true); dv.setUint16(28, 24, true); dv.setUint32(34, row * h, true);
+  for (let y = 0; y < h; y++) { const o = 54 + (h - 1 - y) * row; for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, p = o + x * 3; u8[p] = d[i + 2]; u8[p + 1] = d[i + 1]; u8[p + 2] = d[i]; } }
+  return new Blob([buf], { type: 'image/bmp' });
+}
+async function encode(c, type, q) {
+  if (type === 'jpg' || type === 'bmp') { const f = document.createElement('canvas'); f.width = c.width; f.height = c.height; const x = f.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, f.width, f.height); x.drawImage(c, 0, 0); c = f; }
+  if (type === 'bmp') return bmp24(c);
+  const b = await toBlob(c, MIME[type], type === 'png' ? undefined : q);
+  if (!b) throw new Error(`This browser can't write ${type.toUpperCase()}.`);
+  return b;
+}
+const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+
+export async function runTool(file, tool, params, mode, base) {
+  if (mode === 'server') {
+    const fd = new FormData(); fd.append('file', file, file.name); fd.append('params', JSON.stringify(params || {}));
+    let r; try { r = await fetch(`${base}/api/tools/${tool}`, { method: 'POST', body: fd }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
+    if (!r.ok) { let m = ''; try { m = (await r.json()).detail || ''; } catch (e) {} throw new Error(`Server said ${r.status}${m ? ': ' + m : ''}.`); }
+    const blob = await r.blob(), ext = Object.keys(MIME).find(k => MIME[k] === blob.type) || srcExt(file);
+    return { blob, name: outName(file, tool, ext), note: r.headers.get('X-FileMill-Note') || '' };
+  }
+  const bmp = await createImageBitmap(file), W = bmp.width, H = bmp.height, type = outType(file);
+  const asPng = type === 'png' && srcExt(file) !== 'png' ? `Saved as PNG; this browser can't write ${srcExt(file).toUpperCase()}.` : '';
+  const done = (blob, note = '') => ({ blob, name: outName(file, tool, type), note: [note, asPng].filter(Boolean).join(' ') });
+  const keep = note => ({ blob: file, name: outName(file, tool, srcExt(file) === 'jpeg' ? 'jpg' : srcExt(file)), note });
+  if (tool === 'crop') {
+    const p = { ...DEFAULTS.crop, ...params }, r = cropRect(W, H, p), full = canvasOf(r.Wr, r.Hr), x = full.getContext('2d');
+    x.translate(r.Wr / 2, r.Hr / 2); x.rotate(r.rot * Math.PI / 180); x.drawImage(bmp, -W / 2, -H / 2);
+    const out = canvasOf(r.w, r.h); out.getContext('2d').drawImage(full, Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h), 0, 0, out.width, out.height);
+    return done(await encode(out, type, .92));
+  }
+  if (tool === 'resize') {
+    const d = resizeDims(W, H, (params && params.max) || DEFAULTS.resize.max);
+    if (d.s >= 1) return keep(`Already ${Math.max(W, H)} px or smaller. You get the original.`);
+    const out = canvasOf(d.w, d.h), x = out.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, d.w, d.h);
+    return done(await encode(out, type, .9));
+  }
+  const full = canvasOf(W, H); full.getContext('2d').drawImage(bmp, 0, 0);
+  if (tool === 'compress') {
+    const q = ((params && params.quality) || DEFAULTS.compress.quality) / 100, b = await encode(full, type, q);
+    return b.size >= file.size ? keep('Already as small as it gets. You get the original.') : done(b);
+  }
+  if (tool === 'clean') return done(await encode(full, type, .95), 'Location, camera and date data removed.');
+  if (tool === 'trim') {
+    const d = full.getContext('2d').getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) throw new Error('The picture is fully transparent.');
+    if (x0 === 0 && y0 === 0 && x1 === W - 1 && y1 === H - 1) return keep('No transparent edges found. You get the original.');
+    const out = canvasOf(x1 - x0 + 1, y1 - y0 + 1); out.getContext('2d').drawImage(full, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+    return done(await encode(out, type === 'jpg' || type === 'bmp' ? 'png' : type, .92), type === 'jpg' || type === 'bmp' ? 'Saved as PNG to keep transparency.' : '');
+  }
+  throw new Error('Unknown tool.');
+}

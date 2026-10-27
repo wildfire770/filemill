@@ -60,8 +60,8 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             request.state.audit = audit.new_record(rid, user)
             started = time.perf_counter()
         try:
-            too_big = oversized(request)
-            response = await call_next(request) if too_big is None else JSONResponse({"detail": too_big.detail}, status_code=413)
+            too_big = oversized(request) if jobs else None
+            response = await call_next(request) if too_big is None else JSONResponse({"detail": too_big.detail}, status_code=too_big.status)
             if too_big is not None:
                 note(request, error=too_big.reason)
         except Exception:
@@ -74,12 +74,14 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         return response
 
     def oversized(request: Request) -> errors.FileMillError | None:
-        """Refuse uploads whose declared size is already over the limit, before the body is read (and spooled to disk).
+        """Refuse uploads that don't declare their size (411) or whose declared size is already over the limit (413),
+        before the body is read (and spooled to disk).
         The per-file check in storage.save_upload still applies to everything that gets through."""
         try:
-            length = int(request.headers.get("content-length", "0"))
-        except ValueError:
-            return None
+            length = int(request.headers["content-length"])
+        except (KeyError, ValueError):
+            # Browsers always declare the size of a form upload; a request that doesn't can't be size-checked early.
+            return errors.length_required()
         if request.url.path == "/api/combine":
             if length > settings.max_bytes * combine_mod.MAX_FILES + MULTIPART_SLACK:
                 return errors.combine_too_big(settings.max_mb * combine_mod.MAX_FILES)

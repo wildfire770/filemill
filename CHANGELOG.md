@@ -19,6 +19,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - **Rename files** (FM-061, mock 6d): bulk renaming with `{name}`, `{n}` and `{date}`, a live preview and clash checks; nothing is uploaded.
 - Convert: "More options" for JPG/WEBP quality, PDF page resolution and icon sizes; ICO is now an output format (FM-065, mock 6e).
 - Paste files or screenshots with Ctrl+V (FM-076).
+- Drag a picture straight from another web page (FM-068). The browser copies it; FileMill's server still never fetches anything from the internet. Sites that don't allow copying get a clear "save it first" message.
 - Edit shows only the tools that fit the added files, grouped under Pictures, PDF and Any file; each tool skips files it doesn't fit.
 - **IT readiness** (v1.5 small items):
   - Audit log: one JSON line per job on stdout, never file names or contents; optional user from a sign-in proxy header (`FILEMILL_AUDIT`, `FILEMILL_USER_HEADER`).
@@ -30,7 +31,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 #### Changed
 - Tests use `httpx2` instead of `httpx` (FM-048); the suite runs with no warnings.
-- Uploads whose declared size is already over the limit are refused (413) before the body is read, so an oversized request can't fill the server's temp disk first.
+- Uploads whose declared size is already over the limit are refused (413) before the body is read, so an oversized request can't fill the server's temp disk first. Uploads that don't declare a size at all are refused (411).
+- Hero and page description now say "simple picture and PDF tools" instead of listing only the first picture tools.
 
 #### Fixed
 - Compress PDF skipped pictures stored losslessly (common in scans, and in FileMill's own picture → PDF output), so those PDFs came back unchanged. They're now shrunk too.

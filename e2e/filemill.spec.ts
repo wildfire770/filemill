@@ -482,3 +482,35 @@ test('Rename files works without the server', async ({ page }) => {
   await page.getByRole('button', { name: 'Rename 1 file' }).click();
   await expect(page.locator('.job-title')).toHaveText('logo.png');
 });
+
+async function dropWeb(page: Page, data: Record<string, string>) {
+  await page.evaluate(d => {
+    const dt = new DataTransfer();
+    for (const [k, v] of Object.entries(d)) dt.setData(k, v);
+    for (const type of ['dragenter', 'dragover', 'drop']) window.dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, data);
+}
+
+test('a picture dragged from another web page is copied in the browser', async ({ page }) => {
+  // Same-origin stands in for a site that allows copying.
+  await dropWeb(page, { 'text/html': '<a href="/x"><img src="http://localhost:8766/favicon-32.png"></a>', 'text/uri-list': 'http://localhost:8766/x' });
+  await expect(page.locator('.file-name')).toHaveText('favicon-32.png');
+  await expect(page.locator('.file-meta')).toContainText('PNG · 32×32');
+});
+
+test('a site that blocks copying gets a clear next step, and the server is never asked', async ({ page }) => {
+  const outbound: string[] = [];
+  page.on('request', r => { if (r.url().startsWith('http://localhost:8766/api/')) outbound.push(r.url()); });
+  await page.route('https://pictures.example.com/**', route => route.abort());
+  await dropWeb(page, { 'text/uri-list': 'https://pictures.example.com/site%20photo.jpg' });
+  await expect(page.locator('.file-name')).toHaveText('site photo.jpg');
+  await expect(page.locator('.file-err')).toHaveText("That site doesn't let other pages copy its pictures. Save the picture to your computer first, then add it here.");
+  expect(outbound).toEqual([]);
+});
+
+test('dragging the page\'s own pictures adds nothing', async ({ page }) => {
+  await page.locator('.demo-pic img').dispatchEvent('dragstart');
+  await dropWeb(page, { 'text/uri-list': 'http://localhost:8766/img/hero.svg' });
+  await page.locator('.demo-pic img').dispatchEvent('dragend');
+  await expect(page.locator('.file')).toHaveCount(0);
+});

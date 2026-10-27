@@ -68,11 +68,37 @@ class App extends Component {
     this.setState({ mode: s.mode, deployed: s.deployed, editor: s.editor });
   })();
 
-  hasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
-  onEnter = e => { if (!this.hasFiles(e)) return; e.preventDefault(); this.dc++; if (!this.state.drag) this.setState({ drag: true, dragN: (e.dataTransfer.items || []).length }); };
+  // Files from the computer, or (FM-068) a picture dragged from another web page, which often arrives as its address only.
+  // Drags that start on this page (the hero picture, PDF page cards) are ignored.
+  types = e => [...((e.dataTransfer && e.dataTransfer.types) || [])];
+  hasFiles = e => !this.innerDrag && (this.types(e).includes('Files') || this.types(e).includes('text/uri-list'));
+  onEnter = e => {
+    if (!this.hasFiles(e)) return; e.preventDefault(); this.dc++;
+    if (!this.state.drag) this.setState({ drag: true, dragN: this.types(e).includes('Files') ? (e.dataTransfer.items || []).length : 1 });
+  };
   onOver = e => { if (this.hasFiles(e)) e.preventDefault(); };
   onLeave = () => { if (--this.dc <= 0) { this.dc = 0; this.setState({ drag: false }); } };
-  onDrop = e => { if (!this.hasFiles(e)) return; e.preventDefault(); this.dc = 0; this.setState({ drag: false }); if (!this.state.busy) this.addFiles([...(e.dataTransfer.files || [])]); };
+  onDrop = e => {
+    if (!this.hasFiles(e)) return; e.preventDefault(); this.dc = 0; this.setState({ drag: false });
+    if (this.state.busy) return;
+    const files = [...(e.dataTransfer.files || [])];
+    if (files.length) return this.addFiles(files);
+    const url = E.droppedImageUrl(e.dataTransfer.getData('text/html'), e.dataTransfer.getData('text/uri-list'));
+    if (url) this.addFromWeb(url);
+  };
+  onDragStart = () => { this.innerDrag = true; };
+  onDragEnd = () => { this.innerDrag = false; };
+
+  // Copy a picture from another site in the browser. FileMill's server never fetches web addresses
+  // (no outbound calls), so when the site doesn't allow copying, people are told to save it first.
+  async addFromWeb(url) {
+    try { this.addFiles([await E.fileFromUrl(url)]); }
+    catch (e) {
+      await this.detecting;
+      if (this.state.step !== 1) this.setState({ step: 1 });
+      this.setState(s => ({ files: [...s.files, { id: ++this.uid, name: E.nameFromUrl(url), status: 'rejected', err: e.message, thumb: '' }] }));
+    }
+  }
   onScroll = () => { let a = 'convert'; for (const id of ['how', 'tools', 'formats']) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < 160) a = id; } if (a !== this.state.active) this.setState({ active: a }); };
   onScheme = () => { if (!this.state.theme) this.forceUpdate(); };
   // Ctrl+V / Cmd+V adds copied files and screenshots (FM-076). Typing fields keep their normal paste.
@@ -90,6 +116,7 @@ class App extends Component {
   async componentDidMount() {
     window.addEventListener('dragenter', this.onEnter); window.addEventListener('dragover', this.onOver);
     window.addEventListener('dragleave', this.onLeave); window.addEventListener('drop', this.onDrop);
+    window.addEventListener('dragstart', this.onDragStart); window.addEventListener('dragend', this.onDragEnd);
     window.addEventListener('scroll', this.onScroll, { passive: true });
     window.addEventListener('paste', this.onPaste);
     this.mq = window.matchMedia && matchMedia('(prefers-color-scheme: dark)');
@@ -100,6 +127,7 @@ class App extends Component {
   componentWillUnmount() {
     window.removeEventListener('dragenter', this.onEnter); window.removeEventListener('dragover', this.onOver);
     window.removeEventListener('dragleave', this.onLeave); window.removeEventListener('drop', this.onDrop);
+    window.removeEventListener('dragstart', this.onDragStart); window.removeEventListener('dragend', this.onDragEnd);
     window.removeEventListener('scroll', this.onScroll);
     window.removeEventListener('paste', this.onPaste);
     if (this.mq) this.mq.removeEventListener('change', this.onScheme);
@@ -381,7 +409,7 @@ class App extends Component {
     <div class="hero-copy">
       <div class="hero-head">
         <h1 id="conv-h">Convert work files in three steps.</h1>
-        <p class="hero-sub">An internal file converter, now with crop, resize, compress and clean-up tools. No outside converter sites.</p>
+        <p class="hero-sub">An internal file converter with simple picture and PDF tools. No outside converter sites.</p>
       </div>
       <figure id="how" class="demo" aria-label="Example: an iPhone photo converted to PNG">
         <div class="demo-card" aria-hidden="true">

@@ -33,6 +33,8 @@ On load the page calls `detectServer()`, which requests `GET /api/health`. `?mod
 
 The footer always shows the current mode.
 
+A picture dragged from another web page is copied by the browser, never the server (FM-068): FileMill's server makes no outbound calls. If the other site doesn't allow copying, the page asks people to save the picture first.
+
 When the browser can't decode a file in server mode, the page calls `POST /api/preview` for its size, transparency, photo/graphic kind and a thumbnail. That drives the row thumbnail, the crop stage and the suggested format, just as `analyze()` does for files the browser can read.
 
 ## Repository layout
@@ -48,7 +50,7 @@ When the browser can't decode a file in server mode, the page calls `POST /api/p
 
 ## Request flow (every `POST /api/...` job)
 
-1. Refuse at once (413) if the declared request size is already over the limit, before the body is read.
+1. Refuse at once if the request doesn't declare its size (411) or the declared size is already over the limit (413), before the body is read.
 2. Stream each upload to a per-request temp dir, enforcing `FILEMILL_MAX_MB` per file.
 3. `scan.py` streams it to ClamAV (clamd INSTREAM). Infected: 422; no clean verdict: 503. Either way the job dir is deleted.
 4. `sniff.py` identifies the type from magic bytes; a mismatch gives 415.

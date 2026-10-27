@@ -110,6 +110,32 @@ export async function combine(files, mode, base) {
   return { ...r, name: r.name || files[0].name.replace(/\.[^.]+$/, '') + '_combined.pdf' };
 }
 
+// Dragging a picture from another web page (FM-068). Prefer the <img src> in the dropped HTML (the uri-list may be the
+// link around the picture), then the first address in the uri-list. Only web and data addresses.
+export function droppedImageUrl(htmlText, uriList) {
+  let url = '';
+  if (htmlText) { const m = /<img[^>]+src\s*=\s*["']([^"']+)["']/i.exec(htmlText); if (m) url = m[1].replace(/&amp;/g, '&'); }
+  if (!url && uriList) url = uriList.split(/\r?\n/).map(s => s.trim()).find(s => s && !s.startsWith('#')) || '';
+  return /^(https?:|data:image\/)/i.test(url) ? url : '';
+}
+const EXT_OF = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/bmp': 'bmp', 'image/tiff': 'tiff', 'image/heic': 'heic', 'image/x-icon': 'ico', 'image/vnd.microsoft.icon': 'ico', 'application/pdf': 'pdf' };
+export function nameFromUrl(url) {
+  if (url.startsWith('data:')) return 'Picture from a web page';
+  try { const last = decodeURIComponent(new URL(url).pathname.split('/').pop() || ''); return last.replace(/[\\/:*?"<>|]+/g, '_').slice(0, 150) || 'Picture from a web page'; }
+  catch (e) { return 'Picture from a web page'; }
+}
+// Fetch in the browser, never on the server. Most sites only allow this for their own pages, so failure is normal.
+export async function fileFromUrl(url) {
+  const blocked = "That site doesn't let other pages copy its pictures. Save the picture to your computer first, then add it here.";
+  let r; try { r = await fetch(url, { mode: 'cors', credentials: 'omit' }); } catch (e) { throw new Error(blocked); }
+  if (!r.ok) throw new Error(blocked);
+  const blob = await r.blob(), type = (blob.type || '').split(';')[0];
+  if (!EXT_OF[type]) throw new Error("That link isn't a picture FileMill can read. Save the picture to your computer first, then add it here.");
+  let name = nameFromUrl(url);
+  if (!/\.[a-z0-9]{2,5}$/i.test(name)) name += '.' + EXT_OF[type];
+  return new File([blob], name, { type });
+}
+
 // Page thumbnails for the PDF page organizer: { pages: [{ w, h, thumb }] }.
 export async function pdfThumbs(file, base) {
   const fd = new FormData(); fd.append('file', file, file.name);

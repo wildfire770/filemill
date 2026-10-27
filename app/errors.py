@@ -79,6 +79,10 @@ def not_combinable() -> FileMillError:
     return FileMillError(415, "Only pictures and PDFs can go into one PDF.")
 
 
+def length_required() -> FileMillError:
+    return FileMillError(411, "FileMill couldn't tell how big this upload is. Try again from the FileMill page.")
+
+
 def combine_too_big(total_mb: int) -> FileMillError:
     return FileMillError(413, f"These files add up to over {total_mb} MB. Combine fewer at a time.")
 

@@ -93,3 +93,14 @@ def test_oversized_request_refused_before_reading(tmp_path):
         assert r.status_code == 413 and r.json()["detail"].startswith("a: This file is over 1 MB")
         r = c.post("/api/combine", files=[("files", (f"{i}.png", big)) for i in range(20)])
         assert r.status_code == 413 and r.json()["detail"] == "These files add up to over 50 MB. Combine fewer at a time."
+
+
+def test_upload_without_declared_size_is_refused(client):
+    # A chunked body has no Content-Length, so the early size check couldn't apply.
+    def chunks():
+        yield b"--x\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.png\"\r\n\r\n"
+        yield b"\x89PNG\r\n\x1a\n" + b"0" * 100
+        yield b"\r\n--x--\r\n"
+    r = client.post("/api/convert?to=png", content=chunks(), headers={"Content-Type": "multipart/form-data; boundary=x"})
+    assert r.status_code == 411
+    assert r.json()["detail"] == "FileMill couldn't tell how big this upload is. Try again from the FileMill page."

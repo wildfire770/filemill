@@ -45,7 +45,7 @@ Open http://localhost:8000. Add `?mode=browser` to the URL to try the in-browser
 ## Tests
 
 ```
-uv run python -m pytest -q                 # unit + API (234 tests)
+uv run python -m pytest -q                 # unit + API (235 tests)
 
 cd e2e
 npm install
@@ -119,7 +119,7 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 | `GET /api/metrics` | Usage counters (Prometheus format); see [docs/operations.md](docs/operations.md) |
 | `GET /` | The page (`web/`) |
 
-**Inputs:** HEIC/HEIF, PNG, JPG, WEBP, GIF, BMP, TIFF, ICO and PDF, identified by their bytes, not their extension. Drag them in, choose them, or paste with Ctrl+V (screenshots get a name like `Pasted image 2026-10-27 154210.png`).
+**Inputs:** HEIC/HEIF, PNG, JPG, WEBP, GIF, BMP, TIFF, ICO and PDF, identified by their bytes, not their extension. Drag them in (including pictures dragged from another web page, when that site allows copying), choose them, or paste with Ctrl+V (screenshots get a name like `Pasted image 2026-10-27 154210.png`).
 
 **Limits** (environment variables, see [docs/configuration.md](docs/configuration.md))
 

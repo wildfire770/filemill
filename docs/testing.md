@@ -17,14 +17,14 @@ The suite should run with no warnings; treat a new one as a bug.
 | `tests/test_sniff.py` | Magic bytes for every fixture and family; rejects `fake.png` and `empty.txt` |
 | `tests/test_convert.py` | Every input × every output (including ICO), orientation, alpha, animation, PDF in/out, "More options" (quality, PDF resolution, icon sizes), filenames, original untouched |
 | `tests/test_combine.py` | Pictures and PDFs into one PDF: order, bookmarks, limits, errors naming the file |
-| `tests/test_errors.py` | Every row of the error table with its exact text; failed jobs cleaned up at once; oversized requests refused before reading |
+| `tests/test_errors.py` | Every row of the error table with its exact text; failed jobs cleaned up at once; oversized and size-less requests refused before reading |
 | `tests/test_tools.py` | Crop parity with JS (7 cases), flips and grayscale, adjust-matrix parity with JS (4 cases), each picture tool's normal and "returns original" paths |
 | `tests/test_pdftools.py` | Page ranges, split, compress (JPEG and lossless pictures), page organizer (order, rotation, links, bookmarks), protect (watermark, numbers on rotated pages, password), page thumbnails |
 | `tests/test_audit.py` | One audit line per job, never file names, user header, metrics counters, switching both off |
 | `tests/test_cleanup.py` | TTL sweep |
 | `tests/test_preview.py` | Preview for HEIC, rotated JPG, transparent PNG, TIFF, large images and PDF; errors; nothing left on disk |
 | `tests/test_scan.py` | ClamAV gate against a fake clamd: clean, infected, scanner down, bad replies, startup rules |
-| `e2e/filemill.spec.ts` | Layout (no horizontal scroll or clipped buttons), theme, convert and More options, every tool panel (crop, adjust, rename, PDF pages, split, compress, protect), Images → one PDF, tools shown per file type, server errors, rejection, HEIC and PDF previews, paste, editor link, Download all (one ZIP / one folder, no overwrites), drop overlay, reduced motion, browser mode |
+| `e2e/filemill.spec.ts` | Layout (no horizontal scroll or clipped buttons), theme, convert and More options, every tool panel (crop, adjust, rename, PDF pages, split, compress, protect), Images → one PDF, tools shown per file type, server errors, rejection, HEIC and PDF previews, paste, drag from another web page (copied, blocked, own page ignored), editor link, Download all (one ZIP / one folder, no overwrites), drop overlay, reduced motion, browser mode |
 
 ## Fixtures (`tests/fixtures/`, small and committed)
 

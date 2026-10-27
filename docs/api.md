@@ -122,6 +122,7 @@ All errors are JSON `{"detail": "..."}`. The page shows `detail` word for word. 
 | Case | Status | `detail` |
 | --- | --- | --- |
 | Over size limit | 413 | `This file is over {N} MB. Try a smaller one.` Checked from the declared request size before the body is read, and again per file while saving |
+| Upload that doesn't declare its size (no `Content-Length`) | 411 | `FileMill couldn't tell how big this upload is. Try again from the FileMill page.` Browsers always declare it |
 | Combine request over 50 files' worth | 413 | `These files add up to over {N} MB. Combine fewer at a time.` |
 | Unknown type | 415 | `FileMill can't read this kind of file yet.` |
 | Engine missing | 501 | `{Type} files need {engine} on the server. Not set up yet.` |

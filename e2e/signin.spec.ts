@@ -77,3 +77,19 @@ test('a session that ends sends you back to sign in', async ({ page, context }) 
   await expect(page.getByRole('heading', { name: 'Sign in to FileMill' })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveText('Your session ended. Sign in again to carry on.');
 });
+
+test('company branding: name, logo and a readable main colour', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle('FileMill · Acme Equipment');
+  await expect(page.locator('.strip')).toContainText('Acme Equipment · file tools');
+  await expect(page.locator('.brand-logo')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'FileMill for Acme Equipment, home' })).toBeVisible();
+  await page.getByLabel('Your name').fill('x');
+  await page.getByLabel('Trial password').fill('y');
+  const button = page.getByRole('button', { name: 'Sign in', exact: true });
+  // The company's yellow fails with white text, so buttons get dark text in both themes (mock 6b).
+  const dark = test.info().project.name.includes('dark');
+  await expect(button).toHaveCSS('background-color', 'rgb(232, 185, 49)');
+  await expect(button).toHaveCSS('color', dark ? 'rgb(18, 15, 51)' : 'rgb(21, 19, 46)');
+  await expect(page.locator('footer')).toContainText('FileMill · file tools for Acme Equipment');
+});

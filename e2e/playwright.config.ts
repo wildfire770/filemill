@@ -3,12 +3,14 @@ import os from 'node:os';
 import path from 'node:path';
 
 const PORT = 8766;
-// A second server with trial sign-in (FM-073) for signin.spec.ts. Its job history goes to a fresh temp folder.
+// A second server with trial sign-in (FM-073) and company branding (FM-094) for signin.spec.ts. Its job history goes to a fresh temp folder.
 export const TRIAL_PORT = 8767;
 const trialEnv = {
   FILEMILL_AUTH: 'trial', FILEMILL_TRIAL_PASSWORD: 'pilot-2026', FILEMILL_TRIAL_ADMIN_PASSWORD: 'admin-2026',
   FILEMILL_SECRET_KEY: 'e2e-secret-key-0123456789abcdef0123456789',
   FILEMILL_DATA_DIR: path.join(os.tmpdir(), `filemill-e2e-${process.pid}`),
+  // Branding (FM-094): a yellow that needs dark button text and darker links.
+  FILEMILL_BRAND_NAME: 'Acme Equipment', FILEMILL_BRAND_COLOR: '#E8B931', FILEMILL_BRAND_LOGO: 'web/favicon.svg',
 };
 
 export default defineConfig({

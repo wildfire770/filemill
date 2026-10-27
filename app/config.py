@@ -54,6 +54,11 @@ class Settings:
     # Job history for "Your recent jobs" and the admin views (FM-099); kept only while sign-in is on. 0 days = off.
     data_dir: Path = field(default_factory=lambda: Path(os.environ.get("FILEMILL_DATA_DIR") or Path(tempfile.gettempdir()) / "filemill-data"))
     history_days: int = field(default_factory=lambda: _int("FILEMILL_HISTORY_DAYS", 30))
+    # Company branding (FM-094): see app/branding.py.
+    brand_name: str = field(default_factory=lambda: os.environ.get("FILEMILL_BRAND_NAME", ""))
+    brand_color: str = field(default_factory=lambda: os.environ.get("FILEMILL_BRAND_COLOR", ""))
+    brand_strip: str = field(default_factory=lambda: os.environ.get("FILEMILL_BRAND_STRIP", ""))
+    brand_logo: str = field(default_factory=lambda: os.environ.get("FILEMILL_BRAND_LOGO", ""))
     scan_timeout_s: float = 30.0
     job_timeout_s: float = 60.0
     sweep_every_s: float = 300.0
@@ -66,6 +71,11 @@ class Settings:
         """Refuse to start with settings that can't work. Scanner settings are checked by scan_required."""
         if self.editor_url and not self.editor_url.lower().startswith(("https://", "http://")):
             raise ConfigError(f"FILEMILL_EDITOR_URL must start with https:// or http://, not {self.editor_url!r}.")
+        from .branding import BrandError, load as load_brand
+        try:
+            load_brand(self.brand_name, self.brand_color, self.brand_strip, self.brand_logo)
+        except BrandError as e:
+            raise ConfigError(str(e))
         if not 0 <= self.history_days <= 3650:
             raise ConfigError("FILEMILL_HISTORY_DAYS must be between 0 (off) and 3650.")
         if self.auth not in {"off", "trial", "ldap"}:

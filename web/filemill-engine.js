@@ -67,10 +67,10 @@ export function warning(files, fmt, mode) {
 export async function detectServer(base) {
   try {
     const r = await fetch(base + '/api/health', { headers: { Accept: 'application/json' } });
-    if (!r.ok) return { mode: 'browser', engines: {}, deployed: false, editor: null, auth: 'off' };
+    if (!r.ok) return { mode: 'browser', engines: {}, deployed: false, editor: null, auth: 'off', brand: null };
     let h = {}; try { h = await r.json(); } catch (e) {}
-    return { mode: 'server', engines: h.engines || {}, deployed: !!h.deployed, editor: h.editor || null, auth: h.auth || 'off' };
-  } catch (e) { return { mode: 'browser', engines: {}, deployed: false, editor: null, auth: 'off' }; }
+    return { mode: 'server', engines: h.engines || {}, deployed: !!h.deployed, editor: h.editor || null, auth: h.auth || 'off', brand: h.brand || null };
+  } catch (e) { return { mode: 'browser', engines: {}, deployed: false, editor: null, auth: 'off', brand: null }; }
 }
 
 // Switch catalog categories on or off from the server's /api/health engines map.

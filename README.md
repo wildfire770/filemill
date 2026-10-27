@@ -117,6 +117,7 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 | `POST /api/tools/{tool}` | `file` + `params` JSON; picture tools `crop`, `resize`, `compress`, `clean`, `trim`, `adjust`, `cutout`, `trace`; PDF tools `split`, `pdfcompress`, `pages`, `protect`, `redact` |
 | `GET /api/auth/me`, `POST /api/auth/login`, `POST /api/auth/logout` | Sign-in (`FILEMILL_AUTH`: `off`, `trial` or `ldap`) |
 | `GET /api/me/jobs`, `GET /api/admin/usage`, `GET /api/admin/audit[.csv]` | Your recent jobs; Usage and Audit log for admins (403 for anyone else) |
+| `GET /api/brand.css`, `GET /api/brand/logo` | Company colours and logo (`FILEMILL_BRAND_*`) |
 | `POST /api/pdf/thumbs` | Page thumbnails for the PDF page organizer |
 | `POST /api/pdf/find` | Page pictures and suggested marks (phone numbers, emails, account numbers, typed names) for Redact PDF |
 | `GET /api/metrics` | Usage counters (Prometheus format); see [docs/operations.md](docs/operations.md) |

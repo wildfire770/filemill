@@ -26,10 +26,11 @@ The suite should run with no warnings; treat a new one as a bug.
 | `tests/test_redact.py` | Finding patterns (and ordinary text they must ignore), marks and page pictures, scanned pages, redaction on pages rotated 0/90/270 (text gone, area black, comment and author gone, the rest kept), drawn boxes over pictures, nothing marked, failing closed |
 | `tests/test_auth.py` | Sign-in off by default; trial mode (guard, sign in/out, admin password, refusals, lockout, audited without the password); signed and expiring sessions, tampered cookies; settings that refuse to start; job history (only your own jobs, admin-only views with 403, pruning) |
 | `tests/test_ldap.py` | LDAP against ldap3's in-memory directory: direct bind and search-then-bind, admin and allowed groups, wrong and empty passwords, filter injection, wrong service account, unreachable directory, passwords never logged. Skipped if `ldap3` isn't installed |
+| `tests/test_branding.py` | Every derived colour readable for 220 sample colours in both themes; adjustments explained; brand.css, logo (with CSP) and health; branding files open without sign-in; bad settings refuse to start |
 | `tests/test_cleanup.py` | TTL sweep |
 | `tests/test_preview.py` | Preview for HEIC, rotated JPG, transparent PNG, TIFF, large images and PDF; errors; nothing left on disk |
 | `tests/test_scan.py` | ClamAV gate against a fake clamd: clean, infected, scanner down, bad replies, startup rules |
-| `e2e/signin.spec.ts` | Against a second server in trial mode (port 8767): the sign-in card, a wrong password, your recent jobs (no file names), admin Usage and Audit log with CSV, sign out, and an ended session going back to sign-in |
+| `e2e/signin.spec.ts` | Against a second server in trial mode with "Acme Equipment" branding in yellow (port 8767): branding (title, strip, logo, dark button text on yellow), the sign-in card, a wrong password, your recent jobs (no file names), admin Usage and Audit log with CSV, sign out, and an ended session going back to sign-in |
 | `e2e/filemill.spec.ts` | Layout (no horizontal scroll or clipped buttons), theme, convert and More options, every tool panel (crop, cut out, trace, adjust, rename, PDF pages, split, compress, protect, redact), Images → one PDF, tools shown per file type, server errors, rejection, HEIC and PDF previews, paste, drag from another web page (copied, blocked, own page ignored), editor link, Download all (one ZIP / one folder, no overwrites), drop overlay, reduced motion, browser mode |
 
 ## Fixtures (`tests/fixtures/`, small and committed)

@@ -104,6 +104,7 @@ All settings are environment variables; the full list is in [configuration.md](c
 | `FILEMILL_CLAMD` | empty | Always set on a company server |
 | `FILEMILL_MAX_MB` | `50` | Staff need bigger files (raise ClamAV's `StreamMaxLength` and the proxy limit to match) |
 | `FILEMILL_AUTH` | `off` | You want people to sign in (section 4) |
+| `FILEMILL_BRAND_NAME`, `FILEMILL_BRAND_COLOR`, `FILEMILL_BRAND_LOGO` | empty | It should look like the company's own tool ([branding](configuration.md#branding)) |
 | `FILEMILL_USER_HEADER` | empty | A sign-in proxy passes the user's name (section 4) |
 | `FILEMILL_AUDIT` / `FILEMILL_METRICS` | `true` | You don't want the audit log or `/api/metrics` |
 

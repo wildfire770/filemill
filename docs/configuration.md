@@ -42,6 +42,24 @@ All settings are environment variables, read once at startup in `app/config.py`.
 | `FILEMILL_LDAP_STARTTLS` | `false` | Upgrade an `ldap://` connection with StartTLS |
 | `FILEMILL_LDAP_CA_FILE` | empty | CA certificate (PEM) for the directory's TLS certificate, if it isn't from a public CA. Certificates are always verified |
 
+## Branding
+
+Make FileMill look like the company's own tool ([FM-094](backlog.md), mock 6b). All optional; bad values stop the app at start-up with a message.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `FILEMILL_BRAND_NAME` | empty | Company name (up to 40 characters): page title, the strip ("Acme Equipment · file tools") and the footer |
+| `FILEMILL_BRAND_COLOR` | empty (FileMill's Ink purple) | Main colour, e.g. `#0E6E6B`. Buttons use it exactly; everything derived from it is checked against WCAG AA (below) |
+| `FILEMILL_BRAND_LOGO` | empty | Path to a logo file inside the container (SVG, PNG, JPG or WEBP, under 512 KB), shown beside the FileMill wordmark. Mount it, e.g. `./acme.svg:/brand/acme.svg:ro` |
+| `FILEMILL_BRAND_STRIP` | `{name} · file tools` | The text at the top left of every page (up to 60 characters) |
+
+How the main colour is made readable (`app/branding.py`; each change is logged at start-up):
+
+- **Buttons** keep the exact colour. If white text on it is below 4.5:1, buttons use dark text instead.
+- **Links and highlighted text** are darkened in small steps until they reach 4.5:1 on the page's light backgrounds.
+- **Dark mode** lightens the colour until it reaches 4.5:1 on the dark backgrounds.
+- **The header band** is a dark shade of the colour that white text reads on at 7:1 or better.
+
 ## Malware scanning
 
 Every upload is streamed to ClamAV before anything else reads it, including the file-type check. Infected files get 422 and are deleted at once. The scan **fails closed**: if clamd is unreachable, times out (30 s) or gives anything but a clean verdict, the upload is refused with 503 and deleted.

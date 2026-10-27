@@ -87,6 +87,35 @@ Output names: `{base}_{cropped|resized|compressed|clean|trimmed|adjusted|cutout}
 
 Output format: the source format for PNG, JPG, WEBP, BMP, TIFF and GIF (first frame only); HEIC stays HEIC; ICO becomes PNG. The bulk renamer (FM-061) never calls the server: it renames copies in the browser, for pictures and PDFs alike. Picture tools only accept pictures; a PDF gets 415 "The edit tools work on pictures. Convert this file first." The page only offers the tools that fit the added files and skips the rest.
 
+## Sign-in, job history and branding
+
+With `FILEMILL_AUTH` set to `trial` or `ldap` ([configuration](configuration.md#sign-in)), every `/api/` route except those marked *open* below needs a session cookie (`filemill_session`), or it returns **401** `Sign in to use FileMill.` The page then shows its sign-in card again.
+
+| Route | Open | What it does |
+| --- | --- | --- |
+| `GET /api/auth/me` | yes | `{"mode": "off"\|"trial"\|"ldap", "user": {"name", "display", "admin", "via"} or null, "history": bool}` |
+| `POST /api/auth/login` | yes | JSON `{"username", "password"}` (in trial mode `username` is the person's name). Sets the session cookie (`HttpOnly`, `SameSite=Lax`, `Secure` when deployed) and returns the same body as `me`. 404 when sign-in is off |
+| `POST /api/auth/logout` | yes | Clears the cookie |
+| `GET /api/me/jobs` | no | `{"jobs": [...]}`: your own last 20 `convert`, `tool` and `combine` jobs, newest first, with the audit fields ([operations.md](operations.md#job-history)) |
+| `GET /api/admin/usage?days=7\|30` | no, admins | `{"days", "jobs", "failed", "people", "saved_bytes", "per_tool": [{"action", "target", "n"}]}` (successful jobs per tool) |
+| `GET /api/admin/audit[?problems=true]` | no, admins | `{"rows": [...]}`: the latest 200 records of every kind, including sign-ins; `problems` keeps only errors |
+| `GET /api/admin/audit.csv[?problems=true]` | no, admins | Everything kept, as CSV (`filemill-audit.csv`) |
+| `GET /api/brand.css` | yes | The company colours as CSS custom properties for both themes; empty without `FILEMILL_BRAND_COLOR`. Linked from `index.html` |
+| `GET /api/brand/logo` | yes | The logo file, with `Content-Security-Policy: default-src 'none'` so an SVG can't run script. 404 without one |
+
+History routes return 404 when sign-in is off or `FILEMILL_HISTORY_DAYS=0`. Admin routes return **403** `Only FileMill admins can see this.` for everyone else: hiding the menu item isn't the protection.
+
+| Sign-in case | Status | `detail` |
+| --- | --- | --- |
+| Wrong password (LDAP), unknown user, empty password or a username with other characters | 401 | `That username or password isn't right.` (the same text for all, so it doesn't reveal which usernames exist) |
+| Wrong trial password | 401 | `That trial password isn't right.` |
+| Trial name under 2 or over 60 characters | 400 | `Type your name (2 to 60 characters).` |
+| Not in `FILEMILL_LDAP_ALLOWED_GROUP` | 403 | `Your account isn't set up to use FileMill. Ask IT to add you to the FileMill group.` |
+| 5 failures for one name (or 50 from one address) in 15 minutes | 429 | `Too many tries. Wait 15 minutes, then try again.` |
+| Directory unreachable, TLS failure or wrong service account | 503 | `FileMill can't reach the company directory right now. Try again in a few minutes.` |
+
+`GET /api/health` also reports `"auth"` (the mode) and `"brand"` (`{"name", "strip", "color", "logo": bool}` or null).
+
 ## `POST /api/pdf/thumbs`
 
 Multipart: `file` (a PDF). For the page organizer. Same intake as convert; the upload is deleted as soon as the answer is sent.

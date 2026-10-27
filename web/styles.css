@@ -415,7 +415,7 @@ a.tool-card { text-decoration: none; }
 .rd-find { min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 10px; border: 0; background: var(--color-base-300); color: var(--color-base-content); font: inherit; font-weight: 600; font-size: 15px; text-align: left; cursor: pointer; }
 .rd-find[aria-pressed="true"] { background: var(--tint); }
 .rd-tick { flex: none; width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--muted); color: #fff; font-size: 12px; font-weight: 800; }
-.rd-find[aria-pressed="true"] .rd-tick { background: var(--color-primary); box-shadow: inset 0 0 0 2px var(--color-primary); }
+.rd-find[aria-pressed="true"] .rd-tick { background: var(--color-primary); color: var(--color-primary-content); box-shadow: inset 0 0 0 2px var(--color-primary); }
 .rd-find-label { flex: 1; }
 .rd-count { font-size: 13px; font-weight: 500; color: var(--muted); }
 .rd-terms { display: flex; gap: 8px; }
@@ -480,5 +480,8 @@ a.tool-card { text-decoration: none; }
 .stat strong { font-size: 28px; letter-spacing: -.02em; }
 .bar-row { display: grid; grid-template-columns: minmax(120px, 180px) minmax(0, 1fr) 64px; gap: 12px; align-items: center; font-size: 14px; }
 .bar-row strong { text-align: right; }
-.bar { height: 12px; border-radius: 999px; background: var(--color-base-300); overflow: hidden; }
-.bar > span { display: block; height: 100%; border-radius: 999px; background: var(--color-primary); }
+.ubar { height: 12px; border-radius: 999px; background: var(--color-base-300); overflow: hidden; }
+.ubar > span { display: block; height: 100%; border-radius: 999px; background: var(--color-primary); }
+/* Company logo beside the wordmark (FM-094). */
+.brand-logo { height: 32px; width: auto; max-width: 160px; object-fit: contain; }
+.brand-sep { width: 1px; height: 28px; background: var(--line); }

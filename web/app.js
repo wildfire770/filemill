@@ -67,11 +67,12 @@ class App extends Component {
   // Files added before detection finishes wait for it, so PDFs and the preview fallback get the right mode.
   detecting = (async () => {
     await null; // never setState from the constructor, before the component has mounted
-    const s = FORCE_BROWSER ? { mode: 'browser', engines: {}, deployed: false, editor: null, auth: 'off' } : await E.detectServer(API);
+    const s = FORCE_BROWSER ? { mode: 'browser', engines: {}, deployed: false, editor: null, auth: 'off', brand: null } : await E.detectServer(API);
+    if (s.brand && s.brand.name) document.title = `FileMill · ${s.brand.name}`;
     E.applyEngines(s.engines);
     let me = { user: null, history: false };
     if (s.auth !== 'off') { try { me = await E.getJSON(`${API}/api/auth/me`); } catch (e) {} }
-    this.setState({ mode: s.mode, deployed: s.deployed, editor: s.editor, auth: s.auth, user: me.user, hasHistory: !!me.history });
+    this.setState({ mode: s.mode, deployed: s.deployed, editor: s.editor, auth: s.auth, user: me.user, hasHistory: !!me.history, brand: s.brand });
   })();
 
   // Files from the computer, or (FM-068) a picture dragged from another web page, which often arrives as its address only.
@@ -337,7 +338,7 @@ class App extends Component {
 
   render(_, st) {
     const FM = E.FMTS, TL = T.TOOLS;
-    const theme = st.theme || (prefersDark() ? 'dark' : 'light'), isDark = theme === 'dark', deployed = st.deployed;
+    const theme = st.theme || (prefersDark() ? 'dark' : 'light'), isDark = theme === 'dark', deployed = st.deployed, brand = st.brand || {};
     if (document.documentElement.getAttribute('data-theme') !== theme) document.documentElement.setAttribute('data-theme', theme);
     const ok = st.files.filter(f => f.status !== 'rejected'), analyzed = ok.filter(f => f.kind);
     // Edit shows the tools that fit the added files: picture tools, PDF tools, or both for a mix.
@@ -678,7 +679,7 @@ class App extends Component {
         : st.adTab === 'usage' && isAdmin ? html`<div class="usage">
           <div class="stats">${[['Jobs', ad.jobs, `${ad.people} ${ad.people === 1 ? 'person' : 'people'}`], ['Failed', ad.failed, ad.jobs ? `${Math.round(ad.failed / ad.jobs * 100)}% of jobs` : '—'], ['Space saved', kb(ad.saved_bytes), 'Smaller results than uploads']].map(([label, val, sub]) => html`<div key=${label} class="stat"><span>${label}</span><strong class="tnum">${val}</strong><span>${sub}</span></div>`)}</div>
           <span class="field-label">Jobs per tool</span>
-          ${ad.per_tool.length ? ad.per_tool.map(r => html`<div key=${r.action + r.target} class="bar-row"><span>${jobLabel(r)}</span><span class="bar"><span style=${`width:${r.n / ad.per_tool[0].n * 100}%`}></span></span><strong class="tnum">${r.n}</strong></div>`)
+          ${ad.per_tool.length ? ad.per_tool.map(r => html`<div key=${r.action + r.target} class="bar-row"><span>${jobLabel(r)}</span><span class="ubar"><span style=${`width:${r.n / ad.per_tool[0].n * 100}%`}></span></span><strong class="tnum">${r.n}</strong></div>`)
             : html`<div class="act-empty">No jobs in this period.</div>`}
         </div>`
         : rowsOf(st.adTab === 'audit' && isAdmin ? ad.rows : ad.jobs || [], st.adTab === 'audit' && isAdmin)}
@@ -709,9 +710,10 @@ class App extends Component {
 
     return html`
 <header class="hdr">
-  <div class="strip"><div class="wrap"><span>Internal file tools</span><span class="strip-note">${deployed ? 'Runs on company servers' : 'Prototype · use non-sensitive files only'}</span></div></div>
+  <div class="strip"><div class="wrap"><span>${brand.strip || (brand.name ? `${brand.name} · file tools` : 'Internal file tools')}</span><span class="strip-note">${deployed ? 'Runs on company servers' : 'Prototype · use non-sensitive files only'}</span></div></div>
   <div class="wrap hdr-row">
-    <a href="#top" class="home" aria-label="FileMill home"><${Wordmark} size=${30} /></a>
+    <a href="#top" class="home" aria-label=${brand.name ? `FileMill for ${brand.name}, home` : 'FileMill home'}>
+      ${brand.logo && html`<img class="brand-logo" src=${`${API}/api/brand/logo`} alt="" />`}${brand.logo && html`<span class="brand-sep" aria-hidden="true"></span>`}<${Wordmark} size=${30} /></a>
     <nav aria-label="Main" class="nav">
       ${nav.map(([id, label, href]) => html`<a key=${id} href=${href} aria-current=${st.active === id ? 'true' : undefined}>${label}<span class="ul" aria-hidden="true"></span></a>`)}
       <span class="nav-end">
@@ -1130,7 +1132,7 @@ ${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
 </main>
 
 <footer class="wrap foot">
-  <span>FileMill · internal file tools</span>
+  <span>${brand.name ? `FileMill · file tools for ${brand.name}` : 'FileMill · internal file tools'}</span>
   <span>${modeText}</span>
 </footer>
 

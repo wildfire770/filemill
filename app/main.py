@@ -16,13 +16,13 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import audit, auth, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import audit, auth, branding, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 MULTIPART_SLACK = 1024 * 1024  # form fields and part headers around the file itself
 # Reachable without signing in: what the page needs to show the sign-in screen, and Prometheus scraping.
-OPEN = {"/api/health", "/api/auth/me", "/api/auth/login", "/api/auth/logout", "/api/metrics"}
+OPEN = {"/api/health", "/api/auth/me", "/api/auth/login", "/api/auth/logout", "/api/metrics", "/api/brand.css", "/api/brand/logo"}
 log = logging.getLogger("filemill")
 
 
@@ -35,6 +35,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     scanner = scan.Scanner(scan.Address.parse(settings.clamd), settings.scan_timeout_s) if settings.scan_required else None
     if scanner is None and settings.deployed:
         log.warning("FILEMILL_SCAN=off on a deployed server: uploads are NOT scanned for malware")
+    brand = branding.load(settings.brand_name, settings.brand_color, settings.brand_strip, settings.brand_logo)
     signin = settings.auth != "off"
     sessions = auth.Sessions(auth.secret_for(settings), settings.session_hours) if signin else None
     throttle = auth.Throttle()
@@ -139,7 +140,24 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             "limits": {"max_mb": settings.max_mb, "max_pixels": settings.max_pixels, "ttl_min": settings.ttl_min},
             "scan": {"enabled": scanner is not None, "ok": await scanner.ping() if scanner else None},
             "auth": settings.auth,
+            "brand": brand.public(),
         }
+
+    # --- Branding (FM-094) --------------------------------------------------------------------------------------
+
+    @app.get("/api/brand.css")
+    async def brand_css():
+        # Linked from index.html, so branded colours are there from the first paint. Empty without a brand colour.
+        return Response(brand.css(), media_type="text/css; charset=utf-8", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/api/brand/logo")
+    async def brand_logo():
+        if brand.logo is None:
+            raise errors.FileMillError(404, "Not found.")
+        # IT supplies the file, but an SVG opened directly could still run script on this origin: forbid it.
+        return FileResponse(brand.logo, media_type=branding.LOGO_TYPES[brand.logo.suffix.lower()],
+                            headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+                                     "X-Content-Type-Options": "nosniff", "Cache-Control": "no-cache"})
 
     # --- Sign-in (FM-073) ---------------------------------------------------------------------------------------
 

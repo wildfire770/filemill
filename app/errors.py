@@ -56,5 +56,22 @@ def scanner_down() -> FileMillError:
     return FileMillError(503, "FileMill can't check files for viruses right now, so it isn't accepting uploads. Try again in a few minutes.")
 
 
+def not_combinable() -> FileMillError:
+    return FileMillError(415, "Only pictures and PDFs can go into one PDF.")
+
+
+def too_few_files() -> FileMillError:
+    return FileMillError(400, "Add at least two files to combine.")
+
+
+def too_many_files(n: int) -> FileMillError:
+    return FileMillError(413, f"Combine up to {n} files at a time.")
+
+
+def in_file(name: str, err: FileMillError) -> FileMillError:
+    """Name the file that failed in a job with several files."""
+    return FileMillError(err.status, f"{name}: {err.detail}")
+
+
 def timed_out() -> FileMillError:
     return FileMillError(504, "This file took too long to process. Try a smaller one.")

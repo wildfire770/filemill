@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import combine as combine_mod, config, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -73,18 +73,23 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             "scan": {"enabled": scanner is not None, "ok": await scanner.ping() if scanner else None},
         }
 
+    async def intake(request: Request, upload: UploadFile, job: Path, name: str = "input"):
+        """Save, malware-scan and identify one upload into `job`."""
+        src = await storage.save_upload(upload, job, settings, name)
+        # Nothing reads the upload (not even the type sniffer) until ClamAV has passed it.
+        await scan.check(scanner, src, request.state.rid)
+        with src.open("rb") as fh:
+            head = fh.read(64)
+        if not head:
+            raise errors.unknown_type()
+        return src, sniff(head)
+
     async def accept(request: Request, upload: UploadFile):
-        """Save, malware-scan and identify an upload. Anything refused here is deleted straight away."""
+        """Intake for a single-file job. Anything refused here is deleted straight away."""
         job = storage.new_job_dir(settings)
         try:
-            src = await storage.save_upload(upload, job, settings)
-            # Nothing reads the upload (not even the type sniffer) until ClamAV has passed it.
-            await scan.check(scanner, src, request.state.rid)
-            with src.open("rb") as fh:
-                head = fh.read(64)
-            if not head:
-                raise errors.unknown_type()
-            return job, src, sniff(head)
+            src, kind = await intake(request, upload, job)
+            return job, src, kind
         except errors.FileMillError:
             shutil.rmtree(job, ignore_errors=True)
             raise
@@ -100,13 +105,16 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             log.exception("job failed")
             raise errors.damaged()
 
-    async def process(request: Request, upload: UploadFile, work):
-        job, src, kind = await accept(request, upload)
-        result = await run_job(work, src, kind, safe_base(upload.filename), job)
+    def send(result: convert_mod.Result) -> FileResponse:
         headers = {"Content-Disposition": content_disposition(result.filename), "Cache-Control": "no-store"}
         if result.note:
             headers["X-FileMill-Note"] = result.note
         return FileResponse(result.path, media_type=result.media_type, headers=headers)
+
+    async def process(request: Request, upload: UploadFile, work):
+        job, src, kind = await accept(request, upload)
+        result = await run_job(work, src, kind, safe_base(upload.filename), job)
+        return send(result)
 
     @app.post("/api/preview")
     async def make_preview(request: Request, file: UploadFile = File(...)):
@@ -131,6 +139,28 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     async def run_tool(request: Request, tool: str, file: UploadFile = File(...), params: str | None = Form(None)):
         p = tools.parse_params(tool, params)
         return await process(request, file, lambda src, kind, base, job: tools.run(tool, p, src, kind, base, job, settings))
+
+    @app.post("/api/combine")
+    async def combine(request: Request, files: list[UploadFile] = File(...)):
+        if len(files) < 2:
+            raise errors.too_few_files()
+        if len(files) > combine_mod.MAX_FILES:
+            raise errors.too_many_files(combine_mod.MAX_FILES)
+        job = storage.new_job_dir(settings)
+        try:
+            parts = []
+            for i, f in enumerate(files):
+                base = safe_base(f.filename)
+                try:
+                    src, kind = await intake(request, f, job, f"input{i}")
+                except errors.FileMillError as e:
+                    raise errors.in_file(base, e)
+                parts.append((src, kind, base))
+            result = await run_job(combine_mod.combine, parts, job, settings)
+        except errors.FileMillError:
+            shutil.rmtree(job, ignore_errors=True)
+            raise
+        return send(result)
 
     app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
     return app

@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (2026-10-27)
+- **Images → one PDF** (FM-053, and the combine half of FM-055): `POST /api/combine` puts pictures and PDFs, in the order you choose, into one PDF with a bookmark per file. Choosing PDF for two or more files now offers "One PDF per file" or "All in one PDF", with a reorder list. The tool card is live in server mode.
+- [ADR 0003](docs/decisions/0003-pdf-engine.md): the PDF tools are built on PyMuPDF rather than running Stirling-PDF behind FileMill (FM-091).
+
 ### Fixed
 - "Download all" opened a save dialog for every file. It now asks once: in Chrome and Edge you pick one folder and every file is saved there (existing files are never overwritten; clashes become "name (2).ext"). Other browsers get one ZIP, `FileMill files.zip`. A note confirms where the files went.
 

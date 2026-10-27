@@ -11,7 +11,7 @@ New ideas that aren't committed yet go in the [idea kit](ideas.md) first; promot
 **Status key:** `todo` · `doing` · `done` · `blocked` · `idea` (not yet committed to)
 **Size key:** S ≤ ½ day · M ≈ 1 day · L ≈ 2+ days
 
-Last reviewed: 2026-10-26 (v1 build)
+Last reviewed: 2026-10-27 (FM-091 decided; FM-053 done)
 
 ---
 
@@ -89,7 +89,7 @@ From the 2026-10-26 assessment. Free self-hosted tools already exist (Stirling-P
 | ID | Item | Size | Status | Notes |
 | --- | --- | --- | --- | --- |
 | FM-090 | Write the positioning down where people see it | S | todo | README "Why FileMill" plus a short "What FileMill is not" (not a Photoshop/Acrobat replacement, not a 1000-format converter). The guiding principle at the top of this backlog is the rule for triaging requests. |
-| FM-091 | **Decide: Stirling-PDF as the PDF engine behind FileMill's simple UI?** | M | todo | ADR before building FM-053–055/064. Compare (a) building on pikepdf/PyMuPDF ourselves with (b) running Stirling-PDF as an internal container and calling its API, so FileMill stays the simple front end. Weigh licence (check Stirling-PDF's current terms; some features may be non-open), image size and RAM, API stability, upgrades, and whether its error messages can be made friendly. |
+| FM-091 | **Decide: Stirling-PDF as the PDF engine behind FileMill's simple UI?** | M | done | 2026-10-27: build on PyMuPDF ourselves; see [ADR 0003](decisions/0003-pdf-engine.md) (note the AGPL consequence for FM-095). | ADR before building FM-053–055/064. Compare (a) building on pikepdf/PyMuPDF ourselves with (b) running Stirling-PDF as an internal container and calling its API, so FileMill stays the simple front end. Weigh licence (check Stirling-PDF's current terms; some features may be non-open), image size and RAM, API stability, upgrades, and whether its error messages can be made friendly. |
 | FM-073 | **Sign-in via the company's existing system** | M | todo | Moved from ideas. FileMill doesn't do logins itself: put a standard proxy in front (oauth2-proxy / Authelia for Entra ID, Google or Okta; IIS or nginx with Windows authentication on-prem) and read a trusted user header. Document recipes; reject requests without the header when `FILEMILL_REQUIRE_USER=true`. |
 | FM-098 | Audit log | S | todo | One line per job: time, user (from FM-073), tool or format, sizes, result, request id. Never file names or contents. JSON lines to stdout so any log stack can collect them. |
 | FM-072 | Usage metrics | S | todo | Moved from ideas. Counts per tool/format, failures and bytes saved; a `/api/metrics` (Prometheus) or a small admin page. Shows which tools to build next and makes the case for it to management. |
@@ -113,9 +113,9 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 | FM-081 | Refine-edge brush over an automatic cut-out | M | idea | From mock 5a ("Later"). Paint to add or remove where Remove background (FM-052) missed. Needs FM-052 first. |
 | FM-083 | **Magnetic lasso** (Photoshop-style, snaps to edges) | L | idea | After FM-051. Port PhotoCraft's `crates/algo/src/magnetic.rs` (live wire: Sobel edges + Dijkstra in a corridor, `width`/`contrast` settings, edge-snapping anchors) to JS for live tracing on the preview; the server masks at full resolution. MIT option: keep its copyright notice in the port and in `THIRD_PARTY_NOTICES.md`. |
 | FM-084 | Selection modes: add, subtract, intersect (Shift / Alt like Photoshop) | M | idea | Combine several lasso, magic wand or marquee shapes into one mask. Needs FM-051. |
-| FM-053 | **Images → one PDF** | S | todo | img2pdf with several inputs; ordering comes from the file list. Needs a multi-file endpoint (decide in an ADR). |
+| FM-053 | **Images → one PDF** | S | done | 2026-10-27. `POST /api/combine` (`app/combine.py`) takes pictures *and* PDFs in list order; one bookmark per file. On the page: PDF for 2+ files offers "One PDF per file / All in one PDF" with a reorder list, and the "Images → one PDF" tool card is live in server mode. |
 | FM-054 | **PDF page organizer** (mock 4b) | L | todo | pikepdf: reorder, rotate, delete; thumbnails via PyMuPDF. Borrowed from PdfCraft: an undo history behind every page change (rotate, delete, insert, reorder). |
-| FM-055 | PDF combine / split | M | todo | Builds on FM-054. Keep links, form fields and bookmarks intact when combining or splitting (pikepdf can; PdfCraft does). |
+| FM-055 | PDF combine / split | M | doing | **Combine done** with FM-053 (links and annotations kept via PyMuPDF `insert_pdf`, original bookmarks nested under each file). Split still to do; builds on FM-054. Keep links, form fields and bookmarks intact when combining or splitting (pikepdf can; PdfCraft does). |
 | FM-056 | **Redact a PDF** | M | todo | PyMuPDF `add_redact_annot` + `apply_redactions`, then re-extract the text to verify it's gone. Fail closed if any text survives. |
 | FM-057 | Protect a PDF (watermark, page numbers, password) | M | idea | pikepdf encryption; watermark via a PyMuPDF overlay. |
 | FM-058 | Office docs → PDF | M | todo | LibreOffice headless in its own container; adds `engines.office`. |

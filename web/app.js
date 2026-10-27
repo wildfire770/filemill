@@ -27,6 +27,8 @@ const P = {
   check: 'M20 6 9 17l-5-5',
   download: 'M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-5 5 5 5-5',
   clock: 'M12 6v6l4 2',
+  up: 'm18 15-6-6-6 6',
+  down: 'm6 9 6 6 6-6',
 };
 const Icon = ({ d, size = 18, sw = 2, children }) => html`
   <svg class="i" width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=${sw} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${children}${d && html`<path d=${d} />`}</svg>`;
@@ -38,7 +40,6 @@ const Wordmark = ({ size = 30 }) => html`
   </span>`;
 
 const PLANNED = [
-  ['Images → one PDF', 'Several photos as one document', P.file],
   ['PDF pages', 'Merge, split, reorder, rotate', 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'],
   ['Protect a PDF', 'Watermark, page numbers, password', 'M5 11h14v10H5zM7 11V7a5 5 0 0 1 10 0v4'],
   ['Searchable PDF', 'Text recognition for scans', 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6'],
@@ -51,6 +52,7 @@ class App extends Component {
   state = {
     mode: 'checking', deployed: false, files: [], fmt: null, step: 1, busy: false, theme: null, drag: false, dragN: 0, active: 'convert',
     act: 'convert', tool: null, crop: { ...T.DEFAULTS.crop }, max: T.DEFAULTS.resize.max, quality: T.DEFAULTS.compress.quality, prev: 0, cDrag: null,
+    combine: false, merged: null,
   };
   uid = 0; dc = 0; input = null; stage = null;
   // Files added before detection finishes wait for it, so PDFs and the preview fallback get the right mode.
@@ -90,7 +92,8 @@ class App extends Component {
     const drop = u => u && u.startsWith('blob:') && URL.revokeObjectURL(u); // server previews are data: URLs
     for (const f of files) { if (thumbs) drop(f.thumb); drop(f.outUrl); }
   }
-  startOver() { this.revoke(this.state.files); this.setState({ step: 1, files: [], fmt: null, prev: 0 }); }
+  dropMerged() { if (this.state.merged) this.revoke([this.state.merged], { thumbs: false }); }
+  startOver() { this.revoke(this.state.files); this.dropMerged(); this.setState({ step: 1, files: [], fmt: null, prev: 0, merged: null }); }
 
   async addFiles(list) {
     if (!list.length) return;
@@ -112,14 +115,38 @@ class App extends Component {
     }
   }
 
+  combining() { const s = this.state; return s.act === 'convert' && s.fmt === 'pdf' && s.combine && s.files.filter(f => f.status !== 'rejected').length > 1; }
+  move(id, by) {
+    this.setState(s => {
+      const ok = s.files.filter(f => f.status !== 'rejected'), i = ok.findIndex(f => f.id === id), j = i + by;
+      if (i < 0 || j < 0 || j >= ok.length) return null;
+      [ok[i], ok[j]] = [ok[j], ok[i]];
+      return { files: [...ok, ...s.files.filter(f => f.status === 'rejected')] };
+    });
+  }
   toolParams() { const s = this.state; return s.tool === 'crop' ? s.crop : s.tool === 'resize' ? { max: s.max } : s.tool === 'compress' ? { quality: s.quality } : {}; }
+
+  // Combining makes one result from every file, so step 3 shows a single job (`merged`) instead of one per file.
+  async runCombine(todo) {
+    const t0 = performance.now(), bytes = todo.reduce((a, f) => a + f.bytes, 0);
+    const merged = { id: 'merged', job: 'busy', count: todo.length, name: `${todo.length} files into one PDF`, bytes, thumb: (todo.find(f => f.thumb) || {}).thumb };
+    this.setState(s => ({ busy: true, step: 3, saved: null, merged, files: s.files.map(f => ({ ...f, job: null })) }));
+    let p;
+    try {
+      const { blob, name, note } = await E.combine(todo.map(f => f.file), this.state.mode, API);
+      p = { job: 'done', outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '' };
+    } catch (e) { p = { job: 'err', err2: e.message }; }
+    const wait = MIN_MS - (performance.now() - t0); if (wait > 0) await sleep(wait);
+    this.setState(s => ({ busy: false, merged: { ...s.merged, ...p } }));
+  }
 
   async runAll() {
     const { act, tool } = this.state, fmt = E.FMTS.find(x => x.id === this.state.fmt);
     if (this.state.busy || (act === 'convert' ? !fmt : !tool)) return;
     const params = this.toolParams(), todo = this.state.files.filter(f => f.status !== 'rejected');
-    this.revoke(todo, { thumbs: false });
-    this.setState(s => ({ busy: true, step: 3, saved: null, files: s.files.map(f => f.status === 'rejected' ? f : { ...f, job: 'wait', err2: null, outUrl: null, note: '' }) }));
+    this.revoke(todo, { thumbs: false }); this.dropMerged();
+    if (this.combining()) return this.runCombine(todo);
+    this.setState(s => ({ busy: true, step: 3, saved: null, merged: null, files: s.files.map(f => f.status === 'rejected' ? f : { ...f, job: 'wait', err2: null, outUrl: null, note: '' }) }));
     for (const f of todo) {
       this.patch(f.id, { job: 'busy' });
       const t0 = performance.now();
@@ -145,7 +172,8 @@ class App extends Component {
     const ok = st.files.filter(f => f.status !== 'rejected'), analyzed = ok.filter(f => f.kind);
     const rec = E.recommend(ok), recF = rec && FM.find(x => x.id === rec.fmt);
     const warn = E.warning(analyzed, fmt, st.mode);
-    const jobsList = st.files.filter(f => f.job), done = jobsList.filter(f => f.job === 'done');
+    const merging = this.combining();
+    const jobsList = st.merged ? [st.merged] : st.files.filter(f => f.job), done = jobsList.filter(f => f.job === 'done');
     const settled = jobsList.filter(f => f.job === 'done' || f.job === 'err').length;
     const finished = jobsList.length > 0 && settled === jobsList.length;
     const n = ok.length, kb = E.kb, plural = `${n} file${n > 1 ? 's' : ''}`;
@@ -189,9 +217,9 @@ class App extends Component {
     const nav = [['convert', 'Convert', '#top'], ['how', 'How it works', '#how'], ['tools', 'Tools', '#tools'], ['formats', 'Formats', '#formats']];
     const toggleTheme = () => { const t = isDark ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); };
     const next1Label = !n ? 'Add a file to continue' : isEdit && tool ? `Next: ${tool.label.toLowerCase()}` : 'Next: choose what to do';
-    const runLabel = isEdit ? (tool ? `${tool.verb} ${plural}` : 'Pick a tool first') : (fmt ? `Convert ${plural} to ${fmt.label}` : 'Pick a format first');
-    const busyTitle = `${isEdit && tool ? BUSY_VERB[tool.id] : 'Converting'} ${Math.min(settled + 1, jobsList.length)} of ${jobsList.length}…`;
-    const doneTitle = done.length === jobsList.length ? `${done.length} file${done.length > 1 ? 's' : ''} ready` : `${done.length} of ${jobsList.length} ready`;
+    const runLabel = isEdit ? (tool ? `${tool.verb} ${plural}` : 'Pick a tool first') : merging ? `Combine ${plural} into one PDF` : (fmt ? `Convert ${plural} to ${fmt.label}` : 'Pick a format first');
+    const busyTitle = st.merged ? `Combining ${st.merged.count} files…` : `${isEdit && tool ? BUSY_VERB[tool.id] : 'Converting'} ${Math.min(settled + 1, jobsList.length)} of ${jobsList.length}…`;
+    const doneTitle = st.merged ? 'One PDF ready' : done.length === jobsList.length ? `${done.length} file${done.length > 1 ? 's' : ''} ready` : `${done.length} of ${jobsList.length} ready`;
     const downloadAll = async () => {
       this.setState({ saving: true, saved: null });
       try {
@@ -202,7 +230,9 @@ class App extends Component {
     };
     const keepNote = st.mode === 'server' ? 'Results are deleted from the server after one hour.' : 'Done in this browser because no FileMill server is connected. Files vanish when you close the tab.';
     const modeText = { checking: 'Checking for server…', server: 'Working on the FileMill server', browser: 'Server not connected · working in this browser' }[st.mode];
-    const toolCards = [...TL.map(t => ({ label: t.label, sub: t.sub, icon: t.icon, planned: false, go: toolGo(t.id) })), ...PLANNED.map(p => ({ label: p[0], sub: `Planned · ${p[1]}`, icon: p[2], planned: true }))];
+    const pdfGo = () => { this.setState({ act: 'convert', fmt: 'pdf', combine: true, step: n ? 2 : 1 }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    const pdfCard = { label: 'Images → one PDF', sub: 'Photos and PDFs as one document', icon: P.file, planned: st.mode !== 'server', go: pdfGo };
+    const toolCards = [...TL.map(t => ({ label: t.label, sub: t.sub, icon: t.icon, planned: false, go: toolGo(t.id) })), pdfCard, ...PLANNED.map(p => ({ label: p[0], sub: `Planned · ${p[1]}`, icon: p[2], planned: true }))];
 
     return html`
 <header class="hdr">
@@ -297,6 +327,18 @@ class App extends Component {
             ${tipF && html`<div class=${`tip${recTip ? ' is-rec' : ''}`}>
               <span class="tip-text"><strong>${recTip ? `${tipF.label} · suggested` : tipF.label}</strong><span>${recTip ? rec.why : tipF.hint + '.'}</span></span>
               ${recF && fmt && fmt.id !== recF.id && html`<button type="button" class="use-rec" onClick=${() => this.setState({ fmt: recF.id })}>Use ${recF.label}</button>`}
+            </div>`}
+            ${st.fmt === 'pdf' && n > 1 && html`<div class="tool-panel tight">
+              <div role="group" aria-label="How many PDFs" class="chips">
+                ${[[false, 'One PDF per file'], [true, 'All in one PDF']].map(([v, label]) => html`<button key=${label} type="button" class="chip" aria-pressed=${!!st.combine === v} onClick=${() => this.setState({ combine: v })}>${label}</button>`)}
+              </div>
+              ${st.combine && html`<ol class="order" aria-label="Page order">
+                ${ok.map((f, i) => html`<li key=${f.id}>
+                  <span class="order-n tnum">${i + 1}</span><span class="order-name">${f.name}${f.pages > 1 ? ` · ${f.pages} pages` : ''}</span>
+                  <button type="button" class="sq small" aria-label=${`Move ${f.name} up`} disabled=${i === 0} onClick=${() => this.move(f.id, -1)}><${Icon} d=${P.up} size=${16} sw=${2.25} /></button>
+                  <button type="button" class="sq small" aria-label=${`Move ${f.name} down`} disabled=${i === n - 1} onClick=${() => this.move(f.id, 1)}><${Icon} d=${P.down} size=${16} sw=${2.25} /></button>
+                </li>`)}
+              </ol>`}
             </div>`}
             ${warn && html`<div role="alert" class="warn"><strong>Heads up:</strong> ${warn}</div>`}
           </div>`}

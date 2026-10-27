@@ -22,9 +22,9 @@ def new_job_dir(settings: Settings) -> Path:
     return d
 
 
-async def save_upload(upload: UploadFile, job: Path, settings: Settings) -> Path:
-    """Copy the upload to `job/input`, enforcing the size limit while streaming."""
-    dest = job / "input"
+async def save_upload(upload: UploadFile, job: Path, settings: Settings, name: str = "input") -> Path:
+    """Copy the upload to `job/{name}`, enforcing the size limit while streaming."""
+    dest = job / name
     size = 0
     with dest.open("wb") as out:
         while chunk := await upload.read(CHUNK):

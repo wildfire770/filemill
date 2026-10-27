@@ -68,6 +68,23 @@ Output names: `{base}_{cropped|resized|compressed|clean|trimmed}.{ext}`.
 
 Output format: the source format for PNG, JPG, WEBP, BMP, TIFF and GIF (first frame only); HEIC stays HEIC; ICO becomes PNG. Tools only accept pictures; a PDF gets 415 "The edit tools work on pictures. Convert this file first."
 
+## `POST /api/combine`
+
+Multipart: `files`, repeated 2–50 times, in page order. Pictures and PDFs can be mixed. Every file goes through the same intake as convert (size limit per file, malware scan, byte sniffing), and an error names the file it's about.
+
+- Pictures become pages exactly as in convert to PDF (EXIF orientation, 150 DPI, transparency on white, multi-page TIFF → several pages).
+- PDFs are copied page for page, keeping links and annotations. Their own bookmarks are nested under the file's bookmark.
+- The result has one top-level bookmark per file, named after it.
+
+**Success:** `application/pdf`, `filename="{first file's base}_combined.pdf"`, plus `X-FileMill-Note` when a picture lost transparency or animation.
+
+| Case | Status | `detail` |
+| --- | --- | --- |
+| Fewer than 2 files | 400 | `Add at least two files to combine.` |
+| More than 50 files | 413 | `Combine up to 50 files at a time.` |
+| Office, video or audio file | 415 | `{name}: Only pictures and PDFs can go into one PDF.` |
+| Any per-file error (size, type, password, damaged, malware) | as below | `{name}: {detail}`, e.g. `Q3 report: This PDF is password-protected. Remove the password and try again.` |
+
 ## Errors
 
 All errors are JSON `{"detail": "..."}`. The page shows `detail` word for word.

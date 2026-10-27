@@ -101,6 +101,14 @@ export async function preview(file, base) {
   return body;
 }
 
+// Several pictures and PDFs, in this order, into one PDF (server only). Returns { blob, name, note }.
+export async function combine(files, mode, base) {
+  if (mode !== 'server') throw new Error("Combining into one PDF needs the FileMill server, which isn't connected here.");
+  const fd = new FormData(); for (const f of files) fd.append('files', f, f.name);
+  const r = await serverPost(base + '/api/combine', fd);
+  return { ...r, name: r.name || files[0].name.replace(/\.[^.]+$/, '') + '_combined.pdf' };
+}
+
 // Returns { blob, name, note }.
 export async function convert(file, fmt, mode, base) {
   const name = file.name.replace(/\.[^.]+$/, '') + '.' + fmt.ext;

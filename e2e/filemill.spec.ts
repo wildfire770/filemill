@@ -82,6 +82,35 @@ test('tool card opens the converter with the tool chosen', async ({ page }) => {
   await expect(page.locator('.job-title')).toHaveText('logo_padded_trimmed.png');
 });
 
+test('Images → one PDF combines pictures and PDFs in the chosen order', async ({ page }) => {
+  await page.getByRole('button', { name: /Images → one PDF/ }).click();
+  await addFiles(page, 'photo_rotated.jpg', 'two_pages.pdf', 'logo_padded.png');
+  await expect(page.locator('.file-meta').nth(1)).toContainText('2 pages');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await expect(page.getByRole('button', { name: 'All in one PDF' })).toHaveAttribute('aria-pressed', 'true');
+  const order = page.getByRole('list', { name: 'Page order' });
+  await expect(order.locator('.order-name')).toHaveText(['photo_rotated.jpg', 'two_pages.pdf · 2 pages', 'logo_padded.png']);
+  await page.getByRole('button', { name: 'Move two_pages.pdf up' }).click();
+  await expect(order.locator('.order-name').first()).toHaveText('two_pages.pdf · 2 pages');
+  await expect(page.getByRole('button', { name: 'Move two_pages.pdf up' })).toBeDisabled();
+  await shot(page, 'step2-combine');
+  await page.getByRole('button', { name: 'Combine 3 files into one PDF' }).click();
+  await expect(page.getByText('One PDF ready')).toBeVisible();
+  await expect(page.locator('.job-title')).toHaveText('two_pages_combined.pdf');
+  await shot(page, 'step3-combine');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download' }).click()]);
+  expect(dl.suggestedFilename()).toBe('two_pages_combined.pdf');
+});
+
+test('PDF for several files still makes one PDF each by default', async ({ page }) => {
+  await addFiles(page, 'logo_padded.png', 'photo_rotated.jpg');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('group', { name: 'Common formats' }).getByRole('button', { name: /^PDF/ }).click();
+  await expect(page.getByRole('button', { name: 'One PDF per file' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Convert 2 files to PDF' }).click();
+  await expect(page.getByText('2 files ready')).toBeVisible();
+});
+
 test('server errors are shown word for word', async ({ page }) => {
   await addFiles(page, 'two_pages.pdf');
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();

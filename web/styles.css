@@ -243,6 +243,11 @@ svg.i { display: block; flex: none; }
 .pager-label { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
 .custom { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; border-radius: 10px; background: var(--color-base-300); font-size: 14px; color: var(--muted); }
 .custom input { width: 76px; min-height: 32px; border: 0; border-radius: 6px; padding: 0 8px; font: inherit; font-weight: 700; color: var(--color-base-content); background: var(--color-base-100); }
+.order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.order li { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-radius: 10px; background: var(--color-base-200); }
+.order-n { flex: none; width: 22px; color: var(--muted); font-weight: 700; font-size: 14px; }
+.order-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.order .sq:disabled { opacity: .35; cursor: default; }
 .info { padding: 12px 14px; border-radius: 12px; background: var(--color-base-300); font-size: 15px; line-height: 1.45; }
 .info.muted { color: var(--muted); }
 .q-head, .q-foot { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }

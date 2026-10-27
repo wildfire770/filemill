@@ -11,6 +11,7 @@ Start here. Each document has one job; if two disagree, the order below decides 
 | [configuration.md](configuration.md) | Environment variables and limits | A setting is added or a default changes |
 | [testing.md](testing.md) | Fixtures, test layers, commands | Tests or fixtures are added |
 | [design.md](design.md) | Brand, tokens, motion and accessibility rules | The visual spec changes |
+| [proposals/](proposals/) | Longer plans for ideas that need more than a line ([suspicious file or link check](proposals/suspicious-check.md)) | A proposal is written, approved or dropped |
 | [research/](research/) | Notes on tools and approaches we looked at ([Filee](research/filee.md), [ArtCraft](research/artcraft.md)) | New research informs the backlog |
 | [install.md](install.md) | Installing on a company server: compose with ClamAV and HTTPS, proxy settings, sizing, go-live checklist | Deployment steps, defaults or the image change |
 | [operations.md](operations.md) | Audit log and metrics: fields, privacy rule, Prometheus setup | An audit field or metric changes |

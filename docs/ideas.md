@@ -36,6 +36,7 @@ The [backlog](backlog.md) is what we're building; this page is what we *might* b
 | IK-009 | Offline / private-network install | Mirror ClamAV definitions internally and keep the image complete, so it runs with no internet at all. | S | new |
 | IK-010 | Teams / SharePoint tab | Put FileMill where people already work: mostly a manifest and allowing the page to be embedded. | S | new |
 | IK-011 | "Stateless by design" note | Document that nothing needs backing up and that scaling means running more copies behind a load balancer. Answers two standard IT questions in advance. | S | new |
+| IK-012 | **Check and report a suspicious file or link** | Employees check a pasted link (against locally mirrored phishing and malware-URL lists) or, later, a file (ClamAV, optional hash lookup) and report it through Security's existing route. Results are only "known threat found", "no known threat found — this does not mean the item is safe", or "check incomplete"; never "safe". Security-owned and gated on discovery, Security approval and the pilot prerequisites. Full plan: [proposals/suspicious-check.md](proposals/suspicious-check.md). | L | new (not approved) |
 
 ## Everyday staff (non-technical)
 

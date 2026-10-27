@@ -180,3 +180,4 @@ _Finished items stay in their milestone tables with status `done`; this table re
 | FM-056 | Redact PDF | 2026-10-27 | a8d4891 |
 | FM-051, 080 | Cut out: lasso and magic wand | 2026-10-27 | 06b824d, 666e353 |
 | FM-067 | Trace to SVG | 2026-10-27 | 6a4e87c |
+| FM-073, 094, 099 | Sign-in (LDAP and trial), company branding, Your recent jobs and admin views | 2026-10-27 | 03a38ba, 224340f |

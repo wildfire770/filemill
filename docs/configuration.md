@@ -63,6 +63,7 @@ How the main colour is made readable (`app/branding.py`; each change is logged a
 - **Links and highlighted text** are darkened in small steps until they reach 4.5:1 on the page's light backgrounds.
 - **Dark mode** lightens the colour until it reaches 4.5:1 on the dark backgrounds.
 - **The header band** is a dark shade of the colour that white text reads on at 7:1 or better.
+- **Greys and dark-mode surfaces** (backgrounds, borders, muted text, the light text on the band) are tinted slightly towards the main colour instead of FileMill's purple, with body text at 7:1 and muted text at 4.5:1 on every surface.
 
 ## Malware scanning
 

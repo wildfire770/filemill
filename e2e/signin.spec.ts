@@ -90,6 +90,6 @@ test('company branding: name, logo and a readable main colour', async ({ page })
   // The company's yellow fails with white text, so buttons get dark text in both themes (mock 6b).
   const dark = test.info().project.name.includes('dark');
   await expect(button).toHaveCSS('background-color', 'rgb(232, 185, 49)');
-  await expect(button).toHaveCSS('color', dark ? 'rgb(18, 15, 51)' : 'rgb(21, 19, 46)');
+  await expect(button).toHaveCSS('color', dark ? 'rgb(30, 26, 17)' : 'rgb(41, 36, 26)'); // a near-black tinted to the yellow, not FileMill's purple
   await expect(page.locator('footer')).toContainText('FileMill · file tools for Acme Equipment');
 });

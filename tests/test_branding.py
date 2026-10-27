@@ -18,12 +18,23 @@ def test_every_derived_colour_is_readable(color):
     t, _ = palette(color)
     light, dark = t["light"], t["dark"]
     assert light["--color-primary"] == color  # buttons keep the company's exact colour
-    assert contrast(light["--color-primary"], light["--color-primary-content"]) >= 4.5
-    assert contrast(light["--brand"], "#FFFFFF") >= 4.5 and contrast(light["--brand"], "#F6F6FB") >= 4.5
-    assert contrast(light["--band"], "#FFFFFF") >= 7
-    assert contrast(dark["--brand"], "#16142E") >= 4.5 and contrast(dark["--brand"], "#0D0C1F") >= 4.5
-    assert contrast(dark["--color-primary"], dark["--color-primary-content"]) >= 4.5
-    assert contrast(dark["--band"], "#ECEBFA") >= 7
+    for th in (light, dark):
+        bg = [th["--color-base-100"], th["--color-base-200"]]
+        surfaces = bg + [th["--color-base-300"]]
+        assert contrast(th["--color-primary"], th["--color-primary-content"]) >= 4.5
+        assert all(contrast(th["--brand"], b) >= 4.5 for b in bg)
+        assert all(contrast(th["--color-base-content"], b) >= 7 for b in surfaces)
+        assert all(contrast(th["--muted"], b) >= 4.5 for b in surfaces)
+        assert contrast(th["--band"], th["--onBand"]) >= 7
+        assert contrast(th["--band"], th["--onBandMuted"]) >= 4.5
+
+
+def test_greys_take_on_the_brand_not_purple():
+    """The neutral surfaces follow the brand colour: a green brand gets greenish greys, not FileMill's purple ones."""
+    t, _ = palette("#2F6B47")
+    for th in t.values():
+        r, g, b = (int(th["--color-base-300"][i:i + 2], 16) for i in (1, 3, 5))
+        assert g >= b  # Ink's purple greys have more blue than green
 
 
 def test_adjustments_are_explained():
@@ -47,7 +58,9 @@ def test_branded(tmp_path):
         b = c.get("/api/health").json()["brand"]
         assert {k: b[k] for k in ("name", "strip", "color", "logo")} == {"name": "Acme Equipment", "strip": "Acme · file tools", "color": "#E8B931", "logo": True}
         css = c.get("/api/brand.css").text
-        assert ":root{--color-primary:#E8B931;--color-primary-content:#15132E;" in css and ':root[data-theme="dark"]{' in css
+        light = css.splitlines()[0]
+        assert "--color-primary:#E8B931;" in light and "--color-primary-content:#" in light and "--color-base-300:" in light
+        assert ':root[data-theme="dark"]{' in css
         logo = c.get("/api/brand/logo")
         assert logo.status_code == 200 and logo.headers["content-type"].startswith("image/svg+xml")
         assert logo.headers["content-security-policy"].startswith("default-src 'none'") and logo.headers["x-content-type-options"] == "nosniff"

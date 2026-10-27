@@ -324,12 +324,17 @@ class App extends Component {
         const sel = T.wandMask(x.getImageData(0, 0, c.width, c.height), seeds, tol);
         const paint = rgba => { const d = x.createImageData(c.width, c.height); for (let i = 0; i < sel.length; i++) if (sel[i]) d.data.set(rgba, i * 4); x.putImageData(d, 0, 0); return c.toDataURL(); };
         if (this.wandBusy !== key) return;
-        this.wandImgs = { white: paint([255, 255, 255, 255]), black: paint([0, 0, 0, 255]), tint: paint([75, 63, 214, 110]) };
+        this.wandImgs = { white: paint([255, 255, 255, 255]), black: paint([0, 0, 0, 255]), tint: paint([...this.primaryRgb(), 110]) };
         this.wandKey = key; this.wandBusy = null; this.forceUpdate();
       };
       img.src = f.thumb;
     }
     return this.wandKey && this.wandKey.startsWith(`${f.id}|`) ? this.wandImgs : null; // keep the last one on screen meanwhile
+  }
+  // The brand's main colour as [r, g, b], for things drawn on a canvas (the magic wand's tint).
+  primaryRgb() {
+    const m = /^#?([0-9a-f]{6})$/i.exec(getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim());
+    return m ? [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)) : [75, 63, 214];
   }
   setOrg(id, p) { this.setState(s => ({ org: { ...s.org, [id]: { ...(s.org[id] || {}), ...p } } })); }
   orgPush(id, pages, extra = {}) { this.setState(s => { const o = s.org[id]; return { org: { ...s.org, [id]: { ...o, hist: [...o.hist, o.pages], pages, ...extra } } }; }); }

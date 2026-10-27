@@ -80,24 +80,48 @@ class Brand:
                 f":root[data-theme=\"dark\"]{{{block(self.tokens['dark'])}}}\n")
 
 
+def neutrals(color: str) -> tuple[dict, dict]:
+    """The page's greys and dark-mode surfaces, tinted slightly towards the main colour, the way FileMill's own Ink
+    theme is tinted towards its purple. Without this, branded pages keep a purple cast in their backgrounds."""
+    t = lambda base, k: mix(color, base, k)  # noqa: E731
+    light = {"--color-base-100": "#FFFFFF", "--color-base-200": t("#F6F6F7", 0.04), "--color-base-300": t("#ECECEF", 0.07),
+             "--line": t("#DBDBE0", 0.09), "--color-base-content": t("#141418", 0.10), "--muted": t("#56565E", 0.12)}
+    dark = {"--color-base-100": t("#151517", 0.10), "--color-base-200": t("#0C0C0E", 0.08), "--color-base-300": t("#1E1E22", 0.12),
+            "--line": t("#2C2C33", 0.16), "--color-base-content": t("#EDEDF0", 0.05), "--muted": t("#A3A3AD", 0.10)}
+    # Body text and muted text must stay readable on every surface they sit on.
+    for theme, towards in ((light, "#000000"), (dark, "#FFFFFF")):
+        surfaces = [theme["--color-base-100"], theme["--color-base-200"], theme["--color-base-300"]]
+        theme["--color-base-content"] = until(theme["--color-base-content"], towards, surfaces, 7)
+        theme["--muted"] = until(theme["--muted"], towards, surfaces, AA)
+    return light, dark
+
+
 def palette(color: str) -> tuple[dict, list[str]]:
     """CSS tokens for both themes from one main colour, and plain-language notes on what had to change."""
     notes: list[str] = []
+    light, darkt = neutrals(color)
+    lbg = [light["--color-base-100"], light["--color-base-200"]]
+    dbg = [darkt["--color-base-100"], darkt["--color-base-200"]]
     on_white = contrast(color, "#FFFFFF")
-    button_text = "#FFFFFF" if on_white >= AA else (LIGHT_TEXT if contrast(color, LIGHT_TEXT) >= AA else "#000000")
+    button_text = "#FFFFFF" if on_white >= AA else (light["--color-base-content"] if contrast(color, light["--color-base-content"]) >= AA else "#000000")
     if button_text != "#FFFFFF":
         notes.append(f"white text on {color} is {on_white:.1f}:1, so buttons use dark text")
-    link = until(color, "#000000", [LIGHT_BG, LIGHT_BG2])
+    link = until(color, "#000000", lbg)
     if link != color:
-        notes.append(f"{color} is too light for links on white ({min(contrast(color, LIGHT_BG), contrast(color, LIGHT_BG2)):.1f}:1); links use {link}")
+        notes.append(f"{color} is too light for links on white ({min(contrast(color, b) for b in lbg):.1f}:1); links use {link}")
     band = until(mix(color, "#000000", 0.45), "#000000", ["#FFFFFF"], 7)
-    dark = until(color, "#FFFFFF", [DARK_BG, DARK_BG2])
+    dark = until(color, "#FFFFFF", dbg)
     if dark != color:
         notes.append(f"{color} is too dark for dark mode; it's lightened to {dark}")
-    dark_button_text = DARK_TEXT if contrast(dark, DARK_TEXT) >= AA else "#000000"
-    light = {"--color-primary": color, "--color-primary-content": button_text, "--brand": link, "--band": band, "--tint": mix(color, "#FFFFFF", 0.13)}
-    darkt = {"--color-primary": dark, "--color-primary-content": dark_button_text, "--brand": dark,
-             "--band": until(mix(color, DARK_BG2, 0.3), "#000000", ["#ECEBFA"], 7), "--tint": mix(color, DARK_BG, 0.28)}
+    dark_text = darkt["--color-base-200"]
+    dark_button_text = dark_text if contrast(dark, dark_text) >= AA else "#000000"
+    dark_band = until(mix(color, darkt["--color-base-200"], 0.3), "#000000", ["#EDEDF0"], 7)
+    light.update({"--color-primary": color, "--color-primary-content": button_text, "--brand": link, "--band": band,
+                  "--tint": mix(color, "#FFFFFF", 0.13), "--onBand": "#FFFFFF",
+                  "--onBandMuted": until(mix(color, "#FFFFFF", 0.18), "#FFFFFF", [band], AA)})
+    darkt.update({"--color-primary": dark, "--color-primary-content": dark_button_text, "--brand": dark, "--band": dark_band,
+                  "--tint": mix(color, darkt["--color-base-100"], 0.28), "--onBand": "#EDEDF0",
+                  "--onBandMuted": until(mix(color, "#EDEDF0", 0.18), "#FFFFFF", [dark_band], AA)})
     return {"light": light, "dark": darkt}, notes
 
 

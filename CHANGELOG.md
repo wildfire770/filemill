@@ -42,6 +42,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Hero and page description now say "simple picture and PDF tools" instead of listing only the first picture tools.
 
 #### Fixed
+- Branding only half applied: greys, dark-mode backgrounds, the light text on the header band and the cut-out outline kept FileMill's purple. They now follow the company colour too.
 - Compress PDF skipped pictures stored losslessly (common in scans, and in FileMill's own picture → PDF output), so those PDFs came back unchanged. They're now shrunk too.
 - A job that failed after its upload was accepted kept the upload on disk until the hourly sweep. It's now deleted at once.
 - PDF → ICO made squashed, non-square icons; pages are now centred on a square canvas, as pictures are.

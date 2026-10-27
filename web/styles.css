@@ -435,15 +435,15 @@ a.tool-card { text-decoration: none; }
 .cut-dim { fill: rgba(21,19,46,.5); }
 .cut-line, .cut-ants { fill: none; stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .cut-line { stroke: #fff; }
-.cut-ants { stroke: #4B3FD6; stroke-dasharray: 6 6; }
-.cut-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #4B3FD6; pointer-events: none; }
+.cut-ants { stroke: var(--color-primary); stroke-dasharray: 6 6; }
+.cut-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--color-primary); pointer-events: none; }
 .cut-dot.is-first { width: 14px; height: 14px; margin: -7px 0 0 -7px; }
 .cut-hint { position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 20px); padding: 4px 10px; border-radius: 999px; background: rgba(21,19,46,.8); color: #fff; font-size: 13px; font-weight: 600; pointer-events: none; }
 .cut-side { flex: 1 1 240px; max-width: 300px; display: flex; flex-direction: column; gap: 14px; }
 .seg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .seg-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .seg-grid .chip { padding: 0 6px; }
-.cut-seed { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #4B3FD6; box-shadow: 0 0 0 2px #fff; pointer-events: none; }
+.cut-seed { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--color-primary); box-shadow: 0 0 0 2px #fff; pointer-events: none; }
 @media (max-width: 520px) { .cut-side { max-width: none; } }
 /* Sign-in (FM-073) and activity views (FM-099, mock 6a). */
 .signin { display: flex; flex-direction: column; gap: 14px; padding: 28px; }

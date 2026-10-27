@@ -54,6 +54,7 @@ The [backlog](backlog.md) is what we're building; this page is what we *might* b
 | IK-111 | Recent results in this browser | Re-download anything from the last hour after closing the tab by mistake. | S | new |
 | IK-112 | Fill in a simple PDF form | Type into form fields and save; another common Acrobat-only task. | M | new |
 | IK-113 | Interface in several languages | Many workplaces have staff whose first language isn't English; all page text is already in one place. | M | new |
+| IK-114 | **Make a process diagram or org chart** | Everyday job that companies buy Visio or Miro for. The small, useful version: choose a template (process flow, org chart), type the steps or names, and export a clean diagram (PNG, SVG or PDF). Note for the fit test: this *creates* a file rather than converting one, a stretch from FileMill's "everyday file jobs"; it could run entirely in the browser (e.g. text → diagram), so no server cost. | M–L | new |
 
 ## By file type
 

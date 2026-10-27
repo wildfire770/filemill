@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- ClamAV malware scanning of every upload before anything reads it (`FILEMILL_CLAMD`, `FILEMILL_SCAN`). Fails closed, and the app refuses to start when deployed without a scanner. `docker-compose.yml` runs FileMill with ClamAV.
 - The page, ported from design B5 with the Ink brand and 2e wordmark: sticky header with scroll-spy nav and theme toggle, play-once HEIC → PNG demo, 3-step converter, trust strip, edit tools grid and formats catalog, full-page drop overlay. Sora is self-hosted.
 - `GET /api/health` with an engines map, deployed flag and limits; the catalog's "Available / Not yet" and the "Runs on company servers" copy come from it.
 - `POST /api/convert`: HEIC, PNG, JPG, WEBP, GIF, BMP, TIFF, ICO and PDF in; PNG, JPG, WEBP, PDF, TIFF, GIF and BMP out. Applies EXIF orientation, flattens transparency for JPG/BMP/PDF, keeps the first frame of animations (GIF ↔ WEBP stays animated), turns multi-page TIFFs into multi-page PDFs and returns a ZIP for multi-page PDF input.

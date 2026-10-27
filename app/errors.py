@@ -48,5 +48,13 @@ def fully_transparent() -> FileMillError:
     return FileMillError(422, "The picture is fully transparent.")
 
 
+def malware() -> FileMillError:
+    return FileMillError(422, "This file was blocked because it contains malware. It has been deleted.")
+
+
+def scanner_down() -> FileMillError:
+    return FileMillError(503, "FileMill can't check files for viruses right now, so it isn't accepting uploads. Try again in a few minutes.")
+
+
 def timed_out() -> FileMillError:
     return FileMillError(504, "This file took too long to process. Try a smaller one.")

@@ -14,6 +14,7 @@ def test_deployed_flag(monkeypatch, tmp_path):
     from app.main import create_app
 
     monkeypatch.setenv("FILEMILL_DEPLOYED", "true")
+    monkeypatch.setenv("FILEMILL_SCAN", "off")  # deployed normally requires clamd; covered in test_scan.py
     with TestClient(create_app(Settings(tmp=tmp_path))) as c:
         assert c.get("/api/health").json()["deployed"] is True
 

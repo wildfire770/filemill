@@ -100,10 +100,12 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 
 | ID | Item | Status | Notes |
 | --- | --- | --- | --- |
-| FM-045 | Build and run the Docker image; confirm the ImageMagick ICO/TIFF fallback | todo | Needs a machine with Docker. |
+| FM-045 | `docker compose up --build`; confirm the ImageMagick ICO/TIFF fallback | todo | Docker Desktop being installed on the dev box (2026-10-26). |
 | FM-046 | Thumbnails and crop preview for HEIC/TIFF in server mode | todo | Browsers can't decode these, so the row shows a file icon and the crop stage is blank. Option: a small `POST /api/preview` returning a JPEG. |
 | FM-047 | Suggested format for files the browser can't analyse | todo | `recommend()` needs every file analysed, so a HEIC in the list hides the suggestion. Server preview (FM-046) could also return size and alpha. |
 | FM-048 | Swap httpx for httpx2 in the test client | todo | Starlette deprecation warning in pytest. |
+| FM-049 | ClamAV scan of every upload before it is accepted | done | `app/scan.py`, fails closed; `docker-compose.yml` runs clamav/clamav:1.4. |
+| FM-049a | Confirm against real clamd: EICAR blocked, `StreamMaxLength` ≥ 50 MB | todo | Part of the first Docker run (FM-045). |
 
 ## Later / ideas (not committed)
 

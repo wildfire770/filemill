@@ -25,12 +25,34 @@ class Settings:
     cors_origins: tuple[str, ...] = field(
         default_factory=lambda: tuple(o.strip() for o in os.environ.get("FILEMILL_CORS_ORIGINS", "").split(",") if o.strip())
     )
+    clamd: str = field(default_factory=lambda: os.environ.get("FILEMILL_CLAMD", "").strip())
+    scan: str = field(default_factory=lambda: os.environ.get("FILEMILL_SCAN", "auto").strip().lower())
+    scan_timeout_s: float = 30.0
     job_timeout_s: float = 60.0
     sweep_every_s: float = 300.0
 
     @property
     def max_bytes(self) -> int:
         return self.max_mb * 1024 * 1024
+
+    @property
+    def scan_required(self) -> bool:
+        """Whether every upload must pass ClamAV. `auto` means: yes when deployed or when clamd is configured."""
+        if self.scan not in {"auto", "required", "off"}:
+            raise ConfigError(f"FILEMILL_SCAN must be auto, required or off, not {self.scan!r}.")
+        if self.scan == "off":
+            return False
+        required = self.scan == "required" or self.deployed or bool(self.clamd)
+        if required and not self.clamd:
+            raise ConfigError(
+                "Malware scanning is required (FILEMILL_DEPLOYED or FILEMILL_SCAN=required) but FILEMILL_CLAMD isn't set. "
+                "Point it at clamd, e.g. FILEMILL_CLAMD=tcp://clamav:3310, or set FILEMILL_SCAN=off for local development."
+            )
+        return required
+
+
+class ConfigError(RuntimeError):
+    pass
 
 
 def load() -> Settings:

@@ -7,10 +7,11 @@ Same-origin JSON and multipart. The front end depends on these paths and shapes,
 ```json
 200 {"ok": true, "deployed": false,
      "engines": {"heic": true, "pdf": true, "office": false, "media": false},
-     "limits": {"max_mb": 50, "max_pixels": 80000000, "ttl_min": 60}}
+     "limits": {"max_mb": 50, "max_pixels": 80000000, "ttl_min": 60},
+     "scan": {"enabled": true, "ok": true}}
 ```
 
-Any 200 means server mode. `engines` drives the "Available / Not yet" labels in the formats catalog (`pdf` also lets PDFs past the page's file check). `deployed` (from `FILEMILL_DEPLOYED`) switches the page copy to "Runs on company servers".
+`scan.ok` is a live `PING` to clamd (`null` when scanning is off). Any 200 means server mode. `engines` drives the "Available / Not yet" labels in the formats catalog (`pdf` also lets PDFs past the page's file check). `deployed` (from `FILEMILL_DEPLOYED`) switches the page copy to "Runs on company servers".
 
 ## `POST /api/convert`
 
@@ -69,6 +70,8 @@ All errors are JSON `{"detail": "..."}`. The page shows `detail` word for word.
 | Invalid tool params | 400 | `The {tool} settings weren't valid. Reload the page and try again.` |
 | Unknown tool | 404 | `Unknown tool "{tool}".` |
 | Took over 60 s | 504 | `This file took too long to process. Try a smaller one.` |
+| Malware found | 422 | `This file was blocked because it contains malware. It has been deleted.` |
+| Scanner unavailable | 503 | `FileMill can't check files for viruses right now, so it isn't accepting uploads. Try again in a few minutes.` |
 
 The page shows the server's `detail` after "Didn't work." in the file's row.
 

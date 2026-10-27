@@ -3,6 +3,7 @@ import asyncio
 import contextlib
 import logging
 import re
+import shutil
 import uuid
 from pathlib import Path
 from urllib.parse import quote
@@ -13,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config, convert as convert_mod, errors, imaging, storage, tools
+from . import config, convert as convert_mod, errors, imaging, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -23,6 +24,9 @@ log = logging.getLogger("filemill")
 def create_app(settings: config.Settings | None = None) -> FastAPI:
     settings = settings or config.load()
     imaging.configure(settings)
+    scanner = scan.Scanner(scan.Address.parse(settings.clamd), settings.scan_timeout_s) if settings.scan_required else None
+    if scanner is None and settings.deployed:
+        log.warning("FILEMILL_SCAN=off on a deployed server: uploads are NOT scanned for malware")
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -42,6 +46,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     @app.middleware("http")
     async def request_id(request: Request, call_next):
         rid = uuid.uuid4().hex[:12]
+        request.state.rid = rid
         response = await call_next(request)
         response.headers["X-Request-Id"] = rid
         if request.url.path.startswith("/api/"):
@@ -65,11 +70,18 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
                 "media": False,
             },
             "limits": {"max_mb": settings.max_mb, "max_pixels": settings.max_pixels, "ttl_min": settings.ttl_min},
+            "scan": {"enabled": scanner is not None, "ok": await scanner.ping() if scanner else None},
         }
 
-    async def process(upload: UploadFile, work):
+    async def process(request: Request, upload: UploadFile, work):
         job = storage.new_job_dir(settings)
-        src = await storage.save_upload(upload, job, settings)
+        try:
+            src = await storage.save_upload(upload, job, settings)
+            # Nothing reads the upload (not even the type sniffer) until ClamAV has passed it.
+            await scan.check(scanner, src, request.state.rid)
+        except errors.FileMillError:
+            shutil.rmtree(job, ignore_errors=True)
+            raise
         with src.open("rb") as fh:
             head = fh.read(64)
         if not head:
@@ -91,18 +103,18 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         return FileResponse(result.path, media_type=result.media_type, headers=headers)
 
     @app.post("/api/convert")
-    async def convert(file: UploadFile = File(...), to: str | None = Form(None), format: str | None = Form(None)):
+    async def convert(request: Request, file: UploadFile = File(...), to: str | None = Form(None), format: str | None = Form(None)):
         target = (to or format or "").strip().lower()
         if target == "jpeg":
             target = "jpg"
         if target not in imaging.FORMATS:
             raise errors.unknown_format(target)
-        return await process(file, lambda src, kind, base, job: convert_mod.convert(src, kind, target, base, job, settings))
+        return await process(request, file, lambda src, kind, base, job: convert_mod.convert(src, kind, target, base, job, settings))
 
     @app.post("/api/tools/{tool}")
-    async def run_tool(tool: str, file: UploadFile = File(...), params: str | None = Form(None)):
+    async def run_tool(request: Request, tool: str, file: UploadFile = File(...), params: str | None = Form(None)):
         p = tools.parse_params(tool, params)
-        return await process(file, lambda src, kind, base, job: tools.run(tool, p, src, kind, base, job, settings))
+        return await process(request, file, lambda src, kind, base, job: tools.run(tool, p, src, kind, base, job, settings))
 
     app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
     return app

@@ -43,11 +43,12 @@ The footer always shows the current mode.
 ## Request flow (`POST /api/convert`)
 
 1. Stream the upload to a per-request temp dir, enforcing `FILEMILL_MAX_MB`.
-2. `sniff.py` identifies the type from magic bytes; a mismatch gives 415.
-3. Check the engine is available for that type, or return 501.
-4. Run the conversion in the thread pool with a 60-second timeout.
-5. Return the file with `Content-Disposition` and an optional `X-FileMill-Note`.
-6. The result stays on disk until the TTL sweep (every 5 minutes) deletes anything older than `FILEMILL_TTL_MIN`.
+2. `scan.py` streams it to ClamAV (clamd INSTREAM). Infected: 422; no clean verdict: 503. Either way the job dir is deleted.
+3. `sniff.py` identifies the type from magic bytes; a mismatch gives 415.
+4. Check the engine is available for that type, or return 501.
+5. Run the conversion in the thread pool with a 60-second timeout.
+6. Return the file with `Content-Disposition` and an optional `X-FileMill-Note`.
+7. The result stays on disk until the TTL sweep (every 5 minutes) deletes anything older than `FILEMILL_TTL_MIN`.
 
 The upload is never modified. File names and contents are never logged; only a request id is.
 

@@ -10,11 +10,22 @@ All settings are environment variables, read once at startup in `app/config.py`.
 | `FILEMILL_TMP` | system temp | Working directory for uploads and results |
 | `FILEMILL_DEPLOYED` | `false` | `true` switches the copy from "Prototype" to "Runs on company servers" |
 | `FILEMILL_CORS_ORIGINS` | empty | Comma-separated origins. **Dev only**; production is same-origin |
+| `FILEMILL_CLAMD` | empty | ClamAV daemon address: `tcp://host:3310` or `unix:///path/clamd.sock` |
+| `FILEMILL_SCAN` | `auto` | `auto`: scan when deployed or when `FILEMILL_CLAMD` is set. `required`: always scan. `off`: never (local development only) |
+
+## Malware scanning
+
+Every upload is streamed to ClamAV before anything else reads it, including the file-type check. Infected files get 422 and are deleted at once. The scan **fails closed**: if clamd is unreachable, times out (30 s) or gives anything but a clean verdict, the upload is refused with 503 and deleted.
+
+The app **won't start** when scanning is required (`FILEMILL_DEPLOYED=true` or `FILEMILL_SCAN=required`) and `FILEMILL_CLAMD` isn't set. On a deployed server, `FILEMILL_SCAN=off` is the only way past that, and it logs a warning.
+
+clamd's `StreamMaxLength` must be at least `FILEMILL_MAX_MB` (50 MB by default); larger uploads would otherwise be refused with 503. Blocked uploads are logged with the request id and the signature name, never the file name.
 
 ## Fixed limits
 
 | Limit | Value |
 | --- | --- |
 | Per-job timeout | 60 s |
+| Malware scan timeout | 30 s |
 | Cleanup sweep interval | 5 min |
 | Minimum per-file display time (front end) | 450 ms |

@@ -1,0 +1,30 @@
+# FileMill + ClamAV. `docker compose up --build`, then open http://localhost:8000.
+# First start takes a few minutes: ClamAV downloads its virus definitions (~300 MB) before FileMill starts.
+services:
+  filemill:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      FILEMILL_CLAMD: tcp://clamav:3310   # every upload is scanned; if ClamAV is down, uploads are refused
+      FILEMILL_DEPLOYED: "false"          # set "true" on the company server (switches the page copy)
+    depends_on:
+      clamav:
+        condition: service_healthy
+    restart: unless-stopped
+
+  clamav:
+    image: clamav/clamav:1.4
+    # Not published to the host: only FileMill talks to it, over the compose network.
+    volumes:
+      - clamav-db:/var/lib/clamav       # keeps definitions between restarts; freshclam updates them
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 300s
+    restart: unless-stopped
+
+volumes:
+  clamav-db:

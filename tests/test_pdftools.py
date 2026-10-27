@@ -258,3 +258,16 @@ def test_protect_rejects_bad_settings(client, tmp_path, params):
     r = post(client, "protect", five_pages(tmp_path / "report.pdf"), params)
     assert r.status_code == 400
     assert r.json()["detail"] == "The protect settings weren't valid. Reload the page and try again."
+
+
+def test_compress_shrinks_pdfs_with_lossless_pictures(client, tmp_path):
+    # Scanners and img2pdf (FileMill's own picture → PDF) often store pictures losslessly.
+    import img2pdf
+
+    buf = io.BytesIO()
+    Image.effect_noise((2400, 1800), 40).convert("RGB").save(buf, "PNG")
+    src = tmp_path / "png_scan.pdf"
+    src.write_bytes(img2pdf.convert(buf.getvalue(), layout_fun=img2pdf.get_fixed_dpi_layout_fun((300, 300))))
+    r = post(client, "pdfcompress", src, {"level": "balanced"})
+    assert "x-filemill-note" not in r.headers
+    assert len(r.content) < src.stat().st_size * 0.2

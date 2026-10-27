@@ -20,6 +20,7 @@ from . import audit, combine as combine_mod, config, pdftools, convert as conver
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
+MULTIPART_SLACK = 1024 * 1024  # form fields and part headers around the file itself
 log = logging.getLogger("filemill")
 
 
@@ -54,11 +55,15 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         request.state.rid = rid
         jobs = request.method == "POST" and request.url.path.startswith("/api/")
         if jobs:
-            user = request.headers.get(settings.user_header) if settings.user_header else None
+            user = (request.headers.get(settings.user_header) or None) if settings.user_header else None
+            user = user[:200] if user else None
             request.state.audit = audit.new_record(rid, user)
             started = time.perf_counter()
         try:
-            response = await call_next(request)
+            too_big = oversized(request)
+            response = await call_next(request) if too_big is None else JSONResponse({"detail": too_big.detail}, status_code=413)
+            if too_big is not None:
+                note(request, error=too_big.reason)
         except Exception:
             if jobs:
                 metrics.record(audit.finish(request.state.audit, 500, started))
@@ -67,6 +72,20 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         if jobs:
             metrics.record(audit.finish(request.state.audit, response.status_code, started))
         return response
+
+    def oversized(request: Request) -> errors.FileMillError | None:
+        """Refuse uploads whose declared size is already over the limit, before the body is read (and spooled to disk).
+        The per-file check in storage.save_upload still applies to everything that gets through."""
+        try:
+            length = int(request.headers.get("content-length", "0"))
+        except ValueError:
+            return None
+        if request.url.path == "/api/combine":
+            if length > settings.max_bytes * combine_mod.MAX_FILES + MULTIPART_SLACK:
+                return errors.combine_too_big(settings.max_mb * combine_mod.MAX_FILES)
+        elif length > settings.max_bytes + MULTIPART_SLACK:
+            return errors.too_big(settings.max_mb)
+        return None
 
     def note(request: Request, **fields) -> None:
         rec = getattr(request.state, "audit", None)
@@ -141,7 +160,12 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
 
     async def process(request: Request, upload: UploadFile, work):
         job, src, kind = await accept(request, upload)
-        result = await run_job(work, src, kind, safe_base(upload.filename), job)
+        try:
+            result = await run_job(work, src, kind, safe_base(upload.filename), job)
+        except errors.FileMillError:
+            # Nothing to download, so don't keep the upload until the TTL sweep.
+            shutil.rmtree(job, ignore_errors=True)
+            raise
         return send(request, result)
 
     @app.post("/api/preview")

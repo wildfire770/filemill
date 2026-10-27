@@ -96,3 +96,15 @@ def test_metrics_and_audit_can_be_switched_off(tmp_path):
     with TestClient(create_app(Settings(tmp=tmp_path / "work", metrics=False, audit=False))) as c:
         assert c.get("/api/metrics").status_code == 404
         assert logging.getLogger("filemill.audit").level > logging.CRITICAL
+
+
+def test_user_header_is_capped(tmp_path):
+    settings = Settings(tmp=tmp_path / "work", user_header="X-Forwarded-User")
+    with TestClient(create_app(settings)) as c:
+        h = Lines()
+        logging.getLogger("filemill.audit").addHandler(h)
+        try:
+            c.post("/api/convert", files={"file": ("i.ico", fixture("icon.ico").read_bytes())}, data={"to": "png"}, headers={"X-Forwarded-User": "u" * 500})
+        finally:
+            logging.getLogger("filemill.audit").removeHandler(h)
+    assert len(h.records[0]["user"]) == 200

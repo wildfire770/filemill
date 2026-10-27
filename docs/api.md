@@ -75,7 +75,7 @@ Multipart: `file`, plus `params` (a JSON string). Params are validated with Pyda
 
 | Tool | Params | Behaviour |
 | --- | --- | --- |
-| `split` | `mode`: `each` (default), `extract` or `ranges`; `ranges`: text like `1-3, 5, 8-` (≤ 200 chars; `8-` = to the end, `-3` = 1–3; commas, semicolons or spaces separate groups) | `each`: a ZIP with one PDF per page (`{base}_page01.pdf`…), or the original for a one-page PDF. `extract`: one PDF with the listed pages in the listed order, `{base}_pages_1-3_5.pdf`. `ranges`: a ZIP with one PDF per group, `{base}_split.zip`; a single group gives a single PDF. Bad text: 400 `Type the pages like this: 1-3, 5, 8-`; pages outside the PDF: 400 `Pages "{group}" aren't in this PDF. It has {N} pages.` |
+| `split` | `mode`: `each` (default), `extract` or `ranges`; `ranges`: text like `1-3, 5, 8-` (≤ 200 chars; `8-` = to the end, `-3` = 1–3; commas, semicolons or spaces separate groups) | `each`: a ZIP with one PDF per page (`{base}_page1.pdf`…, zero-padded to the page count's width, so `page01` from 10 pages), or the original for a one-page PDF. `extract`: one PDF with the listed pages in the listed order, `{base}_pages_1-3_5.pdf`. `ranges`: a ZIP with one PDF per group, `{base}_split.zip`; a single group gives a single PDF. Bad text: 400 `Type the pages like this: 1-3, 5, 8-`; pages outside the PDF: 400 `Pages "{group}" aren't in this PDF. It has {N} pages.` |
 | `pdfcompress` | `level`: `small`, `balanced` (default) or `light` | Resamples images above 110/170/240 DPI down to 96/144/200 DPI as JPEG at quality 60/75/85, then rewrites the file compactly (object streams, deflate, clean). Text and vector art are untouched. Not at least 2% smaller: the original, with note "Already as small as it gets. You get the original." |
 | `pages` | `pages`: 1–300 entries `{"n": original page number, "rot": multiple of 90}` in the new order (pages left out are deleted) | `select()` keeps links and bookmarks that point at kept pages; `rot` adds to the page's own rotation. Unchanged order and no rotation: the original, with note "No changes made. You get the original." A page number beyond the PDF: 400 as for invalid params. |
 | `protect` | `watermark` (≤ 24 chars, empty = none), `numbers`: `off`, `left`, `center` or `right`, `password` (empty = none, else 8–128 chars); at least one must be on | Diagonal watermark at 22% opacity, sized to fit; footer `{page} / {pages}`; both upright on rotated pages. Password: AES-256 with the same open and owner password, never stored or logged; note "Keep the password safe: FileMill doesn't store it, so it can't be recovered." Output `{base}_protected.pdf` |
@@ -117,11 +117,12 @@ Prometheus text format (`text/plain; version=0.0.4`): job, error, input-type and
 
 ## Errors
 
-All errors are JSON `{"detail": "..."}`. The page shows `detail` word for word.
+All errors are JSON `{"detail": "..."}`. The page shows `detail` word for word. Route-specific errors (combine, PDF tools, convert options) are listed with their routes above. A failed job's upload is deleted at once.
 
 | Case | Status | `detail` |
 | --- | --- | --- |
-| Over size limit | 413 | `This file is over {N} MB. Try a smaller one.` |
+| Over size limit | 413 | `This file is over {N} MB. Try a smaller one.` Checked from the declared request size before the body is read, and again per file while saving |
+| Combine request over 50 files' worth | 413 | `These files add up to over {N} MB. Combine fewer at a time.` |
 | Unknown type | 415 | `FileMill can't read this kind of file yet.` |
 | Engine missing | 501 | `{Type} files need {engine} on the server. Not set up yet.` |
 | Corrupt file | 422 | `This file looks damaged and couldn't be opened.` |
@@ -131,6 +132,8 @@ All errors are JSON `{"detail": "..."}`. The page shows `detail` word for word.
 | Fully transparent (trim) | 422 | `The picture is fully transparent.` |
 | Invalid tool params | 400 | `The {tool} settings weren't valid. Reload the page and try again.` |
 | Unknown tool | 404 | `Unknown tool "{tool}".` |
+| PDF tool given a picture | 415 | `This tool works on PDFs. Pictures have their own tools.` |
+| Picture tool given a PDF | 415 | `The edit tools work on pictures. Convert this file first.` |
 | Took over 60 s | 504 | `This file took too long to process. Try a smaller one.` |
 | Malware found | 422 | `This file was blocked because it contains malware. It has been deleted.` |
 | Scanner unavailable | 503 | `FileMill can't check files for viruses right now, so it isn't accepting uploads. Try again in a few minutes.` |

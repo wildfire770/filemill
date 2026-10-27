@@ -63,7 +63,7 @@ filemill.corp.example.com {
     tls internal                 # Caddy's own certificate authority; or use your company certificate:
     # tls /certs/filemill.crt /certs/filemill.key
     request_body {
-        max_size 210MB           # Combine takes several files in one request (50 MB each by default)
+        max_size 210MB           # Combine sends several files in one request (50 MB each by default); raise it if staff combine many large files
     }
     reverse_proxy filemill:8000 {
         transport http {
@@ -88,7 +88,7 @@ Whatever sits in front of FileMill needs three settings:
 
 | Setting | Why | nginx | IIS (URL Rewrite + ARR) |
 | --- | --- | --- | --- |
-| Request body limit ≥ 210 MB | Combining sends several files at once | `client_max_body_size 210m;` | `maxAllowedContentLength="220200960"` in `requestFiltering` |
+| Request body limit ≥ 210 MB | Combining sends several files at once (FileMill itself accepts up to 50 × `FILEMILL_MAX_MB` per combine) | `client_max_body_size 210m;` | `maxAllowedContentLength="220200960"` in `requestFiltering` |
 | Read timeout ≥ 90 s | A job can take up to 60 s | `proxy_read_timeout 90s;` | ARR proxy timeout 90 s |
 | Forward the client address | So the web server's access log shows the real address | `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` | ARR does this by default |
 

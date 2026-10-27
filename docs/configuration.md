@@ -30,7 +30,10 @@ clamd's `StreamMaxLength` must be at least `FILEMILL_MAX_MB` (50 MB by default);
 
 | Limit | Value |
 | --- | --- |
-| Per-job timeout | 60 s |
+| Per-job timeout | 60 s (the 504 is sent on time; the worker thread can't be stopped, see FM-092) |
 | Malware scan timeout | 30 s |
 | Cleanup sweep interval | 5 min |
-| Minimum per-file display time (front end) | 450 ms |
+| Files per combine | 50 (and the request may not declare more than 50 × `FILEMILL_MAX_MB`) |
+| Pages in the PDF page organizer | 300 |
+| Watermark text / PDF password | 24 characters / 8–128 characters |
+| Minimum per-file display time (front end) | 450 ms (not for Rename files, which is instant) |

@@ -136,7 +136,7 @@ export async function convert(file, fmt, mode, base, opts = {}) {
   if (fmt.id === 'jpg' || fmt.id === 'bmp') { x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height); }
   x.drawImage(bmp, 0, 0);
   if (fmt.id === 'bmp') return { blob: encodeBMP(x, c.width, c.height), name, note: '' };
-  const b = await toBlob(c, fmt.mime, fmt.id === 'png' ? undefined : (opts.quality || 82) / 100);
+  const b = await toBlob(c, fmt.mime, fmt.id === 'png' ? undefined : (opts.quality || (fmt.id === 'jpg' ? 90 : 85)) / 100);
   if (!b || b.type !== fmt.mime) throw new Error(`This browser can't write ${fmt.label}.`);
   return { blob: b, name, note: '' };
 }

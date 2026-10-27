@@ -155,8 +155,6 @@ def output_fmt(kind: Kind) -> tuple[Fmt, str]:
         return FORMATS[kind.id], ""
     if kind.id == "heic":
         return (HEIC, "") if imaging.HAS_HEIF else (FORMATS["jpg"], "Saved as JPG.")
-    if kind.id == "ico":
-        return FORMATS["png"], "Saved as PNG."
     raise errors.unknown_type()
 
 

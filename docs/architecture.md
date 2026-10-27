@@ -2,30 +2,34 @@
 
 ## Overview
 
-FileMill is a single FastAPI service that serves a one-page front end and a small conversion API. All processing happens on the server it runs on: no outbound network calls, no third-party converters.
+FileMill is a single FastAPI service that serves a one-page front end and a small API. All processing happens on the server it runs on: no outbound network calls, no third-party converters.
 
 ```
- Browser (web/)                         FastAPI (app/)
- ┌──────────────────────────┐           ┌──────────────────────────────┐
- │ index.html + styles.css  │  GET /    │ main.py   routes, static     │
- │ app.js   state + render  │──────────▶│ sniff.py  magic bytes        │
- │ filemill-engine.js       │  /api/*   │ imaging.py open/prepare/save │
- │ vendor/ Preact + htm     │           │ convert.py  Pillow, img2pdf, │
- │ filemill-tools.js        │◀──────────│             PyMuPDF          │
- └──────────────────────────┘  file +   │ tools.py  crop/resize/...    │
-                               note hdr │ storage.py temp + TTL sweep  │
-                                        │ errors.py  user-facing text  │
-                                        └──────────────────────────────┘
+ Browser (web/)                           FastAPI (app/)
+ ┌────────────────────────────┐           ┌──────────────────────────────────────┐
+ │ index.html + styles.css    │  GET /    │ main.py     routes, intake, static   │
+ │ app.js     state + render  │──────────▶│ audit.py    audit log + metrics      │
+ │ filemill-engine.js convert │  /api/*   │ scan.py     ClamAV gate              │
+ │ filemill-tools.js  tools   │           │ sniff.py    magic bytes              │
+ │ filemill-save.js Download  │◀──────────│ imaging.py  open / prepare / save    │
+ │   all (folder or ZIP)      │  file +   │ convert.py  formats, PDF in/out      │
+ │ vendor/ Preact + htm       │  note hdr │ combine.py  many files → one PDF     │
+ └────────────────────────────┘           │ tools.py    picture tools            │
+                                          │ pdftools.py PDF tools, page thumbs   │
+                                          │ preview.py  size, kind, thumbnail    │
+                                          │ storage.py  temp dirs + TTL sweep    │
+                                          │ config.py / errors.py                │
+                                          └──────────────────────────────────────┘
 ```
 
 ## Modes
 
-On load the page calls `detectServer()`, which requests `GET /api/health`. `?mode=browser` forces browser mode (used by the E2E suite).
+On load the page calls `detectServer()`, which requests `GET /api/health`. `?mode=browser` forces browser mode (used by the E2E suite and the GitHub Pages demo).
 
 | Mode | When | Behaviour |
 | --- | --- | --- |
-| **server** | `/api/health` returns 200 | All conversions and tools go to the API. |
-| **browser** | No server is reachable | Canvas fallback for PNG/JPG/WEBP/BMP only. Other formats show "needs the server". |
+| **server** | `/api/health` returns 200 | Conversions and tools go to the API, except Rename files, which never uploads anything. |
+| **browser** | No server is reachable | Canvas fallback: convert between PNG, JPG, WEBP and BMP, and the picture tools (crop, resize, compress, clean, trim, adjust) plus Rename files. PDFs, HEIC and other formats say they need the server. |
 
 The footer always shows the current mode.
 
@@ -35,32 +39,36 @@ When the browser can't decode a file in server mode, the page calls `POST /api/p
 
 | Path | Contents |
 | --- | --- |
-| `app/` | Python backend (one module per concern, see diagram) |
+| `app/` | Python backend, one module per concern (see diagram) |
 | `web/` | Static front end. `app.js` is one Preact component ([ADR 0002](decisions/0002-preact-htm.md)); `filemill-engine.js` and `filemill-tools.js` are framework-free logic shared by server and browser modes; `filemill-save.js` is "Download all" (one folder picker, or one ZIP) |
 | `tests/` | pytest unit and API tests; `tests/fixtures/` holds small committed sample files |
 | `e2e/` | Playwright specs; screenshots go in `e2e/screenshots/` (git-ignored) |
 | `design/` | Read-only handoff material |
 | `docs/` | This documentation |
 
-## Request flow (`POST /api/convert`)
+## Request flow (every `POST /api/...` job)
 
-1. Stream the upload to a per-request temp dir, enforcing `FILEMILL_MAX_MB`.
-2. `scan.py` streams it to ClamAV (clamd INSTREAM). Infected: 422; no clean verdict: 503. Either way the job dir is deleted.
-3. `sniff.py` identifies the type from magic bytes; a mismatch gives 415.
-4. Check the engine is available for that type, or return 501.
-5. Run the conversion in the thread pool with a 60-second timeout.
-6. Return the file with `Content-Disposition` and an optional `X-FileMill-Note`.
-7. The result stays on disk until the TTL sweep (every 5 minutes) deletes anything older than `FILEMILL_TTL_MIN`.
+1. Refuse at once (413) if the declared request size is already over the limit, before the body is read.
+2. Stream each upload to a per-request temp dir, enforcing `FILEMILL_MAX_MB` per file.
+3. `scan.py` streams it to ClamAV (clamd INSTREAM). Infected: 422; no clean verdict: 503. Either way the job dir is deleted.
+4. `sniff.py` identifies the type from magic bytes; a mismatch gives 415.
+5. Check the engine is available for that type, or return 501.
+6. Run the job in the thread pool with a 60-second timeout. If it fails, the job dir is deleted at once.
+7. Return the file with `Content-Disposition` and an optional `X-FileMill-Note`. Previews and page thumbnails return JSON and delete the job dir straight away.
+8. A successful result stays on disk until the TTL sweep (every 5 minutes) deletes anything older than `FILEMILL_TTL_MIN`.
+9. `audit.py` writes one JSON line for the request and updates the counters behind `GET /api/metrics`.
 
-The upload is never modified. File names and contents are never logged; only a request id is.
+The upload is never modified. File names, file contents and tool settings (such as a PDF password) are never logged; the audit line records only the kind of job, sizes, result and the request id ([operations.md](operations.md)).
+
+A job that times out gets its 504, but Python can't stop the worker thread, which runs to the end in the background. A separate, killable worker process is backlog FM-092.
 
 ## Engines
 
 | Engine | Used for | Reported in `/api/health` as |
 | --- | --- | --- |
-| Pillow + pillow-heif | All raster images, HEIC/HEIF | `heic` |
-| img2pdf | Images → PDF | `pdf` |
-| PyMuPDF | PDF → images, later redaction | `pdf` |
+| Pillow + pillow-heif | All raster images, HEIC/HEIF, picture tools | `heic` |
+| img2pdf | Pictures → PDF | `pdf` |
+| PyMuPDF | PDF → pictures, combine, split, page organizer, compress, protect, previews ([ADR 0003](decisions/0003-pdf-engine.md)) | `pdf` |
 | ImageMagick | Fallback for ICO and odd TIFFs | n/a |
 | LibreOffice, FFmpeg, OCRmyPDF, rembg | Planned (see [backlog](backlog.md)) | `office`, `media`, … |
 
@@ -68,6 +76,7 @@ The upload is never modified. File names and contents are never logged; only a r
 
 These hold everywhere, and a test should break if any of them does:
 
-- Python `crop` produces exactly the same rectangle as JS `cropRect()`.
-- Results are deleted within TTL + 5 minutes.
+- Python `crop` produces exactly the same rectangle as JS `cropRect()`, and `adjust_matrix()` the same colour matrix as JS `adjustMatrix()`.
+- Results are deleted within TTL + 5 minutes; refused and failed jobs at once.
 - Every error a user can see comes from `errors.py`, with the text from [api.md](api.md).
+- No file name or file content ever reaches a log line.

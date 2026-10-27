@@ -29,9 +29,9 @@ Radius: 12px for cards and buttons, 10px for small controls, 999px for pills. Us
 
 ## Accessibility
 
-- Hit targets ≥ 44 px (40 px for secondary pills).
+- Hit targets ≥ 44 px (40 px for secondary pills, chips and token buttons; 36 px only for the small pager arrows from B5).
 - Text contrast ≥ 4.5:1 in both themes. Checked 2026-10-26: `--muted` on `--color-base-300` is 6.06 (light) and 6.52 (dark); every text/background token pair used is ≥ 5.6.
 - The stepper is an `<ol>` with `aria-current="step"`; toggles use `aria-pressed`; the file list and step 3 status are `aria-live="polite"`.
 - A 3 px `--brand` `:focus-visible` ring.
 - Crop stage: arrow keys move the frame 2%, Shift+arrow 10%.
-- Icons: Lucide, inlined, 2px stroke, only those already used in B5.
+- Icons: Lucide, inlined, 2px stroke. Add a new one only for a new tool or control, and keep the set small (B5's, plus the tool icons, up/down, external link).

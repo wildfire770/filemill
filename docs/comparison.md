@@ -10,8 +10,8 @@ Checked **2026-10-27** from each project's README and docs; projects change quic
 | Built for | Non-technical staff in one company | PDF power users and teams | Home labs and tech-savvy users | Teams wanting broad conversion with an API | Privacy-minded individuals | One person on their own PC |
 | Licence | AGPL-3.0 | Open-core: MIT, with proprietary parts; some enterprise features paid | AGPL-3.0 | MIT | AGPL-3.0 | MIT |
 | Formats | Pictures (incl. iPhone HEIC, TIFF, ICO) and PDF; Office, video and audio planned | PDF-focused; converts Office and images to and from PDF | 1,000+ (22 engines incl. LibreOffice, FFmpeg, ImageMagick) | "3,000+ conversions" across 100+ formats | 250+ (video needs its `vertd` server) | About 180–255, plus optional engines |
-| PDF tools | Combine (pictures + PDFs), split, page organizer with undo, compress | 60+ operations: merge, split, compress, OCR, sign, redact, forms and more | None listed | None listed | None listed | Merge, split, compress |
-| Picture tools | Crop & rotate, resize, compress, remove location, trim | Some image ↔ PDF | Conversion only | Conversion and compression | Conversion only | Crop, rotate, flip, grayscale, remove background |
+| PDF tools | Combine (pictures + PDFs), split, page organizer with undo, compress, protect (watermark, page numbers, password) | 60+ operations: merge, split, compress, OCR, sign, redact, forms and more | None listed | None listed | None listed | Merge, split, compress |
+| Picture tools | Crop & rotate (with flip and grayscale), resize, compress, remove location, trim, adjust photo; bulk rename | Some image ↔ PDF | Conversion only | Conversion and compression | Conversion only | Crop, rotate, flip, grayscale, remove background |
 | Sign-in | None of its own; the company's sign-in through a proxy (planned, FM-073) | Built-in accounts; OAuth/OIDC and SAML SSO | Built-in accounts, password protection | Built-in accounts, roles, API keys, OIDC SSO | Not mentioned | Not needed (desktop) |
 | Malware scan of uploads | ClamAV, fails closed; required when deployed | Not mentioned | Not mentioned | Not mentioned | Not applicable (files stay in the browser) | Not applicable |
 | Audit trail | JSON line per job, no file names; Prometheus metrics | Auditing listed under enterprise features | Not mentioned | Not mentioned | Not mentioned | Not applicable |
@@ -21,7 +21,7 @@ Checked **2026-10-27** from each project's README and docs; projects change quic
 
 ## When to pick something else
 
-- **You need serious PDF work** (OCR, signing, forms, redaction now, automation): Stirling-PDF. FileMill plans a few of these (searchable PDF, redact, protect) but will stay simpler.
+- **You need serious PDF work** (OCR, signing, forms, redaction now, automation): Stirling-PDF. FileMill plans a few of these (searchable PDF, redact) but will stay simpler.
 - **You need lots of formats** (e-books, CAD, 3D, subtitles, unusual video): ConvertX or Transmute.
 - **Files must never leave the user's computer:** VERT (in the browser) or Filee (desktop).
 - **Your users are technical** and happy with long format menus: any of the above.

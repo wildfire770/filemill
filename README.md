@@ -1,6 +1,6 @@
 # FileMill
 
-Internal file converter with crop, resize, compress and clean-up tools. One page and three steps (add files → choose → download), served by a small FastAPI app. Everything runs on the server it's deployed to: no outside converter sites and no outbound network calls.
+Internal file converter with simple picture and PDF tools. One page and three steps (add files → choose → download), served by a small FastAPI app. Everything runs on the server it's deployed to: no outside converter sites and no outbound network calls.
 
 ## Why FileMill
 
@@ -45,7 +45,7 @@ Open http://localhost:8000. Add `?mode=browser` to the URL to try the in-browser
 ## Tests
 
 ```
-uv run python -m pytest -q                 # unit + API (229 tests)
+uv run python -m pytest -q                 # unit + API (234 tests)
 
 cd e2e
 npm install
@@ -111,7 +111,7 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 
 | Route | Purpose |
 | --- | --- |
-| `GET /api/health` | Server mode check, engine availability, deployed flag, limits |
+| `GET /api/health` | Server mode check, engine availability, deployed flag, limits, malware-scan status, optional editor link |
 | `POST /api/convert` | `file` + `to` (`png`, `jpg`, `webp`, `pdf`, `tiff`, `gif`, `bmp`, `ico`); optional `quality`, `dpi`, `ico_sizes` |
 | `POST /api/combine` | `files` (2–50, in order): pictures and PDFs into one PDF |
 | `POST /api/tools/{tool}` | `file` + `params` JSON; picture tools `crop`, `resize`, `compress`, `clean`, `trim`, `adjust`; PDF tools `split`, `pdfcompress`, `pages`, `protect` |
@@ -129,15 +129,17 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 | Picture size | 80 megapixels (`FILEMILL_MAX_PIXELS`) |
 | Result lifetime | 60 minutes, swept every 5 minutes (`FILEMILL_TTL_MIN`) |
 | Time per file | 60 seconds |
+| Combine | Up to 50 files at once |
+| PDF page organizer | Up to 300 pages |
 | Malware scan | Off by default. Every upload goes through ClamAV when `FILEMILL_CLAMD` is set (see `docker-compose.clamav.yml`); required when deployed |
 
 **Crop & rotate** also flips and turns pictures grey, offers 3:2, and can keep a separate frame for each file. **More options** on Convert sets JPG/WEBP quality, PDF page resolution and icon sizes.
 
 **Images → one PDF:** pick PDF for two or more files and choose "All in one PDF" (PDFs can go in too), or use the tool card.
 
-**PDF tools:** add PDFs and choose Edit: **PDF pages** (reorder, rotate, delete, with undo), **Split PDF** (every page, pull out pages, or split into parts) and **Compress PDF** (three levels). Server mode only.
+**PDF tools:** add PDFs and choose Edit: **PDF pages** (reorder, rotate, delete, with undo), **Split PDF** (every page, pull out pages, or split into parts), **Protect PDF** (watermark, page numbers, open password) and **Compress PDF** (three levels). Server mode only.
 
-**Adjust photo** (brightness, contrast, saturation, warmth, five presets, before/after) and **Rename files** (a pattern with `{name}`, `{n}` and `{date}`, done in the browser) work in both server and browser mode. **Protect PDF** adds a watermark, page numbers and/or an open password.
+**Adjust photo** (brightness, contrast, saturation, warmth, five presets, before/after) and **Rename files** (a pattern with `{name}`, `{n}` and `{date}`, done in the browser) work in both server and browser mode.
 
 **Planned tools** (shown greyed out on the page): searchable PDF, redact a PDF. The formats catalog also lists Office, video and audio as "Not yet". See the [backlog](docs/backlog.md) for build notes.
 
@@ -145,7 +147,7 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 
 ```
 app/      FastAPI backend: main (routes), config, storage, sniff, imaging, convert, combine, tools, pdftools, preview, scan, audit, errors
-web/      Static page: index.html, styles.css, app.js, filemill-engine.js, filemill-tools.js,
+web/      Static page: index.html, styles.css, app.js, filemill-engine.js, filemill-tools.js, filemill-save.js,
           vendor/ (Preact + htm), fonts/ (Sora, self-hosted), img/, icons
 tests/    pytest suite and fixtures
 e2e/      Playwright suite

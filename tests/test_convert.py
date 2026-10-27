@@ -142,3 +142,10 @@ def test_bad_options_are_rejected(client, field, value):
 def test_tools_still_turn_ico_into_png(client):
     r = upload(client, "/api/tools/clean", "icon.ico", {"params": "{}"})
     assert 'filename="icon_clean.png"' in r.headers["content-disposition"]
+
+
+def test_pdf_to_ico_is_square(client):
+    r = upload(client, "/api/convert", "two_pages.pdf", {"to": "ico", "ico_sizes": "32,64"})
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    ico = Image.open(io.BytesIO(z.read(z.namelist()[0])))
+    assert sorted(ico.info["sizes"]) == [(32, 32), (64, 64)]

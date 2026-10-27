@@ -266,7 +266,7 @@ svg.i { display: block; flex: none; }
 @media (max-width: 520px) { .adj-grid { grid-template-columns: 1fr; } .cmp { height: 240px; } }
 .text-in.mono, .token { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
 .chips-label { font-size: 13px; color: var(--muted); }
-.token { min-height: 36px; padding: 0 10px; border-radius: 8px; border: 0; background: var(--tint); color: var(--brand); font-weight: 700; font-size: 13px; cursor: pointer; }
+.token { min-height: 40px; padding: 0 10px; border-radius: 8px; border: 0; background: var(--tint); color: var(--brand); font-weight: 700; font-size: 13px; cursor: pointer; }
 .switch-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .rn-list { display: flex; flex-direction: column; max-height: 320px; overflow-y: auto; }
 .rn-row { display: grid; grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }

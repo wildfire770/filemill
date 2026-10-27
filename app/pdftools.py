@@ -150,7 +150,8 @@ def compress(p: PdfCompressParams, src: Path, base: str, job: Path) -> Result:
     threshold, target, quality = LEVELS[p.level]
     out = job / "output.pdf"
     with _open(src) as doc:
-        doc.rewrite_images(dpi_threshold=threshold, dpi_target=target, quality=quality, lossless=False, bitonal=False)
+        # Lossy and lossless pictures alike (scanners and img2pdf often store Flate/PNG images); black-and-white fax images stay as they are.
+        doc.rewrite_images(dpi_threshold=threshold, dpi_target=target, quality=quality, lossy=True, lossless=True, bitonal=False)
         doc.save(out, garbage=4, deflate=True, deflate_images=True, deflate_fonts=True, use_objstms=1, clean=True)
     if out.stat().st_size >= src.stat().st_size * 0.98:
         return Result(src, PDF, f"{base}_compressed.pdf", "Already as small as it gets. You get the original.")

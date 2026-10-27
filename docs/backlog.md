@@ -11,7 +11,7 @@ New ideas that aren't committed yet go in the [idea kit](ideas.md) first; promot
 **Status key:** `todo` · `doing` · `done` · `blocked` · `idea` (not yet committed to)
 **Size key:** S ≤ ½ day · M ≈ 1 day · L ≈ 2+ days
 
-Last reviewed: 2026-10-27 (FM-050, 057, 061 done)
+Last reviewed: 2026-10-27 (doc and code audit; FM-050, 057, 061 done)
 
 ---
 
@@ -89,7 +89,7 @@ From the 2026-10-26 assessment. Free self-hosted tools already exist (Stirling-P
 | ID | Item | Size | Status | Notes |
 | --- | --- | --- | --- | --- |
 | FM-090 | Write the positioning down where people see it | S | done | 2026-10-27: README "Why FileMill" and "What FileMill is not"; the guiding principle at the top of this backlog is the triage rule. |
-| FM-091 | **Decide: Stirling-PDF as the PDF engine behind FileMill's simple UI?** | M | done | 2026-10-27: build on PyMuPDF ourselves; see [ADR 0003](decisions/0003-pdf-engine.md) (note the AGPL consequence for FM-095). | ADR before building FM-053–055/064. Compare (a) building on pikepdf/PyMuPDF ourselves with (b) running Stirling-PDF as an internal container and calling its API, so FileMill stays the simple front end. Weigh licence (check Stirling-PDF's current terms; some features may be non-open), image size and RAM, API stability, upgrades, and whether its error messages can be made friendly. |
+| FM-091 | **Decide: Stirling-PDF as the PDF engine behind FileMill's simple UI?** | M | done | 2026-10-27: build on PyMuPDF ourselves; see [ADR 0003](decisions/0003-pdf-engine.md) (note the AGPL consequence for FM-095). Compared licence, image size and RAM, API stability, upgrades and error messages. |
 | FM-073 | **Sign-in via the company's existing system** | M | todo | Moved from ideas. FileMill doesn't do logins itself: put a standard proxy in front (oauth2-proxy / Authelia for Entra ID, Google or Okta; IIS or nginx with Windows authentication on-prem) and read a trusted user header. Document recipes; reject requests without the header when `FILEMILL_REQUIRE_USER=true`. **Mock 6a** (turn 6, 2026-10-27). |
 | FM-098 | Audit log | S | done | 2026-10-27: `app/audit.py`. One JSON line per `POST /api/...` on stdout: time, request id, user (from `FILEMILL_USER_HEADER`), action, target, input types, file count, bytes in/out, status, error (file names stripped), duration. Never file names or contents. Format in [operations.md](operations.md). |
 | FM-072 | Usage metrics | S | done | 2026-10-27: `GET /api/metrics` (Prometheus): jobs by action/target/result, errors by status, input types, bytes in/out/saved, job time. Per process. A friendly admin page or "licences saved" report is IK-002. |
@@ -129,8 +129,9 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 | FM-065 | Output options on Convert | S | done | 2026-10-27, mock 6e. "More options" disclosure, shown only when the format has settings: JPG/WEBP quality, PDF page resolution (72 / 200 / 300; 200 is the existing default, so the mock's 150 became 200), and ICO icon sizes. ICO added as an output format (server only). TIFF compression stays LZW (not exposed). Route display waits for FM-066. |
 | FM-066 | Multi-step conversion routes (e.g. DOCX → PDF → PNG) | M | todo | From Filee research. Once FM-058 (Office) exists, chain engines on the server so any input reaches any image output. **Mock 6e** (turn 6, 2026-10-27). |
 | FM-067 | Trace to SVG for logos | M | idea | From Filee research. potrace or vtracer on the server; best for flat logos and signatures. |
-| FM-068 | Drag an image straight from another web page | S | todo | From Filee research. Handle `text/uri-list`/`text/html` drops; fetch the URL server-side (needs an allow-list, since FileMill has no outbound calls today) or read it client-side when CORS allows. **Mock 6h (notes)** (turn 6, 2026-10-27). |
+| FM-068 | Drag an image straight from another web page | S | todo | From Filee research. Handle `text/uri-list`/`text/html` drops; fetch the URL server-side (needs an allow-list, since FileMill has no outbound calls today) or read it client-side when CORS allows. **Mock 6h (notes)** (turn 6, 2026-10-27). **Decide first:** mock 6h has the server fetch the address, which would be FileMill's first outbound network call and contradicts "no outbound network calls" (README, comparison). Options: browser-only (works when the other site allows it), or a server fetch that IT switches on with an allow-list and that refuses private addresses. |
 | FM-069 | Install as an app (PWA) with a share target | M | idea | From Filee research. The browser equivalent of Filee's Send To: "Share → FileMill" from the OS and other apps. Manifest + `share_target` + service worker. **Mock 6h (notes)** (turn 6, 2026-10-27). |
+
 ---
 
 ## Follow-ups found during the v1 build
@@ -159,9 +160,16 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 
 ## Done
 
-_Move finished items here with the date and the commit._
+_Finished items stay in their milestone tables with status `done`; this table records each batch and its commit._
 
 | ID | Item | Done | Commit |
 | --- | --- | --- | --- |
 | FM-000 | Repo scaffold and source material imported | 2026-10-26 | 6dcbc22 |
 | FM-001–045 | v1 build (Phases 1–4) including the first Docker run | 2026-10-26 | see git log |
+| FM-049 | ClamAV scan code (dormant until FM-049b) | 2026-10-26 | 551bcf6 |
+| FM-046, 047 | Server previews for files the browser can't decode | 2026-10-26 | e74ed8c |
+| FM-053, 091 | Images → one PDF; PDF engine decision (ADR 0003) | 2026-10-27 | 1535c0d |
+| FM-054, 055, 064 | PDF pages, split, compress | 2026-10-27 | e9f564e |
+| FM-072, 090, 093, 095–098 | v1.5 small items: audit log, metrics, install guide, licence, screenshots, comparison | 2026-10-27 | d574176 |
+| FM-048, 062, 063, 065, 076, 082 | Quick wins: crop flips/3:2/per-file frames, convert options, paste, editor link, httpx2 | 2026-10-27 | 50b0288, 351216a |
+| FM-050, 057, 061 | Adjust photo, Protect PDF, Rename files | 2026-10-27 | ebb401d |

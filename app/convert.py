@@ -153,6 +153,8 @@ def _from_pdf(src: Path, fmt: Fmt, base: str, job: Path, settings: Settings, opt
             img, note = imaging.prepare(img, fmt)
             if note:
                 notes.add(note)
+            if fmt.id == "ico":
+                img = _square(img)
             p = job / f"page{i + 1}.{fmt.ext}"
             imaging.save(img, fmt, p, quality=opts.quality, ico_sizes=opts.ico_sizes)
             rendered.append(p)

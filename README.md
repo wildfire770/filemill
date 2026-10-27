@@ -14,7 +14,7 @@ FileMill is one internal intranet site the company hosts itself. Everyone gets t
 
 - **Not a Photoshop or Acrobat replacement.** It does the handful of everyday jobs (convert, crop, shrink, combine, split, rearrange pages) and leaves the advanced 90% out on purpose. Power users keep their full editors.
 - **Not a 1,000-format converter.** Tools like ConvertX and Transmute cover far more formats. FileMill covers the formats office staff actually meet (iPhone photos, scans, screenshots, PDFs) and does them well, with plain-language messages.
-- **Not a file store.** Results are deleted after an hour, nothing is shared, and there are no folders or accounts inside FileMill. Sign-in will come from the company's existing login (planned, FM-073).
+- **Not a file store.** Results are deleted after an hour, nothing is shared, and there are no folders or accounts inside FileMill. Sign-in uses the company directory (LDAP/Active Directory), a trial password for pilots, or a sign-in proxy.
 - **Not a cloud service.** It runs on the company's own server and makes no outbound network calls.
 
 How FileMill compares with similar tools: [docs/comparison.md](docs/comparison.md).
@@ -115,6 +115,8 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 | `POST /api/convert` | `file` + `to` (`png`, `jpg`, `webp`, `pdf`, `tiff`, `gif`, `bmp`, `ico`); optional `quality`, `dpi`, `ico_sizes` |
 | `POST /api/combine` | `files` (2–50, in order): pictures and PDFs into one PDF |
 | `POST /api/tools/{tool}` | `file` + `params` JSON; picture tools `crop`, `resize`, `compress`, `clean`, `trim`, `adjust`, `cutout`, `trace`; PDF tools `split`, `pdfcompress`, `pages`, `protect`, `redact` |
+| `GET /api/auth/me`, `POST /api/auth/login`, `POST /api/auth/logout` | Sign-in (`FILEMILL_AUTH`: `off`, `trial` or `ldap`) |
+| `GET /api/me/jobs`, `GET /api/admin/usage`, `GET /api/admin/audit[.csv]` | Your recent jobs; Usage and Audit log for admins (403 for anyone else) |
 | `POST /api/pdf/thumbs` | Page thumbnails for the PDF page organizer |
 | `POST /api/pdf/find` | Page pictures and suggested marks (phone numbers, emails, account numbers, typed names) for Redact PDF |
 | `GET /api/metrics` | Usage counters (Prometheus format); see [docs/operations.md](docs/operations.md) |

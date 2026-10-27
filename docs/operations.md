@@ -17,8 +17,8 @@ One JSON line per `POST /api/...` request, written to standard output (so `docke
 | --- | --- |
 | `ts` | When the request finished, UTC |
 | `rid` | Request id; the same value is in the `X-Request-Id` response header, so a user's error can be matched to its line |
-| `user` | The value of the `FILEMILL_USER_HEADER` header, when set (left out otherwise) |
-| `action` | `convert`, `tool`, `combine`, `preview` (thumbnail when a file is added), `thumbs` (PDF page organizer) or `find` (Redact PDF: page pictures and suggested marks; the words searched for are never logged) |
+| `user` | The signed-in user ([sign-in](configuration.md#sign-in)); with sign-in off, the value of the `FILEMILL_USER_HEADER` header when set (left out otherwise). For `sign-in`, the name that was tried |
+| `action` | `convert`, `tool`, `combine`, `sign-in` (target is the mode; failed attempts are `error` with status 401, 403 or 429; the password is never logged), `preview` (thumbnail when a file is added), `thumbs` (PDF page organizer) or `find` (Redact PDF: page pictures and suggested marks; the words searched for are never logged) |
 | `target` | Output format (`convert`), tool id (`tool`), or `pdf` (`combine`). Left out when the request named an unknown format or tool |
 | `kinds` | Detected type of each upload (`heic`, `pdf`, `jpg`…), from the file's bytes |
 | `files`, `bytes_in` | Number and total size of uploads |
@@ -28,6 +28,10 @@ One JSON line per `POST /api/...` request, written to standard output (so `docke
 | `ms` | Time taken, including upload and malware scan |
 
 Malware blocks also log the ClamAV signature name with the request id, on a separate line (never the file name).
+
+## Job history
+
+With sign-in on, every audit record is also written to `history.db` (SQLite) in `FILEMILL_DATA_DIR`, with the same fields and the same privacy rule. It powers "Your recent jobs" (everyone: their own last 20 `convert`, `tool` and `combine` jobs) and, for admins, Usage (7 or 30 days: jobs, failures, people, space saved, jobs per tool) and the Audit log (latest 200 records, "Problems" for failures only, Export CSV with everything kept). Records older than `FILEMILL_HISTORY_DAYS` (30) are deleted hourly. The file can be deleted at any time; FileMill starts a new one. Each copy of FileMill keeps its own history unless they share the volume.
 
 ## Metrics
 

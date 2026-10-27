@@ -1,0 +1,79 @@
+import { test, expect, Page } from '@playwright/test';
+import path from 'node:path';
+
+// Trial sign-in (FM-073) and the activity views (FM-099), against the second server in playwright.config.ts.
+test.use({ baseURL: 'http://localhost:8767' });
+const fx = (name: string) => path.join(__dirname, '../tests/fixtures', name);
+const shot = (page: Page, name: string) =>
+  page.screenshot({ path: `screenshots/${test.info().project.name}-${name}.png`, fullPage: true, animations: 'disabled' });
+
+async function signIn(page: Page, name: string, password = 'pilot-2026') {
+  await page.getByLabel('Your name').fill(name);
+  await page.getByLabel('Trial password').fill(password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+}
+// Names are unique per test and project, so parallel runs don't share a lockout or a job list.
+const who = (base: string) => `${base} ${test.info().project.name}`;
+
+test('the sign-in card replaces the converter until you sign in', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Sign in to FileMill' })).toBeVisible();
+  await expect(page.getByText('This is a trial.')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Steps' })).toHaveCount(0);
+  await shot(page, 'signin');
+  await signIn(page, who('Jo'), 'not-the-password');
+  await expect(page.getByRole('alert')).toHaveText("That trial password isn't right.");
+  await signIn(page, who('Jo'));
+  await expect(page.getByRole('list', { name: 'Steps' })).toBeVisible();
+  await expect(page.locator('.who')).toContainText('Trial sign-in');
+});
+
+test('your recent jobs, then sign out', async ({ page }) => {
+  await page.goto('/');
+  await signIn(page, who('Al Khan'));
+  await page.locator('input[type=file]').setInputFiles([fx('photo_rotated.jpg')]);
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: /^PNG/ }).click();
+  await page.getByRole('button', { name: 'Convert 1 file to PNG' }).click();
+  await expect(page.locator('.job-title')).toHaveText('photo_rotated.png');
+  await page.locator('.who').click();
+  await expect(page.getByRole('menuitem', { name: 'Usage and audit log' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Your recent jobs' }).click();
+  await expect(page.getByRole('heading', { name: 'Your recent jobs' })).toBeVisible();
+  const table = page.getByRole('table', { name: 'Your recent jobs' });
+  await expect(table.getByRole('row')).toHaveCount(2);
+  await expect(table).toContainText('Convert to PNG');
+  await expect(table).not.toContainText('photo_rotated');
+  await page.getByRole('button', { name: 'Back to FileMill' }).click();
+  await page.locator('.who').click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in to FileMill' })).toBeVisible();
+});
+
+test('admins see Usage and the Audit log', async ({ page }) => {
+  await page.goto('/');
+  await signIn(page, who('Sam Admin'), 'admin-2026');
+  await page.locator('.who').click();
+  await page.getByRole('menuitem', { name: 'Usage and audit log' }).click();
+  await expect(page.getByRole('heading', { name: 'Usage' })).toBeVisible();
+  await expect(page.locator('.stat').first()).toContainText('Jobs');
+  await page.getByRole('button', { name: 'Last 30 days' }).click();
+  await expect(page.getByRole('button', { name: 'Last 30 days' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('group', { name: 'Activity' }).getByRole('button', { name: 'Audit log' }).click();
+  const table = page.getByRole('table', { name: 'Audit log' });
+  await expect(table).toContainText('Sign-in');
+  await expect(page.getByRole('link', { name: 'Export CSV' })).toHaveAttribute('href', /audit\.csv\?problems=false/);
+  await page.getByRole('button', { name: 'Problems' }).click();
+  await expect(page.getByRole('link', { name: 'Export CSV' })).toHaveAttribute('href', /problems=true/);
+  await shot(page, 'admin-audit');
+});
+
+test('a session that ends sends you back to sign in', async ({ page, context }) => {
+  await page.goto('/');
+  await signIn(page, who('Lee'));
+  await expect(page.getByRole('list', { name: 'Steps' })).toBeVisible();
+  await context.clearCookies();
+  await page.locator('input[type=file]').setInputFiles([fx('photo.heic')]); // needs the server's preview
+  await expect(page.getByRole('heading', { name: 'Sign in to FileMill' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText('Your session ended. Sign in again to carry on.');
+});

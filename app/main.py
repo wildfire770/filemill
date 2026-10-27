@@ -12,15 +12,17 @@ from urllib.parse import quote
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import audit, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import audit, auth, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 MULTIPART_SLACK = 1024 * 1024  # form fields and part headers around the file itself
+# Reachable without signing in: what the page needs to show the sign-in screen, and Prometheus scraping.
+OPEN = {"/api/health", "/api/auth/me", "/api/auth/login", "/api/auth/logout", "/api/metrics"}
 log = logging.getLogger("filemill")
 
 
@@ -33,6 +35,12 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     scanner = scan.Scanner(scan.Address.parse(settings.clamd), settings.scan_timeout_s) if settings.scan_required else None
     if scanner is None and settings.deployed:
         log.warning("FILEMILL_SCAN=off on a deployed server: uploads are NOT scanned for malware")
+    signin = settings.auth != "off"
+    sessions = auth.Sessions(auth.secret_for(settings), settings.session_hours) if signin else None
+    throttle = auth.Throttle()
+    history = history_mod.History(settings.data_dir / "history.db", settings.history_days) if signin and settings.history_days else None
+    if settings.auth == "trial" and settings.deployed:
+        log.warning("FILEMILL_AUTH=trial on a deployed server: anyone with the trial password can sign in under any name")
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -53,9 +61,17 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     async def request_id(request: Request, call_next):
         rid = uuid.uuid4().hex[:12]
         request.state.rid = rid
-        jobs = request.method == "POST" and request.url.path.startswith("/api/")
+        path = request.url.path
+        request.state.user = sessions.read(request.cookies.get(auth.COOKIE)) if sessions else None
+        if sessions and path.startswith("/api/") and path not in OPEN and request.state.user is None:
+            e = errors.sign_in_required()
+            return JSONResponse({"detail": e.detail}, status_code=e.status, headers={"X-Request-Id": rid})
+        jobs = request.method == "POST" and path.startswith("/api/")
         if jobs:
-            user = (request.headers.get(settings.user_header) or None) if settings.user_header else None
+            if request.state.user:
+                user = request.state.user.name
+            else:
+                user = (request.headers.get(settings.user_header) or None) if settings.user_header else None
             user = user[:200] if user else None
             request.state.audit = audit.new_record(rid, user)
             started = time.perf_counter()
@@ -66,12 +82,20 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
                 note(request, error=too_big.reason)
         except Exception:
             if jobs:
-                metrics.record(audit.finish(request.state.audit, 500, started))
+                done(audit.finish(request.state.audit, 500, started))
             raise
         response.headers["X-Request-Id"] = rid
         if jobs:
-            metrics.record(audit.finish(request.state.audit, response.status_code, started))
+            done(audit.finish(request.state.audit, response.status_code, started))
         return response
+
+    def done(rec: dict) -> None:
+        metrics.record(rec)
+        if history is not None:
+            try:
+                history.add(rec)
+            except Exception:
+                log.exception("couldn't write job history")
 
     def oversized(request: Request) -> errors.FileMillError | None:
         """Refuse uploads that don't declare their size (411) or whose declared size is already over the limit (413),
@@ -114,7 +138,83 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             },
             "limits": {"max_mb": settings.max_mb, "max_pixels": settings.max_pixels, "ttl_min": settings.ttl_min},
             "scan": {"enabled": scanner is not None, "ok": await scanner.ping() if scanner else None},
+            "auth": settings.auth,
         }
+
+    # --- Sign-in (FM-073) ---------------------------------------------------------------------------------------
+
+    @app.get("/api/auth/me")
+    async def me(request: Request):
+        user = request.state.user
+        return JSONResponse({"mode": settings.auth, "user": user.public() if user else None, "history": history is not None},
+                            headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/auth/login")
+    async def login(request: Request):
+        note(request, action="sign-in", target=settings.auth)
+        if not sessions:
+            raise errors.FileMillError(404, "Not found.")
+        try:
+            body = await request.json()
+            username, password = str(body.get("username", ""))[:200], str(body.get("password", ""))[:1024]
+        except (ValueError, AttributeError):
+            raise errors.bad_params("sign-in")
+        request.state.audit["user"] = " ".join(username.split())[:200] or None
+        ip = request.client.host if request.client else "?"
+        if throttle.blocked(username, ip):
+            raise errors.too_many_tries()
+        try:
+            user = await run_in_threadpool(auth.check, settings, username, password)
+        except errors.FileMillError as e:
+            if e.status in (401, 403):
+                throttle.failed(username, ip)
+            raise
+        throttle.succeeded(username)
+        request.state.audit["user"] = user.name
+        resp = JSONResponse({"mode": settings.auth, "user": user.public(), "history": history is not None}, headers={"Cache-Control": "no-store"})
+        resp.set_cookie(auth.COOKIE, sessions.issue(user), max_age=sessions.ttl, httponly=True, samesite="lax",
+                        secure=settings.deployed, path="/")
+        return resp
+
+    @app.post("/api/auth/logout")
+    async def logout(request: Request):
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(auth.COOKIE, path="/", httponly=True, samesite="lax", secure=settings.deployed)
+        return resp
+
+    # --- Job history and admin views (FM-099) -------------------------------------------------------------------
+
+    def need_history():
+        if history is None:
+            raise errors.FileMillError(404, "Not found.")
+        return history
+
+    def need_admin(request: Request):
+        h = need_history()
+        if not request.state.user.admin:
+            raise errors.admins_only()
+        return h
+
+    @app.get("/api/me/jobs")
+    async def my_jobs(request: Request):
+        rows = need_history().mine(request.state.user.name)
+        return JSONResponse({"jobs": rows}, headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/admin/usage")
+    async def admin_usage(request: Request, days: int = 7):
+        if days not in (7, 30):
+            raise errors.bad_params("usage")
+        return JSONResponse(need_admin(request).usage(days), headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/admin/audit")
+    async def admin_audit(request: Request, problems: bool = False):
+        return JSONResponse({"rows": need_admin(request).audit(problems)}, headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/admin/audit.csv")
+    async def admin_audit_csv(request: Request, problems: bool = False):
+        body = need_admin(request).audit_csv(problems)
+        return Response(body, media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": 'attachment; filename="filemill-audit.csv"', "Cache-Control": "no-store"})
 
     async def intake(request: Request, upload: UploadFile, job: Path, name: str = "input"):
         """Save, malware-scan and identify one upload into `job`."""

@@ -120,5 +120,33 @@ def in_file(name: str, err: FileMillError) -> FileMillError:
     return FileMillError(err.status, f"{name}: {err.detail}", err.reason)
 
 
+def sign_in_required() -> FileMillError:
+    return FileMillError(401, "Sign in to use FileMill.")
+
+
+def sign_in_failed(mode: str) -> FileMillError:
+    return FileMillError(401, "That trial password isn't right." if mode == "trial" else "That username or password isn't right.")
+
+
+def trial_name() -> FileMillError:
+    return FileMillError(400, "Type your name (2 to 60 characters).")
+
+
+def too_many_tries() -> FileMillError:
+    return FileMillError(429, "Too many tries. Wait 15 minutes, then try again.")
+
+
+def not_allowed() -> FileMillError:
+    return FileMillError(403, "Your account isn't set up to use FileMill. Ask IT to add you to the FileMill group.")
+
+
+def directory_down() -> FileMillError:
+    return FileMillError(503, "FileMill can't reach the company directory right now. Try again in a few minutes.")
+
+
+def admins_only() -> FileMillError:
+    return FileMillError(403, "Only FileMill admins can see this.")
+
+
 def timed_out() -> FileMillError:
     return FileMillError(504, "This file took too long to process. Try a smaller one.")

@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-10-27
 
 #### Added
+- **Sign-in** (FM-073, [ADR 0005](docs/decisions/0005-sign-in.md)): `FILEMILL_AUTH=ldap` checks work usernames and passwords with Active Directory or any LDAP server (admin group, optional allowed group); `FILEMILL_AUTH=trial` is for pilots (typed name and a shared password). Signed session cookies, a lockout after five wrong passwords, passwords never stored or logged. Off by default.
+- **Your recent jobs, Usage and Audit log** (FM-099, mock 6a): everyone signed in can see their own last 20 jobs; admins get usage for 7 or 30 days, the audit log with a "Problems" filter and CSV export. Kept in a small SQLite job history (30 days by default), never file names.
 - **Trace to SVG** (FM-067): turn a logo or signature into an SVG that stays sharp at any size, in full colour or black and white, with three detail levels. Server only (vtracer).
 - **Magic wand** in Cut out (FM-080): click a plain area (a sky, a wall, a backdrop) to select it and everything connected of a similar colour, with a tolerance slider. Combine it with the lasso, and keep the inside or the outside.
 - **Cut out** (FM-051, mock 5a): a lasso for pictures, freehand or point by point. Keep the inside or the outside, soften the edge, and save a see-through PNG or a JPG on white, at full resolution. Works with or without the server.

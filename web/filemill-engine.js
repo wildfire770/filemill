@@ -67,10 +67,10 @@ export function warning(files, fmt, mode) {
 export async function detectServer(base) {
   try {
     const r = await fetch(base + '/api/health', { headers: { Accept: 'application/json' } });
-    if (!r.ok) return { mode: 'browser', engines: {}, deployed: false, editor: null };
+    if (!r.ok) return { mode: 'browser', engines: {}, deployed: false, editor: null, auth: 'off' };
     let h = {}; try { h = await r.json(); } catch (e) {}
-    return { mode: 'server', engines: h.engines || {}, deployed: !!h.deployed, editor: h.editor || null };
-  } catch (e) { return { mode: 'browser', engines: {}, deployed: false, editor: null }; }
+    return { mode: 'server', engines: h.engines || {}, deployed: !!h.deployed, editor: h.editor || null, auth: h.auth || 'off' };
+  } catch (e) { return { mode: 'browser', engines: {}, deployed: false, editor: null, auth: 'off' }; }
 }
 
 // Switch catalog categories on or off from the server's /api/health engines map.
@@ -88,6 +88,7 @@ const fileNameFrom = cd => {
 // POST a form to the FileMill server. Errors carry the server's `detail` text word for word.
 export async function serverPost(url, fd) {
   let r; try { r = await fetch(url, { method: 'POST', body: fd }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
+  if (r.status === 401) signedOut();
   if (!r.ok) { let m = ''; try { m = (await r.json()).detail || ''; } catch (e) {} throw new Error(m || `The server couldn't do this (error ${r.status}).`); }
   return { blob: await r.blob(), name: fileNameFrom(r.headers.get('Content-Disposition')), note: r.headers.get('X-FileMill-Note') || '' };
 }
@@ -98,6 +99,7 @@ export async function preview(file, base) {
   const fd = new FormData(); fd.append('file', file, file.name);
   let r; try { r = await fetch(base + '/api/preview', { method: 'POST', body: fd }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
   let body = {}; try { body = await r.json(); } catch (e) {}
+  if (r.status === 401) signedOut();
   if (!r.ok) throw new Error(body.detail || `The server couldn't read this file (error ${r.status}).`);
   return body;
 }
@@ -141,6 +143,7 @@ export async function pdfThumbs(file, base) {
   const fd = new FormData(); fd.append('file', file, file.name);
   let r; try { r = await fetch(base + '/api/pdf/thumbs', { method: 'POST', body: fd }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
   let body = {}; try { body = await r.json(); } catch (e) {}
+  if (r.status === 401) signedOut();
   if (!r.ok) throw new Error(body.detail || `The server couldn't read this PDF (error ${r.status}).`);
   return body;
 }
@@ -173,6 +176,23 @@ export async function pdfFind(file, params, base) {
   const fd = new FormData(); fd.append('file', file, file.name); fd.append('params', JSON.stringify(params || {}));
   let r; try { r = await fetch(base + '/api/pdf/find', { method: 'POST', body: fd }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
   let body = {}; try { body = await r.json(); } catch (e) {}
+  if (r.status === 401) signedOut();
   if (!r.ok) throw new Error(body.detail || `The server couldn't read this PDF (error ${r.status}).`);
+  return body;
+}
+
+// Sign-in (FM-073). A 401 from any call means the session ended: the page goes back to the sign-in screen.
+export const signedOut = () => window.dispatchEvent(new Event('filemill-signed-out'));
+export async function getJSON(url) {
+  let r; try { r = await fetch(url, { headers: { Accept: 'application/json' } }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
+  let body = {}; try { body = await r.json(); } catch (e) {}
+  if (r.status === 401) signedOut();
+  if (!r.ok) throw new Error(body.detail || `The server couldn't do this (error ${r.status}).`);
+  return body;
+}
+export async function postJSON(url, data) {
+  let r; try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data || {}) }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
+  let body = {}; try { body = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(body.detail || `The server couldn't do this (error ${r.status}).`);
   return body;
 }

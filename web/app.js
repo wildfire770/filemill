@@ -59,14 +59,19 @@ class App extends Component {
     protect: { ...T.DEFAULTS.protect }, split: { ...T.DEFAULTS.split }, level: T.DEFAULTS.pdfcompress.level, org: {},
     red: {}, redKinds: { ...T.DEFAULTS.redact }, redTerms: '', redDraw: null,
     cut: {}, cutOpts: { ...T.DEFAULTS.cutout }, cutView: false, trace: { ...T.DEFAULTS.trace },
+    // Sign-in (FM-073) and the activity views (FM-099). `auth` is the server's mode; `user` is null until signed in.
+    auth: 'off', user: null, hasHistory: false, signIn: { u: '', p: '', err: '', busy: false }, menu: false,
+    view: null, adTab: 'usage', adDays: 7, adProblems: false, adData: null, adErr: '',
   };
   uid = 0; dc = 0; input = null; stage = null;
   // Files added before detection finishes wait for it, so PDFs and the preview fallback get the right mode.
   detecting = (async () => {
     await null; // never setState from the constructor, before the component has mounted
-    const s = FORCE_BROWSER ? { mode: 'browser', engines: {}, deployed: false, editor: null } : await E.detectServer(API);
+    const s = FORCE_BROWSER ? { mode: 'browser', engines: {}, deployed: false, editor: null, auth: 'off' } : await E.detectServer(API);
     E.applyEngines(s.engines);
-    this.setState({ mode: s.mode, deployed: s.deployed, editor: s.editor });
+    let me = { user: null, history: false };
+    if (s.auth !== 'off') { try { me = await E.getJSON(`${API}/api/auth/me`); } catch (e) {} }
+    this.setState({ mode: s.mode, deployed: s.deployed, editor: s.editor, auth: s.auth, user: me.user, hasHistory: !!me.history });
   })();
 
   // Files from the computer, or (FM-068) a picture dragged from another web page, which often arrives as its address only.
@@ -100,6 +105,34 @@ class App extends Component {
       this.setState(s => ({ files: [...s.files, { id: ++this.uid, name: E.nameFromUrl(url), status: 'rejected', err: e.message, thumb: '' }] }));
     }
   }
+  onSignedOut = () => { if (this.state.user) this.setState({ user: null, view: null, menu: false, signIn: { u: this.state.user.name, p: '', err: 'Your session ended. Sign in again to carry on.', busy: false } }); };
+  async signInNow(e) {
+    e.preventDefault();
+    const { u, p } = this.state.signIn;
+    this.setState(s => ({ signIn: { ...s.signIn, busy: true, err: '' } }));
+    try {
+      const me = await E.postJSON(`${API}/api/auth/login`, { username: u, password: p });
+      this.setState({ user: me.user, hasHistory: !!me.history, signIn: { u: '', p: '', err: '', busy: false } });
+    } catch (err) { this.setState(s => ({ signIn: { ...s.signIn, p: '', busy: false, err: err.message } })); }
+  }
+  async signOutNow() {
+    try { await E.postJSON(`${API}/api/auth/logout`); } catch (e) {}
+    this.revoke(this.state.files); this.dropMerged();
+    this.setState({ user: null, view: null, menu: false, files: [], step: 1, merged: null });
+  }
+  // Activity (mock 6a): everyone sees their own recent jobs; admins see Usage and the Audit log instead.
+  async openActivity(tab) {
+    this.setState({ view: 'activity', menu: false, adTab: tab, adData: null, adErr: '' });
+    window.scrollTo({ top: 0 });
+    await this.loadActivity(tab);
+  }
+  async loadActivity(tab, o = {}) {
+    const s = { ...this.state, ...o };
+    const url = tab === 'mine' ? '/api/me/jobs' : tab === 'usage' ? `/api/admin/usage?days=${s.adDays}` : `/api/admin/audit?problems=${s.adProblems}`;
+    this.setState({ adTab: tab, adData: null, adErr: '', ...o });
+    try { const d = await E.getJSON(API + url); if (this.state.adTab === tab) this.setState({ adData: d }); }
+    catch (e) { this.setState({ adErr: e.message }); }
+  }
   onScroll = () => { let a = 'convert'; for (const id of ['how', 'tools', 'formats']) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < 160) a = id; } if (a !== this.state.active) this.setState({ active: a }); };
   onScheme = () => { if (!this.state.theme) this.forceUpdate(); };
   // Ctrl+V / Cmd+V adds copied files and screenshots (FM-076). Typing fields keep their normal paste.
@@ -120,6 +153,7 @@ class App extends Component {
     window.addEventListener('dragstart', this.onDragStart); window.addEventListener('dragend', this.onDragEnd);
     window.addEventListener('scroll', this.onScroll, { passive: true });
     window.addEventListener('paste', this.onPaste);
+    window.addEventListener('filemill-signed-out', this.onSignedOut);
     this.mq = window.matchMedia && matchMedia('(prefers-color-scheme: dark)');
     if (this.mq) this.mq.addEventListener('change', this.onScheme);
     try { const t = localStorage.getItem('filemill-theme'); if (t === 'light' || t === 'dark') this.setState({ theme: t }); } catch (e) {}
@@ -131,6 +165,7 @@ class App extends Component {
     window.removeEventListener('dragstart', this.onDragStart); window.removeEventListener('dragend', this.onDragEnd);
     window.removeEventListener('scroll', this.onScroll);
     window.removeEventListener('paste', this.onPaste);
+    window.removeEventListener('filemill-signed-out', this.onSignedOut);
     if (this.mq) this.mq.removeEventListener('change', this.onScheme);
   }
 
@@ -365,7 +400,7 @@ class App extends Component {
     const snapped = !!st.cDrag && Math.abs(cp.cx - 0.5) < 0.001;
     const resizeFirst = pf ? T.resizeDims(W, H, st.max) : null;
     const trimCount = targets.filter(f => f.alpha).length;
-    const toolGo = id => () => { this.setState({ act: 'edit', tool: id, step: n ? 2 : 1 }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    const toolGo = id => () => { this.setState({ act: 'edit', tool: id, step: n ? 2 : 1, view: null }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
     const setRename = p => this.setState(s => ({ rename: { ...s.rename, ...p } }));
     const setProtect = p => this.setState(s => ({ protect: { ...s.protect, ...p } }));
@@ -598,6 +633,57 @@ class App extends Component {
       </div>`;
     }
 
+    const needSignIn = st.mode === 'server' && st.auth !== 'off' && !st.user;
+    const si = st.signIn, trialMode = st.auth === 'trial';
+    const setSI = o => this.setState(s => ({ signIn: { ...s.signIn, ...o } }));
+    const signInCard = needSignIn && html`<form class="signin" onSubmit=${e => this.signInNow(e)}>
+      <div class="signin-head"><h2>Sign in to FileMill</h2>
+        <p>${trialMode ? 'This is a trial. Type your name and the trial password IT gave you.' : 'Use your usual work username and password.'}</p></div>
+      <label class="ctl"><span class="field-label">${trialMode ? 'Your name' : 'Username'}</span>
+        <input class="text-in" type="text" name="username" autocomplete=${trialMode ? 'name' : 'username'} spellcheck="false" required value=${si.u} onInput=${e => setSI({ u: e.target.value })} /></label>
+      <label class="ctl"><span class="field-label">${trialMode ? 'Trial password' : 'Password'}</span>
+        <input class="text-in" type="password" name="password" autocomplete="current-password" required value=${si.p} onInput=${e => setSI({ p: e.target.value })} /></label>
+      ${si.err && html`<div role="alert" class="rn-warn">${si.err}</div>`}
+      <button type="submit" class="btn-go" disabled=${si.busy || !si.u.trim() || !si.p}>${si.busy ? 'Signing in…' : 'Sign in'}</button>
+      <p class="signin-note">${trialMode ? 'Trial sign-in: FileMill takes your name on trust, so use it only for the pilot.' : 'FileMill checks your password with the company directory and never stores it.'}</p>
+    </form>`;
+    const initials = st.user ? st.user.display.split(/[\s.@_-]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') : '';
+    const jobLabel = r => r.action === 'convert' ? `Convert to ${(r.target || '').toUpperCase()}` : r.action === 'tool' ? ((T.TOOLS.find(t => t.id === r.target) || {}).label || r.target)
+      : { combine: 'Images → one PDF', 'sign-in': 'Sign-in', preview: 'Preview', thumbs: 'PDF page pictures', find: 'Redact: find' }[r.action] || r.action;
+    const when = ts => { const d = new Date(ts), now = new Date(), hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return d.toDateString() === now.toDateString() ? hm : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${hm}`; };
+    const result = r => r.result === 'ok' ? 'OK' : r.status === 401 && r.action === 'sign-in' ? 'Wrong password' : r.status === 422 && /malware/.test(r.error || '') ? 'Blocked · virus scan' : `Failed${r.error ? ` · ${r.error}` : ''}`;
+    const sizes = r => [r.bytes_in ? kb(r.bytes_in) : '—', r.bytes_out != null ? kb(r.bytes_out) : '—'];
+    const ad = st.adData, isAdmin = !!(st.user && st.user.admin), tabs = isAdmin ? [['usage', 'Usage'], ['audit', 'Audit log'], ['mine', 'Your jobs']] : [];
+    const rowsOf = (rows, who) => html`<div class="act-table" role="table" aria-label=${who ? 'Audit log' : 'Your recent jobs'}>
+      <div class=${`act-row act-head${who ? ' who' : ''}`} role="row"><span role="columnheader">Time</span>${who && html`<span role="columnheader">User</span>`}<span role="columnheader">Tool</span><span role="columnheader">In</span><span role="columnheader">Out</span><span role="columnheader">Result</span></div>
+      ${rows.length ? rows.map((r, i) => { const [a, b] = sizes(r); return html`<div key=${i} class=${`act-row${who ? ' who' : ''}`} role="row">
+        <span class="muted" role="cell">${when(r.ts)}</span>${who && html`<span role="cell">${r.user || '—'}</span>`}<span role="cell">${jobLabel(r)}</span><span role="cell">${a}</span><span role="cell">${b}</span>
+        <strong role="cell" class=${r.result === 'ok' ? 'c-ok' : 'c-err'}>${result(r)}</strong></div>`; })
+        : html`<div class="act-empty">${who ? 'Nothing here yet.' : 'No jobs yet. Converted and edited files show up here.'}</div>`}
+    </div>`;
+    const activity = st.view === 'activity' && st.user && html`<section class="wrap section activity" aria-labelledby="act-h">
+      <div class="act-top">
+        <div><h2 id="act-h">${isAdmin ? (st.adTab === 'mine' ? 'Your recent jobs' : st.adTab === 'usage' ? 'Usage' : 'Audit log') : 'Your recent jobs'}</h2>
+          <p class="muted">${!isAdmin || st.adTab === 'mine' ? 'Only your own jobs are shown.' : st.adTab === 'usage' ? 'Jobs on this FileMill, from the job history.' : 'Every job and sign-in, never file names or contents.'}</p></div>
+        <button type="button" class="btn-sec" onClick=${() => this.setState({ view: null })}>Back to FileMill</button>
+      </div>
+      <div class="act-bar">
+        ${tabs.length > 0 && html`<div role="group" aria-label="Activity" class="chips">${tabs.map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${st.adTab === id} onClick=${() => this.loadActivity(id)}>${label}</button>`)}</div>`}
+        ${isAdmin && st.adTab === 'usage' && html`<div role="group" aria-label="Period" class="chips">${[[7, 'Last 7 days'], [30, 'Last 30 days']].map(([d, label]) => html`<button key=${d} type="button" class="chip" aria-pressed=${st.adDays === d} onClick=${() => this.loadActivity('usage', { adDays: d })}>${label}</button>`)}</div>`}
+        ${isAdmin && st.adTab === 'audit' && html`<span class="chips"><span role="group" aria-label="Show" class="chips">${[[false, 'All'], [true, 'Problems']].map(([v, label]) => html`<button key=${label} type="button" class="chip" aria-pressed=${st.adProblems === v} onClick=${() => this.loadActivity('audit', { adProblems: v })}>${label}</button>`)}</span>
+          <a class="chip link-chip" href=${`${API}/api/admin/audit.csv?problems=${st.adProblems}`} download="filemill-audit.csv">Export CSV</a></span>`}
+      </div>
+      ${st.adErr ? html`<div role="alert" class="warn">${st.adErr}</div>` : !ad ? html`<p class="muted" aria-live="polite">Loading…</p>`
+        : st.adTab === 'usage' && isAdmin ? html`<div class="usage">
+          <div class="stats">${[['Jobs', ad.jobs, `${ad.people} ${ad.people === 1 ? 'person' : 'people'}`], ['Failed', ad.failed, ad.jobs ? `${Math.round(ad.failed / ad.jobs * 100)}% of jobs` : '—'], ['Space saved', kb(ad.saved_bytes), 'Smaller results than uploads']].map(([label, val, sub]) => html`<div key=${label} class="stat"><span>${label}</span><strong class="tnum">${val}</strong><span>${sub}</span></div>`)}</div>
+          <span class="field-label">Jobs per tool</span>
+          ${ad.per_tool.length ? ad.per_tool.map(r => html`<div key=${r.action + r.target} class="bar-row"><span>${jobLabel(r)}</span><span class="bar"><span style=${`width:${r.n / ad.per_tool[0].n * 100}%`}></span></span><strong class="tnum">${r.n}</strong></div>`)
+            : html`<div class="act-empty">No jobs in this period.</div>`}
+        </div>`
+        : rowsOf(st.adTab === 'audit' && isAdmin ? ad.rows : ad.jobs || [], st.adTab === 'audit' && isAdmin)}
+    </section>`;
+
     const nav = [['convert', 'Convert', '#top'], ['how', 'How it works', '#how'], ['tools', 'Tools', '#tools'], ['formats', 'Formats', '#formats']];
     const toggleTheme = () => { const t = isDark ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); };
     const next1Label = !n ? 'Add a file to continue' : isEdit && tool ? `Next: ${tool.pdf ? `${tool.want} the PDF` : (tool.lower || tool.label.toLowerCase())}` : 'Next: choose what to do';
@@ -629,6 +715,16 @@ class App extends Component {
     <nav aria-label="Main" class="nav">
       ${nav.map(([id, label, href]) => html`<a key=${id} href=${href} aria-current=${st.active === id ? 'true' : undefined}>${label}<span class="ul" aria-hidden="true"></span></a>`)}
       <span class="nav-end">
+        ${st.user && html`<span class="who-wrap">
+          <button type="button" class="who" aria-expanded=${st.menu} aria-haspopup="menu" onClick=${() => this.setState({ menu: !st.menu })}>
+            <span class="avatar" aria-hidden="true">${initials}</span><span class="who-text"><strong>${st.user.display}</strong><span>${st.user.via === 'trial' ? 'Trial sign-in' : 'Signed in with company login'}</span></span></button>
+          ${st.menu && html`<span class="who-menu" role="menu">
+            ${st.hasHistory && (isAdmin
+              ? html`<button type="button" role="menuitem" onClick=${() => this.openActivity('usage')}>Usage and audit log</button><button type="button" role="menuitem" onClick=${() => this.openActivity('mine')}>Your recent jobs</button>`
+              : html`<button type="button" role="menuitem" onClick=${() => this.openActivity('mine')}>Your recent jobs</button>`)}
+            <button type="button" role="menuitem" onClick=${() => this.signOutNow()}>Sign out</button>
+          </span>`}
+        </span>`}
         <button type="button" class="icon-btn" onClick=${toggleTheme} aria-pressed=${isDark} aria-label="Dark theme">
           ${isDark ? html`<${Icon} d=${P.sun}><circle cx="12" cy="12" r="4" /></${Icon}>` : html`<${Icon} d=${P.moon} />`}
         </button>
@@ -638,7 +734,8 @@ class App extends Component {
 </header>
 
 <main>
-<section id="convert" class="hero" aria-labelledby="conv-h">
+${activity}
+${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
   <div id="top" class="wrap hero-in">
     <div class="hero-copy">
       <div class="hero-head">
@@ -658,7 +755,7 @@ class App extends Component {
       </figure>
     </div>
 
-    <div class="card">
+    ${signInCard ? html`<div class="card">${signInCard}</div>` : html`<div class="card">
       <ol aria-label="Steps" class="steps">
         ${steps.map(s => html`<li key=${s.num} aria-current=${s.cur ? 'step' : undefined}>
           <button type="button" class=${`step${s.cur ? ' is-on' : ''}${s.past ? ' is-past' : ''}`} onClick=${() => !s.locked && this.setState({ step: s.num })} disabled=${s.locked} aria-label=${s.aria}>
@@ -988,9 +1085,9 @@ class App extends Component {
           <p class="keep-note">${keepNote}</p>
         </div>`}
       </div>
-    </div>
+    </div>`}
   </div>
-</section>
+</section>`}
 
 <section class="wrap trust" aria-label="How your files are handled">
   <div class="trust-in">

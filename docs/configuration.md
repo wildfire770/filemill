@@ -15,8 +15,32 @@ All settings are environment variables, read once at startup in `app/config.py`.
 | `FILEMILL_METRICS` | `true` | `GET /api/metrics` in Prometheus format; `false` returns 404 |
 | `FILEMILL_EDITOR_URL` | empty | Link to a full editor for power users (e.g. a self-hosted PdfCraft or Stirling-PDF), shown as a card in Tools that opens in a new tab. Must start with `https://` or `http://`, or the app won't start |
 | `FILEMILL_EDITOR_LABEL` | `Advanced editor` | The card's title (up to 40 characters) |
-| `FILEMILL_USER_HEADER` | empty | Header a trusted sign-in proxy sets to the user's name, e.g. `X-Forwarded-User`; recorded as `user` in the audit log. Only set it when the proxy overwrites that header on every request |
+| `FILEMILL_USER_HEADER` | empty | Header a trusted sign-in proxy sets to the user's name, e.g. `X-Forwarded-User`; recorded as `user` in the audit log when FileMill's own sign-in is off. Only set it when the proxy overwrites that header on every request |
+| `FILEMILL_DATA_DIR` | system temp `/filemill-data` (`/data` in the image) | Where the job history (`history.db`) lives. Mount a volume here |
+| `FILEMILL_HISTORY_DAYS` | `30` | How long job history is kept for "Your recent jobs" and the admin views; `0` keeps none. Only kept while sign-in is on |
 | `FILEMILL_SCAN` | `auto` | `auto`: scan when deployed or when `FILEMILL_CLAMD` is set. `required`: always scan. `off`: never (local development only) |
+
+## Sign-in
+
+`FILEMILL_AUTH` turns sign-in on ([ADR 0005](decisions/0005-sign-in.md)). With it on, every `/api/` call except health, metrics and the sign-in calls needs a session; the page shows a sign-in card instead of the converter. Bad combinations stop the app at start-up with a message saying what to fix.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `FILEMILL_AUTH` | `off` | `off`, `trial` or `ldap` |
+| `FILEMILL_SECRET_KEY` | random per start | Signs session cookies; at least 32 characters (`openssl rand -hex 32`). **Required when deployed**, and the same on every copy behind a load balancer. Changing it signs everyone out |
+| `FILEMILL_SESSION_HOURS` | `10` | How long a sign-in lasts (1–720) |
+| `FILEMILL_TRIAL_PASSWORD` | empty | `trial`: the shared password (8+ characters). People type their name, taken on trust |
+| `FILEMILL_TRIAL_ADMIN_PASSWORD` | empty | `trial`: a second password that signs people in as admins. Must differ from the trial password |
+| `FILEMILL_LDAP_URL` | empty | `ldap`: e.g. `ldaps://dc1.corp.example.com`. Plain `ldap://` needs `FILEMILL_LDAP_STARTTLS=true` when deployed |
+| `FILEMILL_LDAP_USER_TEMPLATE` | empty | Direct bind: how a username becomes a bind name, with `{user}`. Active Directory: `{user}@corp.example.com`; OpenLDAP: `uid={user},ou=people,dc=example,dc=com` |
+| `FILEMILL_LDAP_BIND_DN`, `FILEMILL_LDAP_BIND_PASSWORD` | empty | Search-then-bind instead: a read-only service account that finds the person's entry |
+| `FILEMILL_LDAP_BASE_DN` | empty | Where to look people up (needed for search-then-bind, display names and groups), e.g. `ou=Staff,dc=corp,dc=example,dc=com` |
+| `FILEMILL_LDAP_USER_FILTER` | `(sAMAccountName={user})` | How to find a person; `(uid={user})` for OpenLDAP. Usernames may only contain letters, digits and `. _ @ \ -` |
+| `FILEMILL_LDAP_ADMIN_GROUP` | empty | Group DN whose members are admins (Usage and Audit log) |
+| `FILEMILL_LDAP_ALLOWED_GROUP` | empty | When set, only members (and admins) may sign in |
+| `FILEMILL_LDAP_NESTED_GROUPS` | `false` | Active Directory only: count membership through nested groups |
+| `FILEMILL_LDAP_STARTTLS` | `false` | Upgrade an `ldap://` connection with StartTLS |
+| `FILEMILL_LDAP_CA_FILE` | empty | CA certificate (PEM) for the directory's TLS certificate, if it isn't from a public CA. Certificates are always verified |
 
 ## Malware scanning
 

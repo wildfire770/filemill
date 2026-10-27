@@ -103,14 +103,43 @@ All settings are environment variables; the full list is in [configuration.md](c
 | `FILEMILL_DEPLOYED` | `false` | Always `true` on a company server |
 | `FILEMILL_CLAMD` | empty | Always set on a company server |
 | `FILEMILL_MAX_MB` | `50` | Staff need bigger files (raise ClamAV's `StreamMaxLength` and the proxy limit to match) |
+| `FILEMILL_AUTH` | `off` | You want people to sign in (section 4) |
 | `FILEMILL_USER_HEADER` | empty | A sign-in proxy passes the user's name (section 4) |
 | `FILEMILL_AUDIT` / `FILEMILL_METRICS` | `true` | You don't want the audit log or `/api/metrics` |
 
 ## 4. Sign-in
 
-FileMill doesn't have its own accounts. Put your company's existing sign-in in front of it with a proxy, such as oauth2-proxy or Authelia for Entra ID, Google or Okta, or Windows authentication in IIS. Then set `FILEMILL_USER_HEADER` to the header that proxy fills in, and the audit log records who ran each job.
+FileMill has no accounts of its own. Pick one of these ([ADR 0005](decisions/0005-sign-in.md); every setting is in [configuration.md](configuration.md#sign-in)):
 
-Make sure the proxy **overwrites** that header on every request, so users can't send their own. Ready-made recipes and an option to refuse requests without a user are backlog FM-073.
+**A pilot, before the directory is connected.** People type their name and a trial password you give them; a second password makes someone an admin. Names are taken on trust, so use it for the pilot only.
+
+```yaml
+      FILEMILL_AUTH: trial
+      FILEMILL_TRIAL_PASSWORD: pick-something-long
+      FILEMILL_TRIAL_ADMIN_PASSWORD: something-else-long
+      FILEMILL_SECRET_KEY: <output of openssl rand -hex 32>
+```
+
+**Active Directory (or any LDAP server).** People use their normal work username and password. A read-only service account is the most flexible:
+
+```yaml
+      FILEMILL_AUTH: ldap
+      FILEMILL_LDAP_URL: ldaps://dc1.corp.example.com
+      FILEMILL_LDAP_BIND_DN: CN=svc-filemill,OU=Service Accounts,DC=corp,DC=example,DC=com
+      FILEMILL_LDAP_BIND_PASSWORD: <service account password>
+      FILEMILL_LDAP_BASE_DN: OU=Staff,DC=corp,DC=example,DC=com
+      FILEMILL_LDAP_ADMIN_GROUP: CN=FileMill Admins,OU=Groups,DC=corp,DC=example,DC=com
+      FILEMILL_LDAP_ALLOWED_GROUP: CN=FileMill Users,OU=Groups,DC=corp,DC=example,DC=com   # optional
+      FILEMILL_SECRET_KEY: <output of openssl rand -hex 32>
+```
+
+Without a service account, set `FILEMILL_LDAP_USER_TEMPLATE: "{user}@corp.example.com"` instead of the bind settings (keep `FILEMILL_LDAP_BASE_DN` for display names and groups). If the domain controllers use an internal CA, mount its certificate and set `FILEMILL_LDAP_CA_FILE`. Test with one account first: a wrong setting shows "FileMill can't reach the company directory right now" and logs the reason.
+
+Five wrong passwords for one username lock that name out of FileMill for 15 minutes, before the directory's own lockout policy is reached.
+
+**Single sign-on (Entra ID, Okta, Google) later.** Keep `FILEMILL_AUTH=off`, put a sign-in proxy such as oauth2-proxy or Authelia in front, and set `FILEMILL_USER_HEADER` to the header it fills in, so the audit log records who ran each job. Make sure the proxy **overwrites** that header on every request. Admin views behind a proxy need a `header` mode that also reads groups (not built yet).
+
+With sign-in on, mount a volume at `/data` (the compose file does) so the job history survives upgrades.
 
 ## 5. Logs and monitoring
 
@@ -147,4 +176,5 @@ What drives it: each job works on one file at a time, and a very large photo (th
 - [ ] A 50 MB file uploads through the proxy, and combining several files works
 - [ ] Port 8000 isn't reachable except from the proxy
 - [ ] Audit lines appear in your log system
-- [ ] (Optional) sign-in proxy in front and `FILEMILL_USER_HEADER` set
+- [ ] Sign-in chosen: `FILEMILL_AUTH` (`trial` for a pilot, `ldap` for production) with `FILEMILL_SECRET_KEY` set, or a sign-in proxy with `FILEMILL_USER_HEADER`
+- [ ] With `ldap`: one test account signs in, an admin sees Usage and Audit log, a non-member of the allowed group is refused

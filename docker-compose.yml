@@ -10,4 +10,14 @@ services:
       - "8000:8000"
     environment:
       FILEMILL_DEPLOYED: "false"   # set "true" on the company server (switches the page copy)
+      # Sign-in (docs/install.md, section 4). For a pilot:
+      # FILEMILL_AUTH: trial
+      # FILEMILL_TRIAL_PASSWORD: change-me-please
+      # FILEMILL_TRIAL_ADMIN_PASSWORD: change-me-too
+      # FILEMILL_SECRET_KEY: output of `openssl rand -hex 32`
+    volumes:
+      - filemill-data:/data   # job history, only used when sign-in is on
     restart: unless-stopped
+
+volumes:
+  filemill-data:

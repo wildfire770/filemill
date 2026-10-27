@@ -175,3 +175,5 @@ _Finished items stay in their milestone tables with status `done`; this table re
 | FM-050, 057, 061 | Adjust photo, Protect PDF, Rename files | 2026-10-27 | ebb401d |
 | — | Doc and code audit (5 bugs fixed) | 2026-10-27 | f9898ca |
 | FM-068 | Drag a picture from another web page (browser-only); uploads must declare their size | 2026-10-27 | 8186374 |
+| FM-056 | Redact PDF | 2026-10-27 | a8d4891 |
+| FM-051, 080 | Cut out: lasso and magic wand | 2026-10-27 | 06b824d, 666e353 |

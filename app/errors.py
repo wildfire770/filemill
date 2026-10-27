@@ -1,0 +1,52 @@
+"""Every message a person can see comes from here. Text must match docs/api.md."""
+
+
+class FileMillError(Exception):
+    def __init__(self, status: int, detail: str):
+        super().__init__(detail)
+        self.status = status
+        self.detail = detail
+
+
+def too_big(max_mb: int) -> FileMillError:
+    return FileMillError(413, f"This file is over {max_mb} MB. Try a smaller one.")
+
+
+def too_many_pixels(max_pixels: int) -> FileMillError:
+    return FileMillError(413, f"This picture is over {max_pixels // 1_000_000} megapixels. Try a smaller one.")
+
+
+def pdf_locked() -> FileMillError:
+    return FileMillError(422, "This PDF is password-protected. Remove the password and try again.")
+
+
+def unknown_type() -> FileMillError:
+    return FileMillError(415, "FileMill can't read this kind of file yet.")
+
+
+def engine_missing(type_name: str, engine: str) -> FileMillError:
+    return FileMillError(501, f"{type_name} files need {engine} on the server. Not set up yet.")
+
+
+def damaged() -> FileMillError:
+    return FileMillError(422, "This file looks damaged and couldn't be opened.")
+
+
+def unknown_format(to: str) -> FileMillError:
+    return FileMillError(400, f'Unknown format "{to}".')
+
+
+def unknown_tool(tool: str) -> FileMillError:
+    return FileMillError(404, f'Unknown tool "{tool}".')
+
+
+def bad_params(tool: str) -> FileMillError:
+    return FileMillError(400, f"The {tool} settings weren't valid. Reload the page and try again.")
+
+
+def fully_transparent() -> FileMillError:
+    return FileMillError(422, "The picture is fully transparent.")
+
+
+def timed_out() -> FileMillError:
+    return FileMillError(504, "This file took too long to process. Try a smaller one.")

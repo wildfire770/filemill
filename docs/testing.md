@@ -4,8 +4,20 @@
 
 ```
 uv run python -m pytest -q     # unit + API
-npx playwright test            # end-to-end (from e2e/)
+
+cd e2e && npm install && npx playwright install chromium   # once
+npx playwright test            # end-to-end; starts its own server on :8766
 ```
+
+| File | Covers |
+| --- | --- |
+| `tests/test_health.py` | Health shape, deployed flag, static page, request id |
+| `tests/test_sniff.py` | Magic bytes for every fixture and family; rejects `fake.png` and `empty.txt` |
+| `tests/test_convert.py` | Every input × every output, orientation, alpha, animation, PDF in/out, filenames, original untouched |
+| `tests/test_errors.py` | Every row of the error table with its exact text |
+| `tests/test_tools.py` | Crop parity with JS (5 cases), each tool's normal and "returns original" paths |
+| `tests/test_cleanup.py` | TTL sweep |
+| `e2e/filemill.spec.ts` | Layout (no horizontal scroll or clipped buttons), theme, convert, crop, tool cards, server errors, rejection, drop overlay, reduced motion, browser mode |
 
 ## Fixtures (`tests/fixtures/`, small and committed)
 

@@ -14,6 +14,12 @@ The light and dark values are in `design/BUILD-PLAN.md` §3.1 and the `[data-bra
 
 Radius: 12px for cards and buttons, 10px for small controls, 999px for pills. Use shaded backgrounds rather than thin outlines.
 
+## Assets
+
+- Hero demo picture: `web/img/hero.svg`, an original illustration that replaces the watermarked `tractor.png`.
+- Icons: `web/favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`, plus `logo.svg` (icon mark with theme tokens). Rebuild the PNGs from the SVG geometry if the mark changes.
+- The header wordmark is live text (Sora 800), not an image, so it follows the theme.
+
 ## Motion
 
 - Every animation plays once, in response to something. No infinite loops.
@@ -24,7 +30,7 @@ Radius: 12px for cards and buttons, 10px for small controls, 999px for pills. Us
 ## Accessibility
 
 - Hit targets ≥ 44 px (40 px for secondary pills).
-- Text contrast ≥ 4.5:1 in both themes (check `--muted` on `--color-base-300`).
+- Text contrast ≥ 4.5:1 in both themes. Checked 2026-10-26: `--muted` on `--color-base-300` is 6.06 (light) and 6.52 (dark); every text/background token pair used is ≥ 5.6.
 - The stepper is an `<ol>` with `aria-current="step"`; toggles use `aria-pressed`; the file list and step 3 status are `aria-live="polite"`.
 - A 3 px `--brand` `:focus-visible` ring.
 - Crop stage: arrow keys move the frame 2%, Shift+arrow 10%.

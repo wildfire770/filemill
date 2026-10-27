@@ -6,3 +6,5 @@ node_modules/
 e2e/screenshots/
 e2e/test-results/
 .env
+test-results/
+playwright-report/

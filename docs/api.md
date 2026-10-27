@@ -5,10 +5,12 @@ Same-origin JSON and multipart. The front end depends on these paths and shapes,
 ## `GET /api/health`
 
 ```json
-200 {"ok": true, "engines": {"heic": true, "pdf": true, "office": false, "media": false}}
+200 {"ok": true, "deployed": false,
+     "engines": {"heic": true, "pdf": true, "office": false, "media": false},
+     "limits": {"max_mb": 50, "max_pixels": 80000000, "ttl_min": 60}}
 ```
 
-Any 200 means server mode. `engines` drives the "Available / Not yet" labels in the formats catalog.
+Any 200 means server mode. `engines` drives the "Available / Not yet" labels in the formats catalog (`pdf` also lets PDFs past the page's file check). `deployed` (from `FILEMILL_DEPLOYED`) switches the page copy to "Runs on company servers".
 
 ## `POST /api/convert`
 
@@ -19,7 +21,9 @@ Multipart form:
 | `file` | yes | The upload |
 | `to` | yes | Format id: `png`, `jpg`, `webp`, `pdf`, `tiff`, `gif`, `bmp` |
 
-`format` is accepted as an alias for `to` (the current client sends `format`; see backlog FM-002).
+`format` is accepted as an alias for `to`, and `jpeg` for `jpg`. The page sends `to`.
+
+PDF input is accepted for any image output. PDF → PDF returns the original with the note "Already a PDF. You get the original."
 
 **Success:** the converted file, with the correct `Content-Type` and `Content-Disposition: attachment; filename="{base}.{ext}"`. Optionally an `X-FileMill-Note` header with one short sentence.
 
@@ -46,6 +50,8 @@ Multipart: `file`, plus `params` (a JSON string). Params are validated with Pyda
 
 Output names: `{base}_{cropped|resized|compressed|clean|trimmed}.{ext}`.
 
+Output format: the source format for PNG, JPG, WEBP, BMP, TIFF and GIF (first frame only); HEIC stays HEIC; ICO becomes PNG. Tools only accept pictures; a PDF gets 415 "The edit tools work on pictures. Convert this file first."
+
 ## Errors
 
 All errors are JSON `{"detail": "..."}`. The page shows `detail` word for word.
@@ -57,6 +63,14 @@ All errors are JSON `{"detail": "..."}`. The page shows `detail` word for word.
 | Engine missing | 501 | `{Type} files need {engine} on the server. Not set up yet.` |
 | Corrupt file | 422 | `This file looks damaged and couldn't be opened.` |
 | Unknown format id | 400 | `Unknown format "{to}".` |
+| Over pixel limit | 413 | `This picture is over {N} megapixels. Try a smaller one.` |
+| Password-protected PDF | 422 | `This PDF is password-protected. Remove the password and try again.` |
+| Fully transparent (trim) | 422 | `The picture is fully transparent.` |
+| Invalid tool params | 400 | `The {tool} settings weren't valid. Reload the page and try again.` |
+| Unknown tool | 404 | `Unknown tool "{tool}".` |
+| Took over 60 s | 504 | `This file took too long to process. Try a smaller one.` |
+
+The page shows the server's `detail` after "Didn't work." in the file's row.
 
 ## Adding an endpoint or tool
 

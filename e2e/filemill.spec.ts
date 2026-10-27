@@ -1,0 +1,129 @@
+import { test, expect, Page } from '@playwright/test';
+import path from 'node:path';
+
+const FIX = path.resolve(__dirname, '../tests/fixtures');
+const fx = (name: string) => path.join(FIX, name);
+const shot = (page: Page, name: string) =>
+  page.screenshot({ path: `screenshots/${test.info().project.name}-${name}.png`, fullPage: true, animations: 'disabled' });
+
+async function addFiles(page: Page, ...names: string[]) {
+  await page.locator('input[type=file]').setInputFiles(names.map(fx));
+  await expect(page.locator('.file')).toHaveCount(names.length);
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText('Working on the FileMill server');
+});
+
+test('page renders without horizontal scroll or clipped buttons', async ({ page }) => {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  const clipped = await page.evaluate(() => [...document.querySelectorAll('button, a')]
+    .filter(el => (el as HTMLElement).offsetParent && el.scrollWidth > el.clientWidth + 1)
+    .map(el => el.textContent!.trim()));
+  expect(clipped).toEqual([]);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Convert work files in three steps.');
+  await shot(page, 'home');
+});
+
+test('theme follows the system and the toggle persists', async ({ page }) => {
+  const scheme = test.info().project.use.colorScheme;
+  await expect(page.locator('html')).toHaveAttribute('data-theme', scheme!);
+  await page.getByRole('button', { name: 'Dark theme' }).click();
+  const flipped = scheme === 'dark' ? 'light' : 'dark';
+  await expect(page.locator('html')).toHaveAttribute('data-theme', flipped);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', flipped);
+});
+
+test('add files, convert, download', async ({ page }) => {
+  await addFiles(page, 'logo_padded.png');
+  await expect(page.locator('.file-meta')).toContainText('PNG · 200×200');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  // Transparency suggests PNG, which is preselected. Pick JPG to see the warning, then convert.
+  await expect(page.getByRole('button', { name: /PNG\s*Suggested/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /^JPG/ }).click();
+  await expect(page.getByRole('alert')).toContainText("JPG can't store transparency");
+  await shot(page, 'step2-convert');
+  await page.getByRole('button', { name: 'Convert 1 file to JPG' }).click();
+  await expect(page.getByText('1 file ready')).toBeVisible();
+  await expect(page.locator('.job-note')).toHaveText('Transparency replaced with white for JPG.');
+  await shot(page, 'step3-done');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download' }).click()]);
+  expect(dl.suggestedFilename()).toBe('logo_padded.jpg');
+});
+
+test('edit, crop, download', async ({ page }) => {
+  await addFiles(page, 'photo_rotated.jpg');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
+  await page.getByRole('button', { name: 'Square' }).click();
+  await page.getByRole('button', { name: 'Rotate right' }).click();
+  // Keyboard control of the frame.
+  const stage = page.getByRole('group', { name: /Crop frame/ });
+  await stage.focus();
+  await page.keyboard.press('Shift+ArrowUp');
+  await expect(page.locator('.crop-foot strong')).toHaveText('180 × 180 px');
+  await shot(page, 'step2-crop');
+  await page.getByRole('button', { name: 'Crop 1 file' }).click();
+  await expect(page.getByText('1 file ready')).toBeVisible();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download' }).click()]);
+  expect(dl.suggestedFilename()).toBe('photo_rotated_cropped.jpg');
+});
+
+test('tool card opens the converter with the tool chosen', async ({ page }) => {
+  await page.getByRole('button', { name: /Trim borders/ }).click();
+  await expect(page.getByText('Add the files you want to trim borders.')).toBeVisible();
+  await addFiles(page, 'logo_padded.png');
+  await page.getByRole('button', { name: 'Next: trim borders' }).click();
+  await expect(page.getByText('1 of 1 file has transparency.')).toBeVisible();
+  await page.getByRole('button', { name: 'Trim 1 file' }).click();
+  await expect(page.locator('.job-title')).toHaveText('logo_padded_trimmed.png');
+});
+
+test('server errors are shown word for word', async ({ page }) => {
+  await addFiles(page, 'fake.png');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: /^JPG/ }).click();
+  await page.getByRole('button', { name: 'Convert 1 file to JPG' }).click();
+  await expect(page.getByText('Nothing was saved')).toBeVisible();
+  await expect(page.locator('.job-sub')).toHaveText("Didn't work. FileMill can't read this kind of file yet.");
+});
+
+test('unsupported files are rejected with a reason', async ({ page }) => {
+  await addFiles(page, 'empty.txt');
+  await expect(page.locator('.file-err')).toHaveText("FileMill doesn't recognise .txt files.");
+  await expect(page.getByRole('button', { name: 'Add a file to continue' })).toBeDisabled();
+});
+
+test('drag-and-drop overlay appears', async ({ page }) => {
+  const dt = await page.evaluateHandle(() => { const d = new DataTransfer(); d.items.add(new File(['x'], 'a.png', { type: 'image/png' })); return d; });
+  await page.dispatchEvent('body', 'dragenter', { dataTransfer: dt });
+  await expect(page.getByText('Drop to add file')).toBeVisible();
+  await shot(page, 'drag-overlay');
+  await page.dispatchEvent('body', 'drop', { dataTransfer: dt });
+  await expect(page.getByText('Drop to add file')).toBeHidden();
+  await expect(page.locator('.file-name')).toHaveText('a.png');
+});
+
+test('reduced motion shows the demo end state', async ({ browser }) => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.waitForTimeout(100);
+  const op = (sel: string) => page.locator(sel).first().evaluate(el => getComputedStyle(el).opacity);
+  expect(await op('.demo-name .swap-b')).toBe('1');
+  expect(await op('.demo-name .swap-a')).toBe('0');
+  await page.close();
+});
+
+test('browser mode works without the server', async ({ page }) => {
+  await page.goto('/?mode=browser');
+  await expect(page.locator('footer')).toContainText('Server not connected · working in this browser');
+  await addFiles(page, 'logo_padded.png');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: /^WEBP/ }).click();
+  await page.getByRole('button', { name: 'Convert 1 file to WEBP' }).click();
+  await expect(page.getByText('1 file ready')).toBeVisible();
+  await expect(page.locator('.keep-note')).toContainText('Done in this browser');
+});

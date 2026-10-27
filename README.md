@@ -1,24 +1,74 @@
 # FileMill
 
-Internal file converter and edit tools (FastAPI + plain ES modules).
-
-**Status:** repo scaffold only. Building has not started.
+Internal file converter with crop, resize, compress and clean-up tools. One page and three steps (add files → choose → download), served by a small FastAPI app. Everything runs on the server it's deployed to: no outside converter sites and no outbound network calls.
 
 **Documentation:** start at [`docs/README.md`](docs/README.md). Work is tracked in [`docs/backlog.md`](docs/backlog.md).
 
-- Build plan: `design/BUILD-PLAN.md` (do the phases in order)
-- Visual/interaction spec: `design/FileMill B5.dc.html` (Ink brand, 2e wordmark from `design/FileMill Logo.dc.html`)
-- Tools server contract: `design/TOOLS-API.md`
-- Front-end engine modules (ported as-is): `web/filemill-engine.js`, `web/filemill-tools.js`
+## Setup
 
-## Notes before Phase 1
-These are tracked as FM-001 to FM-004 in the backlog.
-- `detectServer()` in `filemill-engine.js` still probes `/api/demo/samples/field.jpg`; the plan says `/api/health`. Switch it to `/api/health`.
-- `convert()` posts the field `format`; the plan says `to`. The server should accept both, or change the client.
-- The hero image (`tractor.png`) was left out because it's a watermarked stock image. A replacement goes in `web/img/hero.png`.
-- `uv` is not installed on this machine yet (`pip install uv` or the official installer).
+Needs Python 3.12 and [uv](https://docs.astral.sh/uv/).
 
-## Setup (once built)
-    uv sync
-    uv run uvicorn app.main:app
-    uv run python -m pytest -q
+```
+uv sync
+uv run uvicorn app.main:app --reload
+```
+
+Open http://localhost:8000. Add `?mode=browser` to the URL to try the in-browser fallback without the server.
+
+## Tests
+
+```
+uv run python -m pytest -q                 # unit + API (111 tests)
+
+cd e2e
+npm install
+npx playwright install chromium
+npx playwright test                        # E2E at 1440×900 and 375×812, light and dark
+```
+
+E2E starts its own server on port 8766 and saves screenshots to `e2e/screenshots/`. Rebuild the test fixtures with `uv run python tests/fixtures/make_fixtures.py`.
+
+## Docker
+
+```
+docker build -t filemill .
+docker run -p 8000:8000 -e FILEMILL_DEPLOYED=true filemill
+```
+
+The image is `python:3.12-slim` with ImageMagick, runs as a non-root user and has a healthcheck on `/api/health`.
+
+## Current behaviour
+
+**Routes** (full contract in [docs/api.md](docs/api.md))
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/health` | Server mode check, engine availability, deployed flag, limits |
+| `POST /api/convert` | `file` + `to` (`png`, `jpg`, `webp`, `pdf`, `tiff`, `gif`, `bmp`) |
+| `POST /api/tools/{tool}` | `file` + `params` JSON; tools `crop`, `resize`, `compress`, `clean`, `trim` |
+| `GET /` | The page (`web/`) |
+
+**Inputs:** HEIC/HEIF, PNG, JPG, WEBP, GIF, BMP, TIFF, ICO and PDF, identified by their bytes, not their extension.
+
+**Limits** (environment variables, see [docs/configuration.md](docs/configuration.md))
+
+| Limit | Default |
+| --- | --- |
+| Upload size | 50 MB per file (`FILEMILL_MAX_MB`) |
+| Picture size | 80 megapixels (`FILEMILL_MAX_PIXELS`) |
+| Result lifetime | 60 minutes, swept every 5 minutes (`FILEMILL_TTL_MIN`) |
+| Time per file | 60 seconds |
+
+**Planned tools** (shown greyed out on the page): images → one PDF, PDF pages, protect a PDF, searchable PDF, redact a PDF. The formats catalog also lists Office, video and audio as "Not yet". See the [backlog](docs/backlog.md) for build notes.
+
+## Layout
+
+```
+app/      FastAPI backend: main (routes), config, storage, sniff, imaging, convert, tools, errors
+web/      Static page: index.html, styles.css, app.js, filemill-engine.js, filemill-tools.js,
+          vendor/ (Preact + htm), fonts/ (Sora, self-hosted), img/, icons
+tests/    pytest suite and fixtures
+e2e/      Playwright suite
+design/   Read-only design handoff (B5 is the visual spec)
+docs/     Documentation
+```

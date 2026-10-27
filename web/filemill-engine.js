@@ -11,7 +11,6 @@ export const BROWSER_OK = ['webp', 'jpg', 'png', 'bmp'];
 export const IMG_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'ico', 'heic', 'heif'];
 export const kb = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB';
 const toBlob = (c, t, q) => new Promise(r => c.toBlob(r, t, q));
-function rng(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
 function encodeBMP(ctx, w, h) {
   const d = ctx.getImageData(0, 0, w, h).data, row = Math.ceil(w * 3 / 4) * 4, size = 54 + row * h;
@@ -24,7 +23,7 @@ function encodeBMP(ctx, w, h) {
 
 export const CATALOG = [
   { id: 'images', name: 'Images & scans', live: true, ins: ['HEIC', 'PNG', 'JPG', 'WEBP', 'GIF', 'BMP', 'TIFF', 'ICO'], outs: ['PNG', 'JPG', 'WEBP', 'GIF', 'BMP', 'TIFF', 'PDF'], engine: 'Pillow + pillow-heif', exts: IMG_EXT },
-  { id: 'pdf', name: 'PDF', live: false, ins: ['PDF'], outs: ['PNG', 'JPG', 'TIFF'], engine: 'Ghostscript or PDFium', exts: ['pdf'] },
+  { id: 'pdf', name: 'PDF', live: false, ins: ['PDF'], outs: ['PNG', 'JPG', 'TIFF'], engine: 'PyMuPDF', exts: ['pdf'] },
   { id: 'office', name: 'Word, Excel, PowerPoint', live: false, ins: ['DOCX', 'DOC', 'XLSX', 'XLS', 'CSV', 'PPTX', 'PPT', 'ODT', 'RTF'], outs: ['PDF'], engine: 'LibreOffice (headless)', exts: ['docx', 'doc', 'xlsx', 'xls', 'csv', 'pptx', 'ppt', 'odt', 'ods', 'odp', 'rtf'] },
   { id: 'video', name: 'Video', live: false, ins: ['MP4', 'MOV', 'AVI', 'MKV', 'WEBM'], outs: ['MP4', 'WEBM', 'GIF', 'MP3'], engine: 'FFmpeg', exts: ['mp4', 'mov', 'avi', 'mkv', 'webm', 'm4v', 'wmv'] },
   { id: 'audio', name: 'Audio', live: false, ins: ['MP3', 'WAV', 'M4A', 'FLAC', 'AAC'], outs: ['MP3', 'M4A', 'WAV'], engine: 'FFmpeg', exts: ['mp3', 'wav', 'm4a', 'flac', 'aac', 'ogg', 'wma'] },
@@ -60,55 +59,52 @@ export function warning(files, fmt, mode) {
   if (alpha && ['jpg', 'bmp', 'pdf'].includes(fmt.id)) w = `${fmt.label} can't store transparency. Transparent areas will turn white.`;
   else if (photos && fmt.id === 'png') w = 'PNG keeps every pixel, so photos usually get bigger, not smaller.';
   else if (photos && fmt.id === 'gif') w = 'GIF is limited to 256 colors. Photos will look banded.';
-  if (mode === 'browser' && !BROWSER_OK.includes(fmt.id)) w = (w ? w + ' ' : '') + `${fmt.label} needs the FileMill server, which isn't connected in this preview.`;
+  if (mode === 'browser' && !BROWSER_OK.includes(fmt.id)) w = (w ? w + ' ' : '') + `${fmt.label} needs the FileMill server, which isn't connected here.`;
   return w;
 }
 
 export async function detectServer(base) {
-  try { const r = await fetch(base + '/api/demo/samples/field.jpg', { method: 'HEAD' });
-    return r.ok && (r.headers.get('content-type') || '').startsWith('image') ? 'server' : 'browser'; }
-  catch (e) { return 'browser'; }
+  try {
+    const r = await fetch(base + '/api/health', { headers: { Accept: 'application/json' } });
+    if (!r.ok) return { mode: 'browser', engines: {}, deployed: false };
+    let h = {}; try { h = await r.json(); } catch (e) {}
+    return { mode: 'server', engines: h.engines || {}, deployed: !!h.deployed };
+  } catch (e) { return { mode: 'browser', engines: {}, deployed: false }; }
 }
 
+// Switch catalog categories on or off from the server's /api/health engines map.
+export function applyEngines(engines) {
+  const on = { pdf: !!engines.pdf, office: !!engines.office, video: !!engines.media, audio: !!engines.media };
+  for (const c of CATALOG) if (c.id in on) c.live = on[c.id];
+}
+
+const fileNameFrom = cd => {
+  if (!cd) return '';
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(cd); if (star) { try { return decodeURIComponent(star[1]); } catch (e) {} }
+  const plain = /filename="([^"]+)"/i.exec(cd); return plain ? plain[1] : '';
+};
+
+// POST a form to the FileMill server. Errors carry the server's `detail` text word for word.
+export async function serverPost(url, fd) {
+  let r; try { r = await fetch(url, { method: 'POST', body: fd }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
+  if (!r.ok) { let m = ''; try { m = (await r.json()).detail || ''; } catch (e) {} throw new Error(m || `The server couldn't do this (error ${r.status}).`); }
+  return { blob: await r.blob(), name: fileNameFrom(r.headers.get('Content-Disposition')), note: r.headers.get('X-FileMill-Note') || '' };
+}
+
+// Returns { blob, name, note }.
 export async function convert(file, fmt, mode, base) {
+  const name = file.name.replace(/\.[^.]+$/, '') + '.' + fmt.ext;
   if (mode === 'server') {
-    const fd = new FormData(); fd.append('file', file, file.name); fd.append('format', fmt.id);
-    let r; try { r = await fetch(base + '/api/convert', { method: 'POST', body: fd }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
-    if (!r.ok) { let m = ''; try { m = (await r.json()).detail || ''; } catch (e) {} throw new Error(`Server said ${r.status}${m ? ': ' + m : ''}.`); }
-    return r.blob();
+    const fd = new FormData(); fd.append('file', file, file.name); fd.append('to', fmt.id);
+    const r = await serverPost(base + '/api/convert', fd);
+    return { ...r, name: r.name || name };
   }
   if (!BROWSER_OK.includes(fmt.id)) throw new Error(`${fmt.label} needs the FileMill server, which isn't connected here.`);
   const bmp = await createImageBitmap(file), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const x = c.getContext('2d');
   if (fmt.id === 'jpg' || fmt.id === 'bmp') { x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height); }
   x.drawImage(bmp, 0, 0);
-  if (fmt.id === 'bmp') return encodeBMP(x, c.width, c.height);
+  if (fmt.id === 'bmp') return { blob: encodeBMP(x, c.width, c.height), name, note: '' };
   const b = await toBlob(c, fmt.mime, fmt.id === 'png' ? undefined : .82);
   if (!b || b.type !== fmt.mime) throw new Error(`This browser can't write ${fmt.label}.`);
-  return b;
-}
-
-export async function makeSamples() {
-  const field = async () => {
-    const w = 1200, h = 800, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
-    const g = x.createLinearGradient(0, 0, 0, h * .6); g.addColorStop(0, '#7aa6cf'); g.addColorStop(1, '#f1dcb0'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    [['#9aa556', 480], ['#7a8a3c', 570], ['#566628', 670]].forEach(([col, y0], k) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, h); x.lineTo(0, y0);
-      for (let i = 0; i <= w; i += 40) x.lineTo(i, y0 + Math.sin(i / (180 + k * 60) + k) * 36); x.lineTo(w, h); x.fill(); });
-    const id = x.getImageData(0, 0, w, h), d = id.data, r = rng(7); for (let i = 0; i < d.length; i += 4) { const n = (r() - .5) * 24; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
-    x.putImageData(id, 0, 0); return new File([await toBlob(c, 'image/jpeg', .9)], 'harvest-field.jpg', { type: 'image/jpeg' });
-  };
-  const logo = async () => {
-    const s = 600, c = document.createElement('canvas'); c.width = s; c.height = s; const x = c.getContext('2d');
-    x.fillStyle = '#3A6A8B'; x.beginPath(); x.arc(300, 300, 260, 0, 7); x.fill();
-    x.fillStyle = '#FFFFFF'; x.fillRect(150, 250, 300, 40); x.fillRect(150, 320, 300, 40); x.fillRect(150, 180, 200, 40); x.fillRect(250, 390, 200, 40);
-    return new File([await toBlob(c, 'image/png')], 'team-badge.png', { type: 'image/png' });
-  };
-  const screen = async () => {
-    const w = 1280, h = 800, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
-    x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = '#10222F'; x.fillRect(0, 0, w, 64);
-    x.fillStyle = '#ffffff'; x.font = '600 22px sans-serif'; x.fillText('Inventory report', 24, 40); x.font = '16px sans-serif';
-    for (let i = 0; i < 13; i++) { const y = 100 + i * 52; x.fillStyle = i % 2 ? '#ffffff' : '#F2F5F7'; x.fillRect(24, y, w - 48, 48); x.fillStyle = '#10222F';
-      x.fillText(`Unit ${1040 + i * 3}`, 44, y + 30); x.fillText(['Tractor', 'Truck', 'Crane', 'Trailer'][i % 4], 300, y + 30); x.fillText(`${(i * 37) % 90 + 10} days`, 640, y + 30); x.fillText(i % 3 ? 'Listed' : 'Pending', 960, y + 30); }
-    return new File([await toBlob(c, 'image/png')], 'report-screenshot.png', { type: 'image/png' });
-  };
-  return Promise.all([field(), logo(), screen()]);
+  return { blob: b, name, note: '' };
 }

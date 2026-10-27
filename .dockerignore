@@ -1,0 +1,7 @@
+.git
+.venv
+e2e
+tests
+design
+docs
+**/__pycache__

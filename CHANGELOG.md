@@ -5,4 +5,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
-- Repo scaffold, design handoff material in `design/`, documentation in `docs/` (2026-10-26).
+- The page, ported from design B5 with the Ink brand and 2e wordmark: sticky header with scroll-spy nav and theme toggle, play-once HEIC → PNG demo, 3-step converter, trust strip, edit tools grid and formats catalog, full-page drop overlay. Sora is self-hosted.
+- `GET /api/health` with an engines map, deployed flag and limits; the catalog's "Available / Not yet" and the "Runs on company servers" copy come from it.
+- `POST /api/convert`: HEIC, PNG, JPG, WEBP, GIF, BMP, TIFF, ICO and PDF in; PNG, JPG, WEBP, PDF, TIFF, GIF and BMP out. Applies EXIF orientation, flattens transparency for JPG/BMP/PDF, keeps the first frame of animations (GIF ↔ WEBP stays animated), turns multi-page TIFFs into multi-page PDFs and returns a ZIP for multi-page PDF input.
+- `POST /api/tools/{crop,resize,compress,clean,trim}`, with crop maths matching the browser's `cropRect()` exactly.
+- Byte sniffing, size and pixel limits, per-request temp dirs, a 1-hour TTL sweep and a 60-second job timeout.
+- Keyboard control of the crop frame (arrow keys 2%, Shift+arrow 10%).
+- Dockerfile with a healthcheck.
+- 111 pytest tests and 40 Playwright tests (4 viewport/theme combinations).
+- Original hero illustration (`web/img/hero.svg`) in place of the watermarked stock image.
+
+### Changed
+- `detectServer()` now uses `/api/health`; `convert()` sends `to` and returns `{ blob, name, note }`. Server error `detail` text is shown word for word.
+
+## 2026-10-26: scaffold
+- Repo scaffold, design handoff in `design/`, documentation in `docs/`.

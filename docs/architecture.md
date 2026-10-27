@@ -8,18 +8,19 @@ FileMill is a single FastAPI service that serves a one-page front end and a smal
  Browser (web/)                         FastAPI (app/)
  ┌──────────────────────────┐           ┌──────────────────────────────┐
  │ index.html + styles.css  │  GET /    │ main.py   routes, static     │
- │ app.js   state + render  │──────────▶│ sniff.py  magic bytes, limits│
- │ filemill-engine.js       │  /api/*   │ convert.py  Pillow, img2pdf, │
+ │ app.js   state + render  │──────────▶│ sniff.py  magic bytes        │
+ │ filemill-engine.js       │  /api/*   │ imaging.py open/prepare/save │
+ │ vendor/ Preact + htm     │           │ convert.py  Pillow, img2pdf, │
  │ filemill-tools.js        │◀──────────│             PyMuPDF          │
- └──────────────────────────┘  blob +   │ tools.py  crop/resize/...    │
-                               X-FileMill-Note │ storage.py temp + TTL sweep  │
+ └──────────────────────────┘  file +   │ tools.py  crop/resize/...    │
+                               note hdr │ storage.py temp + TTL sweep  │
                                         │ errors.py  user-facing text  │
                                         └──────────────────────────────┘
 ```
 
 ## Modes
 
-On load the page calls `detectServer()`, which requests `GET /api/health`.
+On load the page calls `detectServer()`, which requests `GET /api/health`. `?mode=browser` forces browser mode (used by the E2E suite).
 
 | Mode | When | Behaviour |
 | --- | --- | --- |
@@ -33,7 +34,7 @@ The footer always shows the current mode.
 | Path | Contents |
 | --- | --- |
 | `app/` | Python backend (one module per concern, see diagram) |
-| `web/` | Static front end. `filemill-engine.js` and `filemill-tools.js` are shared logic; keep them framework-free |
+| `web/` | Static front end. `app.js` is one Preact component ([ADR 0002](decisions/0002-preact-htm.md)); `filemill-engine.js` and `filemill-tools.js` are framework-free logic shared by server and browser modes |
 | `tests/` | pytest unit and API tests; `tests/fixtures/` holds small committed sample files |
 | `e2e/` | Playwright specs; screenshots go in `e2e/screenshots/` (git-ignored) |
 | `design/` | Read-only handoff material |

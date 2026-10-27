@@ -1,0 +1,178 @@
+"""Edit tools: crop, resize, compress, clean, trim. Contract in docs/api.md."""
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+from PIL import Image
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+from . import errors, imaging
+from .config import Settings
+from .convert import Result
+from .imaging import FORMATS, HEIC, ICO, Fmt
+from .sniff import Kind
+
+SUFFIX = {"crop": "cropped", "resize": "resized", "compress": "compressed", "clean": "clean", "trim": "trimmed"}
+RATIOS = {"orig": None, "sq": 1.0, "43": 4 / 3, "169": 16 / 9}
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class CropParams(_Strict):
+    ratio: Literal["orig", "sq", "43", "169"] = "orig"
+    scale: float = Field(0.9, ge=0.3, le=1)
+    cx: float = Field(0.5, ge=0, le=1)
+    cy: float = Field(0.5, ge=0, le=1)
+    rot: int = 0
+
+    @field_validator("rot")
+    @classmethod
+    def _quarter_turns(cls, v: int) -> int:
+        if v % 90:
+            raise ValueError("rot must be a multiple of 90")
+        return v
+
+
+class ResizeParams(_Strict):
+    max: int = Field(1920, ge=16, le=10000)
+
+
+class CompressParams(_Strict):
+    quality: int = Field(75, ge=40, le=95)
+
+
+class NoParams(_Strict):
+    pass
+
+
+PARAMS: dict[str, type[_Strict]] = {"crop": CropParams, "resize": ResizeParams, "compress": CompressParams, "clean": NoParams, "trim": NoParams}
+
+
+def parse_params(tool: str, raw: str | None) -> _Strict:
+    if tool not in PARAMS:
+        raise errors.unknown_tool(tool)
+    try:
+        return PARAMS[tool].model_validate_json(raw or "{}")
+    except ValidationError:
+        raise errors.bad_params(tool)
+
+
+@dataclass(frozen=True)
+class Rect:
+    Wr: float
+    Hr: float
+    x: float
+    y: float
+    w: float
+    h: float
+    rot: int
+    side: bool
+
+
+def crop_rect(W: float, H: float, p: CropParams) -> Rect:
+    """Port of cropRect() in web/filemill-tools.js. Must stay identical (see tests/test_tools.py)."""
+    rot = ((p.rot % 360) + 360) % 360
+    side = rot % 180 != 0
+    Wr, Hr = (H, W) if side else (W, H)
+    a = RATIOS[p.ratio] or Wr / Hr
+    w = p.scale * Wr
+    h = w / a
+    if h > p.scale * Hr:
+        h = p.scale * Hr
+        w = h * a
+    x = min(max(p.cx * Wr - w / 2, 0), Wr - w)
+    y = min(max(p.cy * Hr - h / 2, 0), Hr - h)
+    return Rect(Wr, Hr, x, y, w, h, rot, side)
+
+
+def output_fmt(kind: Kind) -> tuple[Fmt, str]:
+    """Tools keep the source format where FileMill can write it."""
+    if kind.id in FORMATS:
+        return FORMATS[kind.id], ""
+    if kind.id == "heic":
+        return (HEIC, "") if imaging.HAS_HEIF else (FORMATS["jpg"], "Saved as JPG.")
+    if kind.id == "ico":
+        return FORMATS["png"], "Saved as PNG."
+    raise errors.unknown_type()
+
+
+def _out(job: Path, base: str, tool: str, fmt: Fmt) -> tuple[Path, str]:
+    return job / f"output.{fmt.ext}", f"{base}_{SUFFIX[tool]}.{fmt.ext}"
+
+
+def _original(src: Path, kind: Kind, base: str, tool: str, note: str) -> Result:
+    fmt = FORMATS.get(kind.id) or (HEIC if kind.id == "heic" else ICO)
+    return Result(src, fmt.mime, f"{base}_{SUFFIX[tool]}.{fmt.ext}", note)
+
+
+def run(tool: str, params: _Strict, src: Path, kind: Kind, base: str, job: Path, settings: Settings) -> Result:
+    if kind.family != "image":
+        imaging.check_engine(kind)
+        raise errors.FileMillError(415, "The edit tools work on pictures. Convert this file first.")
+    imaging.check_engine(kind)
+    img = imaging.open_image(src, kind, settings)
+    if imaging.frames(img) > 1:
+        img.seek(0)
+    fmt, fmt_note = output_fmt(kind)
+    notes = [fmt_note] if fmt_note else []
+
+    def finish(out_img: Image.Image, *, quality: int | None = None, keep_exif: bool = True, as_fmt: Fmt | None = None, note: str = "") -> Result:
+        f = as_fmt or fmt
+        ready, lost = imaging.prepare(out_img, f)
+        path, name = _out(job, base, tool, f)
+        imaging.save(ready, f, path, quality=quality, keep_exif=keep_exif)
+        return Result(path, f.mime, name, " ".join(n for n in [note, lost, *notes] if n))
+
+    if tool == "crop":
+        p: CropParams = params  # type: ignore[assignment]
+        up = imaging.upright(img)
+        r = crop_rect(up.width, up.height, p)
+        turned = up.transpose({90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180, 270: Image.Transpose.ROTATE_90}[r.rot]) if r.rot else up
+        turned.info = dict(up.info)
+        x, y = imaging.js_round(r.x), imaging.js_round(r.y)
+        w, h = max(1, imaging.js_round(r.w)), max(1, imaging.js_round(r.h))
+        box = turned.crop((x, y, min(x + w, turned.width), min(y + h, turned.height)))
+        box.info = dict(up.info)
+        return finish(box, quality=92)
+
+    if tool == "resize":
+        p: ResizeParams = params  # type: ignore[assignment]
+        up = imaging.upright(img)
+        if max(up.size) <= p.max:
+            return _original(src, kind, base, tool, f"Already {max(up.size)} px or smaller. You get the original.")
+        small = up.copy()
+        small.thumbnail((p.max, p.max), Image.Resampling.LANCZOS)
+        small.info = dict(up.info)
+        return finish(small, quality=90)
+
+    if tool == "compress":
+        p: CompressParams = params  # type: ignore[assignment]
+        res = finish(imaging.upright(img), quality=p.quality)
+        if res.path.stat().st_size >= src.stat().st_size:
+            return _original(src, kind, base, tool, "Already as small as it gets. You get the original.")
+        return res
+
+    if tool == "clean":
+        # Turn the pixels upright first, because the orientation tag goes away with the rest of EXIF.
+        up = imaging.upright(img)
+        clean = up.copy()
+        clean.info = {k: v for k, v in up.info.items() if k in ("icc_profile", "transparency", "dpi")}
+        return finish(clean, quality=95, keep_exif=False, note="Location, camera and date data removed.")
+
+    if tool == "trim":
+        if not imaging.has_alpha(img):
+            return _original(src, kind, base, tool, "No transparent edges found. You get the original.")
+        up = imaging.upright(img)
+        bbox = up.convert("RGBA").getchannel("A").getbbox()
+        if bbox is None:
+            raise errors.fully_transparent()
+        if bbox == (0, 0, up.width, up.height):
+            return _original(src, kind, base, tool, "No transparent edges found. You get the original.")
+        cut = up.crop(bbox)
+        cut.info = dict(up.info)
+        as_png = fmt.id in ("jpg", "bmp")
+        return finish(cut, as_fmt=FORMATS["png"] if as_png else None, note="Saved as PNG to keep transparency." if as_png else "")
+
+    raise errors.unknown_tool(tool)

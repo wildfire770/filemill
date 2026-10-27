@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.heic binary
+*.tiff binary
+*.woff2 binary
+tests/fixtures/* binary
+tests/fixtures/*.py text eol=lf

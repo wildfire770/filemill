@@ -5,7 +5,7 @@ The working plan for FileMill. Items are worked top to bottom within a milestone
 **Status key:** `todo` · `doing` · `done` · `blocked` · `idea` (not yet committed to)
 **Size key:** S ≤ ½ day · M ≈ 1 day · L ≈ 2+ days
 
-Last reviewed: 2026-10-26
+Last reviewed: 2026-10-26 (v1 build)
 
 ---
 
@@ -13,11 +13,11 @@ Last reviewed: 2026-10-26
 
 | ID | Item | Status | Notes |
 | --- | --- | --- | --- |
-| FM-001 | Point `detectServer()` at `GET /api/health` | todo | Engine still probes `/api/demo/samples/field.jpg`. Treat any 200 as server mode. |
-| FM-002 | Reconcile the convert field name (`format` vs `to`) | todo | Client sends `format`, plan says `to`. Server accepts both and docs name `to` as canonical. See [api.md](api.md). |
-| FM-003 | Replace the hero illustration | todo | `tractor.png` is watermarked stock, so it's excluded from the repo. Needs a licensed or original image at `web/img/hero.png`. |
-| FM-004 | Install `uv` on dev machines | todo | Not on the primary Windows box yet. |
-| FM-005 | Self-host Sora woff2 (400–800) | todo | No Google Fonts calls in production. |
+| FM-001 | Point `detectServer()` at `GET /api/health` | done | probes `/api/health` and returns `{ mode, engines, deployed }`. |
+| FM-002 | Reconcile the convert field name (`format` vs `to`) | done | client sends `to`; server also accepts `format`. |
+| FM-003 | Replace the hero illustration | done | original SVG at `web/img/hero.svg`. |
+| FM-004 | Install `uv` on dev machines | done | installed with `pip install --user uv` on the dev box. |
+| FM-005 | Self-host Sora woff2 (400–800) | done | latin subset from @fontsource/sora 5.1.0 in `web/fonts/` (OFL). |
 
 ---
 
@@ -27,11 +27,11 @@ Last reviewed: 2026-10-26
 
 | ID | Item | Status |
 | --- | --- | --- |
-| FM-010 | FastAPI app, `GET /api/health`, static mount of `web/` | todo |
-| FM-011 | Port B5 markup into `web/index.html` and `styles.css` with Ink tokens | todo |
-| FM-012 | `app.js`: one state object, `render()` and the renderVals helpers ported | todo |
-| FM-013 | Theme toggle (system default, `localStorage['filemill-theme']`, `data-theme` on `<html>`) | todo |
-| FM-014 | Logo SVG component, `favicon.svg`, PNG 32 and 180 | todo |
+| FM-010 | FastAPI app, `GET /api/health`, static mount of `web/` | done |
+| FM-011 | Port B5 markup into `web/index.html` and `styles.css` with Ink tokens | done |
+| FM-012 | `app.js`: one state object, `render()` and the renderVals helpers ported | done |
+| FM-013 | Theme toggle (system default, `localStorage['filemill-theme']`, `data-theme` on `<html>`) | done |
+| FM-014 | Logo SVG component, `favicon.svg`, PNG 32 and 180 | done |
 
 **Exit check:** the page matches B5 at 1440 and 375 px in light and dark.
 
@@ -39,14 +39,14 @@ Last reviewed: 2026-10-26
 
 | ID | Item | Status |
 | --- | --- | --- |
-| FM-020 | `sniff.py`: magic-byte detection and size/pixel limits | todo |
-| FM-021 | `convert.py`: all `FMTS` targets, EXIF transpose, alpha flatten, first-frame rule, ICC kept | todo |
-| FM-022 | PDF output via img2pdf at 150 DPI; PDF input via PyMuPDF at 200 DPI (ZIP if multipage) | todo |
-| FM-023 | `POST /api/convert` with `X-FileMill-Note` and `Content-Disposition` | todo |
-| FM-024 | `errors.py`: the user-facing error table (413/415/501/422/400) | todo |
-| FM-025 | `storage.py`: per-request temp dirs, 5-minute sweep, 60-minute TTL | todo |
-| FM-026 | Thread pool and a 60-second per-job timeout | todo |
-| FM-027 | Wire the front end to the server, with 450 ms minimum per file | todo |
+| FM-020 | `sniff.py`: magic-byte detection and size/pixel limits | done |
+| FM-021 | `convert.py`: all `FMTS` targets, EXIF transpose, alpha flatten, first-frame rule, ICC kept | done |
+| FM-022 | PDF output via img2pdf at 150 DPI; PDF input via PyMuPDF at 200 DPI (ZIP if multipage) | done |
+| FM-023 | `POST /api/convert` with `X-FileMill-Note` and `Content-Disposition` | done |
+| FM-024 | `errors.py`: the user-facing error table (413/415/501/422/400) | done |
+| FM-025 | `storage.py`: per-request temp dirs, 5-minute sweep, 60-minute TTL | done |
+| FM-026 | Thread pool and a 60-second per-job timeout | done |
+| FM-027 | Wire the front end to the server, with 450 ms minimum per file | done |
 
 **Exit check:** every fixture × format pair converts; every error case returns its exact `detail`; the cleanup test passes.
 
@@ -54,11 +54,11 @@ Last reviewed: 2026-10-26
 
 | ID | Item | Status |
 | --- | --- | --- |
-| FM-030 | `tools.py`: crop, resize, compress, clean, trim | todo |
-| FM-031 | `POST /api/tools/{tool}` with Pydantic params (reject unknown keys) | todo |
-| FM-032 | Crop parity test: Python matches JS `cropRect()` on 5 stored inputs | todo |
-| FM-033 | Front-end tool panels wired: crop stage drag, centre snap, keyboard arrows | todo |
-| FM-034 | "Returns original" notes for resize, compress and trim | todo |
+| FM-030 | `tools.py`: crop, resize, compress, clean, trim | done |
+| FM-031 | `POST /api/tools/{tool}` with Pydantic params (reject unknown keys) | done |
+| FM-032 | Crop parity test: Python matches JS `cropRect()` on 5 stored inputs | done |
+| FM-033 | Front-end tool panels wired: crop stage drag, centre snap, keyboard arrows | done |
+| FM-034 | "Returns original" notes for resize, compress and trim | done |
 
 **Exit check:** each tool works in server and browser mode on the fixtures.
 
@@ -66,11 +66,11 @@ Last reviewed: 2026-10-26
 
 | ID | Item | Status |
 | --- | --- | --- |
-| FM-040 | Catalog "Available / Not yet" driven by the `/api/health` `engines` map | todo |
-| FM-041 | `FILEMILL_DEPLOYED` switches the copy to "Runs on company servers" | todo |
-| FM-042 | Dockerfile (python:3.12-slim + libheif + ImageMagick) with a healthcheck | todo |
-| FM-043 | README "Current behaviour": routes, limits, planned tools | todo |
-| FM-044 | Playwright E2E at 1440×900 and 375×812 in both themes, with screenshots | todo |
+| FM-040 | Catalog "Available / Not yet" driven by the `/api/health` `engines` map | done |
+| FM-041 | `FILEMILL_DEPLOYED` switches the copy to "Runs on company servers" | done |
+| FM-042 | Dockerfile (python:3.12-slim + libheif + ImageMagick) with a healthcheck | doing (written; not yet built, since there's no Docker on the dev box) |
+| FM-043 | README "Current behaviour": routes, limits, planned tools | done |
+| FM-044 | Playwright E2E at 1440×900 and 375×812 in both themes, with screenshots | done |
 
 **Exit check (v1 definition of done):** all tests are green; the page matches B5; there are no Sandhills references, external calls or watermarked images; README is complete.
 
@@ -96,6 +96,15 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 
 ---
 
+## Follow-ups found during the v1 build
+
+| ID | Item | Status | Notes |
+| --- | --- | --- | --- |
+| FM-045 | Build and run the Docker image; confirm the ImageMagick ICO/TIFF fallback | todo | Needs a machine with Docker. |
+| FM-046 | Thumbnails and crop preview for HEIC/TIFF in server mode | todo | Browsers can't decode these, so the row shows a file icon and the crop stage is blank. Option: a small `POST /api/preview` returning a JPEG. |
+| FM-047 | Suggested format for files the browser can't analyse | todo | `recommend()` needs every file analysed, so a HEIC in the list hides the suggestion. Server preview (FM-046) could also return size and alpha. |
+| FM-048 | Swap httpx for httpx2 in the test client | todo | Starlette deprecation warning in pytest. |
+
 ## Later / ideas (not committed)
 
 | ID | Idea | Why it might matter |
@@ -117,3 +126,4 @@ _Move finished items here with the date and the commit._
 | ID | Item | Done | Commit |
 | --- | --- | --- | --- |
 | FM-000 | Repo scaffold and source material imported | 2026-10-26 | 6dcbc22 |
+| FM-001–044 | v1 build (Phases 1–4) except FM-042 Docker run | 2026-10-26 | see git log |

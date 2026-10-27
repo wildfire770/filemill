@@ -1,3 +1,5 @@
+import { serverPost } from './filemill-engine.js';
+
 // FileMill edit tools ("quick wins"). Browser fallback via <canvas>; server mode posts to /api/tools/{id}.
 export const TOOLS = [
   { id: 'crop', label: 'Crop & rotate', verb: 'Crop', sub: 'Shape and frame', suffix: 'cropped', icon: 'M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2' },
@@ -46,10 +48,8 @@ const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width
 export async function runTool(file, tool, params, mode, base) {
   if (mode === 'server') {
     const fd = new FormData(); fd.append('file', file, file.name); fd.append('params', JSON.stringify(params || {}));
-    let r; try { r = await fetch(`${base}/api/tools/${tool}`, { method: 'POST', body: fd }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
-    if (!r.ok) { let m = ''; try { m = (await r.json()).detail || ''; } catch (e) {} throw new Error(`Server said ${r.status}${m ? ': ' + m : ''}.`); }
-    const blob = await r.blob(), ext = Object.keys(MIME).find(k => MIME[k] === blob.type) || srcExt(file);
-    return { blob, name: outName(file, tool, ext), note: r.headers.get('X-FileMill-Note') || '' };
+    const { blob, name, note } = await serverPost(`${base}/api/tools/${tool}`, fd), ext = Object.keys(MIME).find(k => MIME[k] === blob.type) || srcExt(file);
+    return { blob, name: name || outName(file, tool, ext), note };
   }
   const bmp = await createImageBitmap(file), W = bmp.width, H = bmp.height, type = outType(file);
   const asPng = type === 'png' && srcExt(file) !== 'png' ? `Saved as PNG; this browser can't write ${srcExt(file).toUpperCase()}.` : '';

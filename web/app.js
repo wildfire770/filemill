@@ -1,0 +1,446 @@
+// FileMill page. A port of renderVals() in design/FileMill B5.dc.html: one state object, and every
+// derived value (step labels, button labels, totals) is computed in render().
+import { html, render, Component } from './vendor/htm-preact-standalone.js';
+import * as E from './filemill-engine.js';
+import * as T from './filemill-tools.js';
+
+const API = '';
+const FORCE_BROWSER = new URLSearchParams(location.search).get('mode') === 'browser';
+const MIN_MS = 450;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const prefersDark = () => !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+const pct = d => d < -0.5 ? `${Math.abs(d).toFixed(0)}% smaller` : d > 0.5 ? `${d.toFixed(0)}% bigger` : 'same size';
+
+// Lucide icons, inlined (only the ones B5 uses).
+const P = {
+  upload: 'M12 3v12m5-7-5-5-5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4',
+  file: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4',
+  x: 'M18 6 6 18M6 6l12 12',
+  arrow: 'M5 12h14m-7-7 7 7-7 7',
+  moon: 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z',
+  sun: 'M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41',
+  rotL: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5',
+  rotR: 'M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8M21 3v5h-5',
+  chevL: 'm15 18-6-6 6-6',
+  chevR: 'm9 18 6-6-6-6',
+  check: 'M20 6 9 17l-5-5',
+  download: 'M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-5 5 5 5-5',
+  clock: 'M12 6v6l4 2',
+};
+const Icon = ({ d, size = 18, sw = 2, children }) => html`
+  <svg class="i" width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=${sw} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${children}${d && html`<path d=${d} />`}</svg>`;
+
+// 2e wordmark: dotless i's with lime square dots (design/FileMill Logo.dc.html, variant "word").
+const Wordmark = ({ size = 30 }) => html`
+  <span class="wordmark" style=${`font-size:${Math.round(size * 0.82)}px`} role="img" aria-label="FileMill">
+    <span aria-hidden="true">F</span><span class="dot-i" aria-hidden="true">ı</span><span aria-hidden="true">leM</span><span class="dot-i" aria-hidden="true">ı</span><span aria-hidden="true">ll</span>
+  </span>`;
+
+const PLANNED = [
+  ['Images → one PDF', 'Several photos as one document', P.file],
+  ['PDF pages', 'Merge, split, reorder, rotate', 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'],
+  ['Protect a PDF', 'Watermark, page numbers, password', 'M5 11h14v10H5zM7 11V7a5 5 0 0 1 10 0v4'],
+  ['Searchable PDF', 'Text recognition for scans', 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6'],
+  ['Redact a PDF', 'Remove names, numbers, accounts', 'M3 5h18v4H3zM3 13h10v4H3z'],
+];
+const BUSY_VERB = { crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming' };
+const COMMON = ['png', 'jpg', 'webp', 'pdf'], MORE = ['tiff', 'gif', 'bmp'];
+
+class App extends Component {
+  state = {
+    mode: 'checking', deployed: false, files: [], fmt: null, step: 1, busy: false, theme: null, drag: false, dragN: 0, active: 'convert',
+    act: 'convert', tool: null, crop: { ...T.DEFAULTS.crop }, max: T.DEFAULTS.resize.max, quality: T.DEFAULTS.compress.quality, prev: 0, cDrag: null,
+  };
+  uid = 0; dc = 0; input = null; stage = null;
+
+  hasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+  onEnter = e => { if (!this.hasFiles(e)) return; e.preventDefault(); this.dc++; if (!this.state.drag) this.setState({ drag: true, dragN: (e.dataTransfer.items || []).length }); };
+  onOver = e => { if (this.hasFiles(e)) e.preventDefault(); };
+  onLeave = () => { if (--this.dc <= 0) { this.dc = 0; this.setState({ drag: false }); } };
+  onDrop = e => { if (!this.hasFiles(e)) return; e.preventDefault(); this.dc = 0; this.setState({ drag: false }); if (!this.state.busy) this.addFiles([...(e.dataTransfer.files || [])]); };
+  onScroll = () => { let a = 'convert'; for (const id of ['how', 'tools', 'formats']) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < 160) a = id; } if (a !== this.state.active) this.setState({ active: a }); };
+  onScheme = () => { if (!this.state.theme) this.forceUpdate(); };
+
+  async componentDidMount() {
+    window.addEventListener('dragenter', this.onEnter); window.addEventListener('dragover', this.onOver);
+    window.addEventListener('dragleave', this.onLeave); window.addEventListener('drop', this.onDrop);
+    window.addEventListener('scroll', this.onScroll, { passive: true });
+    this.mq = window.matchMedia && matchMedia('(prefers-color-scheme: dark)');
+    if (this.mq) this.mq.addEventListener('change', this.onScheme);
+    try { const t = localStorage.getItem('filemill-theme'); if (t === 'light' || t === 'dark') this.setState({ theme: t }); } catch (e) {}
+    const s = FORCE_BROWSER ? { mode: 'browser', engines: {}, deployed: false } : await E.detectServer(API);
+    E.applyEngines(s.engines);
+    this.setState({ mode: s.mode, deployed: s.deployed });
+  }
+  componentWillUnmount() {
+    window.removeEventListener('dragenter', this.onEnter); window.removeEventListener('dragover', this.onOver);
+    window.removeEventListener('dragleave', this.onLeave); window.removeEventListener('drop', this.onDrop);
+    window.removeEventListener('scroll', this.onScroll);
+    if (this.mq) this.mq.removeEventListener('change', this.onScheme);
+  }
+
+  patch(id, p) { this.setState(s => ({ files: s.files.map(f => f.id === id ? { ...f, ...p } : f) })); }
+  revoke(files, { thumbs = true } = {}) { for (const f of files) { if (thumbs && f.thumb) URL.revokeObjectURL(f.thumb); if (f.outUrl) URL.revokeObjectURL(f.outUrl); } }
+  startOver() { this.revoke(this.state.files); this.setState({ step: 1, files: [], fmt: null, prev: 0 }); }
+
+  async addFiles(list) {
+    if (!list.length) return;
+    if (this.state.step === 3) this.startOver(); else if (this.state.step !== 1) this.setState({ step: 1 });
+    for (const file of list) {
+      const id = ++this.uid, k = E.kindOfFile(file);
+      this.setState(s => ({ files: [...s.files, { id, file, name: file.name, ext: k.ext, bytes: file.size, status: k.ok ? 'ready' : 'rejected', err: k.reason, thumb: k.ok ? URL.createObjectURL(file) : '' }] }));
+      if (!k.ok) continue;
+      try { this.patch(id, await E.analyze(file)); }
+      catch (e) {
+        // The browser can't decode it (HEIC, PDF, TIFF in most browsers). The server can, so keep it, minus the thumbnail.
+        const f = this.state.files.find(x => x.id === id); if (f && f.thumb) URL.revokeObjectURL(f.thumb);
+        this.patch(id, this.state.mode === 'server' ? { thumb: '' } : { status: 'rejected', thumb: '', err: `This browser can't open ${k.ext.toUpperCase()} files. The FileMill server can.` });
+      }
+    }
+  }
+
+  toolParams() { const s = this.state; return s.tool === 'crop' ? s.crop : s.tool === 'resize' ? { max: s.max } : s.tool === 'compress' ? { quality: s.quality } : {}; }
+
+  async runAll() {
+    const { act, tool } = this.state, fmt = E.FMTS.find(x => x.id === this.state.fmt);
+    if (this.state.busy || (act === 'convert' ? !fmt : !tool)) return;
+    const params = this.toolParams(), todo = this.state.files.filter(f => f.status !== 'rejected');
+    this.revoke(todo, { thumbs: false });
+    this.setState(s => ({ busy: true, step: 3, files: s.files.map(f => f.status === 'rejected' ? f : { ...f, job: 'wait', err2: null, outUrl: null, note: '' }) }));
+    for (const f of todo) {
+      this.patch(f.id, { job: 'busy' });
+      const t0 = performance.now();
+      try {
+        const { blob, name, note } = act === 'convert'
+          ? await E.convert(f.file, fmt, this.state.mode, API)
+          : await T.runTool(f.file, tool, params, this.state.mode, API);
+        const wait = MIN_MS - (performance.now() - t0); if (wait > 0) await sleep(wait);
+        this.patch(f.id, { job: 'done', outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '' });
+      } catch (e) {
+        const wait = MIN_MS - (performance.now() - t0); if (wait > 0) await sleep(wait);
+        this.patch(f.id, { job: 'err', err2: e.message });
+      }
+    }
+    this.setState({ busy: false });
+  }
+
+  render(_, st) {
+    const FM = E.FMTS, TL = T.TOOLS;
+    const theme = st.theme || (prefersDark() ? 'dark' : 'light'), isDark = theme === 'dark', deployed = st.deployed;
+    if (document.documentElement.getAttribute('data-theme') !== theme) document.documentElement.setAttribute('data-theme', theme);
+    const fmt = FM.find(x => x.id === st.fmt), tool = TL.find(x => x.id === st.tool), isEdit = st.act === 'edit';
+    const ok = st.files.filter(f => f.status !== 'rejected'), analyzed = ok.filter(f => f.kind);
+    const rec = E.recommend(ok), recF = rec && FM.find(x => x.id === rec.fmt);
+    const warn = E.warning(analyzed, fmt, st.mode);
+    const jobsList = st.files.filter(f => f.job), done = jobsList.filter(f => f.job === 'done');
+    const settled = jobsList.filter(f => f.job === 'done' || f.job === 'err').length;
+    const finished = jobsList.length > 0 && settled === jobsList.length;
+    const n = ok.length, kb = E.kb, plural = `${n} file${n > 1 ? 's' : ''}`;
+    const chosen = isEdit ? !!tool : !!fmt;
+    const doneFlags = [n > 0, chosen, finished && done.length > 0];
+    const s2 = isEdit ? (tool ? tool.label : 'Choose an edit') : (fmt ? `Format: ${fmt.label}` : 'Choose format');
+    const defs = [n ? `${plural} added` : 'Add files', s2, 'Download'];
+    const reachable = [true, n > 0, jobsList.length > 0];
+    const steps = defs.map((title, i) => {
+      const num = i + 1, cur = st.step === num, past = num < st.step && doneFlags[i], locked = !reachable[i] || st.busy;
+      return { title, num, cur, past, locked, label: past ? 'Done' : `Step ${num}`, aria: `Step ${num}: ${title}${past ? ', done' : cur ? ', current' : ''}` };
+    });
+    const go = s => () => this.setState({ step: s });
+    const ci = COMMON.indexOf(st.fmt);
+    const tipF = fmt || recF, isRecSel = recF && fmt && fmt.id === recF.id, recTip = isRecSel || (!fmt && recF);
+    const totIn = done.reduce((a, f) => a + f.bytes, 0), totOut = done.reduce((a, f) => a + f.outBytes, 0);
+    const dTot = totIn ? (totOut - totIn) / totIn * 100 : 0;
+
+    // Crop preview: same frame for every file, previewed on one at a time.
+    const pIdx = Math.min(st.prev, Math.max(ok.length - 1, 0)), pf = ok[pIdx];
+    const cp = st.crop;
+    const W = (pf && pf.w) || 4, H = (pf && pf.h) || 3;
+    const R = T.cropRect(W, H, cp);
+    const stageW = `min(100%, ${Math.round(340 * R.Wr / R.Hr)}px)`;
+    const frac = e => { const r = this.stage.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
+    const setCrop = p => this.setState(s => ({ crop: { ...s.crop, ...p } }));
+    const fitCenter = (cx, cy) => { const r = T.cropRect(W, H, { ...cp, cx, cy }); return { cx: (r.x + r.w / 2) / r.Wr, cy: (r.y + r.h / 2) / r.Hr }; };
+    const frameC = { x: (R.x + R.w / 2) / R.Wr, y: (R.y + R.h / 2) / R.Hr };
+    const cDown = e => { const p = frac(e); e.currentTarget.setPointerCapture(e.pointerId); this.setState({ cDrag: { dx: p.x - frameC.x, dy: p.y - frameC.y } }); };
+    const cMove = e => { if (!st.cDrag) return; const p = frac(e); let cx = p.x - st.cDrag.dx; if (Math.abs(cx - 0.5) < 0.02) cx = 0.5; setCrop(fitCenter(cx, p.y - st.cDrag.dy)); };
+    const cUp = () => st.cDrag && this.setState({ cDrag: null });
+    const cKey = e => {
+      const m = e.shiftKey ? 0.1 : 0.02, d = { ArrowLeft: [-m, 0], ArrowRight: [m, 0], ArrowUp: [0, -m], ArrowDown: [0, m] }[e.key];
+      if (!d) return; e.preventDefault(); setCrop(fitCenter(frameC.x + d[0], frameC.y + d[1]));
+    };
+    const snapped = !!st.cDrag && Math.abs(cp.cx - 0.5) < 0.001;
+    const resizeFirst = pf ? T.resizeDims(W, H, st.max) : null;
+    const trimCount = ok.filter(f => f.alpha).length;
+    const toolGo = id => () => { this.setState({ act: 'edit', tool: id, step: n ? 2 : 1 }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+    const nav = [['convert', 'Convert', '#top'], ['how', 'How it works', '#how'], ['tools', 'Tools', '#tools'], ['formats', 'Formats', '#formats']];
+    const toggleTheme = () => { const t = isDark ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); };
+    const next1Label = !n ? 'Add a file to continue' : isEdit && tool ? `Next: ${tool.label.toLowerCase()}` : 'Next: choose what to do';
+    const runLabel = isEdit ? (tool ? `${tool.verb} ${plural}` : 'Pick a tool first') : (fmt ? `Convert ${plural} to ${fmt.label}` : 'Pick a format first');
+    const busyTitle = `${isEdit && tool ? BUSY_VERB[tool.id] : 'Converting'} ${Math.min(settled + 1, jobsList.length)} of ${jobsList.length}…`;
+    const doneTitle = done.length === jobsList.length ? `${done.length} file${done.length > 1 ? 's' : ''} ready` : `${done.length} of ${jobsList.length} ready`;
+    const downloadAll = () => done.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = f.outUrl; a.download = f.outName; document.body.appendChild(a); a.click(); a.remove(); }, i * 250));
+    const keepNote = st.mode === 'server' ? 'Results are deleted from the server after one hour.' : 'Done in this browser because no FileMill server is connected. Files vanish when you close the tab.';
+    const modeText = { checking: 'Checking for server…', server: 'Working on the FileMill server', browser: 'Server not connected · working in this browser' }[st.mode];
+    const toolCards = [...TL.map(t => ({ label: t.label, sub: t.sub, icon: t.icon, planned: false, go: toolGo(t.id) })), ...PLANNED.map(p => ({ label: p[0], sub: `Planned · ${p[1]}`, icon: p[2], planned: true }))];
+
+    return html`
+<header class="hdr">
+  <div class="strip"><div class="wrap"><span>Internal file tools</span><span class="strip-note">${deployed ? 'Runs on company servers' : 'Prototype · use non-sensitive files only'}</span></div></div>
+  <div class="wrap hdr-row">
+    <a href="#top" class="home" aria-label="FileMill home"><${Wordmark} size=${30} /></a>
+    <nav aria-label="Main" class="nav">
+      ${nav.map(([id, label, href]) => html`<a key=${id} href=${href} aria-current=${st.active === id ? 'true' : undefined}>${label}<span class="ul" aria-hidden="true"></span></a>`)}
+      <span class="nav-end">
+        <button type="button" class="icon-btn" onClick=${toggleTheme} aria-pressed=${isDark} aria-label="Dark theme">
+          ${isDark ? html`<${Icon} d=${P.sun}><circle cx="12" cy="12" r="4" /></${Icon}>` : html`<${Icon} d=${P.moon} />`}
+        </button>
+      </span>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section id="convert" class="hero" aria-labelledby="conv-h">
+  <div id="top" class="wrap hero-in">
+    <div class="hero-copy">
+      <div class="hero-head">
+        <h1 id="conv-h">Convert work files in three steps.</h1>
+        <p class="hero-sub">An internal file converter, now with crop, resize, compress and clean-up tools. No outside converter sites.</p>
+      </div>
+      <figure id="how" class="demo" aria-label="Example: an iPhone photo converted to PNG">
+        <div class="demo-card" aria-hidden="true">
+          <span class="demo-pic"><img src="img/hero.svg" alt="" /></span>
+          <span class="demo-meta">
+            <span class="demo-name">IMG_4821.<span class="swap"><span class="swap-a">HEIC</span><span class="swap-b c-ok">PNG</span></span></span>
+            <span class="demo-state"><span class="swap-a c-err">Can't open on this PC</span><span class="swap-b c-ok">Opens anywhere</span></span>
+            <span class="demo-bar"><span class="fill"></span><span class="ok swap-b"></span></span>
+          </span>
+        </div>
+        <figcaption>An iPhone photo becomes a PNG that opens on any work PC.</figcaption>
+      </figure>
+    </div>
+
+    <div class="card">
+      <ol aria-label="Steps" class="steps">
+        ${steps.map(s => html`<li key=${s.num} aria-current=${s.cur ? 'step' : undefined}>
+          <button type="button" class=${`step${s.cur ? ' is-on' : ''}${s.past ? ' is-past' : ''}`} onClick=${() => !s.locked && this.setState({ step: s.num })} disabled=${s.locked} aria-label=${s.aria}>
+            <span class="bar"><span></span></span>
+            <span class="step-text"><span class="step-num">${s.label}</span><span class="step-title">${s.title}</span></span>
+          </button></li>`)}
+      </ol>
+      <div class="card-body">
+        ${st.step === 1 && html`<div class="panel">
+          ${isEdit && tool && html`<div class="pretool"><span>Add the files you want to <strong>${tool.label.toLowerCase()}</strong>.</span><button type="button" class="link-btn" onClick=${() => this.setState({ act: 'convert', tool: null })}>Just convert</button></div>`}
+          <div class=${`drop${st.files.length ? ' has-files' : ''}`} onDragOver=${e => e.preventDefault()}>
+            ${!st.files.length && html`<span class="drop-icon"><${Icon} d=${P.upload} size=${26} /></span>`}
+            <span class="drop-title">${st.files.length ? 'Drop more files anywhere' : 'Drag files anywhere on this page'}</span>
+            <button type="button" class="btn-pick" onClick=${() => this.input && this.input.click()}>${st.files.length ? 'Add more files' : 'Choose files'}</button>
+            ${!st.files.length && html`<span class="drop-hint">HEIC (iPhone), PNG, JPG, WEBP, GIF, BMP, TIFF or ICO</span>`}
+            <input ref=${el => (this.input = el)} type="file" multiple hidden onChange=${e => { this.addFiles([...e.target.files]); e.target.value = ''; }} />
+          </div>
+          <ul class="files" aria-live="polite">
+            ${st.files.map(f => html`<li key=${f.id} class=${`file${f.status === 'rejected' ? ' is-rejected' : ''}`}>
+              <span class="thumb">${f.thumb ? html`<span aria-hidden="true" style=${`background-image:url(${f.thumb})`}></span>` : html`<${Icon} d=${P.file} size=${20} />`}</span>
+              <span class="file-text">
+                <span class="file-name">${f.name}</span>
+                ${f.status !== 'rejected'
+                  ? html`<span class="file-meta">${(f.ext || '').toUpperCase()}${f.w ? ` · ${f.w}×${f.h}` : ''} · ${kb(f.bytes)}${f.kind ? ` · ${f.alpha ? 'transparent' : f.kind}` : ''}</span>`
+                  : html`<span class="file-err">${f.err}</span>`}
+              </span>
+              <button type="button" class="rm" aria-label=${`Remove ${f.name}`} onClick=${() => { this.revoke([f]); this.setState(s => ({ files: s.files.filter(x => x.id !== f.id), prev: 0 })); }}><${Icon} d=${P.x} /></button>
+            </li>`)}
+          </ul>
+          <div class="row-end">
+            <span class="total-line">${n ? `${plural} · ${kb(ok.reduce((a, f) => a + f.bytes, 0))}` : ''}</span>
+            <button type="button" class="btn-go" disabled=${!n} onClick=${() => this.setState({ step: 2, fmt: st.fmt || (recF ? recF.id : null) })}>${next1Label}<${Icon} d=${P.arrow} sw=${2.25} /></button>
+          </div>
+        </div>`}
+
+        ${st.step === 2 && html`<div class="panel">
+          <div role="group" aria-label="Convert or edit" class="seg">
+            <span class="seg-thumb" aria-hidden="true" style=${`transform:translateX(${isEdit ? '100%' : '0%'})`}></span>
+            ${[['convert', 'Convert format'], ['edit', 'Edit']].map(([id, label]) => html`<button key=${id} type="button" class="seg-btn" aria-pressed=${st.act === id} onClick=${() => this.setState({ act: id })}>${label}</button>`)}
+          </div>
+
+          ${!isEdit && html`<div class="sub-panel">
+            <p class="lead">What should ${n > 1 ? `these ${n} files` : 'this file'} become?</p>
+            <div role="group" aria-label="Common formats" class="seg four">
+              <span class="seg-thumb" aria-hidden="true" style=${`transform:translateX(${Math.max(ci, 0) * 100}%);opacity:${ci >= 0 ? 1 : 0}`}></span>
+              ${COMMON.map(id => { const f = FM.find(x => x.id === id); return html`<button key=${id} type="button" class="fmt-btn" aria-pressed=${st.fmt === id} onClick=${() => this.setState({ fmt: id })}>
+                <span class="fmt-label">${f.label}</span><span class="fmt-sub">${recF && recF.id === id ? 'Suggested' : ''}</span></button>`; })}
+            </div>
+            <div role="group" aria-label="More formats" class="more">
+              <span class="more-label">More:</span>
+              ${MORE.map(id => { const f = FM.find(x => x.id === id); return html`<button key=${id} type="button" class="pill" aria-pressed=${st.fmt === id} onClick=${() => this.setState({ fmt: id })}>${recF && recF.id === id ? `${f.label} · Suggested` : f.label}</button>`; })}
+            </div>
+            ${tipF && html`<div class=${`tip${recTip ? ' is-rec' : ''}`}>
+              <span class="tip-text"><strong>${recTip ? `${tipF.label} · suggested` : tipF.label}</strong><span>${recTip ? rec.why : tipF.hint + '.'}</span></span>
+              ${recF && fmt && fmt.id !== recF.id && html`<button type="button" class="use-rec" onClick=${() => this.setState({ fmt: recF.id })}>Use ${recF.label}</button>`}
+            </div>`}
+            ${warn && html`<div role="alert" class="warn"><strong>Heads up:</strong> ${warn}</div>`}
+          </div>`}
+
+          ${isEdit && html`<div class="sub-panel">
+            <div role="group" aria-label="Edit tools" class="tiles">
+              ${TL.map(t => html`<button key=${t.id} type="button" class="tile" aria-pressed=${st.tool === t.id} onClick=${() => this.setState({ tool: t.id })}>
+                <span class="tile-icon"><${Icon} d=${t.icon} /></span><strong>${t.label}</strong><span class="tile-sub">${t.sub}</span></button>`)}
+            </div>
+            ${!tool && html`<p class="hint">Pick a tool. Each one saves a new copy; your originals stay as they are.</p>`}
+
+            ${st.tool === 'crop' && html`<div class="tool-panel">
+              <div ref=${el => (this.stage = el)} class="stage" style=${`width:${stageW};aspect-ratio:${R.Wr} / ${R.Hr}`}
+                onPointerDown=${cDown} onPointerMove=${cMove} onPointerUp=${cUp} onPointerCancel=${cUp} onKeyDown=${cKey}
+                tabindex="0" role="group" aria-roledescription="crop frame" aria-label="Crop frame. Drag it, or use the arrow keys to move it. Hold Shift to move further.">
+                ${pf && pf.thumb && html`<img src=${pf.thumb} alt=${`Preview of ${pf.name}`} draggable="false"
+                  style=${`width:${R.side ? `${W / H * 100}%` : '100%'};height:${R.side ? `${H / W * 100}%` : '100%'};transform:translate(-50%,-50%) rotate(${cp.rot}deg)`} />`}
+                ${snapped && html`<span class="snap" aria-hidden="true"></span>`}
+                <span class=${`frame${st.cDrag ? ' is-drag' : ''}`} style=${`left:${R.x / R.Wr * 100}%;top:${R.y / R.Hr * 100}%;width:${R.w / R.Wr * 100}%;height:${R.h / R.Hr * 100}%`}>
+                  <span class="v1" aria-hidden="true"></span><span class="v2" aria-hidden="true"></span><span class="h1" aria-hidden="true"></span><span class="h2" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="controls">
+                <div class="ctl">
+                  <span class="field-label">Shape</span>
+                  <div role="group" aria-label="Shape" class="chips">
+                    ${[['orig', 'Original'], ['sq', 'Square'], ['43', '4:3'], ['169', '16:9']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${cp.ratio === id} onClick=${() => setCrop({ ratio: id })}>${label}</button>`)}
+                  </div>
+                </div>
+                <label class="ctl grow">
+                  <span class="field-label">Frame size · ${Math.round(cp.scale * 100)}%</span>
+                  <input class="range" type="range" min="30" max="100" value=${Math.round(cp.scale * 100)} onInput=${e => setCrop({ scale: +e.target.value / 100 })} />
+                </label>
+                <div class="chips">
+                  <button type="button" class="sq" aria-label="Rotate left" onClick=${() => setCrop({ rot: cp.rot - 90 })}><${Icon} d=${P.rotL} /></button>
+                  <button type="button" class="sq" aria-label="Rotate right" onClick=${() => setCrop({ rot: cp.rot + 90 })}><${Icon} d=${P.rotR} /></button>
+                </div>
+              </div>
+              <div class="crop-foot">
+                <span class="tnum"><strong>${Math.round(R.w)} × ${Math.round(R.h)} px</strong> · ${n > 1 ? `same frame for all ${n} files` : 'drag the frame to move it'}</span>
+                ${ok.length > 1 && html`<span class="pager">
+                  <button type="button" class="sq small" aria-label="Previous file" onClick=${() => this.setState({ prev: (pIdx - 1 + ok.length) % ok.length })}><${Icon} d=${P.chevL} size=${16} sw=${2.25} /></button>
+                  <span class="pager-label">${pIdx + 1} of ${ok.length}</span>
+                  <button type="button" class="sq small" aria-label="Next file" onClick=${() => this.setState({ prev: (pIdx + 1) % ok.length })}><${Icon} d=${P.chevR} size=${16} sw=${2.25} /></button>
+                </span>`}
+              </div>
+            </div>`}
+
+            ${st.tool === 'resize' && html`<div class="tool-panel tight">
+              <span class="field-label">Longest side</span>
+              <div role="group" aria-label="Longest side" class="chips">
+                ${[[3840, '4K'], [1920, 'HD'], [1280, 'Web'], [800, 'Email']].map(([v, sub]) => html`<button key=${v} type="button" class="chip size" aria-pressed=${st.max === v} onClick=${() => this.setState({ max: v })}>${v}<small>${sub}</small></button>`)}
+                <label class="custom">Custom<input type="number" min="16" max="10000" value=${st.max} aria-label="Custom longest side in pixels"
+                  onChange=${e => { const v = Math.round(+e.target.value); if (v >= 16) this.setState({ max: Math.min(v, 10000) }); else e.target.value = st.max; }} />px</label>
+              </div>
+              ${resizeFirst && html`<div class="info tnum">${resizeFirst.s >= 1
+                ? `${pf.name} is already ${Math.max(W, H)} px or smaller and stays as it is.`
+                : `${pf.name}: ${W} × ${H} → ${resizeFirst.w} × ${resizeFirst.h} px${n > 1 ? `, and the same limit for the other ${n - 1}` : ''}`}</div>`}
+            </div>`}
+
+            ${st.tool === 'compress' && html`<div class="tool-panel tight">
+              <label class="ctl">
+                <span class="q-head"><span>Quality · ${st.quality}</span><span>${st.quality >= 85 ? 'Barely smaller' : st.quality >= 70 ? 'Balanced' : 'Much smaller'}</span></span>
+                <input class="range" type="range" min="40" max="95" step="5" value=${st.quality} onInput=${e => this.setState({ quality: +e.target.value })} />
+                <span class="q-foot"><span>Smaller file</span><span>Sharper picture</span></span>
+              </label>
+              <div class="info muted">JPG and WEBP use this quality. PNG stays lossless. If a result isn't smaller, you get the original back.</div>
+            </div>`}
+
+            ${st.tool === 'clean' && html`<div class="note-box"><strong>Removes location, camera and date data.</strong> <span>The picture looks the same. Use before sending photos outside the company.</span></div>`}
+
+            ${st.tool === 'trim' && html`<div class=${`note-box${trimCount ? '' : ' is-warn'}`}><strong>${trimCount ? `${trimCount} of ${n} file${n > 1 ? 's have' : ' has'} transparency.` : 'No transparency found in these files.'}</strong> <span>Cuts away fully transparent edges, e.g. around logos. Files without transparency come back unchanged.</span></div>`}
+          </div>`}
+
+          <div class="step2-foot">
+            <button type="button" class="btn-back" onClick=${go(1)}>Back</button>
+            <button type="button" class="btn-go" disabled=${!chosen} onClick=${() => this.runAll()}>${runLabel}</button>
+          </div>
+        </div>`}
+
+        ${st.step === 3 && html`<div class="panel">
+          <div role="status" aria-live="polite" class="status">
+            ${st.busy && html`<span class="busy"><strong>${busyTitle}</strong><span class="progress"><span style=${`width:${jobsList.length ? settled / jobsList.length * 100 : 0}%`}></span></span></span>`}
+            ${finished && done.length > 0 && html`
+              <span class="check"><${Icon} d=${P.check} size=${30} sw=${3} /></span>
+              <span class="done-text"><strong>${doneTitle}</strong><span class="done-story">${kb(totIn)} → ${kb(totOut)} · <strong class=${dTot > 0.5 ? 'is-bigger' : ''}>${pct(dTot)}</strong></span></span>
+              ${done.length === 1 && html`<a class="btn-dl" href=${done[0].outUrl} download=${done[0].outName}><${Icon} d=${P.download} sw=${2.25} />Download</a>`}
+              ${done.length > 1 && html`<button type="button" class="btn-dl" onClick=${downloadAll}><${Icon} d=${P.download} sw=${2.25} />Download all (${done.length})</button>`}`}
+            ${finished && done.length === 0 && html`
+              <span class="check is-err"><${Icon} d=${P.x} size=${28} sw=${2.5} /></span>
+              <strong class="fail-title">Nothing was saved</strong>`}
+          </div>
+          <ul class="jobs">
+            ${jobsList.map((f, i) => { const isDone = f.job === 'done', d = isDone ? (f.outBytes - f.bytes) / f.bytes * 100 : 0;
+              const sub = isDone ? `${kb(f.bytes)} → ${kb(f.outBytes)} · ${pct(d)}` : f.job === 'busy' ? 'Working…' : f.job === 'wait' ? 'Waiting' : `Didn't work. ${f.err2 || ''}`;
+              return html`<li key=${f.id} class="job" style=${`animation-delay:${i * 0.06}s`}>
+                <span class="job-thumb">${f.thumb && html`<span aria-hidden="true" style=${`background-image:url(${f.thumb})`}></span>`}</span>
+                <span class="job-text">
+                  <span class="job-title">${isDone ? f.outName : f.name}</span>
+                  <span class=${`job-sub${f.job === 'err' ? ' is-err' : ''}`}>${sub}</span>
+                  ${isDone && f.note && html`<span class="job-note">${f.note}</span>`}
+                </span>
+                ${isDone && html`<a class="save" href=${f.outUrl} download=${f.outName} aria-label=${`Save ${f.outName}`}>Save</a>`}
+              </li>`; })}
+          </ul>
+          <div class="step3-foot">
+            <button type="button" class="btn-sec" disabled=${st.busy} onClick=${go(2)}>Back to options</button>
+            <button type="button" class="btn-sec" disabled=${st.busy} onClick=${() => this.startOver()}>Start with new files</button>
+          </div>
+          <p class="keep-note">${keepNote}</p>
+        </div>`}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap trust" aria-label="How your files are handled">
+  <div class="trust-in">
+    <div class="fact"><span class="fact-icon"><${Icon} d=${P.clock} size=${20}><circle cx="12" cy="12" r="10" /></${Icon}></span><span class="fact-text"><strong>Deleted after 1 hour</strong><span>Converted files are removed automatically.</span></span></div>
+    <div class="fact"><span class="fact-icon"><${Icon} d=${P.file} size=${20} /></span><span class="fact-text"><strong>Originals untouched</strong><span>You get a new copy; the source never changes.</span></span></div>
+    <div class="fact"><span class="fact-icon"><${Icon} size=${20}><rect width="20" height="8" x="2" y="2" rx="2" /><rect width="20" height="8" x="2" y="14" rx="2" /></${Icon}></span><span class="fact-text"><strong>${deployed ? 'Company servers' : 'Prototype'}</strong><span>${deployed ? 'Files stay on company servers. No outside converter sites.' : 'Not on company servers yet. Use non-sensitive files.'}</span></span></div>
+  </div>
+</section>
+
+<section id="tools" class="wrap section" aria-labelledby="tools-h">
+  <div class="section-head">
+    <h2 id="tools-h">Edit tools</h2>
+    <p>Pick a tool to start the converter with it selected. Planned tools switch on as the server gets them.</p>
+  </div>
+  <div class="tool-grid">
+    ${toolCards.map(c => html`<button key=${c.label} type="button" class="tool-card" disabled=${c.planned} onClick=${c.go}>
+      <span class="tool-card-icon"><${Icon} d=${c.icon} size=${20} /></span>
+      <span class="tool-card-text"><strong>${c.label}</strong><span>${c.sub}</span></span>
+    </button>`)}
+  </div>
+</section>
+
+<section id="formats" class="wrap section last" aria-labelledby="fmt-h">
+  <div class="section-head">
+    <h2 id="fmt-h">What it converts</h2>
+    <p>Categories switch on as the server gets the engine for them. Anything unsupported is turned away with a clear message.</p>
+  </div>
+  <div class="cats">
+    ${E.CATALOG.map(c => html`<div key=${c.id} class=${`cat${c.live ? ' is-live' : ''}`}>
+      <span class="cat-head"><strong>${c.name}</strong><span class="cat-pill">${c.live ? 'Available' : 'Not yet'}</span></span>
+      <span class="cat-io">${c.ins.join(' · ')} <b>→</b> ${c.outs.join(' · ')}</span>
+      ${!c.live && html`<span class="cat-need">Needs ${c.engine} on the server</span>`}
+    </div>`)}
+  </div>
+</section>
+</main>
+
+<footer class="wrap foot">
+  <span>FileMill · internal file tools</span>
+  <span>${modeText}</span>
+</footer>
+
+${st.drag && html`<div class="overlay" aria-hidden="true">
+  <span class="overlay-edge"></span>
+  <span class="fan"><span class="f1"></span><span class="f3"></span><span class="f2"><${Icon} d=${P.upload} size=${30} /></span></span>
+  <span class="overlay-title">${st.dragN > 1 ? `Drop to add ${st.dragN} files` : 'Drop to add file'}</span>
+  <span class="overlay-sub">Drop anywhere on this page</span>
+</div>`}`;
+  }
+}
+
+render(html`<${App} />`, document.getElementById('app'));

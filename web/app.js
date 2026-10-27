@@ -27,6 +27,7 @@ const P = {
   check: 'M20 6 9 17l-5-5',
   download: 'M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-5 5 5 5-5',
   clock: 'M12 6v6l4 2',
+  external: 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
   up: 'm18 15-6-6-6 6',
   down: 'm6 9 6 6 6-6',
 };
@@ -45,22 +46,25 @@ const PLANNED = [
   ['Redact a PDF', 'Remove names, numbers, accounts', 'M3 5h18v4H3zM3 13h10v4H3z'],
 ];
 const BUSY_VERB = { crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming', pages: 'Saving', split: 'Splitting', pdfcompress: 'Compressing' };
-const COMMON = ['png', 'jpg', 'webp', 'pdf'], MORE = ['tiff', 'gif', 'bmp'];
+const COMMON = ['png', 'jpg', 'webp', 'pdf'], MORE = ['tiff', 'gif', 'bmp', 'ico'];
+// "More options" on Convert (mock 6e, FM-065). Quality defaults match imaging.save() on the server.
+const Q_DEFAULT = { jpg: 90, webp: 85 }, DPIS = [[72, '72 · screen'], [200, '200 · standard'], [300, '300 · print']], ICO_SIZES = [16, 32, 48, 64, 128, 256];
 
 class App extends Component {
   state = {
     mode: 'checking', deployed: false, files: [], fmt: null, step: 1, busy: false, theme: null, drag: false, dragN: 0, active: 'convert',
     act: 'convert', tool: null, crop: { ...T.DEFAULTS.crop }, max: T.DEFAULTS.resize.max, quality: T.DEFAULTS.compress.quality, prev: 0, cDrag: null,
-    combine: false, merged: null,
+    combine: false, merged: null, cropEach: false, cropFrames: {},
+    moreOpen: false, cvQ: null, cvDpi: null, cvIco: [16, 32, 48, 256],
     split: { ...T.DEFAULTS.split }, level: T.DEFAULTS.pdfcompress.level, org: {},
   };
   uid = 0; dc = 0; input = null; stage = null;
   // Files added before detection finishes wait for it, so PDFs and the preview fallback get the right mode.
   detecting = (async () => {
     await null; // never setState from the constructor, before the component has mounted
-    const s = FORCE_BROWSER ? { mode: 'browser', engines: {}, deployed: false } : await E.detectServer(API);
+    const s = FORCE_BROWSER ? { mode: 'browser', engines: {}, deployed: false, editor: null } : await E.detectServer(API);
     E.applyEngines(s.engines);
-    this.setState({ mode: s.mode, deployed: s.deployed });
+    this.setState({ mode: s.mode, deployed: s.deployed, editor: s.editor });
   })();
 
   hasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
@@ -70,11 +74,23 @@ class App extends Component {
   onDrop = e => { if (!this.hasFiles(e)) return; e.preventDefault(); this.dc = 0; this.setState({ drag: false }); if (!this.state.busy) this.addFiles([...(e.dataTransfer.files || [])]); };
   onScroll = () => { let a = 'convert'; for (const id of ['how', 'tools', 'formats']) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < 160) a = id; } if (a !== this.state.active) this.setState({ active: a }); };
   onScheme = () => { if (!this.state.theme) this.forceUpdate(); };
+  // Ctrl+V / Cmd+V adds copied files and screenshots (FM-076). Typing fields keep their normal paste.
+  onPaste = e => {
+    const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+    const files = [...((e.clipboardData && e.clipboardData.files) || [])];
+    if (typing || !files.length || this.state.busy) return;
+    e.preventDefault();
+    const d = new Date(), pad = n => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    // Screenshots arrive as "image.png"; give them a name people can find later.
+    this.addFiles(files.map((f, i) => /^image\.\w+$/i.test(f.name) ? new File([f], `Pasted image ${stamp}${files.length > 1 ? ` (${i + 1})` : ''}.${f.name.split('.').pop()}`, { type: f.type, lastModified: f.lastModified }) : f));
+  };
 
   async componentDidMount() {
     window.addEventListener('dragenter', this.onEnter); window.addEventListener('dragover', this.onOver);
     window.addEventListener('dragleave', this.onLeave); window.addEventListener('drop', this.onDrop);
     window.addEventListener('scroll', this.onScroll, { passive: true });
+    window.addEventListener('paste', this.onPaste);
     this.mq = window.matchMedia && matchMedia('(prefers-color-scheme: dark)');
     if (this.mq) this.mq.addEventListener('change', this.onScheme);
     try { const t = localStorage.getItem('filemill-theme'); if (t === 'light' || t === 'dark') this.setState({ theme: t }); } catch (e) {}
@@ -84,6 +100,7 @@ class App extends Component {
     window.removeEventListener('dragenter', this.onEnter); window.removeEventListener('dragover', this.onOver);
     window.removeEventListener('dragleave', this.onLeave); window.removeEventListener('drop', this.onDrop);
     window.removeEventListener('scroll', this.onScroll);
+    window.removeEventListener('paste', this.onPaste);
     if (this.mq) this.mq.removeEventListener('change', this.onScheme);
   }
 
@@ -124,10 +141,18 @@ class App extends Component {
       return { files: [...ok, ...s.files.filter(f => f.status === 'rejected')] };
     });
   }
+  // Only settings that apply to this format and file, and only once someone changed them.
+  convertOptions(fmt, f) {
+    const s = this.state, o = {};
+    if (Q_DEFAULT[fmt.id] && s.cvQ) o.quality = s.cvQ;
+    if (fmt.id !== 'pdf' && T.isPdf(f) && s.cvDpi) o.dpi = s.cvDpi;
+    if (fmt.id === 'ico') o.ico_sizes = s.cvIco;
+    return o;
+  }
   toolParams(f) {
     const s = this.state, o = s.org[f.id];
     if (s.tool === 'pages') return { pages: o && o.pages ? o.pages.map(p => ({ n: p.n, rot: p.rot })) : [] };
-    return s.tool === 'crop' ? s.crop : s.tool === 'resize' ? { max: s.max } : s.tool === 'compress' ? { quality: s.quality }
+    return s.tool === 'crop' ? (s.cropEach && s.cropFrames[f.id]) || s.crop : s.tool === 'resize' ? { max: s.max } : s.tool === 'compress' ? { quality: s.quality }
       : s.tool === 'split' ? s.split : s.tool === 'pdfcompress' ? { level: s.level } : {};
   }
 
@@ -175,7 +200,7 @@ class App extends Component {
       const t0 = performance.now();
       try {
         const { blob, name, note } = act === 'convert'
-          ? await E.convert(f.file, fmt, this.state.mode, API)
+          ? await E.convert(f.file, fmt, this.state.mode, API, this.convertOptions(fmt, f))
           : await T.runTool(f.file, tool, params, this.state.mode, API);
         const wait = MIN_MS - (performance.now() - t0); if (wait > 0) await sleep(wait);
         this.patch(f.id, { job: 'done', outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '' });
@@ -198,6 +223,8 @@ class App extends Component {
     const targets = isEdit && tool ? ok.filter(f => T.fitsTool(tool, f)) : ok;
     const rec = E.recommend(ok), recF = rec && FM.find(x => x.id === rec.fmt);
     const warn = E.warning(analyzed, fmt, st.mode);
+    const showQ = !!fmt && !!Q_DEFAULT[fmt.id], showDpi = !!fmt && fmt.id !== 'pdf' && ok.some(T.isPdf), showIco = !!fmt && fmt.id === 'ico';
+    const moreOpts = showQ || showDpi || showIco, qVal = st.cvQ || (fmt && Q_DEFAULT[fmt.id]) || 85;
     const merging = this.combining();
     const jobsList = st.merged ? [st.merged] : st.files.filter(f => f.job), done = jobsList.filter(f => f.job === 'done');
     const settled = jobsList.filter(f => f.job === 'done' || f.job === 'err').length;
@@ -222,12 +249,15 @@ class App extends Component {
 
     // Crop preview: same frame for every file, previewed on one at a time.
     const pIdx = Math.min(st.prev, Math.max(targets.length - 1, 0)), pf = targets[pIdx];
-    const cp = st.crop;
+    // One frame for every file, or ("Frame each file separately", mock 3c) one per file, starting from the shared frame.
+    const cp = (st.cropEach && pf && st.cropFrames[pf.id]) || st.crop;
     const W = (pf && pf.w) || 4, H = (pf && pf.h) || 3;
     const R = T.cropRect(W, H, cp);
     const stageW = `min(100%, ${Math.round(340 * R.Wr / R.Hr)}px)`;
     const frac = e => { const r = this.stage.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
-    const setCrop = p => this.setState(s => ({ crop: { ...s.crop, ...p } }));
+    const setCrop = p => this.setState(s => s.cropEach && pf
+      ? { cropFrames: { ...s.cropFrames, [pf.id]: { ...(s.cropFrames[pf.id] || s.crop), ...p } } }
+      : { crop: { ...s.crop, ...p } });
     const fitCenter = (cx, cy) => { const r = T.cropRect(W, H, { ...cp, cx, cy }); return { cx: (r.x + r.w / 2) / r.Wr, cy: (r.y + r.h / 2) / r.Hr }; };
     const frameC = { x: (R.x + R.w / 2) / R.Wr, y: (R.y + R.h / 2) / R.Hr };
     const cDown = e => { const p = frac(e); e.currentTarget.setPointerCapture(e.pointerId); this.setState({ cDrag: { dx: p.x - frameC.x, dy: p.y - frameC.y } }); };
@@ -312,6 +342,8 @@ class App extends Component {
     const pdfGo = () => { this.setState({ act: 'convert', fmt: 'pdf', combine: true, step: n ? 2 : 1 }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
     const pdfCard = { label: 'Images → one PDF', sub: 'Photos and PDFs as one document', icon: P.file, planned: st.mode !== 'server', go: pdfGo };
     const card = t => ({ label: t.label, sub: t.sub, icon: t.icon, planned: !!t.pdf && st.mode !== 'server', go: toolGo(t.id) });
+    const editor = st.mode === 'server' && st.editor;
+    let editorHost = ''; try { editorHost = editor ? new URL(editor.url).host : ''; } catch (e) {}
     const toolCards = [...TL.filter(t => !t.pdf).map(card), pdfCard, ...TL.filter(t => t.pdf).map(card), ...PLANNED.map(p => ({ label: p[0], sub: `Planned · ${p[1]}`, icon: p[2], planned: true }))];
 
     return html`
@@ -366,7 +398,7 @@ class App extends Component {
             ${!st.files.length && html`<span class="drop-icon"><${Icon} d=${P.upload} size=${26} /></span>`}
             <span class="drop-title">${st.files.length ? 'Drop more files anywhere' : 'Drag files anywhere on this page'}</span>
             <button type="button" class="btn-pick" onClick=${() => this.input && this.input.click()}>${st.files.length ? 'Add more files' : 'Choose files'}</button>
-            ${!st.files.length && html`<span class="drop-hint">HEIC (iPhone), PNG, JPG, WEBP, GIF, BMP, TIFF or ICO</span>`}
+            ${!st.files.length && html`<span class="drop-hint">HEIC (iPhone), PNG, JPG, WEBP, GIF, BMP, TIFF${st.mode === 'server' ? ', ICO or PDF' : ' or ICO'}. You can also paste with Ctrl+V.</span>`}
             <input ref=${el => (this.input = el)} type="file" multiple hidden onChange=${e => { this.addFiles([...e.target.files]); e.target.value = ''; }} />
           </div>
           <ul class="files" aria-live="polite">
@@ -408,6 +440,28 @@ class App extends Component {
               <span class="tip-text"><strong>${recTip ? `${tipF.label} · suggested` : tipF.label}</strong><span>${recTip ? rec.why : tipF.hint + '.'}</span></span>
               ${recF && fmt && fmt.id !== recF.id && html`<button type="button" class="use-rec" onClick=${() => this.setState({ fmt: recF.id })}>Use ${recF.label}</button>`}
             </div>`}
+            ${moreOpts && html`<div class="more-opts">
+              <button type="button" class="link-btn" aria-expanded=${!!st.moreOpen} onClick=${() => this.setState({ moreOpen: !st.moreOpen })}>${st.moreOpen ? 'Fewer options' : 'More options'}</button>
+              ${st.moreOpen && html`<div class="tool-panel tight">
+                ${showQ && html`<label class="ctl">
+                  <span class="q-head"><span>Quality · ${qVal}</span><span>${qVal >= 90 ? 'Sharpest' : qVal >= 70 ? 'Balanced' : 'Smallest'}</span></span>
+                  <input class="range" type="range" min="40" max="100" step="5" value=${qVal} onInput=${e => this.setState({ cvQ: +e.target.value })} />
+                </label>`}
+                ${showDpi && html`<div class="ctl">
+                  <span class="field-label">Resolution for PDF pages</span>
+                  <div role="group" aria-label="Resolution for PDF pages" class="chips">
+                    ${DPIS.map(([v, label]) => html`<button key=${v} type="button" class="chip" aria-pressed=${(st.cvDpi || 200) === v} onClick=${() => this.setState({ cvDpi: v })}>${label}</button>`)}
+                  </div>
+                </div>`}
+                ${showIco && html`<div class="ctl">
+                  <span class="field-label">Icon sizes in the file</span>
+                  <div role="group" aria-label="Icon sizes in the file" class="chips">
+                    ${ICO_SIZES.map(v => { const on = st.cvIco.includes(v); return html`<button key=${v} type="button" class="chip" aria-pressed=${on}
+                      onClick=${() => this.setState(s => ({ cvIco: on ? (s.cvIco.length > 1 ? s.cvIco.filter(x => x !== v) : s.cvIco) : [...s.cvIco, v].sort((a, b) => a - b) }))}>${v}</button>`; })}
+                  </div>
+                </div>`}
+              </div>`}
+            </div>`}
             ${st.fmt === 'pdf' && n > 1 && html`<div class="tool-panel tight">
               <div role="group" aria-label="How many PDFs" class="chips">
                 ${[[false, 'One PDF per file'], [true, 'All in one PDF']].map(([v, label]) => html`<button key=${label} type="button" class="chip" aria-pressed=${!!st.combine === v} onClick=${() => this.setState({ combine: v })}>${label}</button>`)}
@@ -435,7 +489,7 @@ class App extends Component {
                 onPointerDown=${cDown} onPointerMove=${cMove} onPointerUp=${cUp} onPointerCancel=${cUp} onKeyDown=${cKey}
                 tabindex="0" role="group" aria-roledescription="crop frame" aria-label="Crop frame. Drag it, or use the arrow keys to move it. Hold Shift to move further.">
                 ${pf && pf.thumb && html`<img src=${pf.thumb} alt=${`Preview of ${pf.name}`} draggable="false"
-                  style=${`width:${R.side ? `${W / H * 100}%` : '100%'};height:${R.side ? `${H / W * 100}%` : '100%'};transform:translate(-50%,-50%) rotate(${cp.rot}deg)`} />`}
+                  style=${`width:${R.side ? `${W / H * 100}%` : '100%'};height:${R.side ? `${H / W * 100}%` : '100%'};transform:translate(-50%,-50%) scale(${cp.flipH ? -1 : 1}, ${cp.flipV ? -1 : 1}) rotate(${cp.rot}deg);filter:grayscale(${cp.gray ? 1 : 0})`} />`}
                 ${snapped && html`<span class="snap" aria-hidden="true"></span>`}
                 <span class=${`frame${st.cDrag ? ' is-drag' : ''}`} style=${`left:${R.x / R.Wr * 100}%;top:${R.y / R.Hr * 100}%;width:${R.w / R.Wr * 100}%;height:${R.h / R.Hr * 100}%`}>
                   <span class="v1" aria-hidden="true"></span><span class="v2" aria-hidden="true"></span><span class="h1" aria-hidden="true"></span><span class="h2" aria-hidden="true"></span>
@@ -445,7 +499,7 @@ class App extends Component {
                 <div class="ctl">
                   <span class="field-label">Shape</span>
                   <div role="group" aria-label="Shape" class="chips">
-                    ${[['orig', 'Original'], ['sq', 'Square'], ['43', '4:3'], ['169', '16:9']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${cp.ratio === id} onClick=${() => setCrop({ ratio: id })}>${label}</button>`)}
+                    ${[['orig', 'Original'], ['sq', 'Square'], ['32', '3:2'], ['43', '4:3'], ['169', '16:9']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${cp.ratio === id} onClick=${() => setCrop({ ratio: id })}>${label}</button>`)}
                   </div>
                 </div>
                 <label class="ctl grow">
@@ -456,9 +510,18 @@ class App extends Component {
                   <button type="button" class="sq" aria-label="Rotate left" onClick=${() => setCrop({ rot: cp.rot - 90 })}><${Icon} d=${P.rotL} /></button>
                   <button type="button" class="sq" aria-label="Rotate right" onClick=${() => setCrop({ rot: cp.rot + 90 })}><${Icon} d=${P.rotR} /></button>
                 </div>
+                <div class="ctl">
+                  <span class="field-label">Flip & colour</span>
+                  <div role="group" aria-label="Flip and colour" class="chips">
+                    ${[['flipH', 'Flip ↔', 'Flip left to right'], ['flipV', 'Flip ↕', 'Flip upside down'], ['gray', 'Grayscale']].map(([k, label, aria]) => html`<button key=${k} type="button" class="chip" aria-label=${aria} aria-pressed=${!!cp[k]} onClick=${() => setCrop({ [k]: !cp[k] })}>${label}</button>`)}
+                  </div>
+                </div>
               </div>
+              ${m > 1 && html`<button type="button" role="switch" class="switch" aria-checked=${!!st.cropEach} onClick=${() => this.setState(s => ({ cropEach: !s.cropEach }))}>
+                Frame each file separately<span class="switch-track" aria-hidden="true"><span></span></span>
+              </button>`}
               <div class="crop-foot">
-                <span class="tnum"><strong>${Math.round(R.w)} × ${Math.round(R.h)} px</strong> · ${m > 1 ? `same frame for all ${m} files` : 'drag the frame to move it'}</span>
+                <span class="tnum"><strong>${Math.round(R.w)} × ${Math.round(R.h)} px</strong> · ${m > 1 ? (st.cropEach ? `frame for ${pf ? pf.name : 'this file'}` : `same frame for all ${m} files`) : 'drag the frame to move it'}</span>
                 ${targets.length > 1 && html`<span class="pager">
                   <button type="button" class="sq small" aria-label="Previous file" onClick=${() => this.setState({ prev: (pIdx - 1 + targets.length) % targets.length })}><${Icon} d=${P.chevL} size=${16} sw=${2.25} /></button>
                   <span class="pager-label">${pIdx + 1} of ${targets.length}</span>
@@ -581,6 +644,10 @@ class App extends Component {
       <span class="tool-card-icon"><${Icon} d=${c.icon} size=${20} /></span>
       <span class="tool-card-text"><strong>${c.label}</strong><span>${c.sub}</span></span>
     </button>`)}
+    ${editor && html`<a class="tool-card" href=${editor.url} target="_blank" rel="noopener">
+      <span class="tool-card-icon"><${Icon} d=${P.external} size=${20} /></span>
+      <span class="tool-card-text"><strong>${editor.label}</strong><span>For power users · opens ${editorHost} in a new tab</span></span>
+    </a>`}
   </div>
 </section>
 

@@ -50,10 +50,12 @@ FORMATS: dict[str, Fmt] = {f.id: f for f in [
     Fmt("tiff", "TIFF", "TIFF", "tiff", "image/tiff"),
     Fmt("gif", "GIF", "GIF", "gif", "image/gif"),
     Fmt("bmp", "BMP", "BMP", "bmp", "image/bmp"),
+    Fmt("ico", "ICO", "ICO", "ico", "image/x-icon"),
 ]}
 # Formats the tools can write back in addition to FORMATS.
 HEIC = Fmt("heic", "HEIC", "HEIF", "heic", "image/heic")
-ICO = Fmt("ico", "ICO", "ICO", "ico", "image/x-icon")
+ICO = FORMATS["ico"]
+ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
 
 ALPHA_MODES = {"RGBA", "LA", "PA", "RGBa", "La"}
 
@@ -165,7 +167,7 @@ def prepare(img: Image.Image, fmt: Fmt) -> tuple[Image.Image, str]:
 
 
 def save(img: Image.Image, fmt: Fmt, out: Path, *, quality: int | None = None, keep_exif: bool = True,
-         all_frames: list[Image.Image] | None = None) -> None:
+         all_frames: list[Image.Image] | None = None, ico_sizes: tuple[int, ...] | None = None) -> None:
     """Save with the right options. ICC is always kept; EXIF only when keep_exif."""
     opts: dict = {}
     icc = img.info.get("icc_profile")
@@ -187,6 +189,9 @@ def save(img: Image.Image, fmt: Fmt, out: Path, *, quality: int | None = None, k
         opts["compression"] = "tiff_lzw"
     elif fmt.id == "gif" and quality is not None:
         opts["optimize"] = True
+    elif fmt.id == "ico":
+        # Pillow skips sizes bigger than the picture; square it first so icons aren't squashed.
+        opts["sizes"] = [(n, n) for n in (ico_sizes or (16, 32, 48, 256))]
     if all_frames and len(all_frames) > 1 and fmt.id in ("gif", "webp"):
         opts.update(save_all=True, append_images=all_frames[1:], loop=img.info.get("loop", 0))
         if "duration" in img.info:

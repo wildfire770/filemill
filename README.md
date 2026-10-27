@@ -45,7 +45,7 @@ Open http://localhost:8000. Add `?mode=browser` to the URL to try the in-browser
 ## Tests
 
 ```
-uv run python -m pytest -q                 # unit + API (182 tests)
+uv run python -m pytest -q                 # unit + API (208 tests)
 
 cd e2e
 npm install
@@ -112,14 +112,14 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 | Route | Purpose |
 | --- | --- |
 | `GET /api/health` | Server mode check, engine availability, deployed flag, limits |
-| `POST /api/convert` | `file` + `to` (`png`, `jpg`, `webp`, `pdf`, `tiff`, `gif`, `bmp`) |
+| `POST /api/convert` | `file` + `to` (`png`, `jpg`, `webp`, `pdf`, `tiff`, `gif`, `bmp`, `ico`); optional `quality`, `dpi`, `ico_sizes` |
 | `POST /api/combine` | `files` (2–50, in order): pictures and PDFs into one PDF |
 | `POST /api/tools/{tool}` | `file` + `params` JSON; picture tools `crop`, `resize`, `compress`, `clean`, `trim`; PDF tools `split`, `pdfcompress`, `pages` |
 | `POST /api/pdf/thumbs` | Page thumbnails for the PDF page organizer |
 | `GET /api/metrics` | Usage counters (Prometheus format); see [docs/operations.md](docs/operations.md) |
 | `GET /` | The page (`web/`) |
 
-**Inputs:** HEIC/HEIF, PNG, JPG, WEBP, GIF, BMP, TIFF, ICO and PDF, identified by their bytes, not their extension.
+**Inputs:** HEIC/HEIF, PNG, JPG, WEBP, GIF, BMP, TIFF, ICO and PDF, identified by their bytes, not their extension. Drag them in, choose them, or paste with Ctrl+V (screenshots get a name like `Pasted image 2026-10-27 154210.png`).
 
 **Limits** (environment variables, see [docs/configuration.md](docs/configuration.md))
 
@@ -130,6 +130,8 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 | Result lifetime | 60 minutes, swept every 5 minutes (`FILEMILL_TTL_MIN`) |
 | Time per file | 60 seconds |
 | Malware scan | Off by default. Every upload goes through ClamAV when `FILEMILL_CLAMD` is set (see `docker-compose.clamav.yml`); required when deployed |
+
+**Crop & rotate** also flips and turns pictures grey, offers 3:2, and can keep a separate frame for each file. **More options** on Convert sets JPG/WEBP quality, PDF page resolution and icon sizes.
 
 **Images → one PDF:** pick PDF for two or more files and choose "All in one PDF" (PDFs can go in too), or use the tool card.
 

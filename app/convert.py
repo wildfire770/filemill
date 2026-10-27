@@ -4,7 +4,10 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from typing import Literal
+
 from PIL import Image
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from . import errors, imaging
 from .config import Settings
@@ -16,6 +19,21 @@ PDF_DPI_IN = 200
 LOSSY_SOURCES = {"jpg", "heic", "webp"}
 
 
+class Options(BaseModel):
+    """Optional settings from "More options" on step 2 (FM-065). Anything left out keeps the default."""
+    model_config = ConfigDict(extra="forbid")
+    quality: int | None = Field(None, ge=40, le=100)          # JPG and WEBP output
+    dpi: Literal[72, 200, 300] | None = None                   # PDF pages rendered as pictures
+    ico_sizes: tuple[int, ...] | None = None                   # sizes stored in an ICO
+
+    @field_validator("ico_sizes")
+    @classmethod
+    def _known_sizes(cls, v):
+        if v is not None and (not v or any(n not in imaging.ICO_SIZES for n in v)):
+            raise ValueError("unknown icon size")
+        return tuple(sorted(set(v))) if v else v
+
+
 @dataclass
 class Result:
     path: Path
@@ -24,20 +42,33 @@ class Result:
     note: str = ""
 
 
-def convert(src: Path, kind: Kind, to: str, base: str, job: Path, settings: Settings) -> Result:
+def convert(src: Path, kind: Kind, to: str, base: str, job: Path, settings: Settings, opts: Options | None = None) -> Result:
     fmt = FORMATS.get(to)
     if fmt is None:
         raise errors.unknown_format(to)
+    opts = opts or Options()
     imaging.check_engine(kind)
     if kind.family == "pdf":
-        return _from_pdf(src, fmt, base, job, settings)
+        return _from_pdf(src, fmt, base, job, settings, opts)
     img = imaging.open_image(src, kind, settings)
     if fmt.id == "pdf":
         return _to_pdf(img, kind, base, job)
-    return _image_to_image(img, fmt, base, job)
+    return _image_to_image(img, fmt, base, job, opts)
 
 
-def _image_to_image(img: Image.Image, fmt: Fmt, base: str, job: Path) -> Result:
+def _square(img: Image.Image) -> Image.Image:
+    """Centre on a transparent square canvas, so icons keep their shape."""
+    img = img.convert("RGBA")
+    side = max(img.size)
+    if img.width == img.height:
+        return img
+    canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    canvas.paste(img, ((side - img.width) // 2, (side - img.height) // 2))
+    canvas.info = dict(img.info)
+    return canvas
+
+
+def _image_to_image(img: Image.Image, fmt: Fmt, base: str, job: Path, opts: Options) -> Result:
     notes = []
     n = imaging.frames(img)
     out = job / f"output.{fmt.ext}"
@@ -48,7 +79,7 @@ def _image_to_image(img: Image.Image, fmt: Fmt, base: str, job: Path) -> Result:
             frames.append(imaging.prepare(img.copy(), fmt)[0])
         first = frames[0]
         first.info.update({k: img.info[k] for k in ("duration", "loop") if k in img.info})
-        imaging.save(first, fmt, out, all_frames=frames)
+        imaging.save(first, fmt, out, all_frames=frames, quality=opts.quality)
     else:
         if n > 1:
             img.seek(0)
@@ -59,7 +90,12 @@ def _image_to_image(img: Image.Image, fmt: Fmt, base: str, job: Path) -> Result:
         still, note = imaging.prepare(imaging.upright(img), fmt)
         if note:
             notes.append(note)
-        imaging.save(still, fmt, out)
+        if fmt.id == "ico":
+            still = _square(still)
+            sizes = opts.ico_sizes or (16, 32, 48, 256)
+            if max(still.size) < max(sizes):
+                notes.append(f"The picture is {max(still.size)} px, so icon sizes above that were left out.")
+        imaging.save(still, fmt, out, quality=opts.quality, ico_sizes=opts.ico_sizes)
     return Result(out, fmt.mime, f"{base}.{fmt.ext}", " ".join(notes))
 
 
@@ -91,7 +127,7 @@ def _to_pdf(img: Image.Image, kind: Kind, base: str, job: Path) -> Result:
     return Result(out, "application/pdf", f"{base}.pdf", " ".join(sorted(notes)))
 
 
-def _from_pdf(src: Path, fmt: Fmt, base: str, job: Path, settings: Settings) -> Result:
+def _from_pdf(src: Path, fmt: Fmt, base: str, job: Path, settings: Settings, opts: Options) -> Result:
     fitz = imaging.fitz
     if fmt.id == "pdf":
         return Result(src, fmt.mime, f"{base}.pdf", "Already a PDF. You get the original.")
@@ -104,12 +140,13 @@ def _from_pdf(src: Path, fmt: Fmt, base: str, job: Path, settings: Settings) -> 
             raise errors.pdf_locked()
         if doc.page_count == 0:
             raise errors.damaged()
-        zoom = fitz.Matrix(PDF_DPI_IN / 72, PDF_DPI_IN / 72)
+        dpi = opts.dpi or PDF_DPI_IN
+        zoom = fitz.Matrix(dpi / 72, dpi / 72)
         rendered: list[Path] = []
         notes: set[str] = set()
         for i, page in enumerate(doc):
             r = page.rect
-            if (r.width * PDF_DPI_IN / 72) * (r.height * PDF_DPI_IN / 72) > settings.max_pixels:
+            if (r.width * dpi / 72) * (r.height * dpi / 72) > settings.max_pixels:
                 raise errors.too_many_pixels(settings.max_pixels)
             pix = page.get_pixmap(matrix=zoom, alpha=False)
             img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
@@ -117,7 +154,7 @@ def _from_pdf(src: Path, fmt: Fmt, base: str, job: Path, settings: Settings) -> 
             if note:
                 notes.add(note)
             p = job / f"page{i + 1}.{fmt.ext}"
-            imaging.save(img, fmt, p)
+            imaging.save(img, fmt, p, quality=opts.quality, ico_sizes=opts.ico_sizes)
             rendered.append(p)
     if len(rendered) == 1:
         return Result(rendered[0], fmt.mime, f"{base}.{fmt.ext}", " ".join(notes))

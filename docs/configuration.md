@@ -13,6 +13,8 @@ All settings are environment variables, read once at startup in `app/config.py`.
 | `FILEMILL_CLAMD` | empty | ClamAV daemon address: `tcp://host:3310` or `unix:///path/clamd.sock` |
 | `FILEMILL_AUDIT` | `true` | One JSON line per job on stdout, never file names ([operations.md](operations.md)) |
 | `FILEMILL_METRICS` | `true` | `GET /api/metrics` in Prometheus format; `false` returns 404 |
+| `FILEMILL_EDITOR_URL` | empty | Link to a full editor for power users (e.g. a self-hosted PdfCraft or Stirling-PDF), shown as a card in Tools that opens in a new tab. Must start with `https://` or `http://`, or the app won't start |
+| `FILEMILL_EDITOR_LABEL` | `Advanced editor` | The card's title (up to 40 characters) |
 | `FILEMILL_USER_HEADER` | empty | Header a trusted sign-in proxy sets to the user's name, e.g. `X-Forwarded-User`; recorded as `user` in the audit log. Only set it when the proxy overwrites that header on every request |
 | `FILEMILL_SCAN` | `auto` | `auto`: scan when deployed or when `FILEMILL_CLAMD` is set. `required`: always scan. `off`: never (local development only) |
 

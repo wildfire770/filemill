@@ -14,6 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
 
 from . import audit, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
@@ -24,6 +25,7 @@ log = logging.getLogger("filemill")
 
 def create_app(settings: config.Settings | None = None) -> FastAPI:
     settings = settings or config.load()
+    settings.validate()
     imaging.configure(settings)
     audit.configure(settings.audit)
     metrics = audit.Metrics()
@@ -81,6 +83,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         return {
             "ok": True,
             "deployed": settings.deployed,
+            "editor": {"url": settings.editor_url, "label": settings.editor_label[:40]} if settings.editor_url else None,
             "engines": {
                 "heic": imaging.HAS_HEIF,
                 "pdf": imaging.HAS_PDF,
@@ -163,7 +166,8 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
     @app.post("/api/convert")
-    async def convert(request: Request, file: UploadFile = File(...), to: str | None = Form(None), format: str | None = Form(None)):
+    async def convert(request: Request, file: UploadFile = File(...), to: str | None = Form(None), format: str | None = Form(None),
+                      quality: str | None = Form(None), dpi: str | None = Form(None), ico_sizes: str | None = Form(None)):
         target = (to or format or "").strip().lower()
         if target == "jpeg":
             target = "jpg"
@@ -171,7 +175,8 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         if target not in imaging.FORMATS:
             raise errors.unknown_format(target)
         note(request, target=target)
-        return await process(request, file, lambda src, kind, base, job: convert_mod.convert(src, kind, target, base, job, settings))
+        opts = convert_options(quality, dpi, ico_sizes)
+        return await process(request, file, lambda src, kind, base, job: convert_mod.convert(src, kind, target, base, job, settings, opts))
 
     @app.post("/api/tools/{tool}")
     async def run_tool(request: Request, tool: str, file: UploadFile = File(...), params: str | None = Form(None)):
@@ -211,6 +216,20 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
 
     app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
     return app
+
+
+def convert_options(quality: str | None, dpi: str | None, ico_sizes: str | None) -> convert_mod.Options:
+    raw: dict = {}
+    try:
+        if quality:
+            raw["quality"] = int(quality)
+        if dpi:
+            raw["dpi"] = int(dpi)
+        if ico_sizes:
+            raw["ico_sizes"] = [int(n) for n in ico_sizes.split(",")]
+        return convert_mod.Options(**raw)
+    except (ValueError, ValidationError):
+        raise errors.bad_params("convert")
 
 
 def safe_base(filename: str | None) -> str:

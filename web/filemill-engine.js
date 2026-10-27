@@ -6,6 +6,7 @@ export const FMTS = [
   { id: 'tiff', label: 'TIFF', ext: 'tiff', mime: 'image/tiff', hint: 'Print and archive' },
   { id: 'gif', label: 'GIF', ext: 'gif', mime: 'image/gif', hint: 'Simple graphics' },
   { id: 'bmp', label: 'BMP', ext: 'bmp', mime: 'image/bmp', hint: 'Legacy software' },
+  { id: 'ico', label: 'ICO', ext: 'ico', mime: 'image/x-icon', hint: 'Icons for Windows and websites' },
 ];
 export const BROWSER_OK = ['webp', 'jpg', 'png', 'bmp'];
 export const IMG_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'ico', 'heic', 'heif'];
@@ -66,10 +67,10 @@ export function warning(files, fmt, mode) {
 export async function detectServer(base) {
   try {
     const r = await fetch(base + '/api/health', { headers: { Accept: 'application/json' } });
-    if (!r.ok) return { mode: 'browser', engines: {}, deployed: false };
+    if (!r.ok) return { mode: 'browser', engines: {}, deployed: false, editor: null };
     let h = {}; try { h = await r.json(); } catch (e) {}
-    return { mode: 'server', engines: h.engines || {}, deployed: !!h.deployed };
-  } catch (e) { return { mode: 'browser', engines: {}, deployed: false }; }
+    return { mode: 'server', engines: h.engines || {}, deployed: !!h.deployed, editor: h.editor || null };
+  } catch (e) { return { mode: 'browser', engines: {}, deployed: false, editor: null }; }
 }
 
 // Switch catalog categories on or off from the server's /api/health engines map.
@@ -118,11 +119,15 @@ export async function pdfThumbs(file, base) {
   return body;
 }
 
+// Options ("More options", FM-065): { quality: 40–100, dpi: 72|200|300, ico_sizes: [16, 32…] }; leave a key out for the default.
 // Returns { blob, name, note }.
-export async function convert(file, fmt, mode, base) {
+export async function convert(file, fmt, mode, base, opts = {}) {
   const name = file.name.replace(/\.[^.]+$/, '') + '.' + fmt.ext;
   if (mode === 'server') {
     const fd = new FormData(); fd.append('file', file, file.name); fd.append('to', fmt.id);
+    if (opts.quality) fd.append('quality', String(opts.quality));
+    if (opts.dpi) fd.append('dpi', String(opts.dpi));
+    if (opts.ico_sizes) fd.append('ico_sizes', opts.ico_sizes.join(','));
     const r = await serverPost(base + '/api/convert', fd);
     return { ...r, name: r.name || name };
   }
@@ -131,7 +136,7 @@ export async function convert(file, fmt, mode, base) {
   if (fmt.id === 'jpg' || fmt.id === 'bmp') { x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height); }
   x.drawImage(bmp, 0, 0);
   if (fmt.id === 'bmp') return { blob: encodeBMP(x, c.width, c.height), name, note: '' };
-  const b = await toBlob(c, fmt.mime, fmt.id === 'png' ? undefined : .82);
+  const b = await toBlob(c, fmt.mime, fmt.id === 'png' ? undefined : (opts.quality || 82) / 100);
   if (!b || b.type !== fmt.mime) throw new Error(`This browser can't write ${fmt.label}.`);
   return { blob: b, name, note: '' };
 }

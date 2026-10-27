@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added (2026-10-27)
+- **Quick wins** (mocks 3c and 6e):
+  - Crop & rotate: 3:2 shape, Flip ↔ / Flip ↕ / Grayscale, and "Frame each file separately" (FM-062, FM-063).
+  - Convert: "More options" for JPG/WEBP quality, PDF page resolution and icon sizes; ICO is now an output format (FM-065).
+  - Paste files or screenshots with Ctrl+V (FM-076).
+  - Optional "Advanced editor" link card for power users via `FILEMILL_EDITOR_URL` (FM-082).
 - **IT readiness** (v1.5 small items):
   - Audit log: one JSON line per job on stdout, never file names or contents; optional user from a sign-in proxy header (`FILEMILL_AUDIT`, `FILEMILL_USER_HEADER`).
   - `GET /api/metrics`: usage counters in Prometheus format (`FILEMILL_METRICS`).

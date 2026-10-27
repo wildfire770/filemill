@@ -11,7 +11,7 @@ New ideas that aren't committed yet go in the [idea kit](ideas.md) first; promot
 **Status key:** `todo` · `doing` · `done` · `blocked` · `idea` (not yet committed to)
 **Size key:** S ≤ ½ day · M ≈ 1 day · L ≈ 2+ days
 
-Last reviewed: 2026-10-27 (PDF basics done; v1.5 S items done except FM-049b)
+Last reviewed: 2026-10-27 (quick-wins batch: FM-062, 063, 065, 076, 082 done; FM-048 waiting on approval)
 
 ---
 
@@ -123,10 +123,10 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 | FM-059 | Searchable PDF (OCR) | M | todo | OCRmyPDF + Tesseract; adds `engines.ocr`. Slow, so it needs a longer timeout. **Mock 6f** (turn 6, 2026-10-27). |
 | FM-060 | Video and audio conversion | L | todo | FFmpeg; adds `engines.media`. Needs streaming upload and higher size limits. **Mock 6g** (turn 6, 2026-10-27). |
 | FM-061 | **Bulk file renamer** (also covers Filee-style file-name presets) | M | todo | Suggested by the user 2026-10-26. Browser-only: renaming needs no server, so it works in both modes and with no upload. A web page can't rename files on disk, so the result is renamed copies saved through `filemill-save.js` (one folder or one ZIP). Rules, applied in order: find/replace (optional regex), prefix/suffix, numbering with a start value and zero padding (`{n:3}` → 001), date (`{date}` from file modified time, or EXIF date for photos), case (lower/UPPER/Title), and keep or replace the extension. Live before → after table, with clashes and characters Windows forbids (`\ / : * ? " < > \|`) flagged before saving; reorder files to control numbering. Open question for an ADR: accept any file type (not just pictures) for this tool only, which changes `kindOfFile()` rejection for that path. Bonus: the same rules can rename converted results at step 3 before "Download all". Add a "Rename" tile to the Edit tools and the tools grid. **Mock 6d** (turn 6, 2026-10-27). |
-| FM-062 | Flip (horizontal/vertical) and grayscale in Crop & rotate | S | todo | From [Filee research](research/filee.md). Add `flip` and `gray` to crop params, keeping Python and JS in step and extending the crop parity test. **Mock 3c** (turn 6, 2026-10-27). |
-| FM-063 | 3:2 crop ratio and per-file framing ("Crop & Next") | S | todo | From Filee research. Today one frame applies to every file; add "Frame each file" so the pager keeps a frame per file and sends per-file params. **Mock 3c** (turn 6, 2026-10-27). |
+| FM-062 | Flip (horizontal/vertical) and grayscale in Crop & rotate | S | done | 2026-10-27, mock 3c. `flipH`/`flipV`/`gray` crop params; flips are in screen space (after rotation) on both server and browser; grayscale uses Rec. 709 weights on both, keeping transparency. |
+| FM-063 | 3:2 crop ratio and per-file framing | S | done | 2026-10-27, mock 3c. 3:2 added (parity test extended with two Node-computed cases). "Frame each file separately" switch (off by default, so batches still share one frame); each file's frame starts from the shared one and the pager moves between them. |
 | FM-064 | Compress a PDF | M | done | 2026-10-27. `pdfcompress` tool: Smallest / Balanced / Best quality resample images (PyMuPDF `rewrite_images`) and rewrite the file compactly; the original comes back if it isn't smaller. A 290 DPI photo scan shrinks well over 30% at every level. Ghostscript `/ebook` not needed so far. |
-| FM-065 | Output options on Convert: quality, DPI, ICO sizes, TIFF compression | S | todo | From Filee research. A "More options" disclosure on step 2, with sensible defaults hidden. Server params on `/api/convert`. **Mock 6e** (turn 6, 2026-10-27). |
+| FM-065 | Output options on Convert | S | done | 2026-10-27, mock 6e. "More options" disclosure, shown only when the format has settings: JPG/WEBP quality, PDF page resolution (72 / 200 / 300; 200 is the existing default, so the mock's 150 became 200), and ICO icon sizes. ICO added as an output format (server only). TIFF compression stays LZW (not exposed). Route display waits for FM-066. |
 | FM-066 | Multi-step conversion routes (e.g. DOCX → PDF → PNG) | M | todo | From Filee research. Once FM-058 (Office) exists, chain engines on the server so any input reaches any image output. **Mock 6e** (turn 6, 2026-10-27). |
 | FM-067 | Trace to SVG for logos | M | idea | From Filee research. potrace or vtracer on the server; best for flat logos and signatures. |
 | FM-068 | Drag an image straight from another web page | S | todo | From Filee research. Handle `text/uri-list`/`text/html` drops; fetch the URL server-side (needs an allow-list, since FileMill has no outbound calls today) or read it client-side when CORS allows. **Mock 6h (notes)** (turn 6, 2026-10-27). |
@@ -140,7 +140,7 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 | FM-045 | `docker compose up --build`; confirm the ImageMagick ICO/TIFF fallback | done | 2026-10-26: image builds, healthcheck goes healthy, HEIC/ICO/TIFF/PDF/JPG convert, crop works, runs as non-root `filemill`, `magick` (IM 7) is on PATH. Docker program and data are on `L:\Docker`. |
 | FM-046 | Thumbnails and crop preview for HEIC/TIFF/PDF in server mode | done | `POST /api/preview` (`app/preview.py`) returns size, kind and an upright thumbnail; the page uses it when `analyze()` fails. 2026-10-26. |
 | FM-047 | Suggested format for files the browser can't analyse | done | Preview returns `alpha`/`kind` using Chrome-matching sampling (checked: 1228 vs 1223 colours on the HEIC fixture). 2026-10-26. |
-| FM-048 | Swap httpx for httpx2 in the test client | todo | Starlette deprecation warning in pytest. |
+| FM-048 | Swap httpx for httpx2 in the test client | blocked | 2026-10-27: `httpx2` is Pydantic's maintained continuation of httpx and Starlette now imports it first, but installing it was blocked by the session's permission check; needs the user's OK (`uv remove --dev httpx` then `uv add --dev httpx2`). |
 | FM-049 | ClamAV scan code: every upload checked before it is accepted | done | `app/scan.py` and 17 tests against a fake clamd. Fails closed. Dormant until FM-049b. |
 | FM-049b | **Switch on ClamAV** | todo (deferred 2026-10-26) | Run with the `docker-compose.clamav.yml` overlay (clamav/clamav:1.4) and confirm against real clamd: EICAR blocked, `StreamMaxLength` ≥ 50 MB, health shows `scan.ok`. Needed before `FILEMILL_DEPLOYED=true`, because a deployed server won't start without a scanner (or `FILEMILL_SCAN=off`). Budget about 2–3 GB of RAM for clamd. |
 
@@ -152,8 +152,8 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 | FM-071 | ~~Server-side ZIP for "Download all"~~ | Done differently on 2026-10-26: `web/filemill-save.js` writes to one picked folder (Chrome/Edge) or builds a ZIP in the browser, so it works in browser mode too and needs no server round trip. |
 | FM-074 | Crop variants from the research page (free aspect, handles) | Polishes the crop UX |
 | FM-075 | Move tokens to daisyUI/Tailwind | Token names already match, so it's a rename-free swap |
-| FM-076 | Paste from clipboard (Ctrl+V) to add files | A quick win for screenshot workflows |
-| FM-082 | "Advanced editor" link to a self-hosted PdfCraft/PhotoCraft web build | Power users get a full editor without FileMill becoming one. Check the licence, maturity (early alpha) and network behaviour first. See [research](research/artcraft.md). |
+| FM-076 | Paste from clipboard (Ctrl+V) to add files | **Done 2026-10-27.** Works anywhere on the page except text fields; screenshots named `image.png` become `Pasted image {date} {time}.png`. The drop hint mentions it. |
+| FM-082 | "Advanced editor" link for power users | **Done 2026-10-27.** `FILEMILL_EDITOR_URL` (+ `FILEMILL_EDITOR_LABEL`) adds a card in Tools that opens the editor in a new tab; https/http only, checked at start-up. Hosting the editor (PdfCraft, Stirling-PDF…) is up to IT. |
 
 ---
 

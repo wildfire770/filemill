@@ -7,11 +7,12 @@ Same-origin JSON and multipart. The front end depends on these paths and shapes,
 ```json
 200 {"ok": true, "deployed": false,
      "engines": {"heic": true, "pdf": true, "office": false, "media": false},
+     "editor": {"url": "https://pdf.corp.example.com/", "label": "Advanced editor"},
      "limits": {"max_mb": 50, "max_pixels": 80000000, "ttl_min": 60},
      "scan": {"enabled": true, "ok": true}}
 ```
 
-`scan.ok` is a live `PING` to clamd (`null` when scanning is off). Any 200 means server mode. `engines` drives the "Available / Not yet" labels in the formats catalog (`pdf` also lets PDFs past the page's file check). `deployed` (from `FILEMILL_DEPLOYED`) switches the page copy to "Runs on company servers".
+`editor` is `null` unless `FILEMILL_EDITOR_URL` is set; the page then adds a link card for power users (FM-082). `scan.ok` is a live `PING` to clamd (`null` when scanning is off). Any 200 means server mode. `engines` drives the "Available / Not yet" labels in the formats catalog (`pdf` also lets PDFs past the page's file check). `deployed` (from `FILEMILL_DEPLOYED`) switches the page copy to "Runs on company servers".
 
 ## `POST /api/preview`
 
@@ -35,7 +36,12 @@ Multipart form:
 | Field | Required | Value |
 | --- | --- | --- |
 | `file` | yes | The upload |
-| `to` | yes | Format id: `png`, `jpg`, `webp`, `pdf`, `tiff`, `gif`, `bmp` |
+| `to` | yes | Format id: `png`, `jpg`, `webp`, `pdf`, `tiff`, `gif`, `bmp`, `ico` |
+| `quality` | no | 40–100, JPG and WEBP output only (defaults 90 and 85) |
+| `dpi` | no | `72`, `200` (default) or `300`: resolution PDF pages are rendered at when converting a PDF to pictures |
+| `ico_sizes` | no | Comma-separated subset of `16,24,32,48,64,128,256` (default `16,32,48,256`). ICO output squares the picture on a transparent canvas; sizes bigger than the picture are left out, with a note |
+
+Invalid `quality`, `dpi` or `ico_sizes`: 400 `The convert settings weren't valid. Reload the page and try again.` The page sends these only from "More options" (FM-065) and only once someone changes them.
 
 `format` is accepted as an alias for `to`, and `jpeg` for `jpg`. The page sends `to`.
 
@@ -58,7 +64,7 @@ Multipart: `file`, plus `params` (a JSON string). Params are validated with Pyda
 
 | Tool | Params | Behaviour |
 | --- | --- | --- |
-| `crop` | `ratio` (`orig`,`sq`,`43`,`169`), `scale` 0.3–1, `cx`,`cy` 0–1, `rot` (multiple of 90) | EXIF transpose, `rotate(-rot, expand=True)`, then the rect from `cropRect()` |
+| `crop` | `ratio` (`orig`,`sq`,`32`,`43`,`169`), `scale` 0.3–1, `cx`,`cy` 0–1, `rot` (multiple of 90), `flipH`, `flipV`, `gray` (booleans) | EXIF transpose, rotate, then flips in screen space (after rotation, so `flipH` always mirrors left-right as seen), then the rect from `cropRect()`, then grayscale with Rec. 709 weights (as CSS `grayscale()`), keeping transparency. The page can send a different frame per file ("Frame each file separately") |
 | `resize` | `max` 16–10000 | `thumbnail((max,max), LANCZOS)`. If already smaller: the original, with note "Already {N} px or smaller. You get the original." |
 | `compress` | `quality` 40–95 | JPEG/WEBP `quality=`; PNG `optimize=True`. If it isn't smaller: the original, with note "Already as small as it gets. You get the original." |
 | `clean` | none | Re-save without EXIF/XMP/IPTC, keeping ICC. Note: "Location, camera and date data removed." |

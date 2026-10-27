@@ -320,3 +320,79 @@ test('Download all with a folder picker asks once and never overwrites', async (
   expect(saved[0][1]).toBe(1); // the existing file was left alone
   expect(downloads).toHaveLength(0);
 });
+
+test('crop: 3:2, flips and grayscale, and a separate frame per file', async ({ page }) => {
+  await addFiles(page, 'photo_rotated.jpg', 'logo_padded.png');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
+  const foot = page.locator('.crop-foot .tnum');
+  await expect(foot).toContainText('same frame for all 2 files');
+  // Frame each file: the first file gets 3:2 + grayscale, the second keeps the shared frame.
+  await page.getByRole('switch', { name: 'Frame each file separately' }).click();
+  await page.getByRole('button', { name: '3:2', exact: true }).click();
+  await page.getByRole('button', { name: 'Grayscale' }).click();
+  await page.getByRole('button', { name: 'Flip left to right' }).click();
+  await expect(page.locator('.stage img')).toHaveCSS('filter', 'grayscale(1)');
+  await expect(foot).toContainText('frame for photo_rotated.jpg');
+  await page.getByRole('button', { name: 'Next file' }).click();
+  await expect(page.getByRole('button', { name: 'Original', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Grayscale' })).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Previous file' }).click();
+  await expect(page.getByRole('button', { name: '3:2', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await shot(page, 'step2-crop-each');
+  await page.getByRole('button', { name: 'Crop 2 files' }).click();
+  await expect(page.getByText('2 files ready')).toBeVisible();
+});
+
+test('pasting a screenshot adds it with a findable name', async ({ page }) => {
+  await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 30; c.height = 20; c.getContext('2d').fillRect(0, 0, 30, 20);
+    const blob: Blob = await new Promise(r => c.toBlob(b => r(b!), 'image/png'));
+    const dt = new DataTransfer(); dt.items.add(new File([blob], 'image.png', { type: 'image/png' }));
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt }));
+  });
+  await expect(page.locator('.file-name')).toHaveText(/^Pasted image \d{4}-\d\d-\d\d \d{6}\.png$/);
+  await expect(page.locator('.file-meta')).toContainText('PNG · 30×20');
+});
+
+test('More options: quality for JPG, icon sizes for ICO', async ({ page }) => {
+  await addFiles(page, 'logo_padded.png');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await expect(page.getByRole('button', { name: 'More options' })).toHaveCount(0); // PNG has none
+  await page.getByRole('group', { name: 'Common formats' }).getByRole('button', { name: /^JPG/ }).click();
+  await page.getByRole('button', { name: 'More options' }).click();
+  await expect(page.getByText('Quality · 90')).toBeVisible();
+  await page.getByRole('group', { name: 'More formats' }).getByRole('button', { name: /ICO/ }).click();
+  const sizes = page.getByRole('group', { name: 'Icon sizes in the file' });
+  await expect(sizes.getByRole('button', { pressed: true })).toHaveText(['16', '32', '48', '256']);
+  await sizes.getByRole('button', { name: '128' }).click();
+  await sizes.getByRole('button', { name: '16', exact: true }).click();
+  await shot(page, 'step2-more-options');
+  await page.getByRole('button', { name: 'Convert 1 file to ICO' }).click();
+  await expect(page.locator('.job-title')).toHaveText('logo_padded.ico');
+});
+
+test('PDF input offers a page resolution', async ({ page }) => {
+  await addFiles(page, 'two_pages.pdf');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('group', { name: 'Common formats' }).getByRole('button', { name: /^PNG/ }).click();
+  await page.getByRole('button', { name: 'More options' }).click();
+  const res = page.getByRole('group', { name: 'Resolution for PDF pages' });
+  await expect(res.getByRole('button', { pressed: true })).toHaveText('200 · standard');
+  await res.getByRole('button', { name: '72 · screen' }).click();
+  await page.getByRole('button', { name: 'Convert 1 file to PNG' }).click();
+  await expect(page.locator('.job-title')).toHaveText('two_pages.zip');
+});
+
+test('an advanced editor link appears when IT sets one', async ({ page }) => {
+  await page.route('**/api/health', async route => {
+    const r = await route.fetch(), body = await r.json();
+    await route.fulfill({ response: r, json: { ...body, editor: { url: 'https://pdf.corp.example.com/', label: 'Stirling-PDF' } } });
+  });
+  await page.goto('/');
+  const card = page.getByRole('link', { name: /Stirling-PDF/ });
+  await expect(card).toHaveAttribute('href', 'https://pdf.corp.example.com/');
+  await expect(card).toHaveAttribute('target', '_blank');
+  await expect(card).toContainText('opens pdf.corp.example.com in a new tab');
+});

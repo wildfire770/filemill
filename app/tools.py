@@ -14,7 +14,9 @@ from .sniff import Kind
 
 SUFFIX = {"crop": "cropped", "resize": "resized", "compress": "compressed", "clean": "clean", "trim": "trimmed"}
 PDF_TOOLS = set(pdftools.PARAMS)
-RATIOS = {"orig": None, "sq": 1.0, "43": 4 / 3, "169": 16 / 9}
+RATIOS = {"orig": None, "sq": 1.0, "32": 3 / 2, "43": 4 / 3, "169": 16 / 9}
+# Rec. 709 luma, the weights CSS grayscale() uses, so server and browser results match.
+GRAY = (0.2126, 0.7152, 0.0722, 0)
 
 
 class _Strict(BaseModel):
@@ -22,11 +24,15 @@ class _Strict(BaseModel):
 
 
 class CropParams(_Strict):
-    ratio: Literal["orig", "sq", "43", "169"] = "orig"
+    ratio: Literal["orig", "sq", "32", "43", "169"] = "orig"
     scale: float = Field(0.9, ge=0.3, le=1)
     cx: float = Field(0.5, ge=0, le=1)
     cy: float = Field(0.5, ge=0, le=1)
     rot: int = 0
+    # Flips are in screen space, after rotation: flipH always mirrors left-right as the person sees it.
+    flipH: bool = False
+    flipV: bool = False
+    gray: bool = False
 
     @field_validator("rot")
     @classmethod
@@ -89,8 +95,20 @@ def crop_rect(W: float, H: float, p: CropParams) -> Rect:
     return Rect(Wr, Hr, x, y, w, h, rot, side)
 
 
+def grayscale(img: Image.Image) -> Image.Image:
+    """Grey copy in the same mode family (RGB/RGBA), keeping transparency."""
+    alpha = img.convert("RGBA").getchannel("A") if imaging.has_alpha(img) else None
+    grey = img.convert("RGB").convert("L", matrix=GRAY)
+    out = Image.merge("RGB", (grey, grey, grey))
+    if alpha is not None:
+        out.putalpha(alpha)
+    return out
+
+
 def output_fmt(kind: Kind) -> tuple[Fmt, str]:
     """Tools keep the source format where FileMill can write it."""
+    if kind.id == "ico":
+        return FORMATS["png"], "Saved as PNG."
     if kind.id in FORMATS:
         return FORMATS[kind.id], ""
     if kind.id == "heic":
@@ -134,10 +152,15 @@ def run(tool: str, params: BaseModel, src: Path, kind: Kind, base: str, job: Pat
         up = imaging.upright(img)
         r = crop_rect(up.width, up.height, p)
         turned = up.transpose({90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180, 270: Image.Transpose.ROTATE_90}[r.rot]) if r.rot else up
-        turned.info = dict(up.info)
+        if p.flipH:
+            turned = turned.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        if p.flipV:
+            turned = turned.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
         x, y = imaging.js_round(r.x), imaging.js_round(r.y)
         w, h = max(1, imaging.js_round(r.w)), max(1, imaging.js_round(r.h))
         box = turned.crop((x, y, min(x + w, turned.width), min(y + h, turned.height)))
+        if p.gray:
+            box = grayscale(box)
         box.info = dict(up.info)
         return finish(box, quality=92)
 

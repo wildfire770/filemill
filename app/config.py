@@ -31,6 +31,9 @@ class Settings:
     metrics: bool = field(default_factory=lambda: _bool("FILEMILL_METRICS", True))
     # Header a trusted sign-in proxy sets to the user's name (FM-073). Empty: no user in the audit log.
     user_header: str = field(default_factory=lambda: os.environ.get("FILEMILL_USER_HEADER", "").strip())
+    # Optional link to a full editor for power users (FM-082), e.g. a self-hosted PdfCraft or Stirling-PDF.
+    editor_url: str = field(default_factory=lambda: os.environ.get("FILEMILL_EDITOR_URL", "").strip())
+    editor_label: str = field(default_factory=lambda: os.environ.get("FILEMILL_EDITOR_LABEL", "").strip() or "Advanced editor")
     scan_timeout_s: float = 30.0
     job_timeout_s: float = 60.0
     sweep_every_s: float = 300.0
@@ -38,6 +41,11 @@ class Settings:
     @property
     def max_bytes(self) -> int:
         return self.max_mb * 1024 * 1024
+
+    def validate(self) -> None:
+        """Refuse to start with settings that can't work. Scanner settings are checked by scan_required."""
+        if self.editor_url and not self.editor_url.lower().startswith(("https://", "http://")):
+            raise ConfigError(f"FILEMILL_EDITOR_URL must start with https:// or http://, not {self.editor_url!r}.")
 
     @property
     def scan_required(self) -> bool:

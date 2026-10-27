@@ -8,7 +8,7 @@ from PIL import Image
 from conftest import upload
 
 INPUTS = ["photo.heic", "photo_rotated.jpg", "logo_transparent.png", "logo_padded.png", "anim.gif", "scan.tiff", "icon.ico"]
-OUTPUTS = {"png": "PNG", "jpg": "JPEG", "webp": "WEBP", "tiff": "TIFF", "gif": "GIF", "bmp": "BMP"}
+OUTPUTS = {"png": "PNG", "jpg": "JPEG", "webp": "WEBP", "tiff": "TIFF", "gif": "GIF", "bmp": "BMP", "ico": "ICO"}
 
 
 @pytest.mark.parametrize("name", INPUTS)
@@ -96,3 +96,49 @@ def test_upload_is_not_modified(client, settings):
     from conftest import fixture
 
     assert (job / "input").read_bytes() == fixture("photo_rotated.jpg").read_bytes()
+
+
+# "More options" on step 2 (FM-065)
+
+def test_quality_option_changes_jpg_size(client):
+    low = upload(client, "/api/convert", "photo.heic", {"to": "jpg", "quality": "40"})
+    high = upload(client, "/api/convert", "photo.heic", {"to": "jpg", "quality": "100"})
+    assert low.status_code == high.status_code == 200
+    assert len(low.content) < len(high.content)
+
+
+def test_dpi_option_sets_pdf_page_resolution(client):
+    r72 = upload(client, "/api/convert", "two_pages.pdf", {"to": "png", "dpi": "72"})
+    r300 = upload(client, "/api/convert", "two_pages.pdf", {"to": "png", "dpi": "300"})
+    w72 = Image.open(io.BytesIO(zipfile.ZipFile(io.BytesIO(r72.content)).read("two_pages_page1.png"))).width
+    w300 = Image.open(io.BytesIO(zipfile.ZipFile(io.BytesIO(r300.content)).read("two_pages_page1.png"))).width
+    assert w300 == pytest.approx(w72 * 300 / 72, abs=2)
+
+
+def test_ico_output_with_chosen_sizes(client):
+    r = upload(client, "/api/convert", "logo_padded.png", {"to": "ico", "ico_sizes": "16,32,128"})
+    assert r.status_code == 200, r.text
+    assert 'filename="logo_padded.ico"' in r.headers["content-disposition"]
+    ico = Image.open(io.BytesIO(r.content))
+    assert ico.format == "ICO" and sorted(ico.info["sizes"]) == [(16, 16), (32, 32), (128, 128)]
+
+
+def test_ico_default_sizes_skip_sizes_bigger_than_the_picture(client):
+    # 200x300 upright photo → squared to 300; all default sizes fit.
+    r = upload(client, "/api/convert", "photo_rotated.jpg", {"to": "ico"})
+    assert sorted(Image.open(io.BytesIO(r.content)).info["sizes"]) == [(16, 16), (32, 32), (48, 48), (256, 256)]
+    # A 64 px icon asked for 256: note says why it's missing.
+    r = upload(client, "/api/convert", "icon.ico", {"to": "ico", "ico_sizes": "16,256"})
+    assert "icon sizes above that were left out" in r.headers["x-filemill-note"]
+
+
+@pytest.mark.parametrize("field, value", [("quality", "20"), ("quality", "abc"), ("dpi", "150"), ("ico_sizes", "16,17"), ("ico_sizes", ",")])
+def test_bad_options_are_rejected(client, field, value):
+    r = upload(client, "/api/convert", "logo_padded.png", {"to": "png", field: value})
+    assert r.status_code == 400
+    assert r.json()["detail"] == "The convert settings weren't valid. Reload the page and try again."
+
+
+def test_tools_still_turn_ico_into_png(client):
+    r = upload(client, "/api/tools/clean", "icon.ico", {"params": "{}"})
+    assert 'filename="icon_clean.png"' in r.headers["content-disposition"]

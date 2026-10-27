@@ -28,3 +28,28 @@ def test_static_page_served(client):
 
 def test_request_id_header(client):
     assert len(client.get("/api/health").headers["X-Request-Id"]) == 12
+
+
+def test_editor_link_off_by_default(client):
+    assert client.get("/api/health").json()["editor"] is None
+
+
+def test_editor_link(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.config import Settings
+    from app.main import create_app
+
+    s = Settings(tmp=tmp_path, editor_url="https://pdf.corp.example.com/", editor_label="Stirling-PDF")
+    with TestClient(create_app(s)) as c:
+        assert c.get("/api/health").json()["editor"] == {"url": "https://pdf.corp.example.com/", "label": "Stirling-PDF"}
+
+
+def test_editor_link_must_be_http(tmp_path):
+    import pytest
+
+    from app.config import ConfigError, Settings
+    from app.main import create_app
+
+    with pytest.raises(ConfigError, match="FILEMILL_EDITOR_URL"):
+        create_app(Settings(tmp=tmp_path, editor_url="javascript:alert(1)"))

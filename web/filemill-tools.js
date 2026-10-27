@@ -15,8 +15,8 @@ export const TOOLS = [
 export const isPdf = f => f.cat === 'pdf';
 // Which added files a tool works on: PDF tools take PDFs, picture tools take everything else.
 export const fitsTool = (t, f) => !!t.pdf === isPdf(f);
-export const RATIOS = { orig: null, sq: 1, '43': 4 / 3, '169': 16 / 9 };
-export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, cx: .5, cy: .5, rot: 0 }, resize: { max: 1920 }, compress: { quality: 75 }, split: { mode: 'each', ranges: '' }, pdfcompress: { level: 'balanced' } };
+export const RATIOS = { orig: null, sq: 1, '32': 3 / 2, '43': 4 / 3, '169': 16 / 9 };
+export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, cx: .5, cy: .5, rot: 0, flipH: false, flipV: false, gray: false }, resize: { max: 1920 }, compress: { quality: 75 }, split: { mode: 'each', ranges: '' }, pdfcompress: { level: 'balanced' } };
 
 export function cropRect(W, H, p) {
   const rot = ((p.rot % 360) + 360) % 360, side = rot % 180 !== 0, Wr = side ? H : W, Hr = side ? W : H;
@@ -50,6 +50,12 @@ async function encode(c, type, q) {
   if (!b) throw new Error(`This browser can't write ${type.toUpperCase()}.`);
   return b;
 }
+// Rec. 709 luma, the weights CSS grayscale() and tools.py use. Done by hand because not every browser has ctx.filter.
+function grayscale(ctx, w, h) {
+  const img = ctx.getImageData(0, 0, w, h), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const g = Math.round(.2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2]); d[i] = d[i + 1] = d[i + 2] = g; }
+  ctx.putImageData(img, 0, 0);
+}
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 
 export async function runTool(file, tool, params, mode, base) {
@@ -65,8 +71,10 @@ export async function runTool(file, tool, params, mode, base) {
   const keep = note => ({ blob: file, name: outName(file, tool, srcExt(file) === 'jpeg' ? 'jpg' : srcExt(file)), note });
   if (tool === 'crop') {
     const p = { ...DEFAULTS.crop, ...params }, r = cropRect(W, H, p), full = canvasOf(r.Wr, r.Hr), x = full.getContext('2d');
-    x.translate(r.Wr / 2, r.Hr / 2); x.rotate(r.rot * Math.PI / 180); x.drawImage(bmp, -W / 2, -H / 2);
-    const out = canvasOf(r.w, r.h); out.getContext('2d').drawImage(full, Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h), 0, 0, out.width, out.height);
+    // Flips are in screen space (after rotation), matching tools.py.
+    x.translate(r.Wr / 2, r.Hr / 2); x.scale(p.flipH ? -1 : 1, p.flipV ? -1 : 1); x.rotate(r.rot * Math.PI / 180); x.drawImage(bmp, -W / 2, -H / 2);
+    const out = canvasOf(r.w, r.h), ox = out.getContext('2d'); ox.drawImage(full, Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h), 0, 0, out.width, out.height);
+    if (p.gray) grayscale(ox, out.width, out.height);
     return done(await encode(out, type, .92));
   }
   if (tool === 'resize') {

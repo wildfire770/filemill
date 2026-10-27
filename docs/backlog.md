@@ -93,6 +93,7 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 | FM-058 | Office docs → PDF | M | todo | LibreOffice headless in its own container; adds `engines.office`. |
 | FM-059 | Searchable PDF (OCR) | M | todo | OCRmyPDF + Tesseract; adds `engines.ocr`. Slow, so it needs a longer timeout. |
 | FM-060 | Video and audio conversion | L | todo | FFmpeg; adds `engines.media`. Needs streaming upload and higher size limits. |
+| FM-061 | **Bulk file renamer** | M | todo | Suggested by the user 2026-10-26. Browser-only: renaming needs no server, so it works in both modes and with no upload. A web page can't rename files on disk, so the result is renamed copies saved through `filemill-save.js` (one folder or one ZIP). Rules, applied in order: find/replace (optional regex), prefix/suffix, numbering with a start value and zero padding (`{n:3}` → 001), date (`{date}` from file modified time, or EXIF date for photos), case (lower/UPPER/Title), and keep or replace the extension. Live before → after table, with clashes and characters Windows forbids (`\ / : * ? " < > \|`) flagged before saving; reorder files to control numbering. Open question for an ADR: accept any file type (not just pictures) for this tool only, which changes `kindOfFile()` rejection for that path. Bonus: the same rules can rename converted results at step 3 before "Download all". Add a "Rename" tile to the Edit tools and the tools grid. |
 
 ---
 

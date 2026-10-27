@@ -1,0 +1,33 @@
+# Publishes the page to GitHub Pages as a zero-cost public demo (backlog FM-096).
+# There is no server on Pages, so /api/health fails and the page runs in browser mode:
+# files are converted in the visitor's own browser and never uploaded anywhere.
+# Started by hand only (Actions → Publish demo → Run workflow). Needs Pages enabled with
+# "Source: GitHub Actions"; on a private repository that requires a paid GitHub plan.
+name: Publish demo
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deployment
+        uses: actions/deploy-pages@v4

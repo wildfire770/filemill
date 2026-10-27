@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added (2026-10-27)
+- **IT readiness** (v1.5 small items):
+  - Audit log: one JSON line per job on stdout, never file names or contents; optional user from a sign-in proxy header (`FILEMILL_AUDIT`, `FILEMILL_USER_HEADER`).
+  - `GET /api/metrics`: usage counters in Prometheus format (`FILEMILL_METRICS`).
+  - [Install guide](docs/install.md) with a production compose file (ClamAV + HTTPS), proxy settings, sizing and a go-live checklist; GitHub workflow to publish the image to GHCR on a version tag.
+  - Licensed under AGPL-3.0 ([ADR 0004](docs/decisions/0004-licence.md)), with `THIRD_PARTY_NOTICES.md`.
+  - README: "What FileMill is not", screenshots, licence; [comparison](docs/comparison.md) with similar tools; GitHub Pages demo workflow (browser mode).
 - **PDF tools** in Edit, shown when PDFs are added (picture tools for pictures, both for a mix; each tool skips files it doesn't fit):
   - **PDF pages** (FM-054, mock 4b): page cards to select, drag to reorder, rotate, delete, move earlier or later, with undo. Saves a new PDF and keeps links and bookmarks.
   - **Split PDF** (FM-055): every page as its own PDF, pull out pages into one PDF, or split into parts. Pages typed like `1-3, 5, 8-`.

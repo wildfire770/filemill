@@ -20,5 +20,6 @@ Template:
 | [0001](0001-stack.md) | FastAPI backend with a framework-free front end | accepted (front end refined by 0002) |
 | [0002](0002-preact-htm.md) | Preact + htm (vendored) for the page | accepted |
 | [0003](0003-pdf-engine.md) | Build the PDF tools on PyMuPDF, not Stirling-PDF | accepted |
+| [0004](0004-licence.md) | License FileMill under AGPL-3.0 | accepted |
 
-Pending decisions (open an ADR when work starts): licence for FileMill itself (FM-095, see 0003's consequences); job queue for long-running engines (FM-070).
+Pending decisions (open an ADR when work starts): job queue for long-running engines (FM-070).

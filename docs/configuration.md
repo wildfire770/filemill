@@ -11,6 +11,9 @@ All settings are environment variables, read once at startup in `app/config.py`.
 | `FILEMILL_DEPLOYED` | `false` | `true` switches the copy from "Prototype" to "Runs on company servers" |
 | `FILEMILL_CORS_ORIGINS` | empty | Comma-separated origins. **Dev only**; production is same-origin |
 | `FILEMILL_CLAMD` | empty | ClamAV daemon address: `tcp://host:3310` or `unix:///path/clamd.sock` |
+| `FILEMILL_AUDIT` | `true` | One JSON line per job on stdout, never file names ([operations.md](operations.md)) |
+| `FILEMILL_METRICS` | `true` | `GET /api/metrics` in Prometheus format; `false` returns 404 |
+| `FILEMILL_USER_HEADER` | empty | Header a trusted sign-in proxy sets to the user's name, e.g. `X-Forwarded-User`; recorded as `user` in the audit log. Only set it when the proxy overwrites that header on every request |
 | `FILEMILL_SCAN` | `auto` | `auto`: scan when deployed or when `FILEMILL_CLAMD` is set. `required`: always scan. `off`: never (local development only) |
 
 ## Malware scanning

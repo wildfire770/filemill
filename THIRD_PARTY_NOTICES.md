@@ -1,0 +1,37 @@
+# Third-party notices
+
+FileMill is licensed under the GNU Affero General Public License v3.0 (see `LICENSE` and [ADR 0004](docs/decisions/0004-licence.md)). It includes or depends on the components below, each under its own licence. Versions are pinned in `uv.lock`; checked 2026-10-27.
+
+## Shipped with the page (`web/`)
+
+| Component | Where | Licence |
+| --- | --- | --- |
+| Preact + htm (`htm/preact/standalone.module.js`, htm 3.1.1) | `web/vendor/htm-preact-standalone.js` | Preact: MIT, © Jason Miller. htm: Apache-2.0, © Google LLC |
+| Sora font (latin subset, via @fontsource/sora 5.1.0) | `web/fonts/` | SIL Open Font License 1.1, © The Sora Project Authors; full text in `web/fonts/OFL.txt` |
+| Lucide icons (path data inlined in `web/app.js` and `web/filemill-tools.js`) | `web/` | ISC, © Lucide Contributors |
+
+## Python packages (server)
+
+| Package | Licence |
+| --- | --- |
+| PyMuPDF | AGPL-3.0 (or Artifex commercial licence) |
+| pillow-heif | BSD-3-Clause; its binary wheels bundle libheif and libde265 (LGPL-3.0) and the x265 HEVC encoder (GPL-2.0-or-later) |
+| img2pdf | LGPL-3.0 |
+| Pillow | MIT-CMU (HPND) |
+| FastAPI | MIT |
+| Starlette | BSD-3-Clause |
+| Uvicorn | BSD-3-Clause |
+| Pydantic, pydantic-core | MIT |
+| python-multipart | Apache-2.0 |
+
+Development only (not in the image): pytest (MIT), httpx (BSD-3-Clause), Playwright (Apache-2.0).
+
+## Docker image
+
+The image is based on the official `python:3.12-slim` image (Debian) and adds ImageMagick from Debian's packages (ImageMagick licence, Apache-2.0 style), plus the `uv` binary (MIT or Apache-2.0). Debian packages keep their own copyright files under `/usr/share/doc/*/copyright` inside the image.
+
+## Optional
+
+| Component | When | Licence |
+| --- | --- | --- |
+| ClamAV (`clamav/clamav` image) | Only with `docker-compose.clamav.yml` | GPL-2.0; runs as a separate container that FileMill talks to over the network |

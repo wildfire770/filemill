@@ -11,7 +11,7 @@ New ideas that aren't committed yet go in the [idea kit](ideas.md) first; promot
 **Status key:** `todo` · `doing` · `done` · `blocked` · `idea` (not yet committed to)
 **Size key:** S ≤ ½ day · M ≈ 1 day · L ≈ 2+ days
 
-Last reviewed: 2026-10-27 (FM-091 decided; FM-053, 054, 055, 064 done)
+Last reviewed: 2026-10-27 (PDF basics done; v1.5 S items done except FM-049b)
 
 ---
 
@@ -88,17 +88,17 @@ From the 2026-10-26 assessment. Free self-hosted tools already exist (Stirling-P
 
 | ID | Item | Size | Status | Notes |
 | --- | --- | --- | --- | --- |
-| FM-090 | Write the positioning down where people see it | S | todo | README "Why FileMill" plus a short "What FileMill is not" (not a Photoshop/Acrobat replacement, not a 1000-format converter). The guiding principle at the top of this backlog is the rule for triaging requests. |
+| FM-090 | Write the positioning down where people see it | S | done | 2026-10-27: README "Why FileMill" and "What FileMill is not"; the guiding principle at the top of this backlog is the triage rule. |
 | FM-091 | **Decide: Stirling-PDF as the PDF engine behind FileMill's simple UI?** | M | done | 2026-10-27: build on PyMuPDF ourselves; see [ADR 0003](decisions/0003-pdf-engine.md) (note the AGPL consequence for FM-095). | ADR before building FM-053–055/064. Compare (a) building on pikepdf/PyMuPDF ourselves with (b) running Stirling-PDF as an internal container and calling its API, so FileMill stays the simple front end. Weigh licence (check Stirling-PDF's current terms; some features may be non-open), image size and RAM, API stability, upgrades, and whether its error messages can be made friendly. |
 | FM-073 | **Sign-in via the company's existing system** | M | todo | Moved from ideas. FileMill doesn't do logins itself: put a standard proxy in front (oauth2-proxy / Authelia for Entra ID, Google or Okta; IIS or nginx with Windows authentication on-prem) and read a trusted user header. Document recipes; reject requests without the header when `FILEMILL_REQUIRE_USER=true`. |
-| FM-098 | Audit log | S | todo | One line per job: time, user (from FM-073), tool or format, sizes, result, request id. Never file names or contents. JSON lines to stdout so any log stack can collect them. |
-| FM-072 | Usage metrics | S | todo | Moved from ideas. Counts per tool/format, failures and bytes saved; a `/api/metrics` (Prometheus) or a small admin page. Shows which tools to build next and makes the case for it to management. |
+| FM-098 | Audit log | S | done | 2026-10-27: `app/audit.py`. One JSON line per `POST /api/...` on stdout: time, request id, user (from `FILEMILL_USER_HEADER`), action, target, input types, file count, bytes in/out, status, error (file names stripped), duration. Never file names or contents. Format in [operations.md](operations.md). |
+| FM-072 | Usage metrics | S | done | 2026-10-27: `GET /api/metrics` (Prometheus): jobs by action/target/result, errors by status, input types, bytes in/out/saved, job time. Per process. A friendly admin page or "licences saved" report is IK-002. |
 | FM-092 | **Lock down file reading** | M | todo | Image and PDF reading libraries regularly get security fixes. Run conversions in a separate worker process with memory/CPU/time limits and no network. Harden the container: `read_only` root filesystem with a tmpfs work dir, `cap_drop: [ALL]`, `no-new-privileges`, non-root (already done). Automated dependency updates (Dependabot/Renovate) and a scheduled image rebuild; a `SECURITY.md` with how to report issues. |
-| FM-093 | **One-command install guide** | S | todo | Publish the image (GHCR) so install is one `docker run`. Guide: compose with ClamAV, a reverse-proxy and sign-in example, HTTPS, upgrades, sizing (CPU/RAM per user count), and where temp files live. |
+| FM-093 | **One-command install guide** | S | done | 2026-10-27: [install.md](install.md): one-command trial, production compose with ClamAV + Caddy HTTPS, nginx/IIS settings, sign-in outline, logs, upgrades, sizing estimates, go-live checklist. `.github/workflows/image.yml` publishes to GHCR on a `v*` tag (not run yet). Hardening (`read_only`, `cap_drop`) comes with FM-092. |
 | FM-094 | **Company branding** | M | todo | Company name, logo, colours (primary/band) and footer/strip text from a mounted `branding.json` or env vars, so it feels like *their* tool. Keep the contrast checks: refuse colours below 4.5:1 or derive readable text colours automatically. |
-| FM-095 | Choose an open-source licence | S | todo | ADR: MIT/Apache-2.0 (easy adoption, anyone can fork) vs AGPL-3.0 (changes to a hosted version must be shared; ConvertX uses it). Add `LICENSE` and `THIRD_PARTY_NOTICES.md` (Sora OFL, Preact/htm MIT, PhotoCraft MIT if ported). |
-| FM-096 | Screenshots and a public demo | S | todo | README gallery from the Playwright screenshots. The demo can be the page in browser mode on static hosting (GitHub Pages), since browser mode needs no server and no uploads: a zero-cost, zero-risk demo. |
-| FM-097 | Honest comparison table | S | todo | FileMill vs Stirling-PDF, ConvertX, Transmute/VERT and Filee (desktop): who it's for, hosting, formats, PDF tools, sign-in, simplicity. Writing it forces the "why this one" answer. Keep it factual and dated. |
+| FM-095 | Choose an open-source licence | S | done | 2026-10-27: AGPL-3.0-only ([ADR 0004](decisions/0004-licence.md)), matching PyMuPDF; `LICENSE` and `THIRD_PARTY_NOTICES.md` added. Can still change while private and single-author. |
+| FM-096 | Screenshots and a public demo | S | done | 2026-10-27: README gallery from the Playwright screenshots (`docs/img/`). `.github/workflows/demo.yml` publishes `web/` to GitHub Pages in browser mode, started by hand; Pages on a private repo needs a paid plan or making the repo public. |
+| FM-097 | Honest comparison table | S | done | 2026-10-27: [comparison.md](comparison.md), dated and sourced, with "when to pick something else". |
 
 ## Milestone v2: Next tools (Phase 5+)
 

@@ -103,6 +103,10 @@ Multipart: `files`, repeated 2–50 times, in page order. Pictures and PDFs can 
 | Office, video or audio file | 415 | `{name}: Only pictures and PDFs can go into one PDF.` |
 | Any per-file error (size, type, password, damaged, malware) | as below | `{name}: {detail}`, e.g. `Q3 report: This PDF is password-protected. Remove the password and try again.` |
 
+## `GET /api/metrics`
+
+Prometheus text format (`text/plain; version=0.0.4`): job, error, input-type and byte counters since the process started. 404 when `FILEMILL_METRICS=false`. Metric names and labels: [operations.md](operations.md). Every `POST /api/...` request also writes one audit line, described there too.
+
 ## Errors
 
 All errors are JSON `{"detail": "..."}`. The page shows `detail` word for word.

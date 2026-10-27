@@ -2,10 +2,12 @@
 
 
 class FileMillError(Exception):
-    def __init__(self, status: int, detail: str):
+    def __init__(self, status: int, detail: str, reason: str | None = None):
         super().__init__(detail)
         self.status = status
         self.detail = detail
+        # The message without any file name, for the audit log.
+        self.reason = reason or detail
 
 
 def too_big(max_mb: int) -> FileMillError:
@@ -87,7 +89,7 @@ def too_many_files(n: int) -> FileMillError:
 
 def in_file(name: str, err: FileMillError) -> FileMillError:
     """Name the file that failed in a job with several files."""
-    return FileMillError(err.status, f"{name}: {err.detail}")
+    return FileMillError(err.status, f"{name}: {err.detail}", err.reason)
 
 
 def timed_out() -> FileMillError:

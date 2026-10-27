@@ -10,7 +10,26 @@ Professional suites like Acrobat and Photoshop are mostly advanced features that
 
 FileMill is one internal intranet site the company hosts itself. Everyone gets the same simple tools in the browser, nothing is installed on their computers, and files never leave company servers. The idea came from local, single-computer file tools such as filee.sh; FileMill offers the same convenience, centrally hosted for a whole business.
 
+### What FileMill is not
+
+- **Not a Photoshop or Acrobat replacement.** It does the handful of everyday jobs (convert, crop, shrink, combine, split, rearrange pages) and leaves the advanced 90% out on purpose. Power users keep their full editors.
+- **Not a 1,000-format converter.** Tools like ConvertX and Transmute cover far more formats. FileMill covers the formats office staff actually meet (iPhone photos, scans, screenshots, PDFs) and does them well, with plain-language messages.
+- **Not a file store.** Results are deleted after an hour, nothing is shared, and there are no folders or accounts inside FileMill. Sign-in will come from the company's existing login (planned, FM-073).
+- **Not a cloud service.** It runs on the company's own server and makes no outbound network calls.
+
+How FileMill compares with similar tools: [docs/comparison.md](docs/comparison.md).
+
 **Documentation:** start at [`docs/README.md`](docs/README.md). Work is tracked in [`docs/backlog.md`](docs/backlog.md).
+
+## Screenshots
+
+| Convert in three steps | Combine pictures and PDFs |
+| --- | --- |
+| ![FileMill home page with the three-step converter](docs/img/home-light.png) | ![Choosing All in one PDF, with a reorder list](docs/img/combine-light.png) |
+| **PDF page organizer (dark theme)** | **Phone** |
+| ![PDF page cards with Rotate, Delete and Undo](docs/img/pdf-pages-dark.png) | ![FileMill on a phone in dark theme](docs/img/mobile-dark.png) |
+
+**Demo:** the page can run without a server ("browser mode", common picture formats only, nothing uploaded). `.github/workflows/demo.yml` publishes it to GitHub Pages when started by hand.
 
 ## Setup
 
@@ -26,7 +45,7 @@ Open http://localhost:8000. Add `?mode=browser` to the URL to try the in-browser
 ## Tests
 
 ```
-uv run python -m pytest -q                 # unit + API (175 tests)
+uv run python -m pytest -q                 # unit + API (182 tests)
 
 cd e2e
 npm install
@@ -37,6 +56,8 @@ npx playwright test                        # E2E at 1440×900 and 375×812, ligh
 E2E starts its own server on port 8766 and saves screenshots to `e2e/screenshots/`. Rebuild the test fixtures with `uv run python tests/fixtures/make_fixtures.py`.
 
 ## Docker
+
+**Installing on a company server?** Follow [docs/install.md](docs/install.md). This section is for running it on your own PC.
 
 Install Docker Desktop once. This script puts the program and all Docker data on `L:\Docker` (pass `-Root D:\Docker` for another drive):
 
@@ -95,6 +116,7 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 | `POST /api/combine` | `files` (2–50, in order): pictures and PDFs into one PDF |
 | `POST /api/tools/{tool}` | `file` + `params` JSON; picture tools `crop`, `resize`, `compress`, `clean`, `trim`; PDF tools `split`, `pdfcompress`, `pages` |
 | `POST /api/pdf/thumbs` | Page thumbnails for the PDF page organizer |
+| `GET /api/metrics` | Usage counters (Prometheus format); see [docs/operations.md](docs/operations.md) |
 | `GET /` | The page (`web/`) |
 
 **Inputs:** HEIC/HEIF, PNG, JPG, WEBP, GIF, BMP, TIFF, ICO and PDF, identified by their bytes, not their extension.
@@ -118,7 +140,7 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 ## Layout
 
 ```
-app/      FastAPI backend: main (routes), config, storage, sniff, imaging, convert, combine, tools, pdftools, preview, scan, errors
+app/      FastAPI backend: main (routes), config, storage, sniff, imaging, convert, combine, tools, pdftools, preview, scan, audit, errors
 web/      Static page: index.html, styles.css, app.js, filemill-engine.js, filemill-tools.js,
           vendor/ (Preact + htm), fonts/ (Sora, self-hosted), img/, icons
 tests/    pytest suite and fixtures
@@ -126,3 +148,7 @@ e2e/      Playwright suite
 design/   Read-only design handoff (B5 is the visual spec)
 docs/     Documentation
 ```
+
+## Licence
+
+FileMill is licensed under the [GNU Affero General Public License v3.0](LICENSE). Companies can use, self-host and modify it freely. If you offer a modified version to other people over a network, you must offer them its source. Third-party components and their licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Why AGPL: [ADR 0004](docs/decisions/0004-licence.md).

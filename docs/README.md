@@ -12,6 +12,9 @@ Start here. Each document has one job; if two disagree, the order below decides 
 | [testing.md](testing.md) | Fixtures, test layers, commands | Tests or fixtures are added |
 | [design.md](design.md) | Brand, tokens, motion and accessibility rules | The visual spec changes |
 | [research/](research/) | Notes on tools and approaches we looked at ([Filee](research/filee.md), [ArtCraft](research/artcraft.md)) | New research informs the backlog |
+| [install.md](install.md) | Installing on a company server: compose with ClamAV and HTTPS, proxy settings, sizing, go-live checklist | Deployment steps, defaults or the image change |
+| [operations.md](operations.md) | Audit log and metrics: fields, privacy rule, Prometheus setup | An audit field or metric changes |
+| [comparison.md](comparison.md) | FileMill next to Stirling-PDF, ConvertX, Transmute, VERT and Filee | Before quoting it; re-check the other projects |
 | [decisions/](decisions/) | Architecture decision records (ADRs) | A choice is made that someone might later question |
 | [../CHANGELOG.md](../CHANGELOG.md) | What shipped, per version | Every merged change that users or operators notice |
 

@@ -27,6 +27,10 @@ class Settings:
     )
     clamd: str = field(default_factory=lambda: os.environ.get("FILEMILL_CLAMD", "").strip())
     scan: str = field(default_factory=lambda: os.environ.get("FILEMILL_SCAN", "auto").strip().lower())
+    audit: bool = field(default_factory=lambda: _bool("FILEMILL_AUDIT", True))
+    metrics: bool = field(default_factory=lambda: _bool("FILEMILL_METRICS", True))
+    # Header a trusted sign-in proxy sets to the user's name (FM-073). Empty: no user in the audit log.
+    user_header: str = field(default_factory=lambda: os.environ.get("FILEMILL_USER_HEADER", "").strip())
     scan_timeout_s: float = 30.0
     job_timeout_s: float = 60.0
     sweep_every_s: float = 300.0

@@ -4,6 +4,7 @@ import contextlib
 import logging
 import re
 import shutil
+import time
 import uuid
 from pathlib import Path
 from urllib.parse import quote
@@ -11,10 +12,10 @@ from urllib.parse import quote
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import audit, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -24,6 +25,8 @@ log = logging.getLogger("filemill")
 def create_app(settings: config.Settings | None = None) -> FastAPI:
     settings = settings or config.load()
     imaging.configure(settings)
+    audit.configure(settings.audit)
+    metrics = audit.Metrics()
     scanner = scan.Scanner(scan.Address.parse(settings.clamd), settings.scan_timeout_s) if settings.scan_required else None
     if scanner is None and settings.deployed:
         log.warning("FILEMILL_SCAN=off on a deployed server: uploads are NOT scanned for malware")
@@ -47,14 +50,30 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     async def request_id(request: Request, call_next):
         rid = uuid.uuid4().hex[:12]
         request.state.rid = rid
-        response = await call_next(request)
+        jobs = request.method == "POST" and request.url.path.startswith("/api/")
+        if jobs:
+            user = request.headers.get(settings.user_header) if settings.user_header else None
+            request.state.audit = audit.new_record(rid, user)
+            started = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception:
+            if jobs:
+                metrics.record(audit.finish(request.state.audit, 500, started))
+            raise
         response.headers["X-Request-Id"] = rid
-        if request.url.path.startswith("/api/"):
-            log.info("%s %s %s -> %s", rid, request.method, request.url.path, response.status_code)
+        if jobs:
+            metrics.record(audit.finish(request.state.audit, response.status_code, started))
         return response
 
+    def note(request: Request, **fields) -> None:
+        rec = getattr(request.state, "audit", None)
+        if rec is not None:
+            rec.update(fields)
+
     @app.exception_handler(errors.FileMillError)
-    async def filemill_error(_: Request, exc: errors.FileMillError):
+    async def filemill_error(request: Request, exc: errors.FileMillError):
+        note(request, error=exc.reason)
         return JSONResponse({"detail": exc.detail}, status_code=exc.status)
 
     @app.get("/api/health")
@@ -76,13 +95,18 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     async def intake(request: Request, upload: UploadFile, job: Path, name: str = "input"):
         """Save, malware-scan and identify one upload into `job`."""
         src = await storage.save_upload(upload, job, settings, name)
+        rec = request.state.audit
+        rec["files"] += 1
+        rec["bytes_in"] += src.stat().st_size
         # Nothing reads the upload (not even the type sniffer) until ClamAV has passed it.
         await scan.check(scanner, src, request.state.rid)
         with src.open("rb") as fh:
             head = fh.read(64)
         if not head:
             raise errors.unknown_type()
-        return src, sniff(head)
+        kind = sniff(head)
+        rec["kinds"].append(kind.id)
+        return src, kind
 
     async def accept(request: Request, upload: UploadFile):
         """Intake for a single-file job. Anything refused here is deleted straight away."""
@@ -105,7 +129,8 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             log.exception("job failed")
             raise errors.damaged()
 
-    def send(result: convert_mod.Result) -> FileResponse:
+    def send(request: Request, result: convert_mod.Result) -> FileResponse:
+        note(request, bytes_out=result.path.stat().st_size)
         headers = {"Content-Disposition": content_disposition(result.filename), "Cache-Control": "no-store"}
         if result.note:
             headers["X-FileMill-Note"] = result.note
@@ -114,10 +139,11 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     async def process(request: Request, upload: UploadFile, work):
         job, src, kind = await accept(request, upload)
         result = await run_job(work, src, kind, safe_base(upload.filename), job)
-        return send(result)
+        return send(request, result)
 
     @app.post("/api/preview")
     async def make_preview(request: Request, file: UploadFile = File(...)):
+        note(request, action="preview")
         job, src, kind = await accept(request, file)
         try:
             body = await run_job(preview_mod.preview, src, kind, settings)
@@ -128,6 +154,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
 
     @app.post("/api/pdf/thumbs")
     async def pdf_thumbs(request: Request, file: UploadFile = File(...)):
+        note(request, action="thumbs")
         job, src, kind = await accept(request, file)
         try:
             body = await run_job(pdftools.thumbs, src, kind)
@@ -140,17 +167,22 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         target = (to or format or "").strip().lower()
         if target == "jpeg":
             target = "jpg"
+        note(request, action="convert")
         if target not in imaging.FORMATS:
             raise errors.unknown_format(target)
+        note(request, target=target)
         return await process(request, file, lambda src, kind, base, job: convert_mod.convert(src, kind, target, base, job, settings))
 
     @app.post("/api/tools/{tool}")
     async def run_tool(request: Request, tool: str, file: UploadFile = File(...), params: str | None = Form(None)):
+        note(request, action="tool")
         p = tools.parse_params(tool, params)
+        note(request, target=tool)
         return await process(request, file, lambda src, kind, base, job: tools.run(tool, p, src, kind, base, job, settings))
 
     @app.post("/api/combine")
     async def combine(request: Request, files: list[UploadFile] = File(...)):
+        note(request, action="combine", target="pdf")
         if len(files) < 2:
             raise errors.too_few_files()
         if len(files) > combine_mod.MAX_FILES:
@@ -169,7 +201,13 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         except errors.FileMillError:
             shutil.rmtree(job, ignore_errors=True)
             raise
-        return send(result)
+        return send(request, result)
+
+    @app.get("/api/metrics")
+    async def get_metrics():
+        if not settings.metrics:
+            raise errors.FileMillError(404, "Not found.")
+        return PlainTextResponse(metrics.render(), media_type="text/plain; version=0.0.4", headers={"Cache-Control": "no-store"})
 
     app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
     return app

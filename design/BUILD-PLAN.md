@@ -214,3 +214,12 @@ Fixtures (small, committed): `photo.heic`, `photo_rotated.jpg` (EXIF orientation
 - Page matches B5 (Ink brand, 2e logo) at 1440 and 375 px in light and dark.
 - No Sandhills references, no external network calls, no watermarked images.
 - README covers setup (`uv sync`, `uv run uvicorn app.main:app`), Docker, env vars, routes, limits and the planned-tools list.
+
+
+## Admin-only views (FM-072, FM-098)
+
+- The sign-in proxy sends the user's email and groups in headers. Users in the group set by `FILEMILL_ADMIN_GROUP` are admins.
+- `GET /api/admin/usage` and `GET /api/admin/audit` return **403** for anyone else. Hiding the tabs in the UI doesn't count as protection on its own.
+- Non-admins get `GET /api/me/jobs`: their own last 20 jobs only (time, tool, sizes, result).
+- Audit lines never include file names or contents, admin or not.
+- Tests: a non-admin calling either admin endpoint gets 403; `/api/me/jobs` never returns another user's rows.

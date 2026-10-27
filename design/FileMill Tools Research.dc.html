@@ -9,11 +9,11 @@
 <x-dc>
 <helmet>
 <meta name="design_doc_mode" content="canvas">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&amp;display=swap">
 <style>
 *{box-sizing:border-box}
-:root{--band:#2B5370;--onBand:#FFFFFF;--onBandMuted:#D3E1EB;--bandLine:#4A7393;--bandTint:rgba(255,255,255,.09);--color-base-100:#FFFFFF;--color-base-200:#F5F8FA;--color-base-300:#EEF3F7;--line:#D9E2E9;--color-base-content:#10222F;--muted:#51626F;--brand:#3A6A8B;--color-primary:#2B5370;--color-primary-content:#FFFFFF;--tint:#E3EDF4;--color-success:#1F6B48;--okTint:#E5F2EA;--color-warning-content:#6B4A00;--color-warning:#FFF3D6;--color-error:#A12622;--shadow:0 1px 2px rgba(16,34,47,.06),0 8px 24px -12px rgba(16,34,47,.18)}
-html,body{margin:0;font-family:'Source Sans 3',system-ui,sans-serif;-webkit-font-smoothing:antialiased;background:#E9EEF2;color:#10222F}
+:root{--accent:#C6F24E;--band:#221E5C;--onBand:#FFFFFF;--onBandMuted:#CFCCF2;--bandLine:#3E3A86;--bandTint:rgba(255,255,255,.09);--color-base-100:#FFFFFF;--color-base-200:#F6F6FB;--color-base-300:#ECECF6;--line:#DCDBEC;--color-base-content:#15132E;--muted:#575573;--brand:#4B3FD6;--color-primary:#4B3FD6;--color-primary-content:#FFFFFF;--tint:#E6E3FB;--color-success:#1F6B48;--okTint:#E5F2EA;--color-warning-content:#6B4A00;--color-warning:#FFF3D6;--color-error:#A12622;--errTint:#FBE9E7;--shadow:0 1px 2px rgba(21,19,46,.06),0 8px 24px -12px rgba(21,19,46,.18)}
+html,body{margin:0;font-family:'Sora',system-ui,sans-serif;-webkit-font-smoothing:antialiased;background:#ECECF6;color:#15132E}
 a{color:var(--brand);text-underline-offset:3px}
 a:hover{color:var(--color-base-content)}
 button{font:inherit}
@@ -21,6 +21,234 @@ button{font:inherit}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:1ms!important;animation-delay:0s!important;transition:none!important}}
 </style>
 </helmet>
+
+<section id="turn-6" aria-label="Turn 6: backlog mocks" style="padding:48px 48px 0;display:flex;flex-direction:column;gap:40px;max-width:1240px">
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <span style="font-size:14px;font-weight:700;color:var(--brand)">FileMill · Turn 6 · Backlog v1.5 and v2</span>
+    <h1 style="margin:0;font-size:40px;font-weight:800;letter-spacing:-.02em">Backlog mocks: IT readiness and next tools</h1>
+    <p style="margin:0;font-size:17px;color:var(--muted);max-width:72ch;line-height:1.5">Working mocks for every backlog item that has a screen. Docs and backend-only items are listed with where they belong. Earlier mocks have been moved to the Ink colours.</p>
+  </div>
+
+  <div data-screen-label="T6 Index" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px">
+    <sc-for list="{{ idxGroups }}" as="g" hint-placeholder-count="2">
+      <div style="background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:4px">
+        <strong style="font-size:16px;padding-bottom:6px">{{ g.title }}</strong>
+        <sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="10">
+          <div style="display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:14px">
+            <span style="font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums">{{ r.id }}</span>
+            <span>{{ r.name }}</span>
+            <span style="display:flex;gap:6px;align-items:center">
+              <span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:{{ r.pillBg }};color:{{ r.pillFg }}">{{ r.kind }}</span>
+              <sc-if value="{{ r.hasRef }}"><a href="#{{ r.ref }}" style="font-weight:700;font-size:13px;min-width:24px">{{ r.ref }}</a></sc-if>
+            </span>
+          </div>
+        </sc-for>
+      </div>
+    </sc-for>
+  </div>
+
+  <div id="6a" style="display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">6a</span><strong style="font-size:16px">Sign-in, usage and audit log · FM-073, FM-072, FM-098</strong></div>
+    <div style="display:flex;align-items:center;gap:12px"><span style="font-size:14px;font-weight:700;color:var(--muted)">Preview as</span><div style="width:240px"><div role="group" aria-label="Preview as" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px"><sc-for list="{{ adRoles }}" as="o" hint-placeholder-count="2"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="min-height:44px;padding:0 8px;border-radius:10px;border:0;background:{{ o.bg }};color:{{ o.fg }};font-weight:700;font-size:14px;cursor:pointer;transition:background .2s,color .2s">{{ o.label }}</button></sc-for></div></div></div>
+    <div style="background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);padding:20px;padding:0;overflow:hidden;max-width:1000px">
+      <div style="background:var(--band);color:var(--onBand);padding:12px 20px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center">
+        <span style="font-weight:800;font-size:20px;letter-spacing:-.02em">filemill</span>
+        <span style="display:flex;align-items:center;gap:10px;font-size:14px"><span style="width:32px;height:32px;border-radius:50%;background:var(--accent);color:#15132E;display:grid;place-items:center;font-weight:800;font-size:13px">JM</span><span style="display:flex;flex-direction:column;line-height:1.25"><strong>Jo Moreno</strong><span style="color:var(--onBandMuted);font-size:12px">Signed in with company login</span></span><sc-if value="{{ adIsAdmin }}"><span style="padding:2px 8px;border-radius:999px;background:var(--accent);color:#15132E;font-size:12px;font-weight:800">Admin</span></sc-if></span>
+      </div>
+      <sc-if value="{{ adIsStaff }}">
+      <div style="padding:20px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;flex-direction:column;gap:2px"><strong style="font-size:17px">Your recent jobs</strong><span style="font-size:14px;color:var(--muted)">Only your own jobs are shown. There is no Usage or Audit log page for you.</span></div>
+        <div style="display:flex;flex-direction:column;overflow-x:auto">
+          <div style="display:grid;grid-template-columns:64px minmax(160px,1fr) 80px 80px minmax(170px,1fr);gap:12px;padding:8px 0;font-size:13px;font-weight:700;color:var(--muted);border-bottom:1px solid var(--line)"><span>Time</span><span>Tool</span><span>In</span><span>Out</span><span>Result</span></div>
+          <sc-for list="{{ adMine }}" as="r" hint-placeholder-count="2">
+            <div style="display:grid;grid-template-columns:64px minmax(160px,1fr) 80px 80px minmax(170px,1fr);gap:12px;padding:10px 0;font-size:14px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums">
+              <span style="color:var(--muted)">{{ r.t }}</span><span>{{ r.tool }}</span><span>{{ r.i }}</span><span>{{ r.o }}</span><span style="font-weight:700;color:{{ r.c }}">{{ r.res }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+      </sc-if>
+      <sc-if value="{{ adIsAdmin }}">
+      <div style="padding:20px;display:flex;flex-direction:column;gap:18px">
+        <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center">
+          <div style="width:240px"><div role="group" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px"><sc-for list="{{ adTabs }}" as="o" hint-placeholder-count="2"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="min-height:44px;padding:0 8px;border-radius:10px;border:0;background:{{ o.bg }};color:{{ o.fg }};font-weight:700;font-size:14px;cursor:pointer;transition:background .2s,color .2s">{{ o.label }}</button></sc-for></div></div>
+          <sc-if value="{{ adIsUsage }}"><div style="width:220px"><div role="group" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px"><sc-for list="{{ adPeriods }}" as="o" hint-placeholder-count="2"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="min-height:44px;padding:0 8px;border-radius:10px;border:0;background:{{ o.bg }};color:{{ o.fg }};font-weight:700;font-size:14px;cursor:pointer;transition:background .2s,color .2s">{{ o.label }}</button></sc-for></div></div></sc-if>
+          <sc-if value="{{ adIsAudit }}"><div style="display:flex;gap:8px;align-items:center"><div style="width:220px"><div role="group" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px"><sc-for list="{{ adFilters }}" as="o" hint-placeholder-count="2"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="min-height:44px;padding:0 8px;border-radius:10px;border:0;background:{{ o.bg }};color:{{ o.fg }};font-weight:700;font-size:14px;cursor:pointer;transition:background .2s,color .2s">{{ o.label }}</button></sc-for></div></div><button type="button" onClick="{{ adCsv }}" style="min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--color-base-100);color:var(--brand);font-weight:700;font-size:14px;cursor:pointer">Export CSV</button></div></sc-if>
+        </div>
+        <sc-if value="{{ adIsUsage }}">
+          <div style="display:flex;flex-direction:column;gap:18px">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
+              <sc-for list="{{ adStats }}" as="s" hint-placeholder-count="3">
+                <div style="padding:14px 16px;border-radius:12px;background:var(--color-base-200);display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;color:var(--muted);font-weight:600">{{ s.label }}</span><strong style="font-size:28px;letter-spacing:-.02em;font-variant-numeric:tabular-nums">{{ s.val }}</strong><span style="font-size:13px;color:var(--muted)">{{ s.sub }}</span></div>
+              </sc-for>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <span style="font-size:14px;font-weight:700;color:var(--muted)">Jobs per tool</span>
+              <sc-for list="{{ adBars }}" as="b" hint-placeholder-count="6">
+                <div style="display:grid;grid-template-columns:140px minmax(0,1fr) 64px;gap:12px;align-items:center;font-size:14px">
+                  <span>{{ b.name }}</span>
+                  <span style="height:12px;border-radius:999px;background:var(--color-base-300);overflow:hidden"><span style="display:block;height:100%;width:{{ b.w }};background:var(--color-primary);border-radius:999px;transition:width .4s cubic-bezier(.3,.7,.2,1)"></span></span>
+                  <span style="text-align:right;font-weight:700;font-variant-numeric:tabular-nums">{{ b.n }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ adIsAudit }}">
+          <div style="display:flex;flex-direction:column;overflow-x:auto">
+            <div style="display:grid;grid-template-columns:64px 110px minmax(160px,1fr) 80px 80px minmax(170px,1fr);gap:12px;padding:8px 0;font-size:13px;font-weight:700;color:var(--muted);border-bottom:1px solid var(--line)"><span>Time</span><span>User</span><span>Tool</span><span>In</span><span>Out</span><span>Result</span></div>
+            <sc-for list="{{ adRows }}" as="r" hint-placeholder-count="6">
+              <div style="display:grid;grid-template-columns:64px 110px minmax(160px,1fr) 80px 80px minmax(170px,1fr);gap:12px;padding:10px 0;font-size:14px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;animation:rowIn .3s both">
+                <span style="color:var(--muted)">{{ r.t }}</span><span>{{ r.u }}</span><span>{{ r.tool }}</span><span>{{ r.i }}</span><span>{{ r.o }}</span><span style="font-weight:700;color:{{ r.c }}">{{ r.res }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+      </div>
+      </sc-if>
+    </div>
+    <p style="margin:0;font-size:14px;line-height:1.5;color:var(--muted);max-width:76ch">The company's sign-in proxy passes the user's name and email in a header; FileMill has no passwords of its own. Usage and Audit log exist only for people in the admin group (set by a group name in the proxy header). Everyone else sees just their own recent jobs. The server enforces this too: the admin endpoints return 403 for non-admins, so hiding the tabs isn't the only protection. The audit log keeps user, tool, sizes and result. File names and contents are never written to it.</p>
+  </div>
+
+  <div style="display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start">
+    <div id="6b" style="display:flex;flex-direction:column;gap:12px;width:600px;max-width:100%">
+      <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">6b</span><strong style="font-size:16px">Company branding · FM-094</strong></div>
+      <div style="background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:16px">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px">
+          <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:700;color:var(--muted)">Company name</span><input value="{{ brName }}" onInput="{{ brSetName }}" style="min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--color-base-100);color:var(--color-base-content);font:inherit;font-size:15px;width:100%"></label>
+          <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:700;color:var(--muted)">Main colour</span><input value="{{ brHex }}" onInput="{{ brSetHex }}" aria-invalid="{{ brBad }}" style="min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--color-base-100);color:var(--color-base-content);font:inherit;font-size:15px;width:100%;font-variant-numeric:tabular-nums"></label>
+        </div>
+        <div role="group" aria-label="Suggested colours" style="display:flex;gap:8px">
+          <sc-for list="{{ brSwatches }}" as="s" hint-placeholder-count="5"><button type="button" onClick="{{ s.pick }}" aria-label="{{ s.hex }}" aria-pressed="{{ s.on }}" style="width:44px;height:44px;border-radius:10px;border:0;background:{{ s.hex }};box-shadow:{{ s.ring }};cursor:pointer"></button></sc-for>
+        </div>
+        <div style="border-radius:12px;overflow:hidden;border:1px solid var(--line)">
+          <div style="background:{{ brBand }};color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;font-size:14px"><strong style="font-size:17px">{{ brShown }}</strong><span style="opacity:.85">File tools</span></div>
+          <div style="padding:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:#fff">
+            <span style="min-height:44px;padding:0 18px;display:inline-flex;align-items:center;border-radius:10px;background:{{ brC }};color:{{ brBtnFg }};font-weight:700">Convert files</span>
+            <span style="color:{{ brC }};font-weight:700;text-decoration:underline;text-underline-offset:3px">See all formats</span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <sc-for list="{{ brChecks }}" as="c" hint-placeholder-count="3">
+            <div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:8px 12px;border-radius:10px;background:{{ c.bg }};font-size:14px"><span>{{ c.label }}</span><strong style="font-variant-numeric:tabular-nums">{{ c.ratio }}</strong><strong style="color:{{ c.fg }};min-width:96px;text-align:right">{{ c.verdict }}</strong></div>
+          </sc-for>
+        </div>
+        <pre style="margin:0;padding:12px 14px;border-radius:10px;background:var(--band);color:var(--onBand);font-size:13px;line-height:1.55;overflow-x:auto">{{ brYaml }}</pre>
+      </div>
+      <p style="margin:0;font-size:14px;line-height:1.5;color:var(--muted)">Read from <code>config/branding.yml</code> at start-up. If white text fails on the main colour, buttons switch to dark text automatically and the log says so. Link colour must pass 4.5:1 on its own.</p>
+    </div>
+
+    <div id="6c" style="display:flex;flex-direction:column;gap:12px;width:600px;max-width:100%">
+      <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">6c</span><strong style="font-size:16px">Protect a PDF · FM-057</strong></div>
+      <div style="background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);padding:20px;display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+        <div style="position:relative;width:220px;height:300px;border-radius:6px;background:#fff;box-shadow:0 0 0 1px var(--line),0 6px 16px -8px rgba(21,19,46,.3);padding:26px 22px;display:flex;flex-direction:column;gap:9px;overflow:hidden">
+          <span style="height:10px;width:60%;border-radius:3px;background:#15132E"></span>
+          <sc-for list="{{ prLines }}" as="l" hint-placeholder-count="12"><span style="height:6px;width:{{ l.w }};border-radius:3px;background:#DCDBEC"></span></sc-for>
+          <sc-if value="{{ prWmOn }}"><span aria-hidden="true" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-35deg);font-size:40px;font-weight:800;letter-spacing:.06em;color:rgba(161,38,34,.22);white-space:nowrap">{{ prWmText }}</span></sc-if>
+          <sc-if value="{{ prNumOn }}"><span style="position:absolute;bottom:12px;left:22px;right:22px;text-align:{{ prNumAlign }};font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums">3 / 10</span></sc-if>
+          <sc-if value="{{ prLocked }}"><span style="position:absolute;top:10px;right:10px;padding:3px 8px;border-radius:999px;background:var(--band);color:#fff;font-size:11px;font-weight:700">Password</span></sc-if>
+        </div>
+        <div style="flex:1 1 260px;display:flex;flex-direction:column;gap:10px">
+          <sc-for list="{{ prToggles }}" as="t" hint-placeholder-count="3"><button type="button" role="switch" aria-checked="{{ t.on }}" onClick="{{ t.flip }}" style="display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 12px;border-radius:10px;border:0;background:var(--color-base-300);color:var(--color-base-content);font-weight:600;font-size:14px;cursor:pointer;text-align:left">{{ t.label }}<span style="width:40px;height:24px;border-radius:999px;background:{{ t.track }};position:relative;flex:none;transition:background .2s"><span style="position:absolute;top:3px;left:{{ t.knob }};width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s"></span></span></button></sc-for>
+          <sc-if value="{{ prWmOn }}"><label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;font-weight:700;color:var(--muted)">Watermark text</span><input value="{{ prWmText }}" onInput="{{ prSetWm }}" maxlength="24" style="min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--color-base-100);color:var(--color-base-content);font:inherit;font-size:15px;width:100%"></label></sc-if>
+          <sc-if value="{{ prNumOn }}"><div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;font-weight:700;color:var(--muted)">Page number position</span><div role="group" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px"><sc-for list="{{ prPos }}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="min-height:44px;padding:0 8px;border-radius:10px;border:0;background:{{ o.bg }};color:{{ o.fg }};font-weight:700;font-size:14px;cursor:pointer;transition:background .2s,color .2s">{{ o.label }}</button></sc-for></div></div></sc-if>
+          <sc-if value="{{ prPwOn }}"><label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;font-weight:700;color:var(--muted)">Open password</span><input type="password" value="{{ prPw }}" onInput="{{ prSetPw }}" autocomplete="new-password" style="min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--color-base-100);color:var(--color-base-content);font:inherit;font-size:15px;width:100%"><span style="font-size:13px;color:{{ prPwHintC }}">{{ prPwHint }}</span></label></sc-if>
+          <button type="button" onClick="{{ prGo }}" disabled="{{ prGoDis }}" style="min-height:52px;border-radius:12px;border:0;background:{{ prGoBg }};color:{{ prGoFg }};font-weight:700;font-size:16px;cursor:pointer">Protect &amp; download</button>
+        </div>
+      </div>
+      <p style="margin:0;font-size:14px;line-height:1.5;color:var(--muted)">pikepdf with AES-256. FileMill never stores the password, so a lost password means the PDF can't be opened.</p>
+    </div>
+
+    <div id="6d" style="display:flex;flex-direction:column;gap:12px;width:600px;max-width:100%">
+      <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">6d</span><strong style="font-size:16px">Bulk file renamer · FM-061</strong></div>
+      <div style="background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:14px">
+        <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;font-weight:700;color:var(--muted)">Name pattern</span><input value="{{ rnPat }}" onInput="{{ rnSetPat }}" style="min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--color-base-100);color:var(--color-base-content);font:inherit;font-size:15px;width:100%;font-family:ui-monospace,monospace"></label>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="font-size:13px;color:var(--muted)">Insert</span>
+          <sc-for list="{{ rnTokens }}" as="k" hint-placeholder-count="3"><button type="button" onClick="{{ k.add }}" style="min-height:36px;padding:0 10px;border-radius:8px;border:0;background:var(--tint);color:var(--brand);font-weight:700;font-size:13px;font-family:ui-monospace,monospace;cursor:pointer">{{ k.t }}</button></sc-for>
+          <span style="font-size:13px;color:var(--muted)">{{ rnTokenHint }}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px"><sc-for list="{{ rnToggles }}" as="t" hint-placeholder-count="2"><button type="button" role="switch" aria-checked="{{ t.on }}" onClick="{{ t.flip }}" style="display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 12px;border-radius:10px;border:0;background:var(--color-base-300);color:var(--color-base-content);font-weight:600;font-size:14px;cursor:pointer;text-align:left">{{ t.label }}<span style="width:40px;height:24px;border-radius:999px;background:{{ t.track }};position:relative;flex:none;transition:background .2s"><span style="position:absolute;top:3px;left:{{ t.knob }};width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s"></span></span></button></sc-for></div>
+        <div style="display:flex;flex-direction:column">
+          <sc-for list="{{ rnRows }}" as="r" hint-placeholder-count="5">
+            <div style="display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px">
+              <span style="color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.from }}</span><span aria-hidden="true" style="color:var(--muted)">→</span><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:{{ r.c }}">{{ r.to }}</strong>
+            </div>
+          </sc-for>
+        </div>
+        <sc-if value="{{ rnWarn }}"><span style="padding:8px 12px;border-radius:10px;background:var(--errTint);color:var(--color-error);font-size:14px;font-weight:600">{{ rnWarnText }}</span></sc-if>
+        <button type="button" onClick="{{ rnGo }}" disabled="{{ rnWarn }}" style="min-height:52px;border-radius:12px;border:0;background:{{ rnGoBg }};color:{{ rnGoFg }};font-weight:700;font-size:16px;cursor:pointer">Rename &amp; download ZIP</button>
+      </div>
+    </div>
+
+    <div id="6e" style="display:flex;flex-direction:column;gap:12px;width:600px;max-width:100%">
+      <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">6e</span><strong style="font-size:16px">Output options and multi-step routes · FM-065, FM-066, FM-058</strong></div>
+      <div style="background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:16px">
+        <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;font-weight:700;color:var(--muted)">File</span><div role="group" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px"><sc-for list="{{ cvIns }}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="min-height:44px;padding:0 8px;border-radius:10px;border:0;background:{{ o.bg }};color:{{ o.fg }};font-weight:700;font-size:14px;cursor:pointer;transition:background .2s,color .2s">{{ o.label }}</button></sc-for></div></div>
+        <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;font-weight:700;color:var(--muted)">Convert to</span><div role="group" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px"><sc-for list="{{ cvOuts }}" as="o" hint-placeholder-count="5"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="min-height:44px;padding:0 8px;border-radius:10px;border:0;background:{{ o.bg }};color:{{ o.fg }};font-weight:700;font-size:14px;cursor:pointer;transition:background .2s,color .2s">{{ o.label }}</button></sc-for></div></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px;border-radius:12px;background:var(--color-base-200)">
+          <sc-for list="{{ cvRoute }}" as="s" hint-placeholder-count="2">
+            <span style="display:flex;align-items:center;gap:8px"><sc-if value="{{ s.arrow }}"><span aria-hidden="true" style="color:var(--muted);font-weight:700">→</span></sc-if><span style="display:flex;flex-direction:column;padding:6px 12px;border-radius:10px;background:{{ s.bg }};color:{{ s.fg }}"><strong style="font-size:15px">{{ s.fmt }}</strong><span style="font-size:12px;opacity:.85">{{ s.eng }}</span></span></span>
+          </sc-for>
+          <span style="font-size:13px;color:var(--muted);flex-basis:100%">{{ cvRouteNote }}</span>
+        </div>
+        <sc-if value="{{ cvShowQ }}"><label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;font-weight:700;color:var(--muted);display:flex;justify-content:space-between">Quality<span style="color:var(--color-base-content);font-variant-numeric:tabular-nums">{{ cvQ }}</span></span><input type="range" min="40" max="100" value="{{ cvQ }}" onInput="{{ cvSetQ }}" style="accent-color:var(--color-primary)"></label></sc-if>
+        <sc-if value="{{ cvShowDpi }}"><div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;font-weight:700;color:var(--muted)">Resolution</span><div role="group" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px"><sc-for list="{{ cvDpis }}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="min-height:44px;padding:0 8px;border-radius:10px;border:0;background:{{ o.bg }};color:{{ o.fg }};font-weight:700;font-size:14px;cursor:pointer;transition:background .2s,color .2s">{{ o.label }}</button></sc-for></div></div></sc-if>
+        <sc-if value="{{ cvShowIco }}"><div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;font-weight:700;color:var(--muted)">Icon sizes in the file</span><div role="group" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px"><sc-for list="{{ cvIcos }}" as="o" hint-placeholder-count="6"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="min-height:44px;padding:0 8px;border-radius:10px;border:0;background:{{ o.bg }};color:{{ o.fg }};font-weight:700;font-size:14px;cursor:pointer;transition:background .2s,color .2s">{{ o.label }}</button></sc-for></div></div></sc-if>
+        <sc-if value="{{ cvNoOpts }}"><span style="font-size:14px;color:var(--muted)">No settings needed for this conversion.</span></sc-if>
+      </div>
+      <p style="margin:0;font-size:14px;line-height:1.5;color:var(--muted)">People pick only the end format. FileMill works out the steps and shows them, so DOCX → PNG runs LibreOffice then PyMuPDF.</p>
+    </div>
+
+    <div id="6f" style="display:flex;flex-direction:column;gap:12px;width:600px;max-width:100%">
+      <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">6f</span><strong style="font-size:16px">Searchable PDF · FM-059</strong></div>
+      <div style="background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);padding:20px;display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+        <div style="width:260px;min-height:300px;padding:22px 20px;background:#F4F1E8;box-shadow:0 0 0 1px var(--line),0 6px 16px -8px rgba(21,19,46,.3);transform:rotate(-.6deg);font-family:'Courier New',monospace;font-size:13px;color:#3B3966;display:flex;flex-direction:column;gap:8px">
+          <sc-for list="{{ ocLines }}" as="l" hint-placeholder-count="7">
+            <span style="display:flex;flex-wrap:wrap;gap:0 7px;font-weight:{{ l.w }}"><sc-for list="{{ l.words }}" as="w" hint-placeholder-count="4"><span style="background:{{ w.bg }};border-radius:2px;transition:background .3s">{{ w.t }}</span></sc-for></span>
+          </sc-for>
+        </div>
+        <div style="flex:1 1 240px;display:flex;flex-direction:column;gap:12px">
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;font-weight:700;color:var(--muted)">Find on page</span><input value="{{ ocQ }}" onInput="{{ ocSetQ }}" style="min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--color-base-100);color:var(--color-base-content);font:inherit;font-size:15px;width:100%"></label>
+          <span style="padding:10px 12px;border-radius:10px;background:{{ ocNoteBg }};color:{{ ocNoteFg }};font-size:14px;font-weight:600">{{ ocNote }}</span>
+          <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;font-weight:700;color:var(--muted)">Language</span><div role="group" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px"><sc-for list="{{ ocLangs }}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="min-height:44px;padding:0 8px;border-radius:10px;border:0;background:{{ o.bg }};color:{{ o.fg }};font-weight:700;font-size:14px;cursor:pointer;transition:background .2s,color .2s">{{ o.label }}</button></sc-for></div></div>
+          <sc-if value="{{ ocRunning }}"><span style="height:8px;border-radius:999px;background:var(--color-base-300);overflow:hidden"><span style="display:block;height:100%;width:{{ ocPct }};background:var(--color-primary);transition:width .2s linear"></span></span></sc-if>
+          <button type="button" onClick="{{ ocGo }}" disabled="{{ ocRunning }}" style="min-height:52px;border-radius:12px;border:0;background:{{ ocGoBg }};color:{{ ocGoFg }};font-weight:700;font-size:16px;cursor:pointer">{{ ocBtn }}</button>
+        </div>
+      </div>
+      <p style="margin:0;font-size:14px;line-height:1.5;color:var(--muted)">OCRmyPDF with Tesseract adds an invisible text layer; the scan looks the same. Pages that already have text are skipped.</p>
+    </div>
+
+    <div id="6g" style="display:flex;flex-direction:column;gap:12px;width:600px;max-width:100%">
+      <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">6g</span><strong style="font-size:16px">Video and audio · FM-060</strong></div>
+      <div style="background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:14px">
+        <div style="position:relative;height:220px;border-radius:10px;overflow:hidden;background:#15132E">
+          <img src="assets/tractor.png" alt="Video frame" style="width:100%;height:100%;object-fit:cover;opacity:.9">
+          <span style="position:absolute;left:10px;bottom:10px;padding:4px 10px;border-radius:999px;background:rgba(21,19,46,.8);color:#fff;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums">walkaround.mov · {{ vdAt }} / 1:24</span>
+        </div>
+        <div style="position:relative;height:28px;border-radius:8px;background:var(--color-base-300)">
+          <span style="position:absolute;top:0;bottom:0;left:{{ vdL }};width:{{ vdW }};border-radius:8px;background:var(--tint);box-shadow:inset 0 0 0 2px var(--color-primary)"></span>
+        </div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px">
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;font-weight:700;color:var(--muted);display:flex;justify-content:space-between">Start<span style="color:var(--color-base-content);font-variant-numeric:tabular-nums">{{ vdA }}</span></span><input type="range" min="0" max="84" value="{{ vdAv }}" onInput="{{ vdSetA }}" style="accent-color:var(--color-primary)"></label>
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;font-weight:700;color:var(--muted);display:flex;justify-content:space-between">End<span style="color:var(--color-base-content);font-variant-numeric:tabular-nums">{{ vdB }}</span></span><input type="range" min="0" max="84" value="{{ vdBv }}" onInput="{{ vdSetB }}" style="accent-color:var(--color-primary)"></label>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;font-weight:700;color:var(--muted)">Save as</span><div role="group" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px"><sc-for list="{{ vdOuts }}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="min-height:44px;padding:0 8px;border-radius:10px;border:0;background:{{ o.bg }};color:{{ o.fg }};font-weight:700;font-size:14px;cursor:pointer;transition:background .2s,color .2s">{{ o.label }}</button></sc-for></div></div>
+        <sc-for list="{{ vdToggles }}" as="t" hint-placeholder-count="1"><button type="button" role="switch" aria-checked="{{ t.on }}" onClick="{{ t.flip }}" style="display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 12px;border-radius:10px;border:0;background:var(--color-base-300);color:var(--color-base-content);font-weight:600;font-size:14px;cursor:pointer;text-align:left">{{ t.label }}<span style="width:40px;height:24px;border-radius:999px;background:{{ t.track }};position:relative;flex:none;transition:background .2s"><span style="position:absolute;top:3px;left:{{ t.knob }};width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s"></span></span></button></sc-for>
+        <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 14px;border-radius:12px;background:var(--color-base-300);font-size:14px"><span>{{ vdSummary }}</span><strong style="font-variant-numeric:tabular-nums">{{ vdSize }}</strong></div>
+        <sc-if value="{{ vdWarn }}"><span style="padding:8px 12px;border-radius:10px;background:var(--color-warning);color:var(--color-warning-content);font-size:14px;font-weight:600">GIFs over 15 seconds get very large. Try MP4 instead.</span></sc-if>
+      </div>
+      <p style="margin:0;font-size:14px;line-height:1.5;color:var(--muted)">FFmpeg on the server, in the same locked-down worker as other files (FM-092). Sizes are estimates.</p>
+    </div>
+
+    <div id="6h" style="display:flex;flex-direction:column;gap:12px;width:600px;max-width:100%">
+      <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">6h</span><strong style="font-size:16px">Notes: drag from the web, install as an app · FM-068, FM-069</strong></div>
+      <div style="background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:14px;font-size:15px;line-height:1.5">
+        <div style="display:flex;flex-direction:column;gap:4px"><strong>Drag an image from another page</strong><span style="color:var(--muted)">Some browsers hand over the image file, others only its web address. With a file, it works like any upload. With only an address, the server fetches it once, checks the type and size, and scans it like an upload. Private network addresses are refused.</span></div>
+        <div style="display:flex;flex-direction:column;gap:4px"><strong>Install as an app with Share → FileMill</strong><span style="color:var(--muted)">An app manifest lets people install FileMill from the browser. A share target puts FileMill in the phone's Share menu on Android and in Chrome. iPhone doesn't support share targets yet, so it gets the installed app without the Share entry.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
 
 <section id="turn-5" aria-label="Turn 5: cut-out tools" style="padding:48px 48px 0;display:flex;flex-direction:column;gap:40px;max-width:1240px">
   <div style="display:flex;flex-direction:column;gap:8px">
@@ -45,12 +273,12 @@ button{font:inherit}
         <img ref="{{ lsImgRef }}" src="assets/tractor.png" alt="Photo to cut out" draggable="false" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:{{ lsImgBg }};clip-path:{{ lsClip }};pointer-events:none;transition:clip-path .3s">
         <svg viewBox="0 0 560 340" width="560" height="340" aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;opacity:{{ lsSvgOp }};transition:opacity .25s">
           <defs><mask id="lsMask"><rect width="560" height="340" fill="#fff"></rect><path d="{{ lsD }}" fill="#000"></path></mask></defs>
-          <rect width="560" height="340" fill="rgba(12,23,31,.5)" mask="url(#lsMask)" opacity="{{ lsDim }}"></rect>
+          <rect width="560" height="340" fill="rgba(21,19,46,.5)" mask="url(#lsMask)" opacity="{{ lsDim }}"></rect>
           <path d="{{ lsD }}" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"></path>
-          <path d="{{ lsD }}" fill="none" stroke="#2B5370" stroke-width="2.5" stroke-dasharray="6 6" stroke-linejoin="round"></path>
-          <sc-for list="{{ lsDots }}" as="d" hint-placeholder-count="0"><circle cx="{{ d.x }}" cy="{{ d.y }}" r="{{ d.r }}" fill="#fff" stroke="#2B5370" stroke-width="2"></circle></sc-for>
+          <path d="{{ lsD }}" fill="none" stroke="#4B3FD6" stroke-width="2.5" stroke-dasharray="6 6" stroke-linejoin="round"></path>
+          <sc-for list="{{ lsDots }}" as="d" hint-placeholder-count="0"><circle cx="{{ d.x }}" cy="{{ d.y }}" r="{{ d.r }}" fill="#fff" stroke="#4B3FD6" stroke-width="2"></circle></sc-for>
         </svg>
-        <span style="position:absolute;left:10px;bottom:10px;padding:4px 10px;border-radius:999px;background:rgba(16,34,47,.8);color:#fff;font-size:13px;font-weight:600">{{ lsHint }}</span>
+        <span style="position:absolute;left:10px;bottom:10px;padding:4px 10px;border-radius:999px;background:rgba(21,19,46,.8);color:#fff;font-size:13px;font-weight:600">{{ lsHint }}</span>
       </div>
       <div style="width:260px;display:flex;flex-direction:column;gap:16px">
         <div style="display:flex;flex-direction:column;gap:8px">
@@ -104,12 +332,12 @@ button{font:inherit}
       <div id="4a" style="width:600px;display:flex;flex-direction:column;gap:12px">
         <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">4a</span><strong style="font-size:16px">Adjust photo, with before/after</strong></div>
         <div style="background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);padding:18px;display:flex;flex-direction:column;gap:14px">
-          <div style="position:relative;height:300px;border-radius:10px;overflow:hidden;background:#EEF3F7;user-select:none">
+          <div style="position:relative;height:300px;border-radius:10px;overflow:hidden;background:#ECECF6;user-select:none">
             <img src="assets/tractor.png" alt="Photo after adjustment" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:{{ adjFilter }};transition:filter .25s">
-            <span style="position:absolute;inset:0;clip-path:inset(0 {{ adjClip }} 0 0)"><img src="assets/tractor.png" alt="" style="width:100%;height:100%;object-fit:contain;display:block;background:#EEF3F7"></span>
+            <span style="position:absolute;inset:0;clip-path:inset(0 {{ adjClip }} 0 0)"><img src="assets/tractor.png" alt="" style="width:100%;height:100%;object-fit:contain;display:block;background:#ECECF6"></span>
             <span aria-hidden="true" style="position:absolute;top:0;bottom:0;left:{{ adjSplit }};width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.4)"></span>
-            <span style="position:absolute;left:10px;top:10px;padding:2px 8px;border-radius:999px;background:rgba(16,34,47,.75);color:#fff;font-size:12px;font-weight:700">Before</span>
-            <span style="position:absolute;right:10px;top:10px;padding:2px 8px;border-radius:999px;background:rgba(16,34,47,.75);color:#fff;font-size:12px;font-weight:700">After</span>
+            <span style="position:absolute;left:10px;top:10px;padding:2px 8px;border-radius:999px;background:rgba(21,19,46,.75);color:#fff;font-size:12px;font-weight:700">Before</span>
+            <span style="position:absolute;right:10px;top:10px;padding:2px 8px;border-radius:999px;background:rgba(21,19,46,.75);color:#fff;font-size:12px;font-weight:700">After</span>
           </div>
           <input type="range" min="0" max="100" value="{{ adjSplitVal }}" onInput="{{ setSplit }}" aria-label="Before and after divider" style="width:100%">
           <div role="group" aria-label="Presets" style="display:flex;flex-wrap:wrap;gap:6px">
@@ -119,7 +347,7 @@ button{font:inherit}
           </div>
           <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px">
             <sc-for list="{{ adjSliders }}" as="s" hint-placeholder-count="4">
-              <label style="display:flex;flex-direction:column;gap:2px"><span style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--muted)"><span>{{ s.label }}</span><span style="font-variant-numeric:tabular-nums">{{ s.shown }}</span></span><input type="range" min="-50" max="50" value="{{ s.val }}" onInput="{{ s.set }}" style="width:100%;accent-color:#2B5370"></label>
+              <label style="display:flex;flex-direction:column;gap:2px"><span style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--muted)"><span>{{ s.label }}</span><span style="font-variant-numeric:tabular-nums">{{ s.shown }}</span></span><input type="range" min="-50" max="50" value="{{ s.val }}" onInput="{{ s.set }}" style="width:100%;accent-color:#4B3FD6"></label>
             </sc-for>
           </div>
         </div>
@@ -140,10 +368,10 @@ button{font:inherit}
           <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;min-height:180px">
             <sc-for list="{{ pages }}" as="p" hint-placeholder-count="6">
               <button type="button" draggable="true" onDragStart="{{ p.dragStart }}" onDragOver="{{ p.dragOver }}" onDrop="{{ p.drop }}" onClick="{{ p.toggle }}" aria-pressed="{{ p.sel }}" aria-label="{{ p.aria }}" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border-radius:12px;border:0;background:{{ p.bg }};box-shadow:{{ p.ring }};cursor:grab;transition:background .2s,box-shadow .2s;animation:rowIn .25s ease-out both">
-                <span style="width:72px;height:94px;border-radius:4px;background:#fff;box-shadow:0 0 0 1px var(--line),0 4px 10px -6px rgba(16,34,47,.4);display:flex;flex-direction:column;gap:5px;padding:10px 9px;transform:rotate({{ p.rot }});transition:transform .35s cubic-bezier(.3,.7,.2,1)">
+                <span style="width:72px;height:94px;border-radius:4px;background:#fff;box-shadow:0 0 0 1px var(--line),0 4px 10px -6px rgba(21,19,46,.4);display:flex;flex-direction:column;gap:5px;padding:10px 9px;transform:rotate({{ p.rot }});transition:transform .35s cubic-bezier(.3,.7,.2,1)">
                   <span style="height:6px;width:70%;border-radius:2px;background:{{ p.tone }}"></span>
-                  <span style="height:4px;border-radius:2px;background:#E4EAEF"></span><span style="height:4px;border-radius:2px;background:#E4EAEF"></span><span style="height:4px;width:80%;border-radius:2px;background:#E4EAEF"></span>
-                  <span style="flex:1;border-radius:3px;background:#EEF3F7"></span>
+                  <span style="height:4px;border-radius:2px;background:#DCDBEC"></span><span style="height:4px;border-radius:2px;background:#DCDBEC"></span><span style="height:4px;width:80%;border-radius:2px;background:#DCDBEC"></span>
+                  <span style="flex:1;border-radius:3px;background:#ECECF6"></span>
                 </span>
                 <span style="font-size:13px;font-weight:700;color:var(--color-base-content)">{{ p.label }}</span>
               </button>
@@ -245,10 +473,16 @@ button{font:inherit}
     <div id="3c" style="display:flex;flex-direction:column;gap:12px">
       <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">3c</span><strong style="font-size:16px">Crop &amp; rotate, working</strong></div>
       <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);padding:20px;width:fit-content">
-        <div ref="{{ stageRef }}" onPointerDown="{{ down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onPointerCancel="{{ up }}" style="position:relative;width:560px;height:360px;border-radius:12px;overflow:hidden;background:#1d2a33;touch-action:none;user-select:none">
-          <img src="assets/tractor.png" alt="Photo being cropped" draggable="false" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#EEF3F7;transform:rotate({{ rot }}) scale({{ rotScale }});transition:transform .45s cubic-bezier(.3,.7,.2,1)">
-          <sc-if value="{{ snapped }}"><span aria-hidden="true" style="position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed #FFD666;z-index:2"></span></sc-if>
-          <span style="position:absolute;left:{{ fx }};top:{{ fy }};width:{{ fw }};height:{{ fh }};box-shadow:0 0 0 9999px rgba(12,23,31,.55);outline:2px solid #fff;cursor:{{ cursor }};transition:{{ frameTr }}">
+        <div style="display:flex;flex-direction:column;gap:10px">
+        <div role="group" aria-label="File being cropped" style="display:flex;gap:8px">
+          <sc-for list="{{ cFiles }}" as="f" hint-placeholder-count="3">
+            <button type="button" onClick="{{ f.pick }}" aria-pressed="{{ f.on }}" style="display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;min-height:44px;border-radius:10px;border:0;background:{{ f.bg }};box-shadow:{{ f.ring }};color:var(--color-base-content);font-weight:600;font-size:13px;cursor:pointer"><img src="assets/tractor.png" alt="" style="width:36px;height:36px;border-radius:6px;object-fit:cover;object-position:{{ f.pos }}">{{ f.name }}<span style="font-size:12px;color:var(--muted)">{{ f.tag }}</span></button>
+          </sc-for>
+        </div>
+        <div ref="{{ stageRef }}" onPointerDown="{{ down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onPointerCancel="{{ up }}" style="position:relative;width:560px;height:360px;border-radius:12px;overflow:hidden;background:#15132E;touch-action:none;user-select:none">
+          <img src="assets/tractor.png" alt="Photo being cropped" draggable="false" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:{{ cPos }};background:#ECECF6;transform:rotate({{ rot }}) scale({{ rotScale }}) scaleX({{ flipX }}) scaleY({{ flipY }});filter:grayscale({{ grayAmt }});transition:transform .45s cubic-bezier(.3,.7,.2,1),filter .3s">
+          <sc-if value="{{ snapped }}"><span aria-hidden="true" style="position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed #C6F24E;z-index:2"></span></sc-if>
+          <span style="position:absolute;left:{{ fx }};top:{{ fy }};width:{{ fw }};height:{{ fh }};box-shadow:0 0 0 9999px rgba(21,19,46,.55);outline:2px solid #fff;cursor:{{ cursor }};transition:{{ frameTr }}">
             <span aria-hidden="true" style="position:absolute;left:33.33%;top:0;bottom:0;border-left:1px solid rgba(255,255,255,.5)"></span>
             <span aria-hidden="true" style="position:absolute;left:66.66%;top:0;bottom:0;border-left:1px solid rgba(255,255,255,.5)"></span>
             <span aria-hidden="true" style="position:absolute;top:33.33%;left:0;right:0;border-top:1px solid rgba(255,255,255,.5)"></span>
@@ -259,11 +493,12 @@ button{font:inherit}
             <span aria-hidden="true" style="position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;border-right:4px solid #fff;border-bottom:4px solid #fff"></span>
           </span>
         </div>
+        </div>
         <div style="width:260px;display:flex;flex-direction:column;gap:18px">
           <div style="display:flex;flex-direction:column;gap:8px">
             <span style="font-size:14px;font-weight:700;color:var(--muted)">Shape</span>
-            <div role="group" aria-label="Aspect ratio" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">
-              <sc-for list="{{ ratios }}" as="r" hint-placeholder-count="4">
+            <div role="group" aria-label="Aspect ratio" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
+              <sc-for list="{{ ratios }}" as="r" hint-placeholder-count="5">
                 <button type="button" onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="min-height:44px;border-radius:10px;border:0;background:{{ r.bg }};color:{{ r.fg }};font-weight:700;font-size:15px;cursor:pointer;transition:background .2s,color .2s">{{ r.label }}</button>
               </sc-for>
             </div>
@@ -275,6 +510,14 @@ button{font:inherit}
               <button type="button" onClick="{{ rotR }}" aria-label="Rotate right" style="min-height:44px;border-radius:10px;border:0;background:var(--color-base-300);color:var(--color-base-content);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700" style-hover="background:var(--tint)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path></svg>Right</button>
             </div>
           </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <span style="font-size:14px;font-weight:700;color:var(--muted)">Flip &amp; colour</span>
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
+              <sc-for list="{{ cFx }}" as="x" hint-placeholder-count="3">
+                <button type="button" onClick="{{ x.pick }}" aria-pressed="{{ x.on }}" style="min-height:44px;border-radius:10px;border:0;background:{{ x.bg }};color:{{ x.fg }};font-weight:700;font-size:13px;cursor:pointer;transition:background .2s,color .2s">{{ x.label }}</button>
+              </sc-for>
+            </div>
+          </div>
           <div style="padding:12px 14px;border-radius:12px;background:var(--color-base-300);display:flex;flex-direction:column;gap:2px;font-size:14px">
             <span style="color:var(--muted)">Result</span>
             <strong style="font-size:17px;font-variant-numeric:tabular-nums">{{ outPx }}</strong>
@@ -284,7 +527,7 @@ button{font:inherit}
           <button type="button" onClick="{{ reset }}" style="min-height:40px;border:0;background:transparent;color:var(--brand);font-weight:700;font-size:15px;cursor:pointer">Reset</button>
         </div>
       </div>
-      <p style="margin:0;font-size:14px;line-height:1.5;color:var(--muted);max-width:70ch">Drag the frame. It snaps to the centre with a dashed guide, as in Filee 2.1.0. Shape changes animate the frame; rotation turns the photo in 90° steps. Pixel sizes assume a 4032 × 3024 iPhone photo.</p>
+      <p style="margin:0;font-size:14px;line-height:1.5;color:var(--muted);max-width:70ch">Drag the frame. It snaps to the centre with a dashed guide, as in Filee 2.1.0. Shape changes animate the frame; rotation turns the photo in 90° steps. Pixel sizes assume a 4032 × 3024 iPhone photo. Each file keeps its own frame (FM-063): switch files above and come back. Flip and grayscale cover FM-062.</p>
     </div>
   </div>
 
@@ -293,19 +536,19 @@ button{font:inherit}
     <div id="3d" style="display:flex;flex-direction:column;gap:12px">
       <div style="display:flex;align-items:center;gap:10px"><span style="padding:2px 10px;border-radius:999px;background:var(--color-primary);color:#fff;font-weight:800;font-size:13px">3d</span><strong style="font-size:16px">Mark, review, apply</strong></div>
       <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;background:var(--color-base-100);border-radius:12px;box-shadow:var(--shadow);padding:20px;width:fit-content">
-        <div aria-label="Page preview" style="width:400px;height:500px;border-radius:8px;background:#fff;box-shadow:0 0 0 1px var(--line),0 8px 20px -10px rgba(16,34,47,.3);padding:32px 36px;display:flex;flex-direction:column;gap:10px;font-size:12px;line-height:1.5;color:#33434F">
-          <strong style="font-size:16px;color:#10222F">Equipment purchase agreement</strong>
+        <div aria-label="Page preview" style="width:400px;height:500px;border-radius:8px;background:#fff;box-shadow:0 0 0 1px var(--line),0 8px 20px -10px rgba(21,19,46,.3);padding:32px 36px;display:flex;flex-direction:column;gap:10px;font-size:12px;line-height:1.5;color:#3B3966">
+          <strong style="font-size:16px;color:#15132E">Equipment purchase agreement</strong>
           <span>Buyer: <span style="position:relative;display:inline-block">Jordan Mitchell<sc-for list="{{ rdA }}" as="b" hint-placeholder-count="0"><span style="position:absolute;inset:-1px -3px;background:{{ b.bg }};outline:{{ b.ol }};border-radius:2px;transition:background .3s"></span></sc-for></span></span>
           <span>Phone: <span style="position:relative;display:inline-block">(402) 555-0148<sc-for list="{{ rdB }}" as="b" hint-placeholder-count="0"><span style="position:absolute;inset:-1px -3px;background:{{ b.bg }};outline:{{ b.ol }};border-radius:2px;transition:background .3s .1s"></span></sc-for></span></span>
           <span>Email: <span style="position:relative;display:inline-block">jordan.m@example.com<sc-for list="{{ rdC }}" as="b" hint-placeholder-count="0"><span style="position:absolute;inset:-1px -3px;background:{{ b.bg }};outline:{{ b.ol }};border-radius:2px;transition:background .3s .2s"></span></sc-for></span></span>
           <span style="height:1px;background:var(--line);margin:6px 0"></span>
-          <span style="height:8px;border-radius:2px;background:#E4EAEF;width:92%"></span>
-          <span style="height:8px;border-radius:2px;background:#E4EAEF;width:86%"></span>
-          <span style="height:8px;border-radius:2px;background:#E4EAEF;width:95%"></span>
-          <span style="height:8px;border-radius:2px;background:#E4EAEF;width:60%"></span>
+          <span style="height:8px;border-radius:2px;background:#DCDBEC;width:92%"></span>
+          <span style="height:8px;border-radius:2px;background:#DCDBEC;width:86%"></span>
+          <span style="height:8px;border-radius:2px;background:#DCDBEC;width:95%"></span>
+          <span style="height:8px;border-radius:2px;background:#DCDBEC;width:60%"></span>
           <span style="margin-top:8px">Account no. <span style="position:relative;display:inline-block">4417 2290 8813<sc-for list="{{ rdD }}" as="b" hint-placeholder-count="0"><span style="position:absolute;inset:-1px -3px;background:{{ b.bg }};outline:{{ b.ol }};border-radius:2px;transition:background .3s .3s"></span></sc-for></span></span>
-          <span style="height:8px;border-radius:2px;background:#E4EAEF;width:88%"></span>
-          <span style="height:8px;border-radius:2px;background:#E4EAEF;width:74%"></span>
+          <span style="height:8px;border-radius:2px;background:#DCDBEC;width:88%"></span>
+          <span style="height:8px;border-radius:2px;background:#DCDBEC;width:74%"></span>
         </div>
         <div style="width:280px;display:flex;flex-direction:column;gap:16px">
           <div style="display:flex;flex-direction:column;gap:8px">
@@ -344,13 +587,120 @@ button{font:inherit}
 </x-dc>
 <script type="text/x-dc" data-dc-script>
 class Component extends DCLogic {
-  state = { mode: 'edit', ratio: 'orig', rot: 0, cx: 280, cy: 180, drag: null };
+  state = { mode: 'edit', ratio: 'orig', rot: 0, cx: 280, cy: 180, drag: null, flipH: false, flipV: false, gray: false, cfile: 0, frames: {} };
   stageRef = React.createRef();
   W = 560; H = 360;
-  dims(r) { const a = { orig: this.W / this.H, sq: 1, '43': 4 / 3, '169': 16 / 9 }[r]; let fw = this.W * .8, fh = fw / a; if (fh > this.H * .8) { fh = this.H * .8; fw = fh * a; } return { fw, fh }; }
+  dims(r) { const a = { orig: this.W / this.H, sq: 1, '43': 4 / 3, '169': 16 / 9, '32': 3 / 2 }[r]; let fw = this.W * .8, fh = fw / a; if (fh > this.H * .8) { fh = this.H * .8; fw = fh * a; } return { fw, fh }; }
   clamp(cx, cy, r) { const { fw, fh } = this.dims(r); return { cx: Math.min(Math.max(cx, fw / 2), this.W - fw / 2), cy: Math.min(Math.max(cy, fh / 2), this.H - fh / 2) }; }
+  t6() {
+    const st = this.state, set = (k, p) => this.setState({ [k]: { ...(st[k] || {}), ...p } });
+    const segOf = (opts, cur, pick) => opts.map(([id, label]) => { const on = Array.isArray(cur) ? cur.includes(id) : cur === id; return { label, on, bg: on ? 'var(--color-primary)' : 'var(--color-base-300)', fg: on ? '#fff' : 'var(--color-base-content)', pick: () => pick(id) }; });
+    const togOf = (opts, obj, k) => opts.map(([id, label]) => ({ label, on: !!obj[id], track: obj[id] ? 'var(--color-primary)' : 'var(--muted)', knob: obj[id] ? '19px' : '3px', flip: () => set(k, { [id]: !obj[id] }) }));
+    const btn = on => ({ bg: on ? 'var(--color-primary)' : 'var(--color-base-300)', fg: on ? '#fff' : 'var(--muted)' });
+    const pill = { Mock: ['var(--tint)', 'var(--brand)'], Doc: ['var(--color-base-300)', 'var(--muted)'], Backend: ['var(--color-warning)', 'var(--color-warning-content)'], Idea: ['var(--color-base-300)', 'var(--muted)'], Notes: ['var(--okTint)', 'var(--color-success)'] };
+    const row = ([id, name, kind, ref]) => ({ id, name, kind, ref, hasRef: !!ref, pillBg: pill[kind][0], pillFg: pill[kind][1] });
+    const idxGroups = [
+      { title: 'v1.5 · Adoption and IT readiness', rows: [['FM-090', 'README: why FileMill, what it is not', 'Doc'], ['FM-073', 'Sign-in through company login', 'Mock', '6a'], ['FM-098', 'Audit log (admins only)', 'Mock', '6a'], ['FM-072', 'Usage metrics (admins only)', 'Mock', '6a'], ['FM-092', 'Locked-down file reading, SECURITY.md', 'Backend'], ['FM-093', 'One-command install guide', 'Doc'], ['FM-094', 'Company branding from config', 'Mock', '6b'], ['FM-095', 'Licence (AGPL)', 'Doc'], ['FM-096', 'Screenshots and public demo', 'Doc'], ['FM-097', 'Comparison table', 'Doc'], ['FM-049b', 'Switch on and verify ClamAV', 'Backend']].map(row) },
+      { title: 'v2 · Next tools', rows: [['FM-050', 'Adjust photo', 'Mock', '4a'], ['FM-051', 'Lasso cut-out', 'Mock', '5a'], ['FM-052', 'Background removal', 'Idea'], ['FM-080–084', 'Magic wand, refine edge, magnetic lasso', 'Idea'], ['FM-056', 'Redact a PDF', 'Mock', '3d'], ['FM-057', 'Protect a PDF', 'Mock', '6c'], ['FM-058', 'Word/Excel/PowerPoint → PDF', 'Mock', '6e'], ['FM-059', 'Searchable PDF', 'Mock', '6f'], ['FM-060', 'Video and audio', 'Mock', '6g'], ['FM-061', 'Bulk file renamer', 'Mock', '6d'], ['FM-062', 'Flip and grayscale', 'Mock', '3c'], ['FM-063', '3:2 ratio, frame per file', 'Mock', '3c'], ['FM-065', 'Output options on Convert', 'Mock', '6e'], ['FM-066', 'Multi-step conversions', 'Mock', '6e'], ['FM-067', 'Trace logos to SVG', 'Idea'], ['FM-068', 'Drag an image from a web page', 'Notes', '6h'], ['FM-069', 'Install as app, Share → FileMill', 'Notes', '6h']].map(row) },
+    ];
+    // 6a
+    const ad = { role: 'staff', tab: 'usage', per: '7', filt: 'all', ...(st.ad || {}) };
+    const U = { '7': { jobs: [['Convert', 412], ['Compress', 188], ['Resize', 121], ['Crop & rotate', 96], ['Remove location', 64], ['Trim borders', 22]], failed: 9, saved: '2.4 GB' }, '30': { jobs: [['Convert', 1730], ['Compress', 802], ['Resize', 540], ['Crop & rotate', 388], ['Remove location', 251], ['Trim borders', 97]], failed: 41, saved: '10.8 GB' } }[ad.per];
+    const total = U.jobs.reduce((a, j) => a + j[1], 0), max = U.jobs[0][1];
+    const LOG = [['09:42', 'j.moreno', 'Convert HEIC → JPG', '3.1 MB', '1.2 MB', 'OK'], ['09:40', 'a.khan', 'Compress image', '8.4 MB', '2.0 MB', 'OK'], ['09:31', 'p.lee', 'Office → PDF', '112 MB', '—', 'Failed · over 100 MB'], ['09:18', 'j.moreno', 'Remove location', '4.0 MB', '4.0 MB', 'OK'], ['09:05', 'r.diaz', 'Convert PDF → PNG', '2.2 MB', '—', 'Blocked · virus scan'], ['08:57', 'a.khan', 'Resize', '6.7 MB', '0.9 MB', 'OK']];
+    const logRows = LOG.filter(r => ad.filt === 'all' || r[5] !== 'OK');
+    // 6b
+    const br = { name: 'Acme Equipment', hex: '#4B3FD6', ...(st.br || {}) };
+    const ok = /^#[0-9a-f]{6}$/i.test(br.hex), C = ok ? br.hex : '#4B3FD6';
+    const lum = x => { const v = [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16) / 255).map(c => c <= .03928 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4)); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+    const cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+    const onWhite = cr(C, '#FFFFFF'), onDark = cr(C, '#15132E'), whiteOk = onWhite >= 4.5;
+    const chk = (label, r, okMsg, badMsg, okT) => ({ label, ratio: r.toFixed(1) + ':1', verdict: r >= (okT || 4.5) ? okMsg : badMsg, bg: r >= (okT || 4.5) ? 'var(--okTint)' : 'var(--color-warning)', fg: r >= (okT || 4.5) ? 'var(--color-success)' : 'var(--color-warning-content)' });
+    // 6c
+    const pr = { wm: true, text: 'DRAFT', num: true, pos: 'center', pw: false, pass: '', ...(st.pr || {}) };
+    const pwShort = pr.pw && pr.pass.length < 8, prDis = pwShort || (!pr.wm && !pr.num && !pr.pw);
+    // 6d
+    const rn = { pat: '{date}_site-visit_{n}', lower: true, dash: true, ...(st.rn || {}) };
+    const FILES = ['IMG_4471.HEIC', 'IMG_4472.HEIC', 'IMG_4480.JPG', 'Scan 2026-10-02.pdf', 'walkaround final (2).mp4'];
+    const names = FILES.map((f, i) => { const dot = f.lastIndexOf('.'); let base = f.slice(0, dot), ext = f.slice(dot);
+      let out = rn.pat.split('{name}').join(base).split('{n}').join(String(i + 1).padStart(2, '0')).split('{date}').join('2026-10-27');
+      if (rn.dash) out = out.replace(/\s+/g, '-'); out += ext; if (rn.lower) out = out.toLowerCase(); return out; });
+    const dupes = names.filter((n, i) => names.indexOf(n) !== i), bad = /[\\/:*?"<>|]/.test(rn.pat), empty = !rn.pat.trim();
+    const rnWarnText = empty ? 'Enter a pattern.' : bad ? 'Names can\'t contain \\ / : * ? " < > |' : dupes.length ? 'Some files would get the same name. Add {n} or {name}.' : '';
+    // 6e
+    const cv = { inp: 'docx', out: 'png', q: 85, dpi: 150, ico: [16, 32, 48, 256], ...(st.cv || {}) };
+    const INS = { heic: ['IMG_4471.HEIC', 'HEIC', ['jpg', 'png', 'webp', 'ico', 'pdf']], docx: ['Quote_Q3.docx', 'DOCX', ['pdf', 'png', 'jpg']], pdf: ['Manual.pdf', 'PDF', ['png', 'jpg', 'webp']] };
+    const outs = INS[cv.inp][2], out = outs.includes(cv.out) ? cv.out : outs[0], src = INS[cv.inp][1], OUT = out.toUpperCase();
+    const route = cv.inp === 'docx' ? (out === 'pdf' ? [[src, 'Your file'], ['PDF', 'LibreOffice']] : [[src, 'Your file'], ['PDF', 'LibreOffice'], [OUT, 'PyMuPDF']]) : cv.inp === 'pdf' ? [[src, 'Your file'], [OUT, 'PyMuPDF']] : [[src, 'Your file'], [OUT, out === 'pdf' ? 'img2pdf' : 'Pillow']];
+    const showQ = out === 'jpg' || out === 'webp', showDpi = cv.inp !== 'heic' && out !== 'pdf', showIco = out === 'ico';
+    // 6f
+    const oc = { q: 'hydraulic', lang: 'en', state: 'none', pct: 0, ...(st.oc || {}) };
+    const OCL = ['SERVICE REPORT No. 20417', 'Customer: Harlan Farms', 'Machine: 8R 410 tractor', 'Hours: 2,318', 'Work: replaced hydraulic filter', 'and front axle seals.', 'Hydraulic pressure checked. Road test OK.', 'Technician: M. Ortiz'];
+    const q = oc.q.trim().toLowerCase(), done = oc.state === 'done';
+    const hits = done && q ? OCL.join(' ').toLowerCase().split(/\s+/).filter(w => w.includes(q)).length : 0;
+    const ocGo = () => { if (oc.state === 'running') return; if (done) return set('oc', { state: 'none', pct: 0 });
+      set('oc', { state: 'running', pct: 0 }); let p = 0; clearInterval(this.ocT); this.ocT = setInterval(() => { p += 10; if (p >= 100) { clearInterval(this.ocT); this.setState(s => ({ oc: { ...s.oc, state: 'done', pct: 100 } })); } else this.setState(s => ({ oc: { ...s.oc, pct: p } })); }, 120); };
+    // 6g
+    const vd = { a: 12, b: 41, out: 'mp4', small: true, ...(st.vd || {}) }, len = vd.b - vd.a;
+    const fmtT = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    const rate = { mp4: vd.small ? .35 : 1.0, mp3: .016, gif: .9 }[vd.out], mb = len * rate;
+    return {
+      idxGroups,
+      adTabs: segOf([['usage', 'Usage'], ['audit', 'Audit log']], ad.tab, id => set('ad', { tab: id })),
+      adPeriods: segOf([['7', '7 days'], ['30', '30 days']], ad.per, id => set('ad', { per: id })),
+      adFilters: segOf([['all', 'All jobs'], ['fail', 'Problems']], ad.filt, id => set('ad', { filt: id })),
+      adRoles: segOf([['staff', 'Staff'], ['admin', 'Admin']], ad.role, id => set('ad', { role: id })),
+      adIsAdmin: ad.role === 'admin', adIsStaff: ad.role !== 'admin',
+      adMine: LOG.filter(r => r[1] === 'j.moreno').map(([t, u, tool, i, o, res]) => ({ t, tool, i, o, res, c: res === 'OK' ? 'var(--color-success)' : 'var(--color-error)' })),
+      adIsUsage: ad.tab === 'usage', adIsAudit: ad.tab === 'audit',
+      adStats: [{ label: 'Jobs', val: total.toLocaleString('en-US'), sub: ad.per === '7' ? 'Last 7 days' : 'Last 30 days' }, { label: 'Failed', val: String(U.failed), sub: (U.failed / total * 100).toFixed(1) + '% of jobs' }, { label: 'Space saved', val: U.saved, sub: 'Compress and resize' }],
+      adBars: U.jobs.map(([name, n]) => ({ name, n: n.toLocaleString('en-US'), w: (n / max * 100) + '%' })),
+      adRows: logRows.map(([t, u, tool, i, o, res]) => ({ t, u, tool, i, o, res, c: res === 'OK' ? 'var(--color-success)' : 'var(--color-error)' })),
+      adCsv: () => { const csv = 'time,user,tool,size_in,size_out,result\n' + logRows.map(r => r.map(v => '"' + v + '"').join(',')).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'filemill-audit.csv'; document.body.appendChild(a); a.click(); a.remove(); },
+      brName: br.name, brHex: br.hex, brBad: !ok, brShown: br.name || 'FileMill', brC: C, brBand: 'color-mix(in oklch, ' + C + ' 45%, #000)', brBtnFg: whiteOk ? '#FFFFFF' : '#15132E',
+      brSetName: e => set('br', { name: e.target.value }), brSetHex: e => set('br', { hex: e.target.value.trim() }),
+      brSwatches: ['#4B3FD6', '#0E6E6B', '#C2410C', '#2F6B47', '#E8B931'].map(hex => ({ hex, on: C.toLowerCase() === hex.toLowerCase(), ring: C.toLowerCase() === hex.toLowerCase() ? '0 0 0 3px #fff, 0 0 0 5px var(--color-base-content)' : 'none', pick: () => set('br', { hex }) })),
+      brChecks: [chk('White text on buttons', onWhite, 'Pass', 'Dark text used'), chk('Links on white', onWhite, 'Pass', 'Fails · pick darker'), chk('Links on dark mode', onDark, 'Pass', 'Lightened in dark')],
+      brYaml: 'branding:\n  name: "' + (br.name || 'FileMill') + '"\n  logo: /config/logo.svg\n  primary: "' + C + '"\n  button_text: ' + (whiteOk ? 'light' : 'dark') + '   # set by contrast check',
+      prLines: [92, 100, 86, 98, 70, 0, 96, 100, 90, 64, 100, 80].map(w => ({ w: w ? w + '%' : '0' })),
+      prWmOn: pr.wm, prWmText: pr.text, prNumOn: pr.num, prPwOn: pr.pw, prPw: pr.pass, prLocked: pr.pw && !pwShort, prNumAlign: { left: 'left', center: 'center', right: 'right' }[pr.pos],
+      prToggles: togOf([['wm', 'Watermark'], ['num', 'Page numbers'], ['pw', 'Password to open']], pr, 'pr'),
+      prPos: segOf([['left', 'Left'], ['center', 'Centre'], ['right', 'Right']], pr.pos, id => set('pr', { pos: id })),
+      prSetWm: e => set('pr', { text: e.target.value }), prSetPw: e => set('pr', { pass: e.target.value }),
+      prPwHint: pwShort ? 'At least 8 characters' : 'Strong enough', prPwHintC: pwShort ? 'var(--color-warning-content)' : 'var(--color-success)',
+      prGo: () => {}, prGoDis: prDis, prGoBg: btn(!prDis).bg, prGoFg: btn(!prDis).fg,
+      rnPat: rn.pat, rnSetPat: e => set('rn', { pat: e.target.value }),
+      rnTokens: ['{name}', '{n}', '{date}'].map(t => ({ t, add: () => set('rn', { pat: rn.pat + t }) })), rnTokenHint: 'Original name · 01, 02… · today',
+      rnToggles: togOf([['lower', 'Lower case'], ['dash', 'Spaces → dashes']], rn, 'rn'),
+      rnRows: FILES.map((f, i) => ({ from: f, to: names[i], c: dupes.includes(names[i]) ? 'var(--color-error)' : 'var(--color-base-content)' })),
+      rnWarn: !!rnWarnText, rnWarnText, rnGo: () => {}, rnGoBg: btn(!rnWarnText).bg, rnGoFg: btn(!rnWarnText).fg,
+      cvIns: segOf(Object.keys(INS).map(k => [k, INS[k][0]]), cv.inp, id => set('cv', { inp: id })),
+      cvOuts: segOf(outs.map(o => [o, o.toUpperCase()]), out, id => set('cv', { out: id })),
+      cvRoute: route.map(([fmt, eng], i) => ({ fmt, eng, arrow: i > 0, bg: i === 0 ? 'var(--color-base-100)' : i === route.length - 1 ? 'var(--color-primary)' : 'var(--tint)', fg: i === route.length - 1 ? '#fff' : 'var(--color-base-content)' })),
+      cvRouteNote: route.length > 2 ? 'Two steps, run one after the other. You get only the final file.' : 'One step.',
+      cvShowQ: showQ, cvQ: cv.q, cvSetQ: e => set('cv', { q: +e.target.value }),
+      cvShowDpi: showDpi, cvDpis: segOf([[72, '72 · screen'], [150, '150 · standard'], [300, '300 · print']], cv.dpi, id => set('cv', { dpi: id })),
+      cvShowIco: showIco, cvIcos: segOf([16, 32, 48, 64, 128, 256].map(n => [n, String(n)]), cv.ico, id => set('cv', { ico: cv.ico.includes(id) ? (cv.ico.length > 1 ? cv.ico.filter(x => x !== id) : cv.ico) : [...cv.ico, id].sort((a, b) => a - b) })),
+      cvNoOpts: !showQ && !showDpi && !showIco,
+      ocLines: OCL.map((l, i) => ({ w: i === 0 ? 700 : 400, words: l.split(' ').map(t => ({ t, bg: done && q && t.toLowerCase().includes(q) ? '#C6F24E' : 'transparent' })) })),
+      ocQ: oc.q, ocSetQ: e => set('oc', { q: e.target.value }),
+      ocNote: oc.state === 'running' ? 'Reading the page…' : done ? (q ? hits + ' match' + (hits === 1 ? '' : 'es') + ' on this page' : 'Text layer added. Search and copy now work.') : 'No matches. This page is a scanned image with no text.',
+      ocNoteBg: done ? 'var(--okTint)' : 'var(--color-warning)', ocNoteFg: done ? 'var(--color-success)' : 'var(--color-warning-content)',
+      ocLangs: segOf([['en', 'English'], ['es', 'Spanish'], ['de', 'German']], oc.lang, id => set('oc', { lang: id })),
+      ocRunning: oc.state === 'running', ocPct: oc.pct + '%', ocBtn: done ? 'Start again' : oc.state === 'running' ? 'Reading…' : 'Make searchable', ocGo, ocGoBg: 'var(--color-primary)', ocGoFg: '#fff',
+      vdA: fmtT(vd.a), vdB: fmtT(vd.b), vdAv: vd.a, vdBv: vd.b, vdAt: fmtT(vd.a),
+      vdSetA: e => set('vd', { a: Math.min(+e.target.value, vd.b - 1) }), vdSetB: e => set('vd', { b: Math.max(+e.target.value, vd.a + 1) }),
+      vdL: (vd.a / 84 * 100) + '%', vdW: (len / 84 * 100) + '%',
+      vdOuts: segOf([['mp4', 'MP4 clip'], ['mp3', 'MP3 audio'], ['gif', 'GIF']], vd.out, id => set('vd', { out: id })),
+      vdToggles: vd.out === 'mp4' ? togOf([['small', 'Smaller file (720p)']], vd, 'vd') : [],
+      vdSummary: (vd.out === 'mp3' ? 'Audio ' : 'Clip ') + fmtT(vd.a) + '–' + fmtT(vd.b) + ' · ' + len + ' s', vdSize: 'about ' + (mb < 1 ? mb.toFixed(1) : Math.round(mb)) + ' MB',
+      vdWarn: vd.out === 'gif' && len > 15,
+    };
+  }
+  componentWillUnmount() { clearInterval(this.ocT); }
   renderVals() {
     const st = this.state;
+    const CF = [['front.jpg', '25% 50%'], ['side.jpg', '50% 50%'], ['cab.jpg', '80% 40%']];
     const P = { crop: 'M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2', rot: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5', resize: 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7', comp: 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7', pin: 'M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0ZM2 2l20 20', trim: 'M5 3a2 2 0 0 0-2 2M19 3a2 2 0 0 1 2 2M21 19a2 2 0 0 1-2 2M5 21a2 2 0 0 1-2-2M9 3h1M14 3h1M9 21h1M14 21h1M3 9v1M21 9v1M3 14v1M21 14v1', merge: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01', ocr: 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6', lock: 'M5 11h14v10H5zM7 11V7a5 5 0 0 1 10 0v4', sheet: 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18' };
     const tiers = [
       { name: 'Quick wins', note: 'Pillow, can run in browser', headBg: 'var(--okTint)', headFg: 'var(--color-success)', items: [
@@ -382,7 +732,7 @@ class Component extends DCLogic {
     const outW = Math.round(fw / this.W * srcW), outH = Math.round(fh / this.H * srcH);
     const pt = e => { const r = this.stageRef.current.getBoundingClientRect(); return { x: (e.clientX - r.left) * this.W / r.width, y: (e.clientY - r.top) * this.H / r.height }; };
     const rf = st.rf || { names: true, phones: true, emails: false, accounts: false }, applied = !!st.rdApplied;
-    const mk = on => on ? [{ bg: applied ? '#10222F' : 'rgba(161,38,34,.14)', ol: applied ? 'none' : '2px solid #A12622' }] : [];
+    const mk = on => on ? [{ bg: applied ? '#15132E' : 'rgba(161,38,34,.14)', ol: applied ? 'none' : '2px solid #A12622' }] : [];
     const nMarked = Object.values(rf).filter(Boolean).length;
     const finds = [['names', 'Names', '1'], ['phones', 'Phone numbers', '1'], ['emails', 'Email addresses', '1'], ['accounts', 'Account numbers', '1']];
     const fitStyle = { 'Quick win': ['var(--okTint)', 'var(--color-success)'], 'Next': ['var(--tint)', 'var(--brand)'], 'Later': ['var(--color-base-300)', 'var(--muted)'] };
@@ -398,7 +748,7 @@ class Component extends DCLogic {
     const PRE = { none: [0, 0, 0, 0], bright: [18, 6, 4, 0], vivid: [4, 14, 30, 6], warm: [6, 4, 8, 28], bw: [0, 12, -50, 0] };
     const pages = st.pages || [1, 2, 3, 4, 5, 6].map(n => ({ n, rot: 0 })), sel = st.pgSel || [], hist = st.pgHist || [];
     const pgPush = next => this.setState({ pgHist: [...hist, pages], pages: next });
-    const tones = ['#2B5370', '#1F6B48', '#A12622', '#6B4A00', '#3A6A8B', '#51626F'];
+    const tones = ['#4B3FD6', '#1F6B48', '#A12622', '#6B4A00', '#7A70E8', '#575573'];
     const cutIdeas = [
       ['Remove background (auto)', 'One click: the subject stays, the background goes. Filee 2.1.0 ships a Remove background preset. Best first tool; most people won\'t trace by hand.', 'rembg (U²-Net) on the server', 'Next'],
       ['Freehand lasso', 'Drag around what to keep or remove. Fast for rough cut-outs.', 'Canvas · Browser', 'Quick win'],
@@ -423,10 +773,11 @@ class Component extends DCLogic {
       c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'tractor_cutout.png'; document.body.appendChild(a); a.click(); a.remove(); }, 'image/png');
     };
     return {
+      ...this.t6(),
       cutIdeas: cutIdeas.map(([name, what, engine, fit]) => ({ name, what, engine, fit, pillBg: fitStyle[fit][0], pillFg: fitStyle[fit][1] })),
       lsImgRef: this.lsImgRef || (this.lsImgRef = React.createRef()),
-      lsD, lsClip, lsDim: ls.closed ? 1 : 0, lsSvgOp: preview ? 0 : 1, lsImgBg: preview ? 'transparent' : '#EEF3F7',
-      lsChecker: 'linear-gradient(45deg,#E4EAEF 25%,transparent 25%),linear-gradient(-45deg,#E4EAEF 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#E4EAEF 75%),linear-gradient(-45deg,transparent 75%,#E4EAEF 75%)',
+      lsD, lsClip, lsDim: ls.closed ? 1 : 0, lsSvgOp: preview ? 0 : 1, lsImgBg: preview ? 'transparent' : '#ECECF6',
+      lsChecker: 'linear-gradient(45deg,#DCDBEC 25%,transparent 25%),linear-gradient(-45deg,#DCDBEC 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#DCDBEC 75%),linear-gradient(-45deg,transparent 75%,#DCDBEC 75%)',
       lsCursor: preview ? 'default' : 'crosshair',
       lsDots: ls.mode === 'poly' && !preview ? ls.pts.map((p, i) => ({ x: p[0], y: p[1], r: i === 0 && ls.pts.length > 2 && !ls.closed ? 7 : 4 })) : [],
       lsHint: preview ? 'Preview · transparent areas show as a checkerboard' : ls.closed ? 'Selection closed · preview or download' : ls.mode === 'free' ? 'Drag around the part to keep' : ls.pts.length ? 'Click the first point or double-click to close' : 'Click to place the first point',
@@ -483,11 +834,17 @@ class Component extends DCLogic {
       down: e => { const p = pt(e); e.currentTarget.setPointerCapture(e.pointerId); this.setState({ drag: { dx: p.x - st.cx, dy: p.y - st.cy } }); },
       move: e => { if (!st.drag) return; const p = pt(e); let cx = p.x - st.drag.dx; if (Math.abs(cx - this.W / 2) < 10) cx = this.W / 2; this.setState(this.clamp(cx, p.y - st.drag.dy, st.ratio)); },
       up: () => this.setState({ drag: null }),
-      ratios: [['orig', 'Original'], ['sq', 'Square'], ['43', '4:3'], ['169', '16:9']].map(([id, label]) => ({ label, on: st.ratio === id, bg: st.ratio === id ? 'var(--color-primary)' : 'var(--color-base-300)', fg: st.ratio === id ? '#fff' : 'var(--color-base-content)', pick: () => this.setState({ ratio: id, ...this.clamp(st.cx, st.cy, id) }) })),
+      ratios: [['orig', 'Original'], ['sq', 'Square'], ['32', '3:2'], ['43', '4:3'], ['169', '16:9']].map(([id, label]) => ({ label, on: st.ratio === id, bg: st.ratio === id ? 'var(--color-primary)' : 'var(--color-base-300)', fg: st.ratio === id ? '#fff' : 'var(--color-base-content)', pick: () => this.setState({ ratio: id, ...this.clamp(st.cx, st.cy, id) }) })),
       rot: `${st.rot}deg`, rotScale: sideways ? 1.6 : 1,
       rotL: () => this.setState({ rot: st.rot - 90 }), rotR: () => this.setState({ rot: st.rot + 90 }),
       outPx: `${outW} × ${outH} px`,
-      reset: () => this.setState({ ratio: 'orig', rot: 0, cx: this.W / 2, cy: this.H / 2 }),
+      reset: () => this.setState({ ratio: 'orig', rot: 0, cx: this.W / 2, cy: this.H / 2, flipH: false, flipV: false, gray: false }),
+      flipX: st.flipH ? -1 : 1, flipY: st.flipV ? -1 : 1, grayAmt: st.gray ? 1 : 0, cPos: CF[st.cfile][1],
+      cFx: [['flipH', 'Flip ↔'], ['flipV', 'Flip ↕'], ['gray', 'Grayscale']].map(([k, label]) => ({ label, on: !!st[k], bg: st[k] ? 'var(--color-primary)' : 'var(--color-base-300)', fg: st[k] ? '#fff' : 'var(--color-base-content)', pick: () => this.setState({ [k]: !st[k] }) })),
+      cFiles: CF.map(([name, pos], i) => { const on = st.cfile === i, f = on ? st : st.frames[i];
+        return { name, pos, on, tag: f ? ({ orig: 'Orig', sq: '1:1', '32': '3:2', '43': '4:3', '169': '16:9' })[f.ratio] : 'Orig', bg: on ? 'var(--tint)' : 'var(--color-base-300)', ring: on ? 'inset 0 0 0 2px var(--color-primary)' : 'none',
+          pick: () => { if (on) return; const keep = ['ratio', 'rot', 'cx', 'cy', 'flipH', 'flipV', 'gray'], cur = {}; keep.forEach(k => cur[k] = st[k]);
+            const frames = { ...st.frames, [st.cfile]: cur }; this.setState({ ratio: 'orig', rot: 0, cx: this.W / 2, cy: this.H / 2, flipH: false, flipV: false, gray: false, ...(frames[i] || {}), cfile: i, frames }); } }; }),
     };
   }
 }

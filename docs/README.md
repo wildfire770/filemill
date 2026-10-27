@@ -26,7 +26,7 @@ The original handoff lives in [`../design/`](../design/) and is **read-only refe
 - `FileMill B5.dc.html`: the visual and interaction spec.
 - `FileMill Logo.dc.html`: the logo (variant `word`).
 - `TOOLS-API.md`: the original tools contract, now folded into [api.md](api.md).
-- `FileMill Tools Research.dc.html`: mocks for Phase 5+ tools.
+- `FileMill Tools Research.dc.html`: mocks for Phase 5+ tools. Turn 6 (2026-10-27) adds 6a–6h for the v1.5 and v2 backlog; each backlog row names its mock.
 
 To read a `.dc.html` file: the markup between `<x-dc>` and `</x-dc>` is the template, and `{{ name }}` holes are filled by `renderVals()` in the `<script data-dc-script>` block.
 

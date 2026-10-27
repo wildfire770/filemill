@@ -68,7 +68,7 @@ Last reviewed: 2026-10-26 (v1 build)
 | --- | --- | --- |
 | FM-040 | Catalog "Available / Not yet" driven by the `/api/health` `engines` map | done |
 | FM-041 | `FILEMILL_DEPLOYED` switches the copy to "Runs on company servers" | done |
-| FM-042 | Dockerfile (python:3.12-slim + libheif + ImageMagick) with a healthcheck | doing (written; not yet built, since there's no Docker on the dev box) |
+| FM-042 | Dockerfile (python:3.12-slim + libheif + ImageMagick) with a healthcheck | done |
 | FM-043 | README "Current behaviour": routes, limits, planned tools | done |
 | FM-044 | Playwright E2E at 1440×900 and 375×812 in both themes, with screenshots | done |
 
@@ -100,7 +100,7 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 
 | ID | Item | Status | Notes |
 | --- | --- | --- | --- |
-| FM-045 | `docker compose up --build`; confirm the ImageMagick ICO/TIFF fallback | todo | Docker Desktop 4.97 installed on the dev box 2026-10-26, with program and data on `L:\Docker`. |
+| FM-045 | `docker compose up --build`; confirm the ImageMagick ICO/TIFF fallback | done | 2026-10-26: image builds, healthcheck goes healthy, HEIC/ICO/TIFF/PDF/JPG convert, crop works, runs as non-root `filemill`, `magick` (IM 7) is on PATH. Docker program and data are on `L:\Docker`. |
 | FM-046 | Thumbnails and crop preview for HEIC/TIFF in server mode | todo | Browsers can't decode these, so the row shows a file icon and the crop stage is blank. Option: a small `POST /api/preview` returning a JPEG. |
 | FM-047 | Suggested format for files the browser can't analyse | todo | `recommend()` needs every file analysed, so a HEIC in the list hides the suggestion. Server preview (FM-046) could also return size and alpha. |
 | FM-048 | Swap httpx for httpx2 in the test client | todo | Starlette deprecation warning in pytest. |
@@ -128,4 +128,4 @@ _Move finished items here with the date and the commit._
 | ID | Item | Done | Commit |
 | --- | --- | --- | --- |
 | FM-000 | Repo scaffold and source material imported | 2026-10-26 | 6dcbc22 |
-| FM-001–044 | v1 build (Phases 1–4) except FM-042 Docker run | 2026-10-26 | see git log |
+| FM-001–045 | v1 build (Phases 1–4) including the first Docker run | 2026-10-26 | see git log |

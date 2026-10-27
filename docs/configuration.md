@@ -44,7 +44,11 @@ All settings are environment variables, read once at startup in `app/config.py`.
 
 ## Branding
 
-Make FileMill look like the company's own tool ([FM-094](backlog.md), mock 6b). All optional; bad values stop the app at start-up with a message.
+Make FileMill look like the company's own tool ([FM-094](backlog.md), mock 6b).
+
+**Admins set this on the page:** with sign-in on, the user menu has **Branding** (company name, main colour, strip text, logo upload, a live preview with the readability checks, Save and Reset to defaults). Changes apply to everyone at once, with no restart, and are saved as `branding.json` and `brand-logo.png` in `FILEMILL_DATA_DIR`. Uploaded logos must be PNG, JPG or WEBP (no SVG, which can carry script) and are re-saved as a PNG of at most 400 px.
+
+The settings below are the **defaults** IT starts from, and what "Reset to defaults" goes back to. Without sign-in they're the only way to brand FileMill. All optional; bad values stop the app at start-up with a message.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |

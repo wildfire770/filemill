@@ -40,10 +40,12 @@ def test_no_branding_by_default(client):
 
 
 def test_branded(tmp_path):
-    s = Settings(tmp=tmp_path, brand_name="Acme Equipment", brand_color="#e8b931", brand_strip="Acme · file tools", brand_logo=str(WEB / "favicon.svg"))
+    s = Settings(tmp=tmp_path, data_dir=tmp_path / "data", brand_name="Acme Equipment", brand_color="#e8b931", brand_strip="Acme · file tools",
+                 brand_logo=str(WEB / "favicon.svg"))
     s.validate()
     with TestClient(create_app(s)) as c:
-        assert c.get("/api/health").json()["brand"] == {"name": "Acme Equipment", "strip": "Acme · file tools", "color": "#E8B931", "logo": True}
+        b = c.get("/api/health").json()["brand"]
+        assert {k: b[k] for k in ("name", "strip", "color", "logo")} == {"name": "Acme Equipment", "strip": "Acme · file tools", "color": "#E8B931", "logo": True}
         css = c.get("/api/brand.css").text
         assert ":root{--color-primary:#E8B931;--color-primary-content:#15132E;" in css and ':root[data-theme="dark"]{' in css
         logo = c.get("/api/brand/logo")
@@ -68,3 +70,105 @@ def test_brand_files_need_no_sign_in(tmp_path):
 def test_bad_branding_refuses_to_start(tmp_path, kw, message):
     with pytest.raises(ConfigError, match=message):
         Settings(tmp=tmp_path, **kw).validate()
+
+
+# --- Branding set by an admin on the page ---------------------------------------------------------------------
+
+import io  # noqa: E402
+
+from PIL import Image  # noqa: E402
+
+TRIAL = dict(auth="trial", secret_key="k" * 40, trial_password="pilot-2026", trial_admin_password="admin-2026")
+
+
+@pytest.fixture
+def admin(tmp_path):
+    s = Settings(tmp=tmp_path / "w", data_dir=tmp_path / "data", brand_name="From IT", brand_color="#4B3FD6", **TRIAL)
+    with TestClient(create_app(s)) as c:
+        yield c
+
+
+def as_(c, password):
+    c.post("/api/auth/logout")
+    assert c.post("/api/auth/login", json={"username": "Sam", "password": password}).status_code == 200
+
+
+def png(size=(800, 200), fmt="PNG"):
+    buf = io.BytesIO()
+    Image.new("RGB", size, (14, 110, 107)).save(buf, fmt)
+    return buf.getvalue()
+
+
+def test_only_admins_can_change_branding(admin):
+    as_(admin, "pilot-2026")
+    for r in (admin.get("/api/admin/branding"), admin.post("/api/admin/branding", json={"name": "x"}),
+              admin.post("/api/admin/branding/reset"), admin.get("/api/admin/branding/check?color=%23000000")):
+        assert r.status_code == 403
+
+
+def test_no_branding_screen_without_sign_in(client):
+    assert client.get("/api/admin/branding").status_code == 404
+    assert client.post("/api/admin/branding", json={"name": "x"}).status_code == 404
+
+
+def test_save_applies_at_once_and_reset_goes_back(admin, tmp_path):
+    as_(admin, "admin-2026")
+    d = admin.get("/api/admin/branding").json()
+    assert (d["name"], d["color"], d["customised"]) == ("From IT", "#4B3FD6", False)
+    r = admin.post("/api/admin/branding", json={"name": "Acme Equipment", "color": "#e8b931", "strip": "Acme tools"})
+    assert r.status_code == 200
+    d = r.json()
+    assert (d["name"], d["color"], d["strip"], d["customised"]) == ("Acme Equipment", "#E8B931", "Acme tools", True)
+    assert any(c["verdict"] == "Dark text used" for c in d["checks"])
+    assert "--color-primary:#E8B931" in admin.get("/api/brand.css").text
+    assert admin.get("/api/health").json()["brand"]["name"] == "Acme Equipment"
+    assert (tmp_path / "data" / "branding.json").is_file()
+    d = admin.post("/api/admin/branding/reset").json()
+    assert (d["name"], d["color"], d["customised"]) == ("From IT", "#4B3FD6", False)
+
+
+@pytest.mark.parametrize("body, detail", [
+    ({"name": "x" * 41}, "The company name can be at most 40 characters."),
+    ({"color": "teal"}, "The main colour must look like #0E6E6B."),
+    ({"strip": "x" * 61}, "The strip text can be at most 60 characters."),
+])
+def test_bad_branding_is_refused(admin, body, detail):
+    as_(admin, "admin-2026")
+    r = admin.post("/api/admin/branding", json={"name": "", "color": "", "strip": "", **body})
+    assert (r.status_code, r.json()["detail"]) == (400, detail)
+
+
+def test_logo_upload_is_re_saved_as_a_small_png(admin):
+    as_(admin, "admin-2026")
+    r = admin.post("/api/admin/branding/logo", files={"file": ("logo.jpg", png(fmt="JPEG"))})
+    assert r.status_code == 200 and r.json()["logo"] and r.json()["custom_logo"]
+    logo = admin.get("/api/brand/logo")
+    assert logo.headers["content-type"] == "image/png"
+    assert Image.open(io.BytesIO(logo.content)).size == (400, 100)
+    d = admin.post("/api/admin/branding/logo/remove").json()
+    assert d["logo"] is False and admin.get("/api/brand/logo").status_code == 404
+
+
+@pytest.mark.parametrize("name, data", [
+    ("logo.svg", b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
+    ("logo.gif", None),
+    ("logo.png", b"not a picture"),
+])
+def test_logo_upload_refuses_anything_but_pictures(admin, name, data):
+    as_(admin, "admin-2026")
+    if data is None:
+        buf = io.BytesIO(); Image.new("RGB", (10, 10)).save(buf, "GIF"); data = buf.getvalue()
+    r = admin.post("/api/admin/branding/logo", files={"file": (name, data)})
+    assert (r.status_code, r.json()["detail"]) == (400, "Upload the logo as a PNG, JPG or WEBP picture.")
+
+
+def test_branding_changes_are_audited(admin):
+    import logging
+    from test_audit import Lines
+    h = Lines(); logging.getLogger("filemill.audit").addHandler(h)
+    try:
+        as_(admin, "admin-2026")
+        admin.post("/api/admin/branding", json={"name": "Acme", "color": "", "strip": ""})
+    finally:
+        logging.getLogger("filemill.audit").removeHandler(h)
+    assert any(r.get("action") == "branding" and r.get("target") == "save" and r.get("user") == "Sam" for r in h.records)

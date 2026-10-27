@@ -7,7 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-10-27
 
 #### Added
-- **Company branding** (FM-094, mock 6b): company name, main colour, logo and strip text from `FILEMILL_BRAND_*`. Colours derived from the main colour always meet WCAG AA in both themes (dark button text on light colours, darker links, lighter colours in dark mode).
+- **Company branding** (FM-094, mock 6b): admins set the company name, main colour, logo and strip text on the page (Branding, in the user menu), with a live preview; it applies to everyone at once. `FILEMILL_BRAND_*` settings are the defaults. Colours derived from the main colour always meet WCAG AA in both themes (dark button text on light colours, darker links, lighter colours in dark mode).
 - **Sign-in** (FM-073, [ADR 0005](docs/decisions/0005-sign-in.md)): `FILEMILL_AUTH=ldap` checks work usernames and passwords with Active Directory or any LDAP server (admin group, optional allowed group); `FILEMILL_AUTH=trial` is for pilots (typed name and a shared password). Signed session cookies, a lockout after five wrong passwords, passwords never stored or logged. Off by default.
 - **Your recent jobs, Usage and Audit log** (FM-099, mock 6a): everyone signed in can see their own last 20 jobs; admins get usage for 7 or 30 days, the audit log with a "Problems" filter and CSV export. Kept in a small SQLite job history (30 days by default), never file names.
 - **Trace to SVG** (FM-067): turn a logo or signature into an SVG that stays sharp at any size, in full colour or black and white, with three detail levels. Server only (vtracer).

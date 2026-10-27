@@ -485,3 +485,28 @@ a.tool-card { text-decoration: none; }
 /* Company logo beside the wordmark (FM-094). */
 .brand-logo { height: 32px; width: auto; max-width: 160px; object-fit: contain; }
 .brand-sep { width: 1px; height: 28px; background: var(--line); }
+/* Branding tab (mock 6b). */
+.brand-edit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.brand-fields, .brand-side { display: flex; flex-direction: column; gap: 16px; }
+.brand-color { display: flex; gap: 8px; align-items: center; }
+.brand-color input[type="color"] { width: 48px; height: 44px; padding: 2px; border: 2px solid var(--line); border-radius: 10px; background: var(--color-base-100); cursor: pointer; }
+.brand-color .text-in { width: 140px; }
+.swatches { display: flex; gap: 8px; }
+.swatch { width: 40px; height: 40px; border: 0; border-radius: 10px; cursor: pointer; }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--color-base-100), 0 0 0 5px var(--color-base-content); }
+.brand-logo-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.brand-logo.big { height: 44px; max-width: 200px; }
+.file-chip { display: inline-flex; align-items: center; cursor: pointer; }
+.brand-preview { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+.bp-band { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 12px 16px; background: var(--band); color: #fff; font-size: 14px; }
+.bp-band strong { font-size: 17px; }
+.bp-band span { opacity: .85; }
+.bp-body { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 16px; background: #fff; }
+.bp-btn { min-height: 44px; padding: 0 18px; display: inline-flex; align-items: center; border-radius: 10px; background: var(--color-primary); color: var(--color-primary-content); font-weight: 700; }
+.bp-link { color: var(--brand); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.br-checks { display: flex; flex-direction: column; gap: 6px; }
+.br-check { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--color-warning); color: var(--color-warning-content); font-size: 14px; }
+.br-check.is-ok { background: var(--okTint); color: var(--color-success); }
+.br-check strong:last-child { min-width: 120px; text-align: right; }
+.brand-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+@media (max-width: 760px) { .brand-edit { grid-template-columns: minmax(0, 1fr); } }

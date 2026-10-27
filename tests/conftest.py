@@ -9,9 +9,15 @@ from app.main import create_app
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+@pytest.fixture(autouse=True)
+def _own_data_dir(tmp_path: Path, monkeypatch):
+    """Every test gets its own data folder, so saved branding or job history never leaks between tests (or from a dev run)."""
+    monkeypatch.setenv("FILEMILL_DATA_DIR", str(tmp_path / "data"))
+
+
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
-    return Settings(tmp=tmp_path / "work")
+    return Settings(tmp=tmp_path / "work", data_dir=tmp_path / "data")
 
 
 @pytest.fixture

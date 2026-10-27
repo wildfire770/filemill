@@ -62,6 +62,8 @@ class App extends Component {
     // Sign-in (FM-073) and the activity views (FM-099). `auth` is the server's mode; `user` is null until signed in.
     auth: 'off', user: null, hasHistory: false, signIn: { u: '', p: '', err: '', busy: false }, menu: false,
     view: null, adTab: 'usage', adDays: 7, adProblems: false, adData: null, adErr: '',
+    // Branding tab (FM-094 follow-up): the form, the server's readability check for the colour, and save status.
+    brEdit: null, brCheck: null, brBusy: false, brMsg: '',
   };
   uid = 0; dc = 0; input = null; stage = null;
   // Files added before detection finishes wait for it, so PDFs and the preview fallback get the right mode.
@@ -129,10 +131,45 @@ class App extends Component {
   }
   async loadActivity(tab, o = {}) {
     const s = { ...this.state, ...o };
-    const url = tab === 'mine' ? '/api/me/jobs' : tab === 'usage' ? `/api/admin/usage?days=${s.adDays}` : `/api/admin/audit?problems=${s.adProblems}`;
-    this.setState({ adTab: tab, adData: null, adErr: '', ...o });
-    try { const d = await E.getJSON(API + url); if (this.state.adTab === tab) this.setState({ adData: d }); }
-    catch (e) { this.setState({ adErr: e.message }); }
+    const url = tab === 'mine' ? '/api/me/jobs' : tab === 'usage' ? `/api/admin/usage?days=${s.adDays}` : tab === 'branding' ? '/api/admin/branding' : `/api/admin/audit?problems=${s.adProblems}`;
+    this.setState({ adTab: tab, adData: null, adErr: '', brMsg: '', ...o });
+    try {
+      const d = await E.getJSON(API + url);
+      if (this.state.adTab !== tab) return;
+      this.setState({ adData: d });
+      if (tab === 'branding') this.brandLoaded(d);
+    } catch (e) { this.setState({ adErr: e.message }); }
+  }
+  // Branding: keep the form in step with what the server saved, and repaint the page with it straight away.
+  brandLoaded(d, msg = '', keepEdits = false) {
+    // Logo changes save on their own; they mustn't throw away name or colour edits that aren't saved yet.
+    if (keepEdits && this.state.brEdit) this.setState({ adData: d, brMsg: msg, brand: d.brand });
+    else {
+      this.setState({ adData: d, brEdit: { name: d.name, color: d.color, strip: d.strip }, brCheck: d.color ? { checks: d.checks, notes: d.notes, tokens: null } : null, brMsg: msg, brand: d.brand });
+      if (d.color) this.checkColor(d.color);
+    }
+    const link = document.querySelector('link[href^="api/brand.css"]');
+    if (link) link.href = `api/brand.css?v=${Date.now()}`;
+    document.title = d.brand && d.brand.name ? `FileMill · ${d.brand.name}` : 'FileMill';
+  }
+  checkColor(color) {
+    clearTimeout(this.brTimer);
+    if (!/^#[0-9a-f]{6}$/i.test(color)) return this.setState({ brCheck: null });
+    this.brTimer = setTimeout(async () => {
+      try { const c = await E.getJSON(`${API}/api/admin/branding/check?color=${encodeURIComponent(color)}`); if (this.state.brEdit && this.state.brEdit.color === color) this.setState({ brCheck: c }); } catch (e) {}
+    }, 200);
+  }
+  async brandAction(url, body, msg, keepEdits = false) {
+    this.setState({ brBusy: true, brMsg: '' });
+    try {
+      let d;
+      if (body instanceof FormData) {
+        let r; try { r = await fetch(API + url, { method: 'POST', body }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
+        d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.detail || `The server couldn't do this (error ${r.status}).`);
+      } else d = await E.postJSON(API + url, body);
+      this.brandLoaded(d, msg, keepEdits);
+    } catch (e) { this.setState({ brMsg: e.message }); }
+    finally { this.setState({ brBusy: false }); }
   }
   onScroll = () => { let a = 'convert'; for (const id of ['how', 'tools', 'formats']) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < 160) a = id; } if (a !== this.state.active) this.setState({ active: a }); };
   onScheme = () => { if (!this.state.theme) this.forceUpdate(); };
@@ -655,7 +692,50 @@ class App extends Component {
       return d.toDateString() === now.toDateString() ? hm : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${hm}`; };
     const result = r => r.result === 'ok' ? 'OK' : r.status === 401 && r.action === 'sign-in' ? 'Wrong password' : r.status === 422 && /malware/.test(r.error || '') ? 'Blocked · virus scan' : `Failed${r.error ? ` · ${r.error}` : ''}`;
     const sizes = r => [r.bytes_in ? kb(r.bytes_in) : '—', r.bytes_out != null ? kb(r.bytes_out) : '—'];
-    const ad = st.adData, isAdmin = !!(st.user && st.user.admin), tabs = isAdmin ? [['usage', 'Usage'], ['audit', 'Audit log'], ['mine', 'Your jobs']] : [];
+    const ad = st.adData, isAdmin = !!(st.user && st.user.admin), tabs = isAdmin ? [['usage', 'Usage'], ['audit', 'Audit log'], ['branding', 'Branding'], ['mine', 'Your jobs']] : [];
+    const be = st.brEdit, bc = st.brCheck, setBE = o => { this.setState(s => ({ brEdit: { ...s.brEdit, ...o }, brMsg: '' })); if (o.color !== undefined) this.checkColor(o.color.trim().toUpperCase()); };
+    const hexOk = be && (!be.color || /^#[0-9a-f]{6}$/i.test(be.color.trim()));
+    const pv = bc && bc.tokens ? bc.tokens.light : null; // the preview uses the colours the server will actually use
+    const brandForm = isAdmin && st.adTab === 'branding' && ad && be && html`<div class="brand-edit">
+      <div class="brand-fields">
+        <label class="ctl"><span class="field-label">Company name</span>
+          <input class="text-in" type="text" maxlength="40" placeholder="e.g. Acme Equipment" value=${be.name} onInput=${e => setBE({ name: e.target.value })} /></label>
+        <div class="ctl"><label class="field-label" for="br-hex">Main colour</label>
+          <span class="brand-color">
+            <input type="color" aria-label="Pick the main colour" value=${hexOk && be.color ? be.color : '#4B3FD6'} onInput=${e => setBE({ color: e.target.value.toUpperCase() })} />
+            <input id="br-hex" class="text-in mono" type="text" maxlength="7" placeholder="#0E6E6B" aria-invalid=${!hexOk} value=${be.color} onInput=${e => setBE({ color: e.target.value.trim().toUpperCase() })} />
+          </span>
+          <span role="group" aria-label="Suggested colours" class="swatches">${['#4B3FD6', '#0E6E6B', '#C2410C', '#2F6B47', '#E8B931'].map(h => html`<button key=${h} type="button" class="swatch" style=${`background:${h}`} aria-label=${h} aria-pressed=${be.color === h} onClick=${() => setBE({ color: h })}></button>`)}</span>
+          ${!hexOk && html`<span class="rd-hint c-err">Type a colour like #0E6E6B.</span>`}
+        </div>
+        <label class="ctl"><span class="field-label">Strip text (top left of every page)</span>
+          <input class="text-in" type="text" maxlength="60" placeholder=${be.name ? `${be.name} · file tools` : 'Internal file tools'} value=${be.strip} onInput=${e => setBE({ strip: e.target.value })} /></label>
+        <div class="ctl"><span class="field-label">Logo</span>
+          <span class="brand-logo-row">
+            ${ad.logo ? html`<img class="brand-logo big" src=${`${API}/api/brand/logo?v=${(ad.brand && ad.brand.rev) || 0}`} alt="Current logo" />` : html`<span class="muted">No logo</span>`}
+            <label class="chip file-chip">Upload logo<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange=${e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const fd = new FormData(); fd.append('file', f, f.name); this.brandAction('/api/admin/branding/logo', fd, 'Logo saved.', true); }} /></label>
+            ${ad.logo && html`<button type="button" class="chip" onClick=${() => this.brandAction('/api/admin/branding/logo/remove', {}, 'Logo removed.', true)}>Remove</button>`}
+          </span>
+          <span class="rd-hint">PNG, JPG or WEBP, up to 2 MB. Saved straight away, at most 400 px.</span>
+        </div>
+      </div>
+      <div class="brand-side">
+        <div class="brand-preview" aria-label="Preview">
+          <div class="bp-band" style=${pv ? `background:${pv['--band']}` : ''}><strong>${be.name || 'FileMill'}</strong><span>${be.strip || (be.name ? `${be.name} · file tools` : 'Internal file tools')}</span></div>
+          <div class="bp-body">
+            <span class="bp-btn" style=${pv ? `background:${pv['--color-primary']};color:${pv['--color-primary-content']}` : ''}>Convert files</span>
+            <span class="bp-link" style=${pv ? `color:${pv['--brand']}` : ''}>See all formats</span>
+          </div>
+        </div>
+        ${bc && bc.checks && html`<div class="br-checks">${bc.checks.map(c => html`<div key=${c.label} class=${`br-check${c.ok ? ' is-ok' : ''}`}><span>${c.label}</span><strong class="tnum">${c.ratio}:1</strong><strong>${c.verdict}</strong></div>`)}</div>`}
+        ${!be.color && html`<p class="muted">No main colour: FileMill's own purple is used.</p>`}
+      </div>
+      <div class="brand-actions">
+        <button type="button" class="btn-go" disabled=${st.brBusy || !hexOk} onClick=${() => this.brandAction('/api/admin/branding', { name: be.name, color: be.color.trim(), strip: be.strip }, 'Saved. Everyone sees the new branding now.')}>Save branding</button>
+        ${ad.customised && html`<button type="button" class="btn-sec" disabled=${st.brBusy} onClick=${() => this.brandAction('/api/admin/branding/reset', {}, 'Back to the defaults IT set.')}>Reset to defaults</button>`}
+        <span class="saved-note" role="status">${st.brMsg}</span>
+      </div>
+    </div>`;
     const rowsOf = (rows, who) => html`<div class="act-table" role="table" aria-label=${who ? 'Audit log' : 'Your recent jobs'}>
       <div class=${`act-row act-head${who ? ' who' : ''}`} role="row"><span role="columnheader">Time</span>${who && html`<span role="columnheader">User</span>`}<span role="columnheader">Tool</span><span role="columnheader">In</span><span role="columnheader">Out</span><span role="columnheader">Result</span></div>
       ${rows.length ? rows.map((r, i) => { const [a, b] = sizes(r); return html`<div key=${i} class=${`act-row${who ? ' who' : ''}`} role="row">
@@ -665,8 +745,8 @@ class App extends Component {
     </div>`;
     const activity = st.view === 'activity' && st.user && html`<section class="wrap section activity" aria-labelledby="act-h">
       <div class="act-top">
-        <div><h2 id="act-h">${isAdmin ? (st.adTab === 'mine' ? 'Your recent jobs' : st.adTab === 'usage' ? 'Usage' : 'Audit log') : 'Your recent jobs'}</h2>
-          <p class="muted">${!isAdmin || st.adTab === 'mine' ? 'Only your own jobs are shown.' : st.adTab === 'usage' ? 'Jobs on this FileMill, from the job history.' : 'Every job and sign-in, never file names or contents.'}</p></div>
+        <div><h2 id="act-h">${isAdmin ? ({ mine: 'Your recent jobs', usage: 'Usage', branding: 'Branding', audit: 'Audit log' })[st.adTab] : 'Your recent jobs'}</h2>
+          <p class="muted">${!isAdmin || st.adTab === 'mine' ? 'Only your own jobs are shown.' : ({ usage: 'Jobs on this FileMill, from the job history.', branding: 'Make FileMill look like your company\'s own tool. Colours are adjusted so text stays readable.', audit: 'Every job and sign-in, never file names or contents.' })[st.adTab]}</p></div>
         <button type="button" class="btn-sec" onClick=${() => this.setState({ view: null })}>Back to FileMill</button>
       </div>
       <div class="act-bar">
@@ -676,6 +756,7 @@ class App extends Component {
           <a class="chip link-chip" href=${`${API}/api/admin/audit.csv?problems=${st.adProblems}`} download="filemill-audit.csv">Export CSV</a></span>`}
       </div>
       ${st.adErr ? html`<div role="alert" class="warn">${st.adErr}</div>` : !ad ? html`<p class="muted" aria-live="polite">Loading…</p>`
+        : st.adTab === 'branding' && isAdmin ? brandForm
         : st.adTab === 'usage' && isAdmin ? html`<div class="usage">
           <div class="stats">${[['Jobs', ad.jobs, `${ad.people} ${ad.people === 1 ? 'person' : 'people'}`], ['Failed', ad.failed, ad.jobs ? `${Math.round(ad.failed / ad.jobs * 100)}% of jobs` : '—'], ['Space saved', kb(ad.saved_bytes), 'Smaller results than uploads']].map(([label, val, sub]) => html`<div key=${label} class="stat"><span>${label}</span><strong class="tnum">${val}</strong><span>${sub}</span></div>`)}</div>
           <span class="field-label">Jobs per tool</span>
@@ -713,7 +794,7 @@ class App extends Component {
   <div class="strip"><div class="wrap"><span>${brand.strip || (brand.name ? `${brand.name} · file tools` : 'Internal file tools')}</span><span class="strip-note">${deployed ? 'Runs on company servers' : 'Prototype · use non-sensitive files only'}</span></div></div>
   <div class="wrap hdr-row">
     <a href="#top" class="home" aria-label=${brand.name ? `FileMill for ${brand.name}, home` : 'FileMill home'}>
-      ${brand.logo && html`<img class="brand-logo" src=${`${API}/api/brand/logo`} alt="" />`}${brand.logo && html`<span class="brand-sep" aria-hidden="true"></span>`}<${Wordmark} size=${30} /></a>
+      ${brand.logo && html`<img class="brand-logo" src=${`${API}/api/brand/logo?v=${brand.rev || 0}`} alt="" />`}${brand.logo && html`<span class="brand-sep" aria-hidden="true"></span>`}<${Wordmark} size=${30} /></a>
     <nav aria-label="Main" class="nav">
       ${nav.map(([id, label, href]) => html`<a key=${id} href=${href} aria-current=${st.active === id ? 'true' : undefined}>${label}<span class="ul" aria-hidden="true"></span></a>`)}
       <span class="nav-end">
@@ -721,6 +802,7 @@ class App extends Component {
           <button type="button" class="who" aria-expanded=${st.menu} aria-haspopup="menu" onClick=${() => this.setState({ menu: !st.menu })}>
             <span class="avatar" aria-hidden="true">${initials}</span><span class="who-text"><strong>${st.user.display}</strong><span>${st.user.via === 'trial' ? 'Trial sign-in' : 'Signed in with company login'}</span></span></button>
           ${st.menu && html`<span class="who-menu" role="menu">
+            ${isAdmin && html`<button type="button" role="menuitem" onClick=${() => this.openActivity('branding')}>Branding</button>`}
             ${st.hasHistory && (isAdmin
               ? html`<button type="button" role="menuitem" onClick=${() => this.openActivity('usage')}>Usage and audit log</button><button type="button" role="menuitem" onClick=${() => this.openActivity('mine')}>Your recent jobs</button>`
               : html`<button type="button" role="menuitem" onClick=${() => this.openActivity('mine')}>Your recent jobs</button>`)}

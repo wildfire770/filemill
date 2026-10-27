@@ -31,7 +31,7 @@ The [backlog](backlog.md) is what we're building; this page is what we *might* b
 | IK-004 | ★ **Windows Server install without Docker** | Many small and mid-size IT teams run only Windows: a Windows service plus IIS in front, with an installer script. | M | new |
 | IK-005 | SBOM, signed images, security headers | Procurement and security reviews ask for an SBOM (a list of every component in the image) and signed images. A strict browser security policy so the page can't load outside resources. | S | new |
 | IK-006 | Accessibility statement (WCAG 2.2 AA) | Public sector and larger companies often require one before rollout. The page is already built to the rules; this is mostly documenting and checking. | S | new |
-| IK-007 | Admin settings | Turn tools on or off, set limits per group (e.g. a bigger upload limit for marketing) and set retention, without editing env vars. Needs sign-in (FM-073). | M | new |
+| IK-007 | Admin settings | Turn tools on or off, set limits per group (e.g. a bigger upload limit for marketing) and set retention, without editing env vars. Needs sign-in (FM-073). | M | → FM-102 |
 | IK-008 | Fair-use limits | Per-user limits on concurrent jobs and jobs per minute, so one person's 500-file batch doesn't slow everyone else. | S | new |
 | IK-009 | Offline / private-network install | Mirror ClamAV definitions internally and keep the image complete, so it runs with no internet at all. | S | new |
 | IK-010 | Teams / SharePoint tab | Put FileMill where people already work: mostly a manifest and allowing the page to be embedded. | S | new |

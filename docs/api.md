@@ -102,8 +102,13 @@ With `FILEMILL_AUTH` set to `trial` or `ldap` ([configuration](configuration.md#
 | `GET /api/admin/audit.csv[?problems=true]` | no, admins | Everything kept, as CSV (`filemill-audit.csv`) |
 | `GET /api/brand.css` | yes | The company colours as CSS custom properties for both themes; empty without `FILEMILL_BRAND_COLOR`. Linked from `index.html` |
 | `GET /api/brand/logo` | yes | The logo file, with `Content-Security-Policy: default-src 'none'` so an SVG can't run script. 404 without one |
+| `GET /api/admin/branding` | no, admins | The branding in use: `{"name", "color", "strip", "logo", "custom_logo", "customised", "notes", "checks", "brand"}`; `checks` are the readability rows shown under the preview |
+| `GET /api/admin/branding/check?color=%23RRGGBB` | no, admins | The colours FileMill would use for that main colour (`tokens` for both themes), `notes` and `checks`, without saving |
+| `POST /api/admin/branding` | no, admins | JSON `{"name", "color", "strip"}` (empty = none). Saves and applies at once. 400 with a message for a name over 40 or strip over 60 characters, or a colour not like `#0E6E6B` |
+| `POST /api/admin/branding/logo` | no, admins | Multipart `file`: PNG, JPG or WEBP up to 2 MB, re-saved as PNG (≤ 400 px). Anything else: 400 `Upload the logo as a PNG, JPG or WEBP picture.` |
+| `POST /api/admin/branding/logo/remove`, `POST /api/admin/branding/reset` | no, admins | Remove the logo (also hides one set by `FILEMILL_BRAND_LOGO`); go back to the `FILEMILL_BRAND_*` defaults |
 
-History routes return 404 when sign-in is off or `FILEMILL_HISTORY_DAYS=0`. Admin routes return **403** `Only FileMill admins can see this.` for everyone else: hiding the menu item isn't the protection.
+History routes return 404 when sign-in is off or `FILEMILL_HISTORY_DAYS=0`; branding admin routes return 404 when sign-in is off. Every branding change is in the audit log (`action` `branding`, `target` `save`, `logo`, `remove-logo` or `reset`). Admin routes return **403** `Only FileMill admins can see this.` for everyone else: hiding the menu item isn't the protection.
 
 | Sign-in case | Status | `detail` |
 | --- | --- | --- |

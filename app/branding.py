@@ -68,7 +68,9 @@ class Brand:
     def public(self) -> dict | None:
         if not self.active:
             return None
-        return {"name": self.name or None, "strip": self.strip or None, "color": self.color or None, "logo": self.logo is not None}
+        # rev changes whenever the logo file does, so the page can ask for the new one.
+        rev = int(self.logo.stat().st_mtime) if self.logo is not None and self.logo.exists() else 0
+        return {"name": self.name or None, "strip": self.strip or None, "color": self.color or None, "logo": self.logo is not None, "rev": rev}
 
     def css(self) -> str:
         if not self.tokens:
@@ -124,3 +126,122 @@ def load(name: str, color: str, strip: str, logo: str) -> Brand:
     for n in notes:
         log.info("branding: %s", n)
     return Brand(name, color.upper(), strip, path, tokens, tuple(notes))
+
+
+def checks(color: str) -> list[dict]:
+    """The readability rows the admin screen shows under its preview (mock 6b): what was measured and what FileMill does."""
+    t, _ = palette(color)
+    on_white = contrast(color, "#FFFFFF")
+    on_dark = min(contrast(color, DARK_BG), contrast(color, DARK_BG2))
+    link = min(contrast(color, LIGHT_BG), contrast(color, LIGHT_BG2))
+    return [
+        {"label": "White text on buttons", "ratio": round(on_white, 1), "ok": on_white >= AA,
+         "verdict": "Pass" if on_white >= AA else "Dark text used"},
+        {"label": "Links on white", "ratio": round(link, 1), "ok": link >= AA,
+         "verdict": "Pass" if link >= AA else f"Darkened to {t['light']['--brand']}"},
+        {"label": "Links in dark mode", "ratio": round(on_dark, 1), "ok": on_dark >= AA,
+         "verdict": "Pass" if on_dark >= AA else f"Lightened to {t['dark']['--brand']}"},
+    ]
+
+
+class BrandStore:
+    """Branding an admin sets on the page (FM-094 follow-up), saved as branding.json and brand-logo.png in the data
+    folder. Saved values win over the FILEMILL_BRAND_* settings, which stay as the defaults that "Reset" goes back to."""
+
+    def __init__(self, data_dir: Path, name: str, color: str, strip: str, logo: str) -> None:
+        import threading
+        self.dir = data_dir
+        self.file = data_dir / "branding.json"
+        self.logo_file = data_dir / "brand-logo.png"
+        self.defaults = {"name": name.strip(), "color": color.strip().upper(), "strip": strip.strip(), "logo": logo.strip()}
+        self._lock = threading.Lock()
+        self.brand = self._build()
+
+    def _saved(self) -> dict:
+        import json
+        try:
+            return json.loads(self.file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def _build(self) -> Brand:
+        s = self._saved()
+        v = {k: s.get(k, self.defaults[k]) for k in ("name", "color", "strip")}
+        logo = str(self.logo_file) if s.get("logo") and self.logo_file.is_file() else ("" if s.get("logo") is False else self.defaults["logo"])
+        try:
+            return load(v["name"], v["color"], v["strip"], logo)
+        except BrandError as e:
+            log.warning("saved branding ignored: %s", e)
+            return load(self.defaults["name"], self.defaults["color"], self.defaults["strip"], self.defaults["logo"])
+
+    @property
+    def customised(self) -> bool:
+        return self.file.is_file()
+
+    def save(self, name: str, color: str, strip: str) -> Brand:
+        """Check, then save the text and colour. Raises BrandError with a message for the admin."""
+        import json
+        name, color, strip = name.strip(), color.strip().upper(), strip.strip()
+        if len(name) > 40:
+            raise BrandError("The company name can be at most 40 characters.")
+        if len(strip) > 60:
+            raise BrandError("The strip text can be at most 60 characters.")
+        if color and not HEX.match(color):
+            raise BrandError("The main colour must look like #0E6E6B.")
+        with self._lock:
+            s = self._saved()
+            s.update(name=name, color=color, strip=strip)
+            self._write(json.dumps(s))
+            self.brand = self._build()
+        return self.brand
+
+    def set_logo(self, data: bytes) -> Brand:
+        """A PNG, JPG or WEBP upload, re-saved as a clean PNG (at most 400 px on the long side). No SVG: an uploaded
+        SVG can carry script."""
+        import io
+        import json
+        from PIL import Image, UnidentifiedImageError
+        if len(data) > MAX_LOGO_BYTES * 4:
+            raise BrandError("The logo must be under 2 MB.")
+        try:
+            img = Image.open(io.BytesIO(data))
+            if img.format not in ("PNG", "JPEG", "WEBP"):
+                raise BrandError("Upload the logo as a PNG, JPG or WEBP picture.")
+            img.load()
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+            raise BrandError("Upload the logo as a PNG, JPG or WEBP picture.")
+        img = img.convert("RGBA")
+        img.thumbnail((400, 400))
+        with self._lock:
+            self.dir.mkdir(parents=True, exist_ok=True)
+            tmp = self.logo_file.with_suffix(".tmp")
+            img.save(tmp, "PNG", optimize=True)
+            tmp.replace(self.logo_file)
+            s = self._saved()
+            s["logo"] = True
+            self._write(json.dumps(s))
+            self.brand = self._build()
+        return self.brand
+
+    def remove_logo(self) -> Brand:
+        import json
+        with self._lock:
+            self.logo_file.unlink(missing_ok=True)
+            s = self._saved()
+            s["logo"] = False  # also hides a logo set by FILEMILL_BRAND_LOGO
+            self._write(json.dumps(s))
+            self.brand = self._build()
+        return self.brand
+
+    def reset(self) -> Brand:
+        with self._lock:
+            self.file.unlink(missing_ok=True)
+            self.logo_file.unlink(missing_ok=True)
+            self.brand = self._build()
+        return self.brand
+
+    def _write(self, text: str) -> None:
+        self.dir.mkdir(parents=True, exist_ok=True)
+        tmp = self.file.with_suffix(".tmp")
+        tmp.write_text(text, encoding="utf-8")
+        tmp.replace(self.file)

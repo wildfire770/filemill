@@ -35,7 +35,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     scanner = scan.Scanner(scan.Address.parse(settings.clamd), settings.scan_timeout_s) if settings.scan_required else None
     if scanner is None and settings.deployed:
         log.warning("FILEMILL_SCAN=off on a deployed server: uploads are NOT scanned for malware")
-    brand = branding.load(settings.brand_name, settings.brand_color, settings.brand_strip, settings.brand_logo)
+    brands = branding.BrandStore(settings.data_dir, settings.brand_name, settings.brand_color, settings.brand_strip, settings.brand_logo)
     signin = settings.auth != "off"
     sessions = auth.Sessions(auth.secret_for(settings), settings.session_hours) if signin else None
     throttle = auth.Throttle()
@@ -140,7 +140,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             "limits": {"max_mb": settings.max_mb, "max_pixels": settings.max_pixels, "ttl_min": settings.ttl_min},
             "scan": {"enabled": scanner is not None, "ok": await scanner.ping() if scanner else None},
             "auth": settings.auth,
-            "brand": brand.public(),
+            "brand": brands.brand.public(),
         }
 
     # --- Branding (FM-094) --------------------------------------------------------------------------------------
@@ -148,10 +148,11 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     @app.get("/api/brand.css")
     async def brand_css():
         # Linked from index.html, so branded colours are there from the first paint. Empty without a brand colour.
-        return Response(brand.css(), media_type="text/css; charset=utf-8", headers={"Cache-Control": "no-cache"})
+        return Response(brands.brand.css(), media_type="text/css; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/brand/logo")
     async def brand_logo():
+        brand = brands.brand
         if brand.logo is None:
             raise errors.FileMillError(404, "Not found.")
         # IT supplies the file, but an SVG opened directly could still run script on this origin: forbid it.
@@ -212,6 +213,74 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         if not request.state.user.admin:
             raise errors.admins_only()
         return h
+
+    # --- Branding set by an admin on the page (FM-094 follow-up) --------------------------------------------------
+
+    def admin_only(request: Request) -> None:
+        user = request.state.user
+        if user is None:  # sign-in is off: there are no admins, so branding comes from FILEMILL_BRAND_* only
+            raise errors.FileMillError(404, "Not found.")
+        if not user.admin:
+            raise errors.admins_only()
+
+    def brand_body() -> dict:
+        b = brands.brand
+        return {"brand": b.public(), "name": b.name, "color": b.color, "strip": b.strip, "logo": b.logo is not None,
+                "custom_logo": brands.logo_file.is_file(), "customised": brands.customised, "notes": list(b.notes),
+                "checks": branding.checks(b.color) if b.color else []}
+
+    @app.get("/api/admin/branding")
+    async def get_branding(request: Request):
+        admin_only(request)
+        return JSONResponse(brand_body(), headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/admin/branding/check")
+    async def check_branding(request: Request, color: str = ""):
+        admin_only(request)
+        if not branding.HEX.match(color):
+            raise errors.FileMillError(400, "The main colour must look like #0E6E6B.")
+        tokens, notes = branding.palette(color.upper())
+        return {"tokens": tokens, "notes": notes, "checks": branding.checks(color.upper())}
+
+    @app.post("/api/admin/branding")
+    async def save_branding(request: Request):
+        note(request, action="branding", target="save")
+        admin_only(request)
+        try:
+            body = await request.json()
+            name, color, strip = (str(body.get(k) or "") for k in ("name", "color", "strip"))
+        except (ValueError, AttributeError):
+            raise errors.bad_params("branding")
+        try:
+            brands.save(name, color, strip)
+        except branding.BrandError as e:
+            raise errors.FileMillError(400, str(e))
+        return JSONResponse(brand_body(), headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/admin/branding/logo")
+    async def upload_logo(request: Request, file: UploadFile = File(...)):
+        note(request, action="branding", target="logo")
+        admin_only(request)
+        data = await file.read(branding.MAX_LOGO_BYTES * 4 + 1)
+        try:
+            await run_in_threadpool(brands.set_logo, data)
+        except branding.BrandError as e:
+            raise errors.FileMillError(400, str(e))
+        return JSONResponse(brand_body(), headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/admin/branding/logo/remove")
+    async def remove_logo(request: Request):
+        note(request, action="branding", target="remove-logo")
+        admin_only(request)
+        brands.remove_logo()
+        return JSONResponse(brand_body(), headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/admin/branding/reset")
+    async def reset_branding(request: Request):
+        note(request, action="branding", target="reset")
+        admin_only(request)
+        brands.reset()
+        return JSONResponse(brand_body(), headers={"Cache-Control": "no-store"})
 
     @app.get("/api/me/jobs")
     async def my_jobs(request: Request):

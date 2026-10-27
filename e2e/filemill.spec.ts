@@ -670,3 +670,57 @@ test('dragging the page\'s own pictures adds nothing', async ({ page }) => {
   await page.locator('.demo-pic img').dispatchEvent('dragend');
   await expect(page.locator('.file')).toHaveCount(0);
 });
+
+// --- Review fixes (2026-10-27): server detection, retention copy, late web pictures -----------------------------
+
+test('only a real FileMill health answer means server mode', async ({ page }) => {
+  for (const [what, fulfil] of [
+    ['an HTML sign-in page', { status: 200, contentType: 'text/html', body: '<html><body>Sign in</body></html>' }],
+    ['broken JSON', { status: 200, contentType: 'application/json', body: '{"ok": tr' }],
+    ['JSON that isn\'t FileMill', { status: 200, json: { status: 'up' } }],
+  ] as const) {
+    await page.unrouteAll();
+    await page.route('**/api/health', route => route.fulfill(fulfil));
+    await page.goto('/');
+    await expect(page.locator('footer'), what).toContainText('Server answered unexpectedly · working in this browser');
+  }
+  await page.unrouteAll();
+  await page.route('**/api/health', route => route.abort());
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText('Server not connected · working in this browser');
+});
+
+test('a server that never answers gives up after a few seconds', async ({ page }) => {
+  await page.route('**/api/health', () => { /* never answers */ });
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText('Server too slow to answer · working in this browser', { timeout: 8000 });
+});
+
+test('retention copy follows the server setting, and browser mode makes no server promise', async ({ page }) => {
+  await page.route('**/api/health', async route => {
+    const r = await route.fetch(), body = await r.json();
+    await route.fulfill({ response: r, json: { ...body, limits: { ...body.limits, ttl_min: 90 } } });
+  });
+  await page.goto('/');
+  await expect(page.locator('.trust')).toContainText('Deleted after 90 minutes');
+  await page.unrouteAll();
+  await page.goto('/?mode=browser');
+  await expect(page.locator('footer')).toContainText('Browser demo · working in this browser');
+  await expect(page.locator('.trust')).toContainText('Stays on your computer');
+  await expect(page.locator('.trust')).not.toContainText('Deleted after');
+});
+
+test('a web picture that arrives after a batch started is not added and leaves the batch alone', async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>(r => (release = r));
+  await page.route('**/favicon-32.png', async route => { await held; await route.continue(); });
+  await addFiles(page, 'photo_rotated.jpg');
+  await dropWeb(page, { 'text/uri-list': 'http://localhost:8766/favicon-32.png' });
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: /^PNG/ }).click();
+  await page.getByRole('button', { name: 'Convert 1 file to PNG' }).click();
+  release();
+  await expect(page.locator('.job-title')).toHaveText('photo_rotated.png');
+  await expect(page.getByText('“favicon-32.png” arrived after these files started, so it wasn\'t added. Drop it in again.')).toBeVisible();
+  await expect(page.locator('.job')).toHaveCount(1);
+});

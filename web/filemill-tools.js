@@ -189,6 +189,9 @@ export async function runTool(file, tool, params, mode, base) {
     return { blob, name: name || outName(file, tool, ext), note };
   }
   const bmp = await createImageBitmap(file), W = bmp.width, H = bmp.height, type = outType(file);
+  try { return await browserTool(file, tool, params, bmp, W, H, type); } finally { bmp.close(); }
+}
+async function browserTool(file, tool, params, bmp, W, H, type) {
   const asPng = type === 'png' && srcExt(file) !== 'png' ? `Saved as PNG; this browser can't write ${srcExt(file).toUpperCase()}.` : '';
   const done = (blob, note = '') => ({ blob, name: outName(file, tool, type), note: [note, asPng].filter(Boolean).join(' ') });
   const keep = note => ({ blob: file, name: outName(file, tool, srcExt(file) === 'jpeg' ? 'jpg' : srcExt(file)), note });

@@ -1,6 +1,8 @@
 # Installing FileMill
 
-For IT teams putting FileMill on a company server. FileMill is one container with no database and nothing to back up. Optionally, ClamAV runs as a second container.
+For IT teams putting FileMill on a company server. FileMill is one container. Optionally, ClamAV runs as a second container.
+
+**What it keeps:** uploads and results are temporary (deleted about an hour after they're made). With sign-in on, FileMill also keeps a small `/data` folder: the job history for "Your recent jobs" and the admin views (`history.db`, 30 days by default, never file names), and any branding an admin saved on the page (`branding.json`, `brand-logo.png`). Mount a volume there (the compose file below does) and include it in backups if you want to keep that history and branding; without it they're lost when the container is replaced, and FileMill falls back to the `FILEMILL_BRAND_*` defaults.
 
 ## 1. Try it (one command)
 
@@ -10,7 +12,7 @@ docker run -d --name filemill -p 8000:8000 --restart unless-stopped ghcr.io/wild
 
 Open `http://<server>:8000`. This is fine for a trial with non-sensitive files. The page says "Prototype" until `FILEMILL_DEPLOYED=true`, and there's no malware scanning yet.
 
-> The image is published to GitHub Container Registry by `.github/workflows/image.yml` when a version tag (`v1.0.0`) is pushed. While the repository is private, the image is private too: sign in with `docker login ghcr.io` using a token that can read packages, or build it yourself with `docker build -t filemill .` from a checkout.
+> **Not published yet.** `.github/workflows/image.yml` publishes the image to GitHub Container Registry when a version tag (`v1.0.0`) is pushed, but no version has been tagged, so `ghcr.io/wildfire770/filemill` doesn't exist yet. Until then, build it from a checkout: `docker build -t filemill .`, and use `filemill` in place of the image name below. Once published, a private repository's image is private too: sign in with `docker login ghcr.io` using a token that can read packages.
 
 ## 2. Run it for real
 
@@ -23,7 +25,9 @@ services:
     environment:
       FILEMILL_DEPLOYED: "true"                  # "Runs on company servers" copy; requires a scanner
       FILEMILL_CLAMD: tcp://clamav:3310          # every upload is scanned; if ClamAV is down, uploads are refused
-      # FILEMILL_USER_HEADER: X-Forwarded-User   # once a sign-in proxy sets it (see section 4)
+      # FILEMILL_AUTH, FILEMILL_SECRET_KEY …      # sign-in (see section 4)
+    volumes:
+      - filemill-data:/data                       # job history and saved branding (see the top of this guide)
     depends_on:
       clamav:
         condition: service_healthy
@@ -52,6 +56,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  filemill-data:
   clamav-db:
   caddy-data:
 ```
@@ -96,7 +101,7 @@ Uvicorn only trusts `X-Forwarded-*` headers from `127.0.0.1` unless `FORWARDED_A
 
 ## 3. Settings you may want
 
-All settings are environment variables; the full list is in [configuration.md](configuration.md). The usual ones:
+IT sets FileMill up with environment variables; the full list is in [configuration.md](configuration.md). Admins can change the branding on the page afterwards (the environment values are then just the defaults), and more settings will move onto the page (backlog FM-102). The usual ones:
 
 | Variable | Default | Change it when |
 | --- | --- | --- |
@@ -150,7 +155,7 @@ With sign-in on, mount a volume at `/data` (the compose file does) so the job hi
 
 ## 6. Upgrades
 
-FileMill keeps nothing that needs migrating:
+The job history and saved branding in `/data` carry over as they are (FileMill creates or updates its tables on start), so keep the volume:
 
 ```
 docker compose pull && docker compose up -d

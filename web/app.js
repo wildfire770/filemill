@@ -69,12 +69,12 @@ class App extends Component {
   // Files added before detection finishes wait for it, so PDFs and the preview fallback get the right mode.
   detecting = (async () => {
     await null; // never setState from the constructor, before the component has mounted
-    const s = FORCE_BROWSER ? { mode: 'browser', engines: {}, deployed: false, editor: null, auth: 'off', brand: null } : await E.detectServer(API);
+    const s = FORCE_BROWSER ? { mode: 'browser', reason: 'demo', engines: {}, deployed: false, editor: null, auth: 'off', brand: null, limits: null } : await E.detectServer(API);
     if (s.brand && s.brand.name) document.title = `FileMill · ${s.brand.name}`;
     E.applyEngines(s.engines);
     let me = { user: null, history: false };
     if (s.auth !== 'off') { try { me = await E.getJSON(`${API}/api/auth/me`); } catch (e) {} }
-    this.setState({ mode: s.mode, deployed: s.deployed, editor: s.editor, auth: s.auth, user: me.user, hasHistory: !!me.history, brand: s.brand });
+    this.setState({ mode: s.mode, modeReason: s.reason, limits: s.limits, deployed: s.deployed, editor: s.editor, auth: s.auth, user: me.user, hasHistory: !!me.history, brand: s.brand });
   })();
 
   // Files from the computer, or (FM-068) a picture dragged from another web page, which often arrives as its address only.
@@ -101,8 +101,13 @@ class App extends Component {
   // Copy a picture from another site in the browser. FileMill's server never fetches web addresses
   // (no outbound calls), so when the site doesn't allow copying, people are told to save it first.
   async addFromWeb(url) {
-    try { this.addFiles([await E.fileFromUrl(url)]); }
-    catch (e) {
+    const runs = this.runs;
+    try {
+      const file = await E.fileFromUrl(url);
+      if (this.runs !== runs || this.state.busy) return this.setState({ lateWeb: file.name });
+      this.addFiles([file]);
+    } catch (e) {
+      if (this.runs !== runs || this.state.busy) return;
       await this.detecting;
       if (this.state.step !== 1) this.setState({ step: 1 });
       this.setState(s => ({ files: [...s.files, { id: ++this.uid, name: E.nameFromUrl(url), status: 'rejected', err: e.message, thumb: '' }] }));
@@ -120,8 +125,8 @@ class App extends Component {
   }
   async signOutNow() {
     try { await E.postJSON(`${API}/api/auth/logout`); } catch (e) {}
-    this.revoke(this.state.files); this.dropMerged();
-    this.setState({ user: null, view: null, menu: false, files: [], step: 1, merged: null });
+    this.gen++; this.revoke(this.state.files); this.dropMerged();
+    this.setState({ user: null, view: null, menu: false, files: [], step: 1, merged: null, busy: false });
   }
   // Activity (mock 6a): everyone sees their own recent jobs; admins see Usage and the Audit log instead.
   async openActivity(tab) {
@@ -132,14 +137,16 @@ class App extends Component {
   async loadActivity(tab, o = {}) {
     const s = { ...this.state, ...o };
     const url = tab === 'mine' ? '/api/me/jobs' : tab === 'usage' ? `/api/admin/usage?days=${s.adDays}` : tab === 'branding' ? '/api/admin/branding' : `/api/admin/audit?problems=${s.adProblems}`;
+    const req = ++this.adReq;
     this.setState({ adTab: tab, adData: null, adErr: '', brMsg: '', ...o });
     try {
       const d = await E.getJSON(API + url);
-      if (this.state.adTab !== tab) return;
+      if (req !== this.adReq) return;
       this.setState({ adData: d });
       if (tab === 'branding') this.brandLoaded(d);
-    } catch (e) { this.setState({ adErr: e.message }); }
+    } catch (e) { if (req === this.adReq) this.setState({ adErr: e.message }); }
   }
+  adReq = 0;
   // Branding: keep the form in step with what the server saved, and repaint the page with it straight away.
   brandLoaded(d, msg = '', keepEdits = false) {
     // Logo changes save on their own; they mustn't throw away name or colour edits that aren't saved yet.
@@ -213,10 +220,12 @@ class App extends Component {
     for (const f of files) { if (thumbs) drop(f.thumb); drop(f.outUrl); }
   }
   dropMerged() { if (this.state.merged) this.revoke([this.state.merged], { thumbs: false }); }
-  startOver() { this.revoke(this.state.files); this.dropMerged(); this.setState({ step: 1, files: [], fmt: null, prev: 0, merged: null }); }
+  startOver() { this.gen++; this.revoke(this.state.files); this.dropMerged(); this.setState({ step: 1, files: [], fmt: null, prev: 0, merged: null, lateWeb: null }); }
 
+  runs = 0;   // counts batches started, so work begun before a batch can tell it's out of date
+  gen = 0;    // changes when the file list is thrown away (start over, sign out), so a running batch stops
   async addFiles(list) {
-    if (!list.length) return;
+    if (!list.length || this.state.busy) return;
     await this.detecting;
     if (this.state.step === 3) this.startOver(); else if (this.state.step !== 1) this.setState({ step: 1 });
     // List the whole batch at once, in order, before reading any of it: a second drop while this one is still
@@ -341,15 +350,17 @@ class App extends Component {
 
   // Combining makes one result from every file, so step 3 shows a single job (`merged`) instead of one per file.
   async runCombine(todo) {
-    const t0 = performance.now(), bytes = todo.reduce((a, f) => a + f.bytes, 0);
+    const t0 = performance.now(), bytes = todo.reduce((a, f) => a + f.bytes, 0), gen = this.gen;
     const merged = { id: 'merged', job: 'busy', count: todo.length, name: `${todo.length} files into one PDF`, bytes, thumb: (todo.find(f => f.thumb) || {}).thumb };
     this.setState(s => ({ busy: true, step: 3, saved: null, merged, files: s.files.map(f => ({ ...f, job: null })) }));
     let p;
     try {
       const { blob, name, note } = await E.combine(todo.map(f => f.file), this.state.mode, API);
+      if (gen !== this.gen) return; // thrown away (signed out or started over) while it ran
       p = { job: 'done', outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '' };
-    } catch (e) { p = { job: 'err', err2: e.message }; }
+    } catch (e) { if (gen !== this.gen) return; p = { job: 'err', err2: e.message }; }
     const wait = MIN_MS - (performance.now() - t0); if (wait > 0) await sleep(wait);
+    if (gen !== this.gen) { this.revoke([p], { thumbs: false }); return; }
     this.setState(s => ({ busy: false, merged: { ...s.merged, ...p } }));
   }
 
@@ -358,9 +369,12 @@ class App extends Component {
     if (this.state.busy || (act === 'convert' ? !fmt : !tool)) return;
     const t = T.TOOLS.find(x => x.id === tool), todo = this.state.files.filter(f => f.status !== 'rejected' && (act !== 'edit' || T.fitsTool(t, f)));
     this.revoke(this.state.files, { thumbs: false }); this.dropMerged();
+    this.runs++; this.setState({ lateWeb: null });
     if (this.combining()) return this.runCombine(todo);
+    const gen = this.gen;
     this.setState(s => ({ busy: true, step: 3, saved: null, merged: null, files: s.files.map(f => todo.includes(f) ? { ...f, job: 'wait', err2: null, outUrl: null, note: '' } : { ...f, job: null, outUrl: null }) }));
     for (const f of todo) {
+      if (gen !== this.gen) return; // thrown away (signed out or started over): stop
       this.patch(f.id, { job: 'busy' });
       const t0 = performance.now();
       try {
@@ -369,13 +383,14 @@ class App extends Component {
           ? await E.convert(f.file, fmt, this.state.mode, API, this.convertOptions(fmt, f))
           : await T.runTool(f.file, tool, params, this.state.mode, API);
         const wait = (tool === 'rename' ? 0 : MIN_MS) - (performance.now() - t0); if (wait > 0) await sleep(wait);
+        if (gen !== this.gen) return;
         this.patch(f.id, { job: 'done', outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '' });
       } catch (e) {
         const wait = MIN_MS - (performance.now() - t0); if (wait > 0) await sleep(wait);
         this.patch(f.id, { job: 'err', err2: e.message });
       }
     }
-    this.setState({ busy: false });
+    if (gen === this.gen) this.setState({ busy: false });
   }
 
   render(_, st) {
@@ -785,8 +800,12 @@ class App extends Component {
       } catch (e) { this.setState({ saved: `Couldn't save: ${e.message}` }); }
       finally { this.setState({ saving: false }); }
     };
-    const keepNote = st.mode === 'server' ? 'Results are deleted from the server after one hour.' : 'Done in this browser because no FileMill server is connected. Files vanish when you close the tab.';
-    const modeText = { checking: 'Checking for server…', server: 'Working on the FileMill server', browser: 'Server not connected · working in this browser' }[st.mode];
+    const ttl = st.limits ? st.limits.ttl_min : 60;
+    const ttlText = ttl % 60 === 0 ? `${ttl / 60} hour${ttl === 60 ? '' : 's'}` : `${ttl} minutes`;
+    const keepNote = st.mode === 'server' ? `Results are deleted from the server about ${ttlText} after they're made. Save what you need.`
+      : 'Done in this browser: nothing was uploaded. Results you haven\'t saved are gone when you close the tab.';
+    const modeText = st.mode === 'checking' ? 'Checking for server…' : st.mode === 'server' ? 'Working on the FileMill server'
+      : { demo: 'Browser demo · working in this browser', invalid: 'Server answered unexpectedly · working in this browser', timeout: 'Server too slow to answer · working in this browser' }[st.modeReason] || 'Server not connected · working in this browser';
     const pdfGo = () => { this.setState({ act: 'convert', fmt: 'pdf', combine: true, step: n ? 2 : 1 }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
     const pdfCard = { label: 'Images → one PDF', sub: 'Photos and PDFs as one document', icon: P.file, planned: st.mode !== 'server', go: pdfGo };
     const card = t => ({ label: t.label, sub: t.sub, icon: t.icon, planned: (!!t.pdf || !!t.server) && st.mode !== 'server', go: toolGo(t.id) });
@@ -1171,6 +1190,7 @@ ${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
             <button type="button" class="btn-sec" disabled=${st.busy} onClick=${go(2)}>Back to options</button>
             <button type="button" class="btn-sec" disabled=${st.busy} onClick=${() => this.startOver()}>Start with new files</button>
           </div>
+          ${st.lateWeb && html`<p class="keep-note" role="status">“${st.lateWeb}” arrived after these files started, so it wasn't added. Drop it in again.</p>`}
           <p class="keep-note">${keepNote}</p>
         </div>`}
       </div>
@@ -1180,7 +1200,7 @@ ${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
 
 <section class="wrap trust" aria-label="How your files are handled">
   <div class="trust-in">
-    <div class="fact"><span class="fact-icon"><${Icon} d=${P.clock} size=${20}><circle cx="12" cy="12" r="10" /></${Icon}></span><span class="fact-text"><strong>Deleted after 1 hour</strong><span>Converted files are removed automatically.</span></span></div>
+    <div class="fact"><span class="fact-icon"><${Icon} d=${P.clock} size=${20}><circle cx="12" cy="12" r="10" /></${Icon}></span><span class="fact-text"><strong>${st.mode === 'server' ? `Deleted after ${ttlText}` : 'Stays on your computer'}</strong><span>${st.mode === 'server' ? 'Results are removed from the server automatically.' : 'In this browser demo nothing is uploaded.'}</span></span></div>
     <div class="fact"><span class="fact-icon"><${Icon} d=${P.file} size=${20} /></span><span class="fact-text"><strong>Originals untouched</strong><span>You get a new copy; the source never changes.</span></span></div>
     <div class="fact"><span class="fact-icon"><${Icon} size=${20}><rect width="20" height="8" x="2" y="2" rx="2" /><rect width="20" height="8" x="2" y="14" rx="2" /></${Icon}></span><span class="fact-text"><strong>${deployed ? 'Company servers' : 'Prototype'}</strong><span>${deployed ? 'Files stay on company servers. No outside converter sites.' : 'Not on company servers yet. Use non-sensitive files.'}</span></span></div>
   </div>

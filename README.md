@@ -15,7 +15,7 @@ FileMill is one internal intranet site the company hosts itself. Everyone gets t
 - **Not a Photoshop or Acrobat replacement.** It does the handful of everyday jobs (convert, crop, shrink, combine, split, rearrange pages) and leaves the advanced 90% out on purpose. Power users keep their full editors.
 - **Not a 1,000-format converter.** Tools like ConvertX and Transmute cover far more formats. FileMill covers the formats office staff actually meet (iPhone photos, scans, screenshots, PDFs) and does them well, with plain-language messages.
 - **Not a file store.** Results are deleted after an hour, nothing is shared, and there are no folders or accounts inside FileMill. Sign-in uses the company directory (LDAP/Active Directory), a trial password for pilots, or a sign-in proxy.
-- **Not a cloud service.** It runs on the company's own server and makes no outbound network calls.
+- **Not a cloud service.** It runs on the company's own server, and files are never sent to an outside conversion service. (FileMill itself only talks to the services IT points it at, such as the company directory and ClamAV; a picture dragged in from another website is fetched by the person's browser, not the server.)
 
 How FileMill compares with similar tools: [docs/comparison.md](docs/comparison.md).
 

@@ -42,6 +42,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Hero and page description now say "simple picture and PDF tools" instead of listing only the first picture tools.
 
 #### Fixed
+- Any answer from `/api/health` counted as "server mode", including a sign-in proxy's HTML page, and a server that never answered left the page waiting forever. Only a real FileMill answer counts now, within 5 seconds; the footer says why it fell back to the browser.
+- A picture dragged in from another site that finished downloading after a batch had started wiped the batch. It's now left out, with a note to drop it again.
+- "Deleted after 1 hour" was shown in browser mode and ignored `FILEMILL_TTL_MIN`. The page now uses the server's setting, and browser mode says nothing is uploaded.
+- Signing out or starting over during a batch could let the batch keep running in the background; it now stops. Decoded pictures are released straight away, and fast clicks between audit-log filters can't show an older answer.
+- `install.md` still said FileMill keeps nothing; it now explains `/data` (job history and saved branding), mounts it in the production example, and says the image isn't published yet. The README's "no outbound network calls" is reworded to what's true: files are never sent to an outside service.
 - Branding only half applied: greys, dark-mode backgrounds, the light text on the header band and the cut-out outline kept FileMill's purple. They now follow the company colour too.
 - Compress PDF skipped pictures stored losslessly (common in scans, and in FileMill's own picture → PDF output), so those PDFs came back unchanged. They're now shrunk too.
 - A job that failed after its upload was accepted kept the upload on disk until the hourly sweep. It's now deleted at once.

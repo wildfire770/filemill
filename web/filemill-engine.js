@@ -41,9 +41,10 @@ export function kindOfFile(file) {
 export async function analyze(file) {
   const bmp = await createImageBitmap(file);
   const c = document.createElement('canvas'); c.width = 48; c.height = 48; const x = c.getContext('2d'); x.drawImage(bmp, 0, 0, 48, 48);
+  const w = bmp.width, h = bmp.height; bmp.close();
   const d = x.getImageData(0, 0, 48, 48).data; let alpha = false; const set = new Set();
   for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 250) alpha = true; set.add((d[i] >> 3) << 10 | (d[i + 1] >> 3) << 5 | (d[i + 2] >> 3)); }
-  return { w: bmp.width, h: bmp.height, alpha, kind: alpha ? 'graphic' : set.size > 700 ? 'photo' : 'graphic' };
+  return { w, h, alpha, kind: alpha ? 'graphic' : set.size > 700 ? 'photo' : 'graphic' };
 }
 
 export function recommend(files) {
@@ -64,13 +65,26 @@ export function warning(files, fmt, mode) {
   return w;
 }
 
+// Server or browser mode. Only a real FileMill health answer counts: a sign-in proxy's HTML page or any other 200
+// isn't a server. `reason` says why it's browser mode: 'none' (nothing answered), 'invalid' (something else answered)
+// or 'timeout'. Returns { mode, reason, engines, deployed, editor, auth, brand, limits }.
+const HEALTH_TIMEOUT_MS = 5000;
+const NO_SERVER = { mode: 'browser', engines: {}, deployed: false, editor: null, auth: 'off', brand: null, limits: null };
+export function parseHealth(h) {
+  const ok = h && h.ok === true && h.engines && typeof h.engines === 'object' && h.limits && typeof h.limits.ttl_min === 'number';
+  if (!ok) return null;
+  return { mode: 'server', reason: '', engines: h.engines, deployed: !!h.deployed, editor: h.editor || null, auth: h.auth || 'off', brand: h.brand || null,
+    limits: { ttl_min: h.limits.ttl_min, max_mb: h.limits.max_mb, max_pixels: h.limits.max_pixels } };
+}
 export async function detectServer(base) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), HEALTH_TIMEOUT_MS);
   try {
-    const r = await fetch(base + '/api/health', { headers: { Accept: 'application/json' } });
-    if (!r.ok) return { mode: 'browser', engines: {}, deployed: false, editor: null, auth: 'off', brand: null };
-    let h = {}; try { h = await r.json(); } catch (e) {}
-    return { mode: 'server', engines: h.engines || {}, deployed: !!h.deployed, editor: h.editor || null, auth: h.auth || 'off', brand: h.brand || null };
-  } catch (e) { return { mode: 'browser', engines: {}, deployed: false, editor: null, auth: 'off', brand: null }; }
+    const r = await fetch(base + '/api/health', { headers: { Accept: 'application/json' }, signal: ctl.signal });
+    if (!r.ok) return { ...NO_SERVER, reason: 'none' };
+    let h = null; try { h = await r.json(); } catch (e) {}
+    return parseHealth(h) || { ...NO_SERVER, reason: 'invalid' };
+  } catch (e) { return { ...NO_SERVER, reason: e.name === 'AbortError' ? 'timeout' : 'none' }; }
+  finally { clearTimeout(timer); }
 }
 
 // Switch catalog categories on or off from the server's /api/health engines map.
@@ -163,7 +177,7 @@ export async function convert(file, fmt, mode, base, opts = {}) {
   if (!BROWSER_OK.includes(fmt.id)) throw new Error(`${fmt.label} needs the FileMill server, which isn't connected here.`);
   const bmp = await createImageBitmap(file), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const x = c.getContext('2d');
   if (fmt.id === 'jpg' || fmt.id === 'bmp') { x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height); }
-  x.drawImage(bmp, 0, 0);
+  x.drawImage(bmp, 0, 0); bmp.close();
   if (fmt.id === 'bmp') return { blob: encodeBMP(x, c.width, c.height), name, note: '' };
   const b = await toBlob(c, fmt.mime, fmt.id === 'png' ? undefined : (opts.quality || (fmt.id === 'jpg' ? 90 : 85)) / 100);
   if (!b || b.type !== fmt.mime) throw new Error(`This browser can't write ${fmt.label}.`);

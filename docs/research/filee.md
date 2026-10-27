@@ -2,7 +2,7 @@
 
 Researched 2026-10-26. Filee is the local desktop tool that inspired FileMill. These notes record what it does, what FileMill should borrow, and where a hosted intranet tool is the better fit.
 
-Sources: [filee.sh](https://filee.sh), [SourceForge](https://sourceforge.net/projects/filee/), [AlternativeTo](https://alternativeto.net/software/filee-1/about/). Figures differ between sources (filee.sh says 255 formats; SourceForge says about 180), so treat counts as approximate.
+Sources: [filee.sh](https://filee.sh), [GitHub: KnifeLemon/Filee](https://github.com/KnifeLemon/Filee), [SourceForge](https://sourceforge.net/projects/filee/), [AlternativeTo](https://alternativeto.net/software/filee-1/about/). Figures differ between sources (filee.sh says 255 formats; SourceForge says about 180), so treat counts as approximate.
 
 ## What Filee is
 
@@ -17,6 +17,15 @@ A free, open-source (MIT) desktop converter: "Drag. Drop. Converted." It's fully
 | Batch | Converts in parallel; one failure doesn't stop the rest; pack results into one ZIP |
 | Presets | Quality, resize, DPI, TIFF compression, ICO sizes, output folder, file names, keep original dates; per file type |
 | Entry points | Ctrl-drag opens a "donut" of formats at the cursor; right-click "Convert with Filee"; Send To; watch folders; drag images straight from web pages |
+
+## How it's built (from the GitHub README)
+
+- C# on .NET 10 with Avalonia (cross-platform UI), and an Inno Setup installer for Windows. MIT, © 2026 Myeonggu Kim (KnifeLemon) and contributors.
+- Engines: SkiaSharp and ImageMagick for images; Ghostscript, LibreOffice, Pandoc, calibre and FFmpeg downloaded on demand; 7-Zip for archives; rhwp for HWP; OCR language data for some presets.
+- Multi-step routes are found automatically (e.g. HWP → HWPX → DOCX). The repo has `docs/ADDING-A-CONVERTER.md`, a good model for our own "add a tool" checklist.
+- Very popular: about 13.4k stars and 860 forks when checked.
+
+It's a desktop app, so none of its code drops into FileMill, but its engine choices back up ours: LibreOffice for Office, FFmpeg for media, and Ghostscript as a PDF compression option for FM-064.
 
 ## What FileMill already matches
 

@@ -83,11 +83,13 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 | ID | Item | Size | Status | Build notes |
 | --- | --- | --- | --- | --- |
 | FM-050 | **Adjust photo** with a before/after compare (mock 4a) | M | todo | Brightness, contrast, saturation and warmth, plus 5 presets. Pillow `ImageEnhance`; warmth via R/B channel scaling. |
-| FM-051 | **Cut out** with a freehand and point lasso (mock 5a) | L | todo | The polygon is drawn in the browser and sent in normalised coordinates; the server masks at full resolution and returns PNG with alpha. |
+| FM-051 | **Cut out** with a freehand and point lasso (mock 5a) | L | todo | Spec from mock 5a, inspired by ArtCraft ([research](research/artcraft.md)). **Modes:** Freehand (drag around it) or Points (click corner to corner; click the first point or double-click to close; Backspace removes the last point; Esc cancels). **Keep:** inside or outside the shape. **Edge:** a light feather slider (0–10 px) and smoothing of freehand jitter. **Preview** on a transparent checkerboard, then Download a full-resolution transparent PNG, with an option for a white background instead (JPG). The polygon is drawn on the preview and sent in normalised 0–1 coordinates; the server builds the mask at full resolution (Pillow `ImageDraw.polygon` + `GaussianBlur` for feathering), with a canvas fallback in browser mode. Several shapes adding together (Shift) can come later. |
 | FM-052 | Background removal | M | idea | rembg. Shown as planned until the model is installed; this adds `engines.bgremove`. |
+| FM-080 | Magic wand select | M | idea | From mock 5a's list and ArtCraft research. Click a plain area (sky, wall, backdrop) to select similar colours (flood fill with a tolerance slider). Combines with the lasso to add or remove. |
+| FM-081 | Refine-edge brush over an automatic cut-out | M | idea | From mock 5a ("Later"). Paint to add or remove where Remove background (FM-052) missed. Needs FM-052 first. |
 | FM-053 | **Images → one PDF** | S | todo | img2pdf with several inputs; ordering comes from the file list. Needs a multi-file endpoint (decide in an ADR). |
-| FM-054 | **PDF page organizer** (mock 4b) | L | todo | pikepdf: reorder, rotate, delete; thumbnails via PyMuPDF. |
-| FM-055 | PDF combine / split | M | todo | Builds on FM-054. |
+| FM-054 | **PDF page organizer** (mock 4b) | L | todo | pikepdf: reorder, rotate, delete; thumbnails via PyMuPDF. Borrowed from PdfCraft: an undo history behind every page change (rotate, delete, insert, reorder). |
+| FM-055 | PDF combine / split | M | todo | Builds on FM-054. Keep links, form fields and bookmarks intact when combining or splitting (pikepdf can; PdfCraft does). |
 | FM-056 | **Redact a PDF** | M | todo | PyMuPDF `add_redact_annot` + `apply_redactions`, then re-extract the text to verify it's gone. Fail closed if any text survives. |
 | FM-057 | Protect a PDF (watermark, page numbers, password) | M | idea | pikepdf encryption; watermark via a PyMuPDF overlay. |
 | FM-058 | Office docs → PDF | M | todo | LibreOffice headless in its own container; adds `engines.office`. |
@@ -127,6 +129,7 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 | FM-074 | Crop variants from the research page (free aspect, handles) | Polishes the crop UX |
 | FM-075 | Move tokens to daisyUI/Tailwind | Token names already match, so it's a rename-free swap |
 | FM-076 | Paste from clipboard (Ctrl+V) to add files | A quick win for screenshot workflows |
+| FM-082 | "Advanced editor" link to a self-hosted PdfCraft/PhotoCraft web build | Power users get a full editor without FileMill becoming one. Check the licence, maturity (early alpha) and network behaviour first. See [research](research/artcraft.md). |
 
 ---
 

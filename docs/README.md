@@ -10,7 +10,7 @@ Start here. Each document has one job; if two disagree, the order below decides 
 | [configuration.md](configuration.md) | Environment variables and limits | A setting is added or a default changes |
 | [testing.md](testing.md) | Fixtures, test layers, commands | Tests or fixtures are added |
 | [design.md](design.md) | Brand, tokens, motion and accessibility rules | The visual spec changes |
-| [research/](research/) | Notes on tools and approaches we looked at (e.g. [Filee](research/filee.md)) | New research informs the backlog |
+| [research/](research/) | Notes on tools and approaches we looked at ([Filee](research/filee.md), [ArtCraft](research/artcraft.md)) | New research informs the backlog |
 | [decisions/](decisions/) | Architecture decision records (ADRs) | A choice is made that someone might later question |
 | [../CHANGELOG.md](../CHANGELOG.md) | What shipped, per version | Every merged change that users or operators notice |
 

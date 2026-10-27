@@ -42,7 +42,7 @@ Then, from this folder:
 docker compose up --build
 ```
 
-This starts FileMill on http://localhost:8000 and a ClamAV container that scans every upload before it's accepted. The first start waits a few minutes while ClamAV downloads its virus definitions. The FileMill image is `python:3.12-slim` with ImageMagick, runs as a non-root user and has a healthcheck on `/api/health`.
+This starts FileMill on http://localhost:8000. Malware scanning is off by default (backlog FM-049b). To add a ClamAV container that scans every upload before it's accepted, use `docker compose -f docker-compose.yml -f docker-compose.clamav.yml up --build`; the first start waits a few minutes for virus definitions. The FileMill image is `python:3.12-slim` with ImageMagick, runs as a non-root user and has a healthcheck on `/api/health`.
 
 ## Current behaviour
 
@@ -65,7 +65,7 @@ This starts FileMill on http://localhost:8000 and a ClamAV container that scans 
 | Picture size | 80 megapixels (`FILEMILL_MAX_PIXELS`) |
 | Result lifetime | 60 minutes, swept every 5 minutes (`FILEMILL_TTL_MIN`) |
 | Time per file | 60 seconds |
-| Malware scan | Every upload via ClamAV when `FILEMILL_CLAMD` is set; required when deployed |
+| Malware scan | Off by default. Every upload goes through ClamAV when `FILEMILL_CLAMD` is set (see `docker-compose.clamav.yml`); required when deployed |
 
 **Planned tools** (shown greyed out on the page): images → one PDF, PDF pages, protect a PDF, searchable PDF, redact a PDF. The formats catalog also lists Office, video and audio as "Not yet". See the [backlog](docs/backlog.md) for build notes.
 

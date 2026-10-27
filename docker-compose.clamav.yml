@@ -1,0 +1,26 @@
+# Overlay that adds ClamAV and scans every upload before it's accepted (backlog FM-049b).
+#   docker compose -f docker-compose.yml -f docker-compose.clamav.yml up --build
+# First start takes a few minutes: ClamAV downloads its virus definitions (~300 MB) before FileMill starts.
+services:
+  filemill:
+    environment:
+      FILEMILL_CLAMD: tcp://clamav:3310   # if ClamAV is down, uploads are refused (fails closed)
+    depends_on:
+      clamav:
+        condition: service_healthy
+
+  clamav:
+    image: clamav/clamav:1.4
+    # Not published to the host: only FileMill talks to it, over the compose network.
+    volumes:
+      - clamav-db:/var/lib/clamav       # keeps definitions between restarts; freshclam updates them
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 300s
+    restart: unless-stopped
+
+volumes:
+  clamav-db:

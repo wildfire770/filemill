@@ -8,3 +8,6 @@ e2e/test-results/
 .env
 test-results/
 playwright-report/
+
+# Local preview settings (sign-in, branding)
+docker-compose.override.yml

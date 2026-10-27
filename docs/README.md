@@ -5,6 +5,7 @@ Start here. Each document has one job; if two disagree, the order below decides 
 | Document | Purpose | Update when |
 | --- | --- | --- |
 | [backlog.md](backlog.md) | What to build, in what order, and how we know it's done | An item starts, finishes, or a new idea comes up |
+| [ideas.md](ideas.md) | Idea kit: things we *might* build, with a fit test for deciding | Any new idea; promote to the backlog when chosen |
 | [architecture.md](architecture.md) | How the pieces fit: stack, layout, request flow, modes | A module, engine or data flow changes |
 | [api.md](api.md) | HTTP contract between the page and the server | Any route, field, header or error text changes |
 | [configuration.md](configuration.md) | Environment variables and limits | A setting is added or a default changes |

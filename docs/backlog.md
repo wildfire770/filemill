@@ -4,6 +4,8 @@ The working plan for FileMill. Items are worked top to bottom within a milestone
 
 **Guiding principle (2026-10-26):** FileMill is *the one obvious internal page for everyday file jobs, built for non-technical staff*. Simplicity is the product. Say no to most format and feature requests; a new tool has to be a common job for ordinary staff, not a power-user feature. If a request fails that test, point power users elsewhere (FM-082). Rationale: [honest assessment](#milestone-v15-adoption--it-readiness).
 
+New ideas that aren't committed yet go in the [idea kit](ideas.md) first; promote them here when chosen.
+
 **Status key:** `todo` · `doing` · `done` · `blocked` · `idea` (not yet committed to)
 **Size key:** S ≤ ½ day · M ≈ 1 day · L ≈ 2+ days
 

@@ -1,0 +1,114 @@
+# Idea kit
+
+A parking place for ideas we may want later. **Nothing here is committed work.** When an idea is chosen, it moves to [backlog.md](backlog.md) with an `FM-` ID and its row here is marked `→ FM-xxx`.
+
+The [backlog](backlog.md) is what we're building; this page is what we *might* build.
+
+## How to add and evaluate an idea
+
+- Give it the next free `IK-` ID (never reuse IDs) and put it in the section where it fits best. A short name and one line on why it helps is enough to start.
+- Before promoting an idea to the backlog, run the **fit test**, which comes from the guiding principle at the top of the backlog:
+  1. **Common job?** Do ordinary, non-technical staff need this often, not just power users?
+  2. **Simple?** Can it be done in FileMill's three steps without new jargon?
+  3. **Replaces something worse?** A paid licence, an outside website, or a desktop install?
+  4. **IT-safe?** Can it run self-hosted with no outbound calls and no stored files?
+  5. **Cost?** Rough size: S ≤ ½ day, M ≈ 1 day, L ≈ 2+ days.
+
+  Mostly "yes" means promote it. Mostly "no" means mark it `parked` with the reason, or point power users to a full editor (FM-082).
+- **Status:** `new` (just captured), `evaluating`, `parked` (with reason), `→ FM-xxx` (promoted).
+- **Picks** (★) are worth evaluating first.
+
+---
+
+## IT and admin
+
+| ID | Idea | Why it might matter | Size | Status |
+| --- | --- | --- | --- | --- |
+| IK-001 | ★ **Rollout kit** | Adoption is the hard part. A one-page user guide, an announcement email and intranet post, a browser favourites policy that adds FileMill, and a list of outside converter sites to block once it's live. Without the block, people keep using the old sites. | S | new |
+| IK-002 | ★ **"Licences saved" report** | Turns usage metrics (FM-072) into "412 PDF merges this month ≈ X Acrobat seats not needed", which is what gets management to approve it. | S | new |
+| IK-003 | ★ **No-retention mode** | Return the result directly and keep nothing on disk; also make the 1-hour storage window configurable. Healthcare, legal and finance compliance teams may require it. | M | new |
+| IK-004 | ★ **Windows Server install without Docker** | Many small and mid-size IT teams run only Windows: a Windows service plus IIS in front, with an installer script. | M | new |
+| IK-005 | SBOM, signed images, security headers | Procurement and security reviews ask for an SBOM (a list of every component in the image) and signed images. A strict browser security policy so the page can't load outside resources. | S | new |
+| IK-006 | Accessibility statement (WCAG 2.2 AA) | Public sector and larger companies often require one before rollout. The page is already built to the rules; this is mostly documenting and checking. | S | new |
+| IK-007 | Admin settings | Turn tools on or off, set limits per group (e.g. a bigger upload limit for marketing) and set retention, without editing env vars. Needs sign-in (FM-073). | M | new |
+| IK-008 | Fair-use limits | Per-user limits on concurrent jobs and jobs per minute, so one person's 500-file batch doesn't slow everyone else. | S | new |
+| IK-009 | Offline / private-network install | Mirror ClamAV definitions internally and keep the image complete, so it runs with no internet at all. | S | new |
+| IK-010 | Teams / SharePoint tab | Put FileMill where people already work: mostly a manifest and allowing the page to be embedded. | S | new |
+| IK-011 | "Stateless by design" note | Document that nothing needs backing up and that scaling means running more copies behind a load balancer. Answers two standard IT questions in advance. | S | new |
+
+## Everyday staff (non-technical)
+
+| ID | Idea | Why it might matter | Size | Status |
+| --- | --- | --- | --- | --- |
+| IK-101 | ★ **Start from the task, not the format** | Big buttons: "Make it smaller for email", "Send as a PDF", "Open an iPhone photo", "Combine into one PDF". People think in tasks, not file formats. The biggest simplicity win. | M | new |
+| IK-102 | ★ **Shrink to a target size** | "Make it under 2 MB" for job portals, government forms and email limits. Lower quality, then dimensions, until it fits. | M | new |
+| IK-103 | ★ **Sign a PDF** | Draw, type or upload a signature and place it on the page. One of the most common reasons people ask for Acrobat. | M | new |
+| IK-104 | ★ **Scan a document with a phone camera** | Photo → detect page edges → straighten → black-and-white → PDF. Huge for field staff, drivers and techs; replaces phone scanner apps. | L | new |
+| IK-105 | Annotate a screenshot | Arrows, boxes, text and highlights. Constant need for IT tickets, how-to guides and reporting problems. | M | new |
+| IK-106 | Blur faces, plates or details | One-click blur or pixelate on a region, for insurance photos, social posts and incident reports. | S | new |
+| IK-107 | Copy result to clipboard | Paste straight into email, Teams or Word, with no saving or finding the file. | S | new |
+| IK-108 | Copy text from a picture or scan | Text recognition that just gives the text (lighter than FM-059's searchable PDF). | M | new |
+| IK-109 | Before/after preview for compress and resize | See quality and the new file size before downloading, instead of guessing at a slider. | M | new |
+| IK-110 | "What happened and what to do next" | Every error comes with a next step, e.g. password-protected PDF → "ask the sender for an unlocked copy". | S | new |
+| IK-111 | Recent results in this browser | Re-download anything from the last hour after closing the tab by mistake. | S | new |
+| IK-112 | Fill in a simple PDF form | Type into form fields and save; another common Acrobat-only task. | M | new |
+| IK-113 | Interface in several languages | Many workplaces have staff whose first language isn't English; all page text is already in one place. | M | new |
+
+## By file type
+
+Room for ideas about *what kinds of files* FileMill handles and *which simple edits* make sense for each. The [ArtCraft suite](research/artcraft.md) maps neatly onto these (PhotoCraft ≈ Photoshop, PdfCraft ≈ Acrobat, WordCraft ≈ Word and so on) and is a good source of inspiration. Remember the fit test: the simple, everyday 10% of each app, not the whole app.
+
+### Images (PhotoCraft, LightCraft)
+
+| ID | Idea | Why it might matter | Size | Status |
+| --- | --- | --- | --- | --- |
+| IK-201 | _(add ideas here)_ | | | |
+
+### PDF (PdfCraft)
+
+| ID | Idea | Why it might matter | Size | Status |
+| --- | --- | --- | --- | --- |
+| IK-301 | _(add ideas here)_ | | | |
+
+### Documents: Word, text (WordCraft)
+
+| ID | Idea | Why it might matter | Size | Status |
+| --- | --- | --- | --- | --- |
+| IK-401 | _(add ideas here)_ | | | |
+
+### Spreadsheets (GridCraft)
+
+| ID | Idea | Why it might matter | Size | Status |
+| --- | --- | --- | --- | --- |
+| IK-501 | _(add ideas here)_ | | | |
+
+### Presentations (DeckCraft)
+
+| ID | Idea | Why it might matter | Size | Status |
+| --- | --- | --- | --- | --- |
+| IK-601 | _(add ideas here)_ | | | |
+
+### Vector and logos (VectorCraft)
+
+| ID | Idea | Why it might matter | Size | Status |
+| --- | --- | --- | --- | --- |
+| IK-701 | _(add ideas here)_ | | | |
+
+### Video (FilmCraft) and audio (SoundCraft)
+
+| ID | Idea | Why it might matter | Size | Status |
+| --- | --- | --- | --- | --- |
+| IK-801 | _(add ideas here)_ | | | |
+
+### Other (CAD, archives, fonts, …)
+
+| ID | Idea | Why it might matter | Size | Status |
+| --- | --- | --- | --- | --- |
+| IK-901 | _(add ideas here)_ | | | |
+
+---
+
+## Where these ideas came from
+
+- 2026-10-26: brainstorm after the honest assessment of FileMill's chances (IT and everyday-staff ideas, IK-001–113). Related committed work is in the backlog's v1.5 milestone.
+- Research notes: [Filee](research/filee.md), [ArtCraft](research/artcraft.md).

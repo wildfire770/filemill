@@ -36,7 +36,7 @@ When the browser can't decode a file in server mode, the page calls `POST /api/p
 | Path | Contents |
 | --- | --- |
 | `app/` | Python backend (one module per concern, see diagram) |
-| `web/` | Static front end. `app.js` is one Preact component ([ADR 0002](decisions/0002-preact-htm.md)); `filemill-engine.js` and `filemill-tools.js` are framework-free logic shared by server and browser modes |
+| `web/` | Static front end. `app.js` is one Preact component ([ADR 0002](decisions/0002-preact-htm.md)); `filemill-engine.js` and `filemill-tools.js` are framework-free logic shared by server and browser modes; `filemill-save.js` is "Download all" (one folder picker, or one ZIP) |
 | `tests/` | pytest unit and API tests; `tests/fixtures/` holds small committed sample files |
 | `e2e/` | Playwright specs; screenshots go in `e2e/screenshots/` (git-ignored) |
 | `design/` | Read-only handoff material |

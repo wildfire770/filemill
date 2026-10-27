@@ -269,6 +269,8 @@ svg.i { display: block; flex: none; }
 .fail-title { font-size: 22px; font-weight: 800; }
 .btn-dl { min-height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 24px; border-radius: 12px; border: 0; background: var(--color-success); color: var(--color-primary-content); font-weight: 700; font-size: 17px; text-decoration: none; cursor: pointer; animation: rowIn .35s ease-out .25s both; }
 .btn-dl:hover { color: var(--color-primary-content); }
+.btn-dl:disabled { opacity: .6; cursor: progress; }
+.saved-note { font-size: 14px; color: var(--muted); animation: fadeIn .2s ease-out both; }
 .jobs { list-style: none; margin: 0; padding: 8px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
 .job { display: grid; grid-template-columns: 40px minmax(0,1fr) auto; gap: 12px; align-items: center; min-height: 52px; padding: 6px 10px; border-radius: 10px; animation: rowIn .3s ease-out both; }
 .job-thumb { width: 40px; height: 40px; border-radius: 8px; overflow: hidden; background: var(--color-base-300); display: block; }

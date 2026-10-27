@@ -19,7 +19,7 @@ npx playwright test            # end-to-end; starts its own server on :8766
 | `tests/test_cleanup.py` | TTL sweep |
 | `tests/test_preview.py` | Preview for HEIC, rotated JPG, transparent PNG, TIFF, large images and PDF; errors; nothing left on disk |
 | `tests/test_scan.py` | ClamAV gate against a fake clamd: clean, infected, scanner down, bad replies, startup rules |
-| `e2e/filemill.spec.ts` | Layout (no horizontal scroll or clipped buttons), theme, convert, crop, tool cards, server errors, rejection, HEIC and PDF previews, drop overlay, reduced motion, browser mode |
+| `e2e/filemill.spec.ts` | Layout (no horizontal scroll or clipped buttons), theme, convert, crop, tool cards, server errors, rejection, HEIC and PDF previews, Download all (one ZIP / one folder, no overwrites), drop overlay, reduced motion, browser mode |
 
 ## Fixtures (`tests/fixtures/`, small and committed)
 

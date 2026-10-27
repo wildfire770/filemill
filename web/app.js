@@ -3,6 +3,7 @@
 import { html, render, Component } from './vendor/htm-preact-standalone.js';
 import * as E from './filemill-engine.js';
 import * as T from './filemill-tools.js';
+import { saveAll } from './filemill-save.js';
 
 const API = '';
 const FORCE_BROWSER = new URLSearchParams(location.search).get('mode') === 'browser';
@@ -118,7 +119,7 @@ class App extends Component {
     if (this.state.busy || (act === 'convert' ? !fmt : !tool)) return;
     const params = this.toolParams(), todo = this.state.files.filter(f => f.status !== 'rejected');
     this.revoke(todo, { thumbs: false });
-    this.setState(s => ({ busy: true, step: 3, files: s.files.map(f => f.status === 'rejected' ? f : { ...f, job: 'wait', err2: null, outUrl: null, note: '' }) }));
+    this.setState(s => ({ busy: true, step: 3, saved: null, files: s.files.map(f => f.status === 'rejected' ? f : { ...f, job: 'wait', err2: null, outUrl: null, note: '' }) }));
     for (const f of todo) {
       this.patch(f.id, { job: 'busy' });
       const t0 = performance.now();
@@ -191,7 +192,14 @@ class App extends Component {
     const runLabel = isEdit ? (tool ? `${tool.verb} ${plural}` : 'Pick a tool first') : (fmt ? `Convert ${plural} to ${fmt.label}` : 'Pick a format first');
     const busyTitle = `${isEdit && tool ? BUSY_VERB[tool.id] : 'Converting'} ${Math.min(settled + 1, jobsList.length)} of ${jobsList.length}…`;
     const doneTitle = done.length === jobsList.length ? `${done.length} file${done.length > 1 ? 's' : ''} ready` : `${done.length} of ${jobsList.length} ready`;
-    const downloadAll = () => done.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = f.outUrl; a.download = f.outName; document.body.appendChild(a); a.click(); a.remove(); }, i * 250));
+    const downloadAll = async () => {
+      this.setState({ saving: true, saved: null });
+      try {
+        const r = await saveAll(done.map(f => ({ name: f.outName, url: f.outUrl })));
+        this.setState({ saved: r.how === 'folder' ? `Saved ${r.count} files to “${r.folder}”.` : r.how === 'zip' ? `Saved as one ZIP with ${r.count} files.` : null });
+      } catch (e) { this.setState({ saved: `Couldn't save: ${e.message}` }); }
+      finally { this.setState({ saving: false }); }
+    };
     const keepNote = st.mode === 'server' ? 'Results are deleted from the server after one hour.' : 'Done in this browser because no FileMill server is connected. Files vanish when you close the tab.';
     const modeText = { checking: 'Checking for server…', server: 'Working on the FileMill server', browser: 'Server not connected · working in this browser' }[st.mode];
     const toolCards = [...TL.map(t => ({ label: t.label, sub: t.sub, icon: t.icon, planned: false, go: toolGo(t.id) })), ...PLANNED.map(p => ({ label: p[0], sub: `Planned · ${p[1]}`, icon: p[2], planned: true }))];
@@ -376,7 +384,8 @@ class App extends Component {
               <span class="check"><${Icon} d=${P.check} size=${30} sw=${3} /></span>
               <span class="done-text"><strong>${doneTitle}</strong><span class="done-story">${kb(totIn)} → ${kb(totOut)} · <strong class=${dTot > 0.5 ? 'is-bigger' : ''}>${pct(dTot)}</strong></span></span>
               ${done.length === 1 && html`<a class="btn-dl" href=${done[0].outUrl} download=${done[0].outName}><${Icon} d=${P.download} sw=${2.25} />Download</a>`}
-              ${done.length > 1 && html`<button type="button" class="btn-dl" onClick=${downloadAll}><${Icon} d=${P.download} sw=${2.25} />Download all (${done.length})</button>`}`}
+              ${done.length > 1 && html`<button type="button" class="btn-dl" onClick=${downloadAll} disabled=${st.saving}><${Icon} d=${P.download} sw=${2.25} />Download all (${done.length})</button>`}
+              ${done.length > 1 && st.saved && html`<span class="saved-note">${st.saved}</span>`}`}
             ${finished && done.length === 0 && html`
               <span class="check is-err"><${Icon} d=${P.x} size=${28} sw=${2.5} /></span>
               <strong class="fail-title">Nothing was saved</strong>`}

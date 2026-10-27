@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Fixed
+- "Download all" opened a save dialog for every file. It now asks once: in Chrome and Edge you pick one folder and every file is saved there (existing files are never overwritten; clashes become "name (2).ext"). Other browsers get one ZIP, `FileMill files.zip`. A note confirms where the files went.
+
 ### Added
 - `POST /api/preview`: HEIC, TIFF and PDF files now get a thumbnail, a crop preview and a suggested format in server mode. Disguised or unreadable files are turned away as soon as they're added, with the server's reason.
 - ClamAV malware scanning of every upload before anything reads it (`FILEMILL_CLAMD`, `FILEMILL_SCAN`). Fails closed, and the app refuses to start when deployed without a scanner. Off by default; `docker-compose.clamav.yml` adds ClamAV (switching it on is backlog FM-049b).

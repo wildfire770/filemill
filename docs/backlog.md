@@ -112,7 +112,7 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 | ID | Idea | Why it might matter |
 | --- | --- | --- |
 | FM-070 | Job queue (e.g. RQ/Arq) instead of in-request processing | Needed once OCR, video or Office jobs exceed request timeouts |
-| FM-071 | Server-side ZIP for "Download all" | Browsers throttle many sequential downloads |
+| FM-071 | ~~Server-side ZIP for "Download all"~~ | Done differently on 2026-10-26: `web/filemill-save.js` writes to one picked folder (Chrome/Edge) or builds a ZIP in the browser, so it works in browser mode too and needs no server round trip. |
 | FM-072 | Usage metrics (counts per format/tool, no file data) | Shows which planned tools to build next |
 | FM-073 | SSO in front of the app | Needed if it's exposed beyond the internal network |
 | FM-074 | Crop variants from the research page (free aspect, handles) | Polishes the crop UX |

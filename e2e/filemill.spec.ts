@@ -156,3 +156,62 @@ test('browser mode works without the server', async ({ page }) => {
   await expect(page.getByText('1 file ready')).toBeVisible();
   await expect(page.locator('.keep-note')).toContainText('Done in this browser');
 });
+
+// Names in a ZIP's central directory (enough to check what "Download all" produced).
+function zipNames(buf: Buffer): string[] {
+  const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  let p = buf.readUInt32LE(eocd + 16); const names: string[] = [];
+  for (let i = 0; i < buf.readUInt16LE(eocd + 10); i++) {
+    const n = buf.readUInt16LE(p + 28), x = buf.readUInt16LE(p + 30), c = buf.readUInt16LE(p + 32);
+    names.push(buf.toString('utf8', p + 46, p + 46 + n)); p += 46 + n + x + c;
+  }
+  return names;
+}
+
+async function convertThree(page: Page) {
+  await page.locator('input[type=file]').setInputFiles([fx('logo_padded.png'), fx('photo_rotated.jpg')]);
+  await page.locator('input[type=file]').setInputFiles([fx('logo_padded.png')]); // same name again
+  await expect(page.locator('.file')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: /^PNG/ }).click();
+  await page.getByRole('button', { name: 'Convert 3 files to PNG' }).click();
+  await expect(page.getByText('3 files ready')).toBeVisible();
+}
+
+test('Download all without a folder picker gives one ZIP, not one save per file', async ({ page }) => {
+  await page.addInitScript(() => { delete (window as any).showDirectoryPicker; });
+  await page.goto('/');
+  await convertThree(page);
+  const downloads: any[] = []; page.on('download', d => downloads.push(d));
+  await page.getByRole('button', { name: 'Download all (3)' }).click();
+  await expect(page.getByText('Saved as one ZIP with 3 files.')).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(downloads).toHaveLength(1);
+  expect(downloads[0].suggestedFilename()).toBe('FileMill files.zip');
+  const fs = await import('node:fs');
+  const names = zipNames(fs.readFileSync(await downloads[0].path()));
+  expect(names).toEqual(['logo_padded.png', 'photo_rotated.png', 'logo_padded (2).png']);
+});
+
+test('Download all with a folder picker asks once and never overwrites', async ({ page }) => {
+  await page.addInitScript(() => {
+    const files = new Map<string, number>([['logo_padded.png', 1]]); // already in the folder
+    (window as any).__saved = files;
+    (window as any).showDirectoryPicker = async () => ({
+      name: 'Downloads',
+      async getFileHandle(name: string, opts?: { create?: boolean }) {
+        if (!files.has(name) && !opts?.create) throw new DOMException('missing', 'NotFoundError');
+        return { async createWritable() { return { async write(b: Blob) { files.set(name, b.size); }, async close() {} }; } };
+      },
+    });
+  });
+  await page.goto('/');
+  await convertThree(page);
+  const downloads: any[] = []; page.on('download', d => downloads.push(d));
+  await page.getByRole('button', { name: 'Download all (3)' }).click();
+  await expect(page.getByText('Saved 3 files to “Downloads”.')).toBeVisible();
+  const saved = await page.evaluate(() => [...(window as any).__saved.entries()]);
+  expect(saved.map(([n]: [string]) => n)).toEqual(['logo_padded.png', 'logo_padded (2).png', 'photo_rotated.png', 'logo_padded (3).png']);
+  expect(saved[0][1]).toBe(1); // the existing file was left alone
+  expect(downloads).toHaveLength(0);
+});

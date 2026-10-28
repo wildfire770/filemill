@@ -12,7 +12,7 @@ test('an admin changes the branding on the page and everyone sees it at once', a
   await page.getByLabel('Trial password').fill('admin-2026');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.locator('.who').click();
-  await page.getByRole('menuitem', { name: 'Branding' }).click();
+  await page.locator('.who-menu').getByRole('button', { name: 'Branding' }).click();
   await expect(page.getByRole('heading', { name: 'Branding' })).toBeVisible();
   await page.getByLabel('Company name').fill('Acme Equipment');
   await page.getByRole('button', { name: '#E8B931' }).click();

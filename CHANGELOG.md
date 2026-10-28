@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-10-27
 
 #### Added
+- **Copy a picture result** to the clipboard (FM-105), to paste straight into email, Teams or Word.
 - **Product page at `/about/`** (FM-103, mock D2): what FileMill is, for IT evaluators, with a live demo that converts a picture in the browser, "Where does the file go?", the tools, setup and an FAQ. Linked from the app's footer.
 - **Company branding** (FM-094, mock 6b): admins set the company name, main colour, logo and strip text on the page (Branding, in the user menu), with a live preview; it applies to everyone at once. `FILEMILL_BRAND_*` settings are the defaults. Colours derived from the main colour always meet WCAG AA in both themes (dark button text on light colours, darker links, lighter colours in dark mode).
 - **Sign-in** (FM-073, [ADR 0005](docs/decisions/0005-sign-in.md)): `FILEMILL_AUTH=ldap` checks work usernames and passwords with Active Directory or any LDAP server (admin group, optional allowed group); `FILEMILL_AUTH=trial` is for pilots (typed name and a shared password). Signed session cookies, a lockout after five wrong passwords, passwords never stored or logged. Off by default.
@@ -38,6 +39,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Decisions: [ADR 0003](docs/decisions/0003-pdf-engine.md), the PDF tools are built on PyMuPDF rather than running Stirling-PDF behind FileMill (FM-091); [ADR 0004](docs/decisions/0004-licence.md), licensed under AGPL-3.0, with `THIRD_PARTY_NOTICES.md` (FM-095).
 
 #### Changed
+- The formats catalog and tool cards say what works where: "Works here", "Needs the server", "Not set up on this server" or "Not yet". PDF no longer looks unbuilt in browser mode.
+- Jobs no longer wait a minimum of 0.45 s each: results appear as soon as they're ready.
+- Accessibility: a "Skip to the content" link; the user menu is a simple drop-down that closes with Escape (focus goes back to its button) or a click elsewhere; scrolling to the top respects the reduced-motion setting.
+- The "Any file" tool group is now "File names".
 - **Desktop browsers only** (owner's decision): the phone and tablet layouts, the mobile Playwright projects and the phone screenshot are gone. A new test checks common desktop sizes, a 1024×768 window and 200% zoom instead.
 - Tests use `httpx2` instead of `httpx` (FM-048); the suite runs with no warnings.
 - Uploads whose declared size is already over the limit are refused (413) before the body is read, so an oversized request can't fill the server's temp disk first. Uploads that don't declare a size at all are refused (411).

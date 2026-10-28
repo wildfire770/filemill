@@ -135,7 +135,7 @@ test('Edit shows the tools that fit the files, and each tool skips the others', 
   await expect(page.locator('.file')).toHaveCount(2);
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
   await expect(tiles).toHaveCount(14);
-  await expect(page.getByRole('group', { name: 'Edit tools' }).locator('.tile-group > .field-label')).toHaveText(['Pictures', 'PDF', 'Any file']);
+  await expect(page.getByRole('group', { name: 'Edit tools' }).locator('.tile-group > .field-label')).toHaveText(['Pictures', 'PDF', 'File names']);
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Resize/ }).click();
   await expect(page.getByText('Resize works on pictures only, so it skips the 1 PDF.')).toBeVisible();
   await page.getByRole('button', { name: 'Resize 1 file' }).click();
@@ -254,7 +254,12 @@ test('reduced motion shows the demo end state', async ({ browser }) => {
 
 test('browser mode works without the server', async ({ page }) => {
   await page.goto('/?mode=browser');
-  await expect(page.locator('footer')).toContainText('Server not connected · working in this browser');
+  await expect(page.locator('footer')).toContainText('Browser demo · working in this browser');
+  // Built features that need the server say so, rather than looking unfinished (review item 9).
+  await expect(page.locator('.cat', { hasText: 'Images & scans' }).locator('.cat-pill')).toHaveText('Works here');
+  await expect(page.locator('.cat').filter({ has: page.locator('strong', { hasText: /^PDF$/ }) }).locator('.cat-pill')).toHaveText('Needs the server');
+  await expect(page.locator('.cat', { hasText: 'Video' }).locator('.cat-pill')).toHaveText('Not yet');
+  await expect(page.getByRole('button', { name: /Redact PDF/ })).toContainText('Needs the server');
   await addFiles(page, 'logo_padded.png');
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
   await page.getByRole('button', { name: /^WEBP/ }).click();
@@ -723,4 +728,40 @@ test('a web picture that arrives after a batch started is not added and leaves t
   await expect(page.locator('.job-title')).toHaveText('photo_rotated.png');
   await expect(page.getByText('“favicon-32.png” arrived after these files started, so it wasn\'t added. Drop it in again.')).toBeVisible();
   await expect(page.locator('.job')).toHaveCount(1);
+});
+
+test('server mode labels the catalog Available and Not yet', async ({ page }) => {
+  await expect(page.locator('.cat', { hasText: 'Images & scans' }).locator('.cat-pill')).toHaveText('Available');
+  await expect(page.locator('.cat', { hasText: 'Word, Excel, PowerPoint' }).locator('.cat-pill')).toHaveText('Not yet');
+});
+
+test('the skip link jumps past the header', async ({ page }) => {
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', { name: 'Skip to the content' });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main')).toBeFocused();
+});
+
+test('a picture result can be copied to the clipboard as PNG (FM-105)', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await addFiles(page, 'photo_rotated.jpg');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: /^JPG/ }).click();
+  await page.getByRole('button', { name: 'Convert 1 file to JPG' }).click();
+  const copy = page.getByRole('button', { name: 'Copy photo_rotated.jpg' });
+  await copy.click();
+  await expect(copy).toHaveText('Copied');
+  const types = await page.evaluate(async () => (await navigator.clipboard.read()).flatMap(i => i.types));
+  expect(types).toContain('image/png');
+});
+
+test('PDF results have no Copy button', async ({ page }) => {
+  await addFiles(page, 'photo_rotated.jpg');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('group', { name: 'Common formats' }).getByRole('button', { name: /^PDF/ }).click();
+  await page.getByRole('button', { name: 'Convert 1 file to PDF' }).click();
+  await expect(page.locator('.job-title')).toHaveText('photo_rotated.pdf');
+  await expect(page.getByRole('button', { name: /^Copy / })).toHaveCount(0);
 });

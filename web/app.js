@@ -7,9 +7,9 @@ import { saveAll } from './filemill-save.js';
 
 const API = '';
 const FORCE_BROWSER = new URLSearchParams(location.search).get('mode') === 'browser';
-const MIN_MS = 450;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const prefersDark = () => !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+const reducedMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const toTop = () => window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
 const pct = d => d < -0.5 ? `${Math.abs(d).toFixed(0)}% smaller` : d > 0.5 ? `${d.toFixed(0)}% bigger` : 'same size';
 
 // Lucide icons, inlined (only the ones B5 uses).
@@ -178,6 +178,26 @@ class App extends Component {
     } catch (e) { this.setState({ brMsg: e.message }); }
     finally { this.setState({ brBusy: false }); }
   }
+  // Copy a picture result to the clipboard (FM-105), to paste straight into email, Teams or Word. Browsers only take
+  // PNG on the clipboard, so other formats are copied as PNG.
+  async copyResult(f) {
+    try {
+      let blob = await (await fetch(f.outUrl)).blob();
+      if (blob.type !== 'image/png') {
+        const bmp = await createImageBitmap(blob), c = document.createElement('canvas');
+        c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0); bmp.close();
+        blob = await new Promise(r => c.toBlob(r, 'image/png'));
+      }
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      this.setState({ copied: f.id });
+    } catch (e) { this.setState({ copied: `x${f.id}` }); }
+    clearTimeout(this.copiedT); this.copiedT = setTimeout(() => this.setState({ copied: null }), 1800);
+  }
+  // The user menu closes on a click anywhere else, and on Escape wherever focus is.
+  onOutside = e => { if (this.state.menu && !(e.target.closest && e.target.closest('.who-wrap'))) this.setState({ menu: false }); };
+  onKey = e => {
+    if (e.key === 'Escape' && this.state.menu) { this.setState({ menu: false }); if (this.whoBtn) this.whoBtn.focus(); }
+  };
   onScroll = () => { let a = 'convert'; for (const id of ['how', 'tools', 'formats']) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < 160) a = id; } if (a !== this.state.active) this.setState({ active: a }); };
   onScheme = () => { if (!this.state.theme) this.forceUpdate(); };
   // Ctrl+V / Cmd+V adds copied files and screenshots (FM-076). Typing fields keep their normal paste.
@@ -199,6 +219,8 @@ class App extends Component {
     window.addEventListener('scroll', this.onScroll, { passive: true });
     window.addEventListener('paste', this.onPaste);
     window.addEventListener('filemill-signed-out', this.onSignedOut);
+    document.addEventListener('pointerdown', this.onOutside);
+    document.addEventListener('keydown', this.onKey);
     this.mq = window.matchMedia && matchMedia('(prefers-color-scheme: dark)');
     if (this.mq) this.mq.addEventListener('change', this.onScheme);
     try { const t = localStorage.getItem('filemill-theme'); if (t === 'light' || t === 'dark') this.setState({ theme: t }); } catch (e) {}
@@ -211,6 +233,8 @@ class App extends Component {
     window.removeEventListener('scroll', this.onScroll);
     window.removeEventListener('paste', this.onPaste);
     window.removeEventListener('filemill-signed-out', this.onSignedOut);
+    document.removeEventListener('pointerdown', this.onOutside);
+    document.removeEventListener('keydown', this.onKey);
     if (this.mq) this.mq.removeEventListener('change', this.onScheme);
   }
 
@@ -359,7 +383,6 @@ class App extends Component {
       if (gen !== this.gen) return; // thrown away (signed out or started over) while it ran
       p = { job: 'done', outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '' };
     } catch (e) { if (gen !== this.gen) return; p = { job: 'err', err2: e.message }; }
-    const wait = MIN_MS - (performance.now() - t0); if (wait > 0) await sleep(wait);
     if (gen !== this.gen) { this.revoke([p], { thumbs: false }); return; }
     this.setState(s => ({ busy: false, merged: { ...s.merged, ...p } }));
   }
@@ -382,11 +405,9 @@ class App extends Component {
         const { blob, name, note } = act === 'convert'
           ? await E.convert(f.file, fmt, this.state.mode, API, this.convertOptions(fmt, f))
           : await T.runTool(f.file, tool, params, this.state.mode, API);
-        const wait = (tool === 'rename' ? 0 : MIN_MS) - (performance.now() - t0); if (wait > 0) await sleep(wait);
         if (gen !== this.gen) return;
         this.patch(f.id, { job: 'done', outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '' });
       } catch (e) {
-        const wait = MIN_MS - (performance.now() - t0); if (wait > 0) await sleep(wait);
         this.patch(f.id, { job: 'err', err2: e.message });
       }
     }
@@ -401,7 +422,7 @@ class App extends Component {
     // Edit shows the tools that fit the added files: picture tools, PDF tools, or both for a mix.
     const shown = TL.filter(t => (!t.server || st.mode === 'server') && (!ok.length || ok.some(f => T.fitsTool(t, f))));
     const fmt = FM.find(x => x.id === st.fmt), tool = shown.find(x => x.id === st.tool), isEdit = st.act === 'edit';
-    const tileGroups = [{ name: 'Pictures', tools: shown.filter(t => !t.pdf && !t.any) }, { name: 'PDF', tools: shown.filter(t => t.pdf) }, { name: 'Any file', tools: shown.filter(t => t.any) }].filter(g => g.tools.length);
+    const tileGroups = [{ name: 'Pictures', tools: shown.filter(t => !t.pdf && !t.any) }, { name: 'PDF', tools: shown.filter(t => t.pdf) }, { name: 'File names', tools: shown.filter(t => t.any) }].filter(g => g.tools.length);
     const rn = st.rename, renamed = tool && tool.id === 'rename' ? T.renameAll(ok.map(f => f.file), rn) : [];
     const renameProblem = (renamed.find(r => r.problem) || {}).problem || '';
     const targets = isEdit && tool ? ok.filter(f => T.fitsTool(tool, f)) : ok;
@@ -458,7 +479,7 @@ class App extends Component {
     const snapped = !!st.cDrag && Math.abs(cp.cx - 0.5) < 0.001;
     const resizeFirst = pf ? T.resizeDims(W, H, st.max) : null;
     const trimCount = targets.filter(f => f.alpha).length;
-    const toolGo = id => () => { this.setState({ act: 'edit', tool: id, step: n ? 2 : 1, view: null }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    const toolGo = id => () => { this.setState({ act: 'edit', tool: id, step: n ? 2 : 1, view: null }); toTop(); };
 
     const setRename = p => this.setState(s => ({ rename: { ...s.rename, ...p } }));
     const setProtect = p => this.setState(s => ({ protect: { ...s.protect, ...p } }));
@@ -802,18 +823,22 @@ class App extends Component {
     };
     const ttl = st.limits ? st.limits.ttl_min : 60;
     const ttlText = ttl % 60 === 0 ? `${ttl / 60} hour${ttl === 60 ? '' : 's'}` : `${ttl} minutes`;
+    const canCopy = !!(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write);
     const keepNote = st.mode === 'server' ? `Results are deleted from the server about ${ttlText} after they're made. Save what you need.`
       : 'Done in this browser: nothing was uploaded. Results you haven\'t saved are gone when you close the tab.';
     const modeText = st.mode === 'checking' ? 'Checking for server…' : st.mode === 'server' ? 'Working on the FileMill server'
       : { demo: 'Browser demo · working in this browser', invalid: 'Server answered unexpectedly · working in this browser', timeout: 'Server too slow to answer · working in this browser' }[st.modeReason] || 'Server not connected · working in this browser';
-    const pdfGo = () => { this.setState({ act: 'convert', fmt: 'pdf', combine: true, step: n ? 2 : 1 }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-    const pdfCard = { label: 'Images → one PDF', sub: 'Photos and PDFs as one document', icon: P.file, planned: st.mode !== 'server', go: pdfGo };
-    const card = t => ({ label: t.label, sub: t.sub, icon: t.icon, planned: (!!t.pdf || !!t.server) && st.mode !== 'server', go: toolGo(t.id) });
+    const pdfGo = () => { this.setState({ act: 'convert', fmt: 'pdf', combine: true, step: n ? 2 : 1, view: null }); toTop(); };
+    // Built tools that need the server are labelled so in browser mode, instead of looking unfinished (review item 9).
+    const needsServer = st.mode !== 'server';
+    const pdfCard = { label: 'Images → one PDF', sub: needsServer ? 'Needs the server · Photos and PDFs as one document' : 'Photos and PDFs as one document', icon: P.file, planned: needsServer, go: pdfGo };
+    const card = t => { const off = (!!t.pdf || !!t.server) && needsServer; return { label: t.label, sub: off ? `Needs the server · ${t.sub}` : t.sub, icon: t.icon, planned: off, go: toolGo(t.id) }; };
     const editor = st.mode === 'server' && st.editor;
     let editorHost = ''; try { editorHost = editor ? new URL(editor.url).host : ''; } catch (e) {}
     const toolCards = [...TL.filter(t => !t.pdf).map(card), pdfCard, ...TL.filter(t => t.pdf).map(card), ...PLANNED.map(p => ({ label: p[0], sub: `Planned · ${p[1]}`, icon: p[2], planned: true }))];
 
     return html`
+<a class="skip" href="#main">Skip to the content</a>
 <header class="hdr">
   <div class="strip"><div class="wrap"><span>${brand.strip || (brand.name ? `${brand.name} · file tools` : 'Internal file tools')}</span><span class="strip-note">${deployed ? 'Runs on company servers' : 'Prototype · use non-sensitive files only'}</span></div></div>
   <div class="wrap hdr-row">
@@ -823,14 +848,14 @@ class App extends Component {
       ${nav.map(([id, label, href]) => html`<a key=${id} href=${href} aria-current=${st.active === id ? 'true' : undefined}>${label}<span class="ul" aria-hidden="true"></span></a>`)}
       <span class="nav-end">
         ${st.user && html`<span class="who-wrap">
-          <button type="button" class="who" aria-expanded=${st.menu} aria-haspopup="menu" onClick=${() => this.setState({ menu: !st.menu })}>
+          <button type="button" class="who" aria-expanded=${st.menu} aria-controls="who-menu" ref=${el => (this.whoBtn = el)} onClick=${() => this.setState({ menu: !st.menu })}>
             <span class="avatar" aria-hidden="true">${initials}</span><span class="who-text"><strong>${st.user.display}</strong><span>${st.user.via === 'trial' ? 'Trial sign-in' : 'Signed in with company login'}</span></span></button>
-          ${st.menu && html`<span class="who-menu" role="menu">
-            ${isAdmin && html`<button type="button" role="menuitem" onClick=${() => this.openActivity('branding')}>Branding</button>`}
+          ${st.menu && html`<span class="who-menu" id="who-menu" onKeyDown=${e => { if (e.key === 'Escape') { this.setState({ menu: false }); this.whoBtn && this.whoBtn.focus(); } }}>
+            ${isAdmin && html`<button type="button" onClick=${() => this.openActivity('branding')}>Branding</button>`}
             ${st.hasHistory && (isAdmin
-              ? html`<button type="button" role="menuitem" onClick=${() => this.openActivity('usage')}>Usage and audit log</button><button type="button" role="menuitem" onClick=${() => this.openActivity('mine')}>Your recent jobs</button>`
-              : html`<button type="button" role="menuitem" onClick=${() => this.openActivity('mine')}>Your recent jobs</button>`)}
-            <button type="button" role="menuitem" onClick=${() => this.signOutNow()}>Sign out</button>
+              ? html`<button type="button" onClick=${() => this.openActivity('usage')}>Usage and audit log</button><button type="button" onClick=${() => this.openActivity('mine')}>Your recent jobs</button>`
+              : html`<button type="button" onClick=${() => this.openActivity('mine')}>Your recent jobs</button>`)}
+            <button type="button" onClick=${() => this.signOutNow()}>Sign out</button>
           </span>`}
         </span>`}
         <button type="button" class="icon-btn" onClick=${toggleTheme} aria-pressed=${isDark} aria-label="Dark theme">
@@ -841,7 +866,7 @@ class App extends Component {
   </div>
 </header>
 
-<main>
+<main id="main" tabindex="-1">
 ${activity}
 ${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
   <div id="top" class="wrap hero-in">
@@ -1183,6 +1208,7 @@ ${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
                   <span class=${`job-sub${f.job === 'err' ? ' is-err' : ''}`}>${sub}</span>
                   ${isDone && f.note && html`<span class="job-note">${f.note}</span>`}
                 </span>
+                ${isDone && canCopy && /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.outName) && html`<button type="button" class="save" aria-label=${`Copy ${f.outName}`} onClick=${() => this.copyResult(f)}>${st.copied === f.id ? 'Copied' : st.copied === `x${f.id}` ? "Couldn't copy" : 'Copy'}</button>`}
                 ${isDone && html`<a class="save" href=${f.outUrl} download=${f.outName} aria-label=${`Save ${f.outName}`}>Save</a>`}
               </li>`; })}
           </ul>
@@ -1229,11 +1255,16 @@ ${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
     <p>Categories switch on as the server gets the engine for them. Anything unsupported is turned away with a clear message.</p>
   </div>
   <div class="cats">
-    ${E.CATALOG.map(c => html`<div key=${c.id} class=${`cat${c.live ? ' is-live' : ''}`}>
-      <span class="cat-head"><strong>${c.name}</strong><span class="cat-pill">${c.live ? 'Available' : 'Not yet'}</span></span>
-      <span class="cat-io">${c.ins.join(' · ')} <b>→</b> ${c.outs.join(' · ')}</span>
-      ${!c.live && html`<span class="cat-need">Needs ${c.engine} on the server</span>`}
-    </div>`)}
+    ${E.CATALOG.map(c => {
+      const browser = st.mode === 'browser', state = c.live ? (browser ? 'here' : 'live') : c.built ? (browser ? 'server' : 'setup') : 'planned';
+      const pill = { here: 'Works here', live: 'Available', server: 'Needs the server', setup: 'Not set up on this server', planned: 'Not yet' }[state];
+      const need = { here: 'In this browser: PNG, JPG, WEBP, GIF and BMP in; PNG, JPG, WEBP and BMP out. HEIC, TIFF, ICO and the rest need the FileMill server.',
+        server: 'Built into FileMill; this page is running without its server.', setup: `Needs ${c.engine} on the server, which IT hasn't set up.`, planned: `Planned: needs ${c.engine} on the server.` }[state];
+      return html`<div key=${c.id} class=${`cat is-${state}`}>
+        <span class="cat-head"><strong>${c.name}</strong><span class="cat-pill">${pill}</span></span>
+        <span class="cat-io">${c.ins.join(' · ')} <b>→</b> ${c.outs.join(' · ')}</span>
+        ${need && html`<span class="cat-need">${need}</span>`}
+      </div>`; })}
   </div>
 </section>
 </main>

@@ -37,8 +37,8 @@ test('your recent jobs, then sign out', async ({ page }) => {
   await page.getByRole('button', { name: 'Convert 1 file to PNG' }).click();
   await expect(page.locator('.job-title')).toHaveText('photo_rotated.png');
   await page.locator('.who').click();
-  await expect(page.getByRole('menuitem', { name: 'Usage and audit log' })).toHaveCount(0);
-  await page.getByRole('menuitem', { name: 'Your recent jobs' }).click();
+  await expect(page.locator('.who-menu').getByRole('button', { name: 'Usage and audit log' })).toHaveCount(0);
+  await page.locator('.who-menu').getByRole('button', { name: 'Your recent jobs' }).click();
   await expect(page.getByRole('heading', { name: 'Your recent jobs' })).toBeVisible();
   const table = page.getByRole('table', { name: 'Your recent jobs' });
   await expect(table.getByRole('row')).toHaveCount(2);
@@ -46,7 +46,7 @@ test('your recent jobs, then sign out', async ({ page }) => {
   await expect(table).not.toContainText('photo_rotated');
   await page.getByRole('button', { name: 'Back to FileMill' }).click();
   await page.locator('.who').click();
-  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await page.locator('.who-menu').getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in to FileMill' })).toBeVisible();
 });
 
@@ -54,7 +54,7 @@ test('admins see Usage and the Audit log', async ({ page }) => {
   await page.goto('/');
   await signIn(page, who('Sam Admin'), 'admin-2026');
   await page.locator('.who').click();
-  await page.getByRole('menuitem', { name: 'Usage and audit log' }).click();
+  await page.locator('.who-menu').getByRole('button', { name: 'Usage and audit log' }).click();
   await expect(page.getByRole('heading', { name: 'Usage' })).toBeVisible();
   await expect(page.locator('.stat').first()).toContainText('Jobs');
   await page.getByRole('button', { name: 'Last 30 days' }).click();
@@ -100,4 +100,19 @@ test('on a 1366×768 laptop the sign-in fields are on the first screen', async (
   await page.goto('/');
   await expect(page.getByLabel('Your name')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeInViewport({ ratio: 1 });
+});
+
+test('the user menu closes with Escape and returns focus to its button', async ({ page }) => {
+  await page.goto('/');
+  await signIn(page, who('Menu'));
+  const chip = page.locator('.who');
+  await chip.click();
+  await expect(chip).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('.who-menu').getByRole('button', { name: 'Sign out' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.who-menu')).toHaveCount(0);
+  await expect(chip).toBeFocused();
+  await chip.click();
+  await page.locator('h1').click();
+  await expect(page.locator('.who-menu')).toHaveCount(0);
 });

@@ -23,8 +23,8 @@ function encodeBMP(ctx, w, h) {
 }
 
 export const CATALOG = [
-  { id: 'images', name: 'Images & scans', live: true, ins: ['HEIC', 'PNG', 'JPG', 'WEBP', 'GIF', 'BMP', 'TIFF', 'ICO'], outs: ['PNG', 'JPG', 'WEBP', 'GIF', 'BMP', 'TIFF', 'PDF'], engine: 'Pillow + pillow-heif', exts: IMG_EXT },
-  { id: 'pdf', name: 'PDF', live: false, ins: ['PDF'], outs: ['PNG', 'JPG', 'TIFF'], engine: 'PyMuPDF', exts: ['pdf'] },
+  { id: 'images', name: 'Images & scans', built: true, live: true, ins: ['HEIC', 'PNG', 'JPG', 'WEBP', 'GIF', 'BMP', 'TIFF', 'ICO'], outs: ['PNG', 'JPG', 'WEBP', 'GIF', 'BMP', 'TIFF', 'PDF'], engine: 'Pillow + pillow-heif', exts: IMG_EXT },
+  { id: 'pdf', name: 'PDF', built: true, live: false, ins: ['PDF'], outs: ['PNG', 'JPG', 'TIFF'], engine: 'PyMuPDF', exts: ['pdf'] },
   { id: 'office', name: 'Word, Excel, PowerPoint', live: false, ins: ['DOCX', 'DOC', 'XLSX', 'XLS', 'CSV', 'PPTX', 'PPT', 'ODT', 'RTF'], outs: ['PDF'], engine: 'LibreOffice (headless)', exts: ['docx', 'doc', 'xlsx', 'xls', 'csv', 'pptx', 'ppt', 'odt', 'ods', 'odp', 'rtf'] },
   { id: 'video', name: 'Video', live: false, ins: ['MP4', 'MOV', 'AVI', 'MKV', 'WEBM'], outs: ['MP4', 'WEBM', 'GIF', 'MP3'], engine: 'FFmpeg', exts: ['mp4', 'mov', 'avi', 'mkv', 'webm', 'm4v', 'wmv'] },
   { id: 'audio', name: 'Audio', live: false, ins: ['MP3', 'WAV', 'M4A', 'FLAC', 'AAC'], outs: ['MP3', 'M4A', 'WAV'], engine: 'FFmpeg', exts: ['mp3', 'wav', 'm4a', 'flac', 'aac', 'ogg', 'wma'] },

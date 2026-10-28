@@ -503,3 +503,5 @@ a.tool-card { text-decoration: none; }
 .brand-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 /* Desktop only (2026-10-27): no phone layouts. This one is for zoom: at 200% a 1440 px window is 720 px wide. */
 @media (max-width: 760px) { .brand-edit { grid-template-columns: minmax(0, 1fr); } }
+.foot-end { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.foot-end a { color: var(--brand); font-weight: 600; }

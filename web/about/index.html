@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About FileMill · file tools your IT team runs</title>
+<meta name="description" content="FileMill is free, open-source file conversion and simple picture and PDF tools that run on your own server. Staff get one bookmark; files aren't sent to outside converter sites.">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+<link rel="preload" href="../fonts/sora-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="landing.css">
+<script type="module" src="landing.js"></script>
+</head>
+<body>
+<a class="l-skip" href="#main">Skip to the content</a>
+
+<!-- Product page (design: FileMill Product Landing D2). All links are relative so it also works under a GitHub Pages subpath. -->
+<header class="l-band"><div class="l-wrap l-head">
+    <a class="l-logo" href="../" aria-label="Open FileMill">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#FFFFFF"/><path d="M11 24V8h11M11 16h8" fill="none" stroke="#221E5C" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="21" y="20" width="4.5" height="4.5" rx="1.2" fill="#C6F24E"/></svg>
+      <span class="l-wm" role="img" aria-label="FileMill"><span aria-hidden="true">F</span><span class="dot-i" aria-hidden="true">ı</span><span aria-hidden="true">leM</span><span class="dot-i" aria-hidden="true">ı</span><span aria-hidden="true">ll</span></span>
+    </a>
+    <nav class="l-nav" aria-label="Sections">
+      <a href="#route">Where files go</a>
+      <a href="#uses">What it does</a>
+      <a href="#it">For IT</a>
+      <a class="l-pill" href="../">Open FileMill</a>
+    </nav>
+</div></header>
+
+<main id="main">
+<section class="l-band" aria-labelledby="hero-h">
+  <div class="l-wrap l-hero">
+    <h1 id="hero-h">The converter IT can say yes to.</h1>
+    <div class="l-hero-row">
+      <div class="l-hero-copy">
+        <p class="l-lead">FileMill is free, open-source file conversion with simple picture and PDF tools. It runs on your own server, so staff get one bookmark and their files go to equipment you control, not to a converter site they found by searching.</p>
+        <div class="l-actions">
+          <a class="l-pill l-big" href="#it">Set it up for your team</a>
+          <a class="l-text-link" href="#route">See where files go</a>
+        </div>
+        <p class="l-formats">Reads HEIC (iPhone), PNG, JPG, WEBP, GIF, BMP, TIFF, ICO and PDF. Writes PNG, JPG, WEBP, GIF, BMP, TIFF, ICO, PDF and, for logos, SVG.</p>
+      </div>
+
+      <div class="l-demo" id="demo">
+        <div class="l-demo-head"><strong>Try it on a real file</strong><span>This demo runs in your browser. Nothing is uploaded.</span></div>
+        <noscript><p class="l-demo-noscript">The live demo needs JavaScript. <a href="../?mode=browser">Open the browser demo of FileMill</a> instead.</p></noscript>
+        <div data-demo hidden>
+          <label class="l-drop" data-drop>
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" data-pick>
+            <span class="l-drop-title" data-drop-title>Drop a picture here</span>
+            <span class="l-drop-sub">or <span class="l-fake-link">choose one</span> from this computer</span>
+          </label>
+          <div class="l-samples" data-samples><span>No picture handy? Try</span></div>
+          <div class="l-file" data-file hidden>
+            <span class="l-thumb" data-thumb></span>
+            <span class="l-file-text"><strong data-name></strong><span data-meta></span></span>
+            <button type="button" class="l-x" data-clear aria-label="Remove the picture">×</button>
+          </div>
+          <div class="l-seg" role="group" aria-label="Convert to" data-fmts hidden>
+            <button type="button" data-fmt="png">PNG</button><button type="button" data-fmt="jpg">JPG</button><button type="button" data-fmt="webp">WEBP</button>
+          </div>
+          <p class="l-warn" data-warn hidden>JPG has no transparency, so see-through parts become white. Pick PNG or WEBP to keep them.</p>
+          <button type="button" class="l-go" data-convert hidden>Convert</button>
+          <p class="l-err" role="alert" data-err hidden></p>
+          <div class="l-result" aria-live="polite" data-result hidden>
+            <span class="l-result-big"><strong data-sizes></strong><span data-delta></span></span>
+            <div class="l-result-row"><span data-result-name></span>
+              <span class="l-result-btns"><button type="button" class="l-pill l-light" data-again>Another format</button><a class="l-pill l-ok" data-download>Download</a></span>
+            </div>
+          </div>
+          <p class="l-demo-foot">The full app does much more: <a href="../?mode=browser">open the browser demo of FileMill</a>.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="route" class="l-sec l-pale" aria-labelledby="route-h">
+  <div class="l-wrap l-stack">
+    <div class="l-route-top">
+      <h2 id="route-h">Where does the file go?</h2>
+      <div class="l-seg l-seg-big" role="group" aria-label="Compare routes" data-routes hidden>
+        <button type="button" data-route="web" aria-pressed="false">A free website</button><button type="button" data-route="fm" aria-pressed="true">FileMill</button>
+      </div>
+    </div>
+    <div class="l-card l-route" data-route-card>
+      <div class="l-track" aria-hidden="true"><span class="l-track-fill" data-fill></span><span class="l-chip" data-chip>contract.pdf · deleted</span></div>
+      <ol class="l-stops" data-stops>
+        <li><strong>Your computer</strong><span>A contract, an ID scan, a customer photo.</span></li>
+        <li><strong>Your network</strong><span>Signed in with the work account people already have.</span></li>
+        <li><strong>Your FileMill</strong><span>One container on your own server. The file isn't sent anywhere else.</span></li>
+        <li><strong>Deleted in 60 minutes</strong><span>Removed on a timer. The original on the computer is never changed.</span></li>
+      </ol>
+    </div>
+    <p class="l-verdict" aria-live="polite" data-verdict>With FileMill the file stays on equipment you control, and the copy on the server is gone an hour later.</p>
+  </div>
+</section>
+
+<section id="uses" class="l-sec" aria-labelledby="uses-h">
+  <div class="l-wrap l-split">
+    <div class="l-uses">
+      <h2 id="uses-h">What people use it for</h2>
+      <ul class="l-jobs">
+        <li><span>IMG_4021.HEIC</span><b>→ PNG</b></li>
+        <li><span>three scans</span><b>→ one PDF</b></li>
+        <li><span>headshot.jpg</span><b>→ square crop</b></li>
+        <li><span>site-photo.jpg</span><b>→ no location data</b></li>
+        <li><span>contract.pdf</span><b>→ phone numbers blacked out</b></li>
+        <li><span>product.jpg</span><b>→ background cut out</b></li>
+        <li><span>logo.png</span><b>→ SVG</b></li>
+      </ul>
+    </div>
+    <div class="l-tools">
+      <dl>
+        <div><dt>Convert</dt><dd>Between the common picture formats and PDF, many files at once. Suggests a better format when there is one, and says plainly when a file can't be read.</dd></div>
+        <div><dt>Picture tools</dt><dd>Crop and rotate, resize, compress, adjust light and colour, remove location data, trim empty edges, cut out with a lasso or magic wand, and trace a logo to SVG.</dd></div>
+        <div><dt>PDF tools</dt><dd>Combine pictures and PDFs into one, reorder and rotate pages, split, compress, add a watermark, page numbers or a password, and redact names and numbers for real.</dd></div>
+        <div><dt>Rename files</dt><dd>Give a whole batch tidy names with a pattern, without uploading anything.</dd></div>
+      </dl>
+      <p class="l-next">Not built yet: Word, Excel and PowerPoint to PDF, searchable scans, video and audio, and automatic background removal. The app shows these as "Not yet" rather than failing.</p>
+    </div>
+  </div>
+</section>
+
+<section id="it" class="l-sec l-dark" aria-labelledby="it-h">
+  <div class="l-wrap l-split">
+    <div class="l-it">
+      <h2 id="it-h">One container, on your own server.</h2>
+      <p>Run it on any Docker host. Staff sign in with their usual work account through your directory (Active Directory or any LDAP server), or with a shared password while you pilot it. Members of one directory group are the admins. Nothing is installed on staff computers.</p>
+      <div class="l-code">
+        <div class="l-code-head"><span>The image isn't published yet, so build it from the repository</span><button type="button" class="l-copy" data-copy hidden>Copy commands</button></div>
+<pre data-cmd># in a checkout of the FileMill repository
+docker compose up -d --build
+
+# check it
+curl -s localhost:8000/api/health</pre>
+      </div>
+      <p class="l-small"><a href="https://github.com/wildfire770/filemill/blob/main/docs/install.md">Installation guide</a> (on GitHub; while the project is private you need access to the repository). It covers HTTPS, virus scanning with ClamAV, sign-in and sizing.</p>
+    </div>
+    <div class="l-access">
+      <h3>Who sees what</h3>
+      <div class="l-grid-head" aria-hidden="true"><span></span><span>Staff</span><span>Admin</span></div>
+      <table>
+        <caption class="l-sr">What staff and admins can see</caption>
+        <thead class="l-sr"><tr><th>What</th><th>Staff</th><th>Admin</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Convert and edit files</th><td class="y">Yes</td><td class="y">Yes</td></tr>
+          <tr><th scope="row">Their own recent jobs</th><td class="y">Yes</td><td class="y">Yes</td></tr>
+          <tr><th scope="row">Usage across the company</th><td class="n">No</td><td class="y">Yes</td></tr>
+          <tr><th scope="row">Audit log</th><td class="n">No</td><td class="y">Yes</td></tr>
+          <tr><th scope="row">Company branding</th><td class="n">No</td><td class="y">Yes</td></tr>
+        </tbody>
+      </table>
+      <p>Enforced on the server: admin pages answer "forbidden" to everyone outside the admin group. Neither the job history nor the audit log ever records file names.</p>
+    </div>
+  </div>
+</section>
+
+<section class="l-sec" aria-labelledby="faq-h">
+  <div class="l-wrap l-split">
+    <h2 id="faq-h" class="l-faq-h">What IT asks first</h2>
+    <div class="l-faq">
+      <details open><summary>Is it really free?</summary><p>Yes. FileMill is open source under the AGPL-3.0 licence, with no seats, tiers or usage caps. You provide the server it runs on, and you decide who can reach it.</p></details>
+      <details><summary>Do files leave our network?</summary><p>No. Files are processed inside the FileMill container on your server and are never sent to an outside conversion service. Uploads and results are deleted 60 minutes after they're made (you can change this). FileMill itself only talks to the services you point it at, such as your directory and ClamAV.</p></details>
+      <details><summary>How do people sign in?</summary><p>With their usual work username and password, checked by your directory over LDAP (Active Directory works). For a pilot there's a trial mode with a shared password. Single sign-on through Entra ID or Okta is planned; today a sign-in proxy can pass the user's name for the audit log.</p></details>
+      <details><summary>Who can see what people convert?</summary><p>Each person sees only their own last 20 jobs. Members of the admin group see company-wide usage and an audit log. Neither shows file names or contents, and the history is kept for 30 days by default.</p></details>
+      <details><summary>What does it need to run?</summary><p>A host that runs Docker. About 2 CPUs and 2 GB of memory covers roughly 100 staff; add about 3 GB for ClamAV, which scans every upload and is required once FileMill is marked as deployed. These are estimates, not load-test results.</p></details>
+      <details><summary>Which browsers does it support?</summary><p>Current desktop browsers, with Chrome and Edge first. FileMill is built for people at a desk; there's no phone or tablet layout.</p></details>
+      <details><summary>What isn't ready yet?</summary><p>Word, Excel and PowerPoint to PDF, searchable PDFs from scans, video and audio, automatic background removal, and single sign-on with admin groups. The app labels unbuilt engines "Not yet" instead of failing silently.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="l-band l-end" aria-labelledby="end-h">
+  <div class="l-wrap l-stack">
+    <h2 id="end-h">One bookmark. No seats. Files stay home.</h2>
+    <div class="l-actions">
+      <a class="l-pill l-big" href="../?mode=browser">Try the browser demo</a>
+      <a class="l-text-link" href="https://github.com/wildfire770/filemill/blob/main/docs/install.md">Installation guide</a>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="l-band l-foot-band">
+  <div class="l-wrap l-foot">
+    <p class="l-wordmark l-wm" aria-hidden="true"><span aria-hidden="true">F</span><span class="dot-i" aria-hidden="true">ı</span><span aria-hidden="true">leM</span><span class="dot-i" aria-hidden="true">ı</span><span aria-hidden="true">ll</span></p>
+    <div class="l-foot-row">
+      <span>Free file tools for your company, run by your IT team. <a href="https://github.com/wildfire770/filemill">Source</a> · <a href="https://github.com/wildfire770/filemill/blob/main/LICENSE">AGPL-3.0 licence</a></span>
+      <a href="#main">Back to top</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

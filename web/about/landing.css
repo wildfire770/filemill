@@ -1,0 +1,197 @@
+/* FileMill product page (design: FileMill Product Landing D2, with the review guide's calmer sizes).
+   Its own stylesheet: nothing here touches the app's styles or the company branding tokens. Desktop browsers only. */
+
+@font-face { font-family: 'Sora'; font-weight: 400; font-display: swap; src: url(../fonts/sora-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 600; font-display: swap; src: url(../fonts/sora-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 700; font-display: swap; src: url(../fonts/sora-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 800; font-display: swap; src: url(../fonts/sora-latin-800-normal.woff2) format('woff2'); }
+
+:root {
+  /* Ink, as in the app (web/styles.css). The product page is always the FileMill brand, in light colours. */
+  color-scheme: light;
+  --band: #221E5C; --on-band: #FFFFFF; --on-band-muted: #CFCCF2;
+  --ink: #15132E; --muted: #575573; --primary: #4B3FD6; --primary-hover: #3D32C0;
+  --pale: #F6F6FB; --tint: #E6E3FB; --tint-hover: #D7D2F8; --grey: #ECECF6;
+  --ok: #1F6B48; --ok-tint: #E5F2EA; --warn: #FFF3D6; --warn-ink: #6B4A00; --err: #A12622; --err-tint: #FBE9E7;
+  --night: #15132E; --night-card: #1F1C3D; --night-code: #0D0C1F; --night-muted: #ABA8D6; --night-text: #ECEBFA; --yes: #7AD3A4; --no: #FF9A90;
+  --lime: #C6F24E;
+  --ease: cubic-bezier(.45, .05, .2, 1);
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+body { margin: 0; font-family: 'Sora', system-ui, sans-serif; -webkit-font-smoothing: antialiased; color: var(--ink); background: var(--band); }
+a { color: var(--primary); text-underline-offset: 4px; }
+a:hover { color: var(--band); }
+:focus-visible { outline: 3px solid var(--lime); outline-offset: 3px; }
+.l-pale :focus-visible, .l-sec:not(.l-dark) :focus-visible, .l-demo :focus-visible { outline-color: var(--primary); }
+h1, h2, h3 { margin: 0; font-weight: 800; }
+p { margin: 0; }
+
+.l-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.l-skip { position: absolute; left: 16px; top: -60px; z-index: 10; padding: 12px 18px; border-radius: 999px; background: var(--on-band); color: var(--band); font-weight: 700; }
+.l-skip:focus { top: 12px; }
+
+.l-wrap { max-width: 1320px; margin: 0 auto; padding-left: clamp(24px, 3vw, 48px); padding-right: clamp(24px, 3vw, 48px); }
+.l-band { background: var(--band); color: var(--on-band); }
+.l-band a:not(.l-pill) { color: var(--on-band); }
+.l-sec { background: #FFFFFF; padding: clamp(80px, 9vw, 128px) 0; }
+.l-pale { background: var(--pale); }
+.l-dark { background: var(--night); color: var(--on-band); }
+.l-sec h2 { font-size: clamp(36px, 4.6vw, 72px); line-height: .98; letter-spacing: -.05em; }
+.l-stack { display: flex; flex-direction: column; gap: clamp(32px, 4vw, 56px); }
+.l-split { display: flex; flex-wrap: wrap; gap: clamp(40px, 6vw, 96px); }
+.l-split > * { min-width: 0; }
+
+/* The 2e wordmark: dotless i's with lime square dots, as in the app header (web/styles.css). */
+.l-wm { display: inline-flex; }
+.l-wm .dot-i { position: relative; }
+.l-wm .dot-i::after { content: ''; position: absolute; left: 50%; top: .02em; width: .2em; height: .2em; border-radius: .04em; background: var(--lime); transform: translateX(-50%); }
+
+/* Pill buttons and links */
+.l-pill { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--on-band); color: var(--band); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; transition: transform .15s; }
+.l-pill:hover { transform: translateY(-1px); color: var(--band); }
+.l-pill:active { transform: scale(.97); }
+.l-big { min-height: 56px; padding: 0 28px; font-size: 17px; }
+.l-text-link { font-weight: 700; }
+.l-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
+
+/* Header */
+.l-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding-top: 20px; padding-bottom: 20px; }
+.l-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 800; font-size: 22px; letter-spacing: -.03em; }
+.l-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; font-size: 15px; font-weight: 600; }
+.l-nav a:not(.l-pill) { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
+.l-nav a:not(.l-pill):hover { text-decoration: underline; }
+
+/* Hero */
+.l-hero { padding-top: clamp(32px, 5vw, 72px); padding-bottom: clamp(64px, 8vw, 112px); display: flex; flex-direction: column; gap: clamp(32px, 4vw, 56px); }
+.l-hero h1 { font-size: clamp(44px, 7.5vw, 112px); line-height: .98; letter-spacing: -.05em; max-width: 13ch; text-wrap: balance; }
+.l-hero-row { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; }
+.l-hero-copy { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
+.l-lead { font-size: clamp(18px, 1.5vw, 21px); line-height: 1.55; max-width: 36ch; text-wrap: pretty; }
+.l-formats { font-size: 14px; line-height: 1.6; color: var(--on-band-muted); max-width: 44ch; }
+
+/* Live demo: FileMill's own browser converter (web/filemill-engine.js) */
+.l-demo { flex: 1.6 1 520px; min-width: 0; background: #FFFFFF; color: var(--ink); border-radius: 28px; padding: clamp(18px, 2.2vw, 28px); display: flex; flex-direction: column; gap: 16px; }
+.l-band .l-demo a:not(.l-pill) { color: var(--primary); }
+.l-demo [data-demo] { display: flex; flex-direction: column; gap: 16px; }
+.l-demo [hidden] { display: none !important; }
+.l-demo-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; }
+.l-demo-head strong { font-size: 20px; letter-spacing: -.02em; }
+.l-demo-head span, .l-demo-foot, .l-demo-noscript { font-size: 14px; color: var(--muted); }
+.l-drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: clamp(200px, 20vw, 280px); padding: 24px; border-radius: 20px; background: var(--pale); text-align: center; cursor: pointer; transition: background .2s, transform .2s; }
+.l-drop:hover, .l-drop.is-drag { background: var(--tint); }
+.l-drop.is-drag { transform: scale(1.01); }
+.l-drop:focus-within { outline: 3px solid var(--primary); outline-offset: 3px; }
+.l-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.l-drop-title { font-size: clamp(24px, 2.4vw, 34px); font-weight: 800; letter-spacing: -.03em; }
+.l-drop-sub { font-size: 16px; color: var(--muted); }
+.l-fake-link { color: var(--primary); font-weight: 700; text-decoration: underline; }
+.l-samples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.l-samples button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--tint); color: var(--primary); font: inherit; font-weight: 700; cursor: pointer; }
+.l-samples button:hover { background: var(--tint-hover); }
+.l-file { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 12px; border-radius: 18px; background: var(--pale); }
+.l-thumb { width: 72px; height: 72px; border-radius: 12px; background: var(--grey) center / cover no-repeat; }
+.l-file-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.l-file-text strong { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.l-file-text span { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.l-x { min-width: 44px; min-height: 44px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 22px; cursor: pointer; }
+.l-x:hover { background: var(--grey); }
+.l-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: 999px; background: var(--grey); }
+.l-seg button { min-height: 48px; padding: 0 20px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: background .2s, color .2s; }
+.l-seg button[aria-pressed="true"] { background: var(--ink); color: #FFFFFF; }
+.l-seg-big button { min-height: 52px; padding: 0 24px; font-size: 16px; }
+.l-go { min-height: 60px; border: 0; border-radius: 999px; background: var(--primary); color: #FFFFFF; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; transition: background .15s, transform .15s; }
+.l-go:hover { background: var(--primary-hover); }
+.l-go:active { transform: scale(.98); }
+.l-go:disabled { opacity: .6; cursor: progress; }
+.l-warn, .l-err { padding: 12px 16px; border-radius: 14px; font-size: 14px; line-height: 1.5; }
+.l-warn { background: var(--warn); color: var(--warn-ink); }
+.l-err { background: var(--err-tint); color: var(--err); }
+.l-result { display: flex; flex-direction: column; gap: 14px; padding: clamp(16px, 2vw, 24px); border-radius: 20px; background: var(--ok-tint); }
+.l-result-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-variant-numeric: tabular-nums; }
+.l-result-big strong { font-size: clamp(32px, 3.8vw, 52px); letter-spacing: -.045em; line-height: 1; }
+.l-result-big span { font-size: 17px; font-weight: 700; color: var(--ok); }
+.l-result-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; font-size: 15px; }
+.l-result-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.l-light { background: #FFFFFF; color: var(--ink); }
+.l-ok { background: var(--ok); color: #FFFFFF !important; }
+.l-ok:hover { color: #FFFFFF; }
+
+/* Where does the file go? The page's one moving part: the file travels along the route once. */
+.l-route-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 24px; }
+.l-route-top h2 { max-width: 11ch; }
+.l-card { background: #FFFFFF; border-radius: 28px; padding: clamp(24px, 3vw, 40px); }
+.l-track { position: relative; height: 56px; margin-right: 180px; margin-bottom: 20px; }
+.l-track::before { content: ''; position: absolute; left: 0; right: -180px; top: 22px; height: 6px; border-radius: 999px; background: var(--grey); }
+.l-track-fill { position: absolute; left: 0; top: 22px; height: 6px; width: var(--pos, 100%); border-radius: 999px; background: var(--route, var(--ok)); }
+.l-chip { position: absolute; top: 0; left: var(--pos, 100%); display: flex; align-items: center; height: 50px; padding: 0 18px; border-radius: 999px; background: var(--route, var(--ok)); color: #FFFFFF; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.l-route.is-moving .l-track-fill { transition: width 2.2s var(--ease), background .3s; }
+.l-route.is-moving .l-chip { transition: left 2.2s var(--ease), background .3s; }
+.l-stops { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.l-stops li { display: flex; flex-direction: column; gap: 10px; transition: opacity .4s; }
+.l-stops li.is-ahead { opacity: .32; }
+.l-stops strong { font-size: clamp(19px, 1.8vw, 26px); letter-spacing: -.03em; line-height: 1.15; }
+.l-stops li.is-bad strong { color: var(--err); }
+.l-stops span { font-size: 16px; line-height: 1.5; }
+.l-verdict { font-size: clamp(21px, 2.1vw, 30px); line-height: 1.3; font-weight: 700; letter-spacing: -.025em; max-width: 36ch; }
+
+/* What it does */
+.l-uses { flex: 1.25 1 500px; display: flex; flex-direction: column; gap: 32px; }
+.l-uses h2 { max-width: 10ch; }
+.l-jobs { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.l-jobs li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: clamp(20px, 2.1vw, 32px); font-weight: 700; letter-spacing: -.035em; line-height: 1.25; }
+.l-jobs b { color: var(--primary); font-weight: 700; }
+.l-tools { flex: 1 1 380px; align-self: flex-end; display: flex; flex-direction: column; gap: 12px; }
+.l-tools dl { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.l-tools dl > div { padding: 20px 22px; border-radius: 20px; background: var(--pale); display: flex; flex-direction: column; gap: 6px; }
+.l-tools dt { font-weight: 800; font-size: 18px; letter-spacing: -.02em; }
+.l-tools dd { margin: 0; font-size: 16px; line-height: 1.55; }
+.l-next { font-size: 15px; line-height: 1.6; color: var(--muted); }
+
+/* For IT */
+.l-it { flex: 1.5 1 520px; display: flex; flex-direction: column; gap: 28px; }
+.l-it h2 { max-width: 12ch; }
+.l-it > p { font-size: 18px; line-height: 1.6; max-width: 52ch; }
+.l-dark a { color: var(--on-band); }
+.l-code { background: var(--night-code); border-radius: 20px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.l-code-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; color: var(--night-muted); }
+.l-copy { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: #2E2A55; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.l-copy:hover { background: #3A3570; }
+.l-code pre { margin: 0; overflow-x: auto; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 14px; line-height: 1.7; color: var(--night-text); }
+.l-small { font-size: 15px; line-height: 1.6; color: var(--night-text); }
+.l-access { flex: 1 1 360px; align-self: flex-end; display: flex; flex-direction: column; gap: 6px; }
+.l-access h3 { font-size: 24px; letter-spacing: -.03em; margin-bottom: 12px; }
+.l-access table { border-collapse: separate; border-spacing: 0 6px; width: 100%; font-size: 16px; }
+.l-access th, .l-access td { padding: 16px 18px; background: var(--night-card); text-align: left; font-weight: 400; }
+.l-access th { border-radius: 16px 0 0 16px; }
+.l-access td { width: 78px; font-weight: 700; }
+.l-access td:last-child { border-radius: 0 16px 16px 0; }
+.l-access td.y { color: var(--yes); }
+.l-access td.n { color: var(--no); }
+.l-grid-head { display: grid; grid-template-columns: minmax(0, 1fr) 78px 78px; padding: 0 0 0 18px; font-size: 14px; color: var(--night-muted); }
+.l-access > p { margin-top: 12px; font-size: 15px; line-height: 1.6; color: var(--night-text); }
+
+/* FAQ: native details/summary, so it works without JavaScript and with the keyboard */
+.l-faq-h { flex: 1 1 300px; max-width: 9ch; align-self: flex-start; position: sticky; top: 32px; }
+.l-faq { flex: 1.6 1 520px; display: flex; flex-direction: column; gap: 8px; }
+.l-faq details { border-radius: 20px; background: var(--pale); transition: background .2s; }
+.l-faq details[open] { background: var(--tint); }
+.l-faq summary { min-height: 68px; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 24px; font-size: clamp(17px, 1.4vw, 20px); font-weight: 700; letter-spacing: -.015em; cursor: pointer; list-style: none; border-radius: 20px; }
+.l-faq summary::-webkit-details-marker { display: none; }
+.l-faq summary::after { content: '+'; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; background: #FFFFFF; color: var(--primary); font-size: 22px; font-weight: 500; transition: transform .3s cubic-bezier(.3, .7, .2, 1); }
+.l-faq details[open] summary::after { transform: rotate(45deg); }
+.l-faq details p { padding: 0 24px 24px; font-size: 17px; line-height: 1.6; max-width: 64ch; }
+
+/* Closing and footer */
+.l-end { padding: clamp(80px, 9vw, 128px) 0 0; }
+.l-end h2 { font-size: clamp(40px, 6vw, 96px); line-height: .98; letter-spacing: -.05em; max-width: 14ch; }
+.l-foot-band { padding-top: clamp(56px, 7vw, 104px); }
+.l-foot { display: flex; flex-direction: column; gap: 20px; padding-bottom: 28px; }
+.l-wordmark { font-size: clamp(84px, 20vw, 300px); font-weight: 800; letter-spacing: -.07em; line-height: .78; white-space: nowrap; overflow: hidden; }
+.l-foot-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--on-band-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; }
+}

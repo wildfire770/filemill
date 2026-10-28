@@ -31,6 +31,8 @@ How FileMill compares with similar tools: [docs/comparison.md](docs/comparison.m
 
 FileMill is for **desktop browsers** (Chrome and Edge first; tested in Chromium). There's no phone or tablet layout; windows from 1024 px wide and 200% zoom are supported.
 
+**Product page:** `/about/` explains FileMill for IT, with a live in-browser demo ([docs/landing.md](docs/landing.md)).
+
 **Demo:** the page can run without a server ("browser mode", common picture formats only, nothing uploaded). `.github/workflows/demo.yml` publishes it to GitHub Pages when started by hand.
 
 ## Setup

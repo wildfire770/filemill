@@ -1240,7 +1240,7 @@ ${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
 
 <footer class="wrap foot">
   <span>${brand.name ? `FileMill · file tools for ${brand.name}` : 'FileMill · internal file tools'}</span>
-  <span>${modeText}</span>
+  <span class="foot-end"><a href="about/">About FileMill</a><span>${modeText}</span></span>
 </footer>
 
 ${st.drag && html`<div class="overlay" aria-hidden="true">

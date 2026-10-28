@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-10-27
 
 #### Added
+- **Combine selections in Cut out** (FM-084): add, subtract or intersect more outlines, with buttons or Shift / Alt like Photoshop.
 - **Crop handles and a Free shape** (FM-074): drag the frame's corners to resize it, or pick Free and drag corners and edges to any shape. Alt and the arrow keys resize it too.
 - **Before/after preview** (FM-111) for Compress and Resize: a full-size detail of the picture as it is and as it will be saved, with a divider, and both file sizes, before anything is saved.
 - **Blur or pixelate** (FM-106): drag boxes over faces, number plates or details and blur, pixelate or black them out. The pixels change for good, and the photo's camera and location details are removed so its hidden preview can't give it away.

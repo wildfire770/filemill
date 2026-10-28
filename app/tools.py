@@ -190,6 +190,23 @@ def blur_areas(img: Image.Image, p: BlurParams) -> Image.Image:
     return out
 
 
+def _unit_points(v: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    if any(not (-0.01 <= c <= 1.01) for pt in v for c in pt):  # NaN fails too
+        raise ValueError("points must be 0–1")
+    return [(min(max(x, 0.0), 1.0), min(max(y, 0.0), 1.0)) for x, y in v]
+
+
+class Shape(_Strict):
+    """Another outline combined with the selection (FM-084): added to it, taken out of it, or kept only where they overlap."""
+    op: Literal["add", "subtract", "intersect"]
+    points: list[tuple[float, float]] = Field(min_length=3, max_length=4000)
+
+    @field_validator("points")
+    @classmethod
+    def _inside(cls, v: list[tuple[float, float]]) -> list[tuple[float, float]]:
+        return _unit_points(v)
+
+
 class CutoutParams(_Strict):
     """Lasso cut-out (FM-051, mock 5a) and magic wand (FM-080). `points` is the closed outline as fractions 0–1 of the
     upright picture (the browser smooths freehand drawing before sending it), so the server can mask at full resolution.
@@ -201,13 +218,12 @@ class CutoutParams(_Strict):
     keep: Literal["in", "out"] = "in"
     feather: int = Field(0, ge=0, le=10)  # px at full resolution
     background: Literal["transparent", "white"] = "transparent"
+    extra: list[Shape] = Field(default_factory=list, max_length=20)  # in order, after the outline and the wand
 
     @field_validator("points", "wand")
     @classmethod
     def _inside(cls, v: list[tuple[float, float]]) -> list[tuple[float, float]]:
-        if any(not (-0.01 <= c <= 1.01) for pt in v for c in pt):  # NaN fails too
-            raise ValueError("points must be 0–1")
-        return [(min(max(x, 0.0), 1.0), min(max(y, 0.0), 1.0)) for x, y in v]
+        return _unit_points(v)
 
     @model_validator(mode="after")
     def _something(self) -> "CutoutParams":
@@ -252,7 +268,7 @@ def wand_mask(rgba: Image.Image, p: CutoutParams) -> Image.Image:
 def cutout_box(W: int, H: int, p: CutoutParams) -> tuple[int, int, int, int]:
     """What's kept: the outline's bounding box plus room for the soft edge (the whole picture when keeping the outside,
     or when the magic wand is used: then the area kept is trimmed afterwards). cutoutBox() in web/filemill-tools.js is the same."""
-    if p.keep == "out" or p.wand:
+    if p.keep == "out" or p.wand or p.extra:
         return 0, 0, W, H
     xs, ys, pad = [x * W for x, _ in p.points], [y * H for _, y in p.points], 2 * p.feather
     return (max(0, math.floor(min(xs)) - pad), max(0, math.floor(min(ys)) - pad), min(W, math.ceil(max(xs)) + pad), min(H, math.ceil(max(ys)) + pad))
@@ -264,6 +280,10 @@ def cutout_mask(W: int, H: int, p: CutoutParams, wand: Image.Image | None = None
         ImageDraw.Draw(mask).polygon([(x * W, y * H) for x, y in p.points], fill=255)
     if wand is not None:
         mask = ImageChops.lighter(mask, wand)
+    for s in p.extra:
+        shape = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(shape).polygon([(x * W, y * H) for x, y in s.points], fill=255)
+        mask = ImageChops.lighter(mask, shape) if s.op == "add" else ImageChops.subtract(mask, shape) if s.op == "subtract" else ImageChops.darker(mask, shape)
     if p.feather:
         mask = mask.filter(ImageFilter.GaussianBlur(p.feather))
     return ImageOps.invert(mask) if p.keep == "out" else mask
@@ -492,7 +512,7 @@ def run(tool: str, params: BaseModel, src: Path, kind: Kind, base: str, job: Pat
         mask = cutout_mask(up.width, up.height, p, wand_mask(rgba, p) if p.wand else None)
         rgba.putalpha(ImageChops.multiply(rgba.getchannel("A"), mask))
         box = cutout_box(up.width, up.height, p)
-        if p.wand and p.keep == "in":
+        if (p.wand or p.extra) and p.keep == "in":
             # Trim to what the wand and outline kept (the soft edge is already part of it).
             box = rgba.getchannel("A").getbbox() or box
         if box[2] - box[0] < 1 or box[3] - box[1] < 1 or rgba.crop(box).getchannel("A").getbbox() is None:

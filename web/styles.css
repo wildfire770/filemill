@@ -715,3 +715,6 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 6px; border-radius: 6
 .frame .handle.is-ne { left: 100%; top: 0; cursor: nesw-resize; } .frame .handle.is-sw { left: 0; top: 100%; cursor: nesw-resize; }
 .frame .handle.is-n { left: 50%; top: 0; cursor: ns-resize; } .frame .handle.is-s { left: 50%; top: 100%; cursor: ns-resize; }
 .frame .handle.is-e { left: 100%; top: 50%; cursor: ew-resize; } .frame .handle.is-w { left: 0; top: 50%; cursor: ew-resize; }
+/* Combining selections in Cut out (FM-084). */
+.cut-line.is-subtract { stroke: #FF6B5E; }
+.cut-line.is-intersect { stroke: #F4CB6B; }

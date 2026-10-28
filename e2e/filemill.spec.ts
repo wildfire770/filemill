@@ -1018,3 +1018,33 @@ test('Crop: drag a corner or edge, a Free shape, and Alt+arrows to resize', asyn
   await page.getByRole('button', { name: 'Crop 1 file' }).click();
   await expect(page.locator('.job-title')).toHaveText('photo_rotated_cropped.jpg');
 });
+
+// Combining selections in Cut out (FM-084).
+for (const mode of ['server', 'browser']) {
+  test(`Cut out: add with Shift and subtract with the buttons (${mode})`, async ({ page }) => {
+    if (mode === 'browser') await page.goto('/?mode=browser');
+    await addFiles(page, 'logo_padded.png');
+    await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Cut out/ }).click();
+    const stage = page.locator('.cut-stage');
+    await stage.scrollIntoViewIfNeeded();
+    const b = (await stage.boundingBox())!;
+    const loop = async (cx: number, cy: number, r: number) => {
+      await page.mouse.move(b.x + b.width * (cx + r), b.y + b.height * cy); await page.mouse.down();
+      for (let i = 1; i <= 16; i++) { const a = i / 16 * Math.PI * 2; await page.mouse.move(b.x + b.width * (cx + r * Math.cos(a)), b.y + b.height * (cy + r * Math.sin(a))); }
+      await page.mouse.up();
+    };
+    await loop(0.3, 0.3, 0.2);
+    await expect(page.getByRole('group', { name: 'Next outline' })).toBeVisible();
+    await page.keyboard.down('Shift'); await loop(0.7, 0.7, 0.2); await page.keyboard.up('Shift');
+    await expect(page.getByText('1 more outline combined.', { exact: false })).toBeVisible();
+    await page.getByRole('group', { name: 'Next outline' }).getByRole('button', { name: 'Subtract' }).click();
+    await loop(0.3, 0.3, 0.08);
+    await expect(page.getByText('2 more outlines combined.', { exact: false })).toBeVisible();
+    await expect(page.locator('.cut-line.is-subtract')).toHaveCount(1);
+    if (mode === 'server') await shot(page, 'step2-cutout-combined');
+    await page.getByRole('button', { name: 'Cut out 1 file' }).click();
+    await expect(page.locator('.job-title')).toHaveText('logo_padded_cutout.png');
+  });
+}

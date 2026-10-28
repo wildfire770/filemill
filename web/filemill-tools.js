@@ -185,7 +185,7 @@ function applyAdjust(ctx, w, h, p) {
 // Lasso cut-out (FM-051, mock 5a). Points are fractions 0–1 of the upright picture.
 // What's kept: the outline's bounding box plus room for the soft edge. cutout_box() in app/tools.py is the same (parity test).
 export function cutoutBox(W, H, p) {
-  if (p.keep === 'out' || (p.wand && p.wand.length)) return [0, 0, W, H];
+  if (p.keep === 'out' || (p.wand && p.wand.length) || (p.extra && p.extra.length)) return [0, 0, W, H];
   const xs = p.points.map(q => q[0] * W), ys = p.points.map(q => q[1] * H), pad = 2 * (p.feather || 0);
   return [Math.max(0, Math.floor(Math.min(...xs)) - pad), Math.max(0, Math.floor(Math.min(...ys)) - pad),
     Math.min(W, Math.ceil(Math.max(...xs)) + pad), Math.min(H, Math.ceil(Math.max(...ys)) + pad)];
@@ -351,7 +351,7 @@ async function browserTool(file, tool, params, bmp, W, H, type) {
     return done(await encode(full, type, .92));
   }
   if (tool === 'cutout') {
-    const p = { ...DEFAULTS.cutout, points: [], wand: [], ...params }, empty = 'Nothing is left inside the selection. Draw it again around the part to keep.';
+    const p = { ...DEFAULTS.cutout, points: [], wand: [], extra: [], ...params }, empty = 'Nothing is left inside the selection. Draw it again around the part to keep.';
     let b = cutoutBox(W, H, p);
     const m = canvasOf(W, H), mx = m.getContext('2d');
     const area = Math.abs(p.points.reduce((a, [x, y], i) => { const [u, v] = p.points[(i + 1) % p.points.length]; return a + (x * v - u * y) * W * H; }, 0)) / 2;
@@ -365,11 +365,17 @@ async function browserTool(file, tool, params, bmp, W, H, type) {
       for (let i = 0; i < sel.length; i++) if (sel[i]) md.data[i * 4 + 3] = 255;
       mx.putImageData(md, 0, 0);
     }
+    // More outlines (FM-084), in order: added, taken out, or kept only where they overlap. Same as cutout_mask().
+    for (const s of p.extra) {
+      mx.globalCompositeOperation = s.op === 'add' ? 'source-over' : s.op === 'subtract' ? 'destination-out' : 'destination-in';
+      mx.beginPath(); s.points.forEach(([x, y], i) => i ? mx.lineTo(x * W, y * H) : mx.moveTo(x * W, y * H)); mx.closePath(); mx.fill();
+    }
+    mx.globalCompositeOperation = 'source-over';
     // A soft edge needs ctx.filter; browsers without it get a hard edge (the server always does it).
     let mask = m;
     if (p.feather && 'filter' in mx) { mask = canvasOf(W, H); const bx = mask.getContext('2d'); bx.filter = `blur(${p.feather}px)`; bx.drawImage(m, 0, 0); }
     const fx = full.getContext('2d'); fx.globalCompositeOperation = p.keep === 'out' ? 'destination-out' : 'destination-in'; fx.drawImage(mask, 0, 0);
-    if (p.wand.length && p.keep === 'in') {
+    if ((p.wand.length || p.extra.length) && p.keep === 'in') {
       const a = fx.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1;
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (a[(y * W + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
       if (x1 < 0) throw new Error(empty);

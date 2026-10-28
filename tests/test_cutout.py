@@ -161,3 +161,47 @@ def test_wand_mask_matches_js(seeds, tol, rows):
     from app.tools import wand_mask
     m = wand_mask(_pattern(), CutoutParams(wand=seeds, tolerance=tol))
     assert ["".join("#" if m.getpixel((x, y)) else "." for x in range(12)) for y in range(8)] == rows
+
+
+# Combining selections (FM-084): more outlines added, taken out or overlapped, in order.
+def sq(x0, y0, x1, y1):
+    return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
+
+def combined(client, base, *extra):
+    buf = io.BytesIO()
+    Image.new("RGB", (100, 100), (200, 30, 30)).save(buf, "PNG")
+    r = client.post("/api/tools/cutout", files={"file": ("square.png", buf.getvalue())},
+                    data={"params": json.dumps({"points": base, "extra": [{"op": op, "points": pts} for op, pts in extra]})})
+    assert r.status_code == 200, r.text
+    return img(r)
+
+
+def test_add_keeps_both_outlines(client):
+    out = combined(client, sq(0, 0, 0.4, 0.4), ("add", sq(0.6, 0.6, 1, 1)))
+    assert out.size == (100, 100)  # trimmed to both together
+    assert out.getpixel((20, 20))[3] == out.getpixel((80, 80))[3] == 255 and out.getpixel((20, 80))[3] == 0
+
+
+def test_subtract_makes_a_hole(client):
+    out = combined(client, sq(0, 0, 1, 1), ("subtract", sq(0.25, 0.25, 0.75, 0.75)))
+    assert out.getpixel((10, 10))[3] == 255 and out.getpixel((50, 50))[3] == 0
+
+
+def test_intersect_keeps_only_the_overlap(client):
+    out = combined(client, sq(0, 0, 0.6, 0.6), ("intersect", sq(0.4, 0.4, 1, 1)))
+    assert abs(out.width - 20) <= 2 and abs(out.height - 20) <= 2
+    assert out.getpixel((out.width // 2, out.height // 2))[3] == 255
+
+
+def test_in_order(client):
+    # Take a hole out, then add part of it back.
+    out = combined(client, sq(0, 0, 1, 1), ("subtract", sq(0.2, 0.2, 0.8, 0.8)), ("add", sq(0.4, 0.4, 0.6, 0.6)))
+    assert out.getpixel((30, 30))[3] == 0 and out.getpixel((50, 50))[3] == 255
+
+
+def test_more_outlines_check_their_points(client):
+    r = upload(client, "/api/tools/cutout", "photo_rotated.jpg", {"params": json.dumps({"points": TOP, "extra": [{"op": "add", "points": [[0, 0], [1, 1]]}]})})
+    assert r.status_code == 400
+    r = upload(client, "/api/tools/cutout", "photo_rotated.jpg", {"params": json.dumps({"points": TOP, "extra": [{"op": "xor", "points": TOP}]})})
+    assert r.status_code == 400

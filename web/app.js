@@ -63,7 +63,7 @@ class App extends Component {
     red: {}, redKinds: { ...T.DEFAULTS.redact }, redTerms: '', redDraw: null,
     sg: { tab: 'draw', name: '', font: 0, drawFull: null, drawUrl: null, drawEmpty: true, upOrig: null, upUrl: null, upName: '', upErr: '', upHover: false, remember: false, sig: null, stage: 'make' },
     sgDoc: {}, sgSel: null, sgLive: '',
-    cut: {}, cutOpts: { ...T.DEFAULTS.cutout }, cutView: false, blurBoxes: {}, blurDraw: null, blurStyle: T.DEFAULTS.blur.style, trace: { ...T.DEFAULTS.trace },
+    cut: {}, cutOpts: { ...T.DEFAULTS.cutout }, cutView: false, cutOp: 'new', blurBoxes: {}, blurDraw: null, blurStyle: T.DEFAULTS.blur.style, trace: { ...T.DEFAULTS.trace },
     // Sign-in (FM-073) and the activity views (FM-099). `auth` is the server's mode; `user` is null until signed in.
     auth: 'off', user: null, hasHistory: false, signIn: { u: '', p: '', err: '', busy: false }, menu: false,
     view: null, adTab: 'usage', adDays: 7, adProblems: false, adData: null, adErr: '',
@@ -401,7 +401,7 @@ class App extends Component {
     if (s.tool === 'blur') return { boxes: s.blurBoxes[f.id] || [], style: s.blurStyle };
     if (s.tool === 'cutout') {
       const o = s.cutOpts, c = s.cut[f.id] || {};
-      return { points: c.closed ? c.pts : [], wand: c.seeds || [], tolerance: o.tolerance, keep: o.keep, feather: o.feather, background: o.background };
+      return { points: c.closed ? c.pts : [], wand: c.seeds || [], extra: c.closed || (c.seeds || []).length ? c.extra || [] : [], tolerance: o.tolerance, keep: o.keep, feather: o.feather, background: o.background };
     }
     if (s.tool === 'sign') return T.signParams(this.sgItems(f.id), s.sg.sig && s.sg.sig.url);
     if (s.tool === 'redact') return { boxes: this.redactBoxes(f.id).map(b => ({ page: b.page, x0: b.rect[0], y0: b.rect[1], x1: b.rect[2], y1: b.rect[3] })) };
@@ -827,8 +827,12 @@ class App extends Component {
     // Lasso cut-out (mock 5a): one outline per picture, drawn freehand or point by point, in fractions of the picture.
     let cutter = null;
     if (tool && tool.id === 'cutout' && pf) {
-      const co = st.cutOpts, c = { pts: [], closed: false, seeds: [], ...st.cut[pf.id] }, live = st.cutLive && st.cutLive.id === pf.id ? st.cutLive.pts : null;
-      const pts = live || c.pts, has = c.closed || c.seeds.length > 0, preview = st.cutView && has;
+      const co = st.cutOpts, c = { pts: [], closed: false, seeds: [], extra: [], draft: null, ...st.cut[pf.id] }, lv = st.cutLive && st.cutLive.id === pf.id ? st.cutLive : null;
+      const has = c.closed || c.seeds.length > 0, preview = st.cutView && has;
+      // Combining selections (FM-084): New, Add, Subtract or Intersect, or Shift / Alt / Shift+Alt while starting an outline.
+      const opOf = e => !has || co.mode === 'wand' ? 'new' : e.shiftKey && e.altKey ? 'intersect' : e.shiftKey ? 'add' : e.altKey ? 'subtract' : st.cutOp;
+      const live = lv && lv.op === 'new' ? lv.pts : null, liveExtra = lv && lv.op !== 'new' ? lv : null;
+      const pts = live || c.pts;
       const wnd = this.wandPreview(pf, c.seeds, co.tolerance);
       // The outline and the wand's clicks are kept separately; setCut changes the outline only.
       const setCut = next => { this.cutLive = null; this.setState(s => ({ cutLive: null, cut: { ...s.cut, [pf.id]: { seeds: [], ...s.cut[pf.id], ...next } } })); };
@@ -841,7 +845,14 @@ class App extends Component {
         if (e.button || preview) return;
         const p = at(e);
         if (co.mode === 'wand') { if (c.seeds.length < 20) setSeeds([...c.seeds, p.map(v => +v.toFixed(5))]); return; }
-        if (co.mode === 'free') { e.currentTarget.setPointerCapture(e.pointerId); this.cutLive = { id: pf.id, pts: [p] }; this.setState({ cutLive: this.cutLive }); return; }
+        const op = opOf(e);
+        if (co.mode === 'free') { e.currentTarget.setPointerCapture(e.pointerId); this.cutLive = { id: pf.id, pts: [p], op }; this.setState({ cutLive: this.cutLive }); return; }
+        if (op !== 'new' || c.draft) {
+          const dr = c.draft || { op, pts: [] };
+          if (dr.pts.length > 2 && px(p, dr.pts[0]) < 12) return setCut({ draft: null, extra: [...c.extra, { op: dr.op, points: dr.pts }] });
+          if (dr.pts.length && px(p, dr.pts[dr.pts.length - 1]) < 4) return;
+          return setCut({ draft: { op: dr.op, pts: [...dr.pts, p.map(v => +v.toFixed(5))] } });
+        }
         if (c.closed) return;
         if (c.pts.length > 2 && px(p, c.pts[0]) < 12) return setCut({ pts: c.pts, closed: true });
         if (c.pts.length && px(p, c.pts[c.pts.length - 1]) < 4) return; // the second click of a double-click
@@ -850,11 +861,18 @@ class App extends Component {
       const move = e => {
         const l = this.cutLive; if (!l) return;
         const p = at(e); if (px(p, l.pts[l.pts.length - 1]) < 3) return;
-        this.cutLive = { id: l.id, pts: [...l.pts, p] }; this.setState({ cutLive: this.cutLive });
+        this.cutLive = { ...l, pts: [...l.pts, p] }; this.setState({ cutLive: this.cutLive });
       };
-      const up = () => { const l = this.cutLive; if (!l) return; setCut(l.pts.length > 4 ? { pts: T.smoothOutline(l.pts), closed: true } : { pts: [], closed: false }); };
+      const up = () => {
+        const l = this.cutLive; if (!l) return;
+        if (l.op !== 'new') return setCut(l.pts.length > 4 ? { extra: [...c.extra, { op: l.op, points: T.smoothOutline(l.pts) }] } : {});
+        setCut(l.pts.length > 4 ? { pts: T.smoothOutline(l.pts), closed: true, extra: [] } : { pts: [], closed: false, extra: [] });
+      };
       const key = e => {
-        if (e.key === 'Escape') { e.preventDefault(); setCut({ pts: [], closed: false, seeds: [] }); }
+        if (e.key === 'Escape' && c.draft) { e.preventDefault(); setCut({ draft: null }); }
+        else if (e.key === 'Escape') { e.preventDefault(); setCut({ pts: [], closed: false, seeds: [], extra: [], draft: null }); }
+        else if (e.key === 'Backspace' && c.draft) { e.preventDefault(); setCut({ draft: c.draft.pts.length > 1 ? { ...c.draft, pts: c.draft.pts.slice(0, -1) } : null }); }
+        else if (e.key === 'Enter' && c.draft && c.draft.pts.length > 2) { e.preventDefault(); setCut({ draft: null, extra: [...c.extra, { op: c.draft.op, points: c.draft.pts }] }); }
         else if (e.key === 'Backspace' && co.mode === 'wand' && c.seeds.length) { e.preventDefault(); setSeeds(c.seeds.slice(0, -1)); }
         else if (e.key === 'Backspace' && co.mode === 'poly' && c.pts.length) { e.preventDefault(); setCut({ pts: c.pts.slice(0, -1), closed: false }); }
         else if (e.key === 'Enter' && co.mode === 'poly' && c.pts.length > 2) { e.preventDefault(); setCut({ pts: c.pts, closed: true }); }
@@ -864,6 +882,13 @@ class App extends Component {
         : c.closed && !live ? 'Selection closed · preview or cut out' : co.mode === 'free' ? 'Drag around the part to keep'
         : c.pts.length ? 'Click the first point or double-click to close' : 'Click to place the first point';
       const softPx = co.feather; // full-resolution pixels; the SVG below works in those units too
+      const dOf = (q, close = true) => q.length ? `M${q.map(v => `${(v[0] * W).toFixed(1)} ${(v[1] * H).toFixed(1)}`).join('L')}${close ? 'Z' : ''}` : '';
+      // The selection as mask shapes: `on` where it's selected, `off` elsewhere (colours, or the wand's matching images).
+      const sel = (on, off, wImg) => html`
+        ${c.closed && html`<path d=${d} fill=${on} />`}
+        ${wImg && html`<image href=${wImg} width=${W} height=${H} preserveAspectRatio="none" />`}
+        ${c.extra.map((s, i) => s.op === 'intersect' ? html`<path key=${i} d=${`M0 0H${W}V${H}H0Z ${dOf(s.points)}`} fill-rule="evenodd" fill=${off} />` : html`<path key=${i} d=${dOf(s.points)} fill=${s.op === 'add' ? on : off} />`)}`;
+      const opNames = { new: 'New', add: 'Add', subtract: 'Subtract', intersect: 'Intersect' };
       cutter = html`<div class="tool-panel">
         <div class="cut">
           <div ref=${el => (this.cutStage = el)} class=${`cut-stage${preview && co.background === 'white' ? ' is-white' : ''}`} style=${`width:min(100%, ${Math.round(340 * W / H)}px);aspect-ratio:${W} / ${H}`}
@@ -877,20 +902,25 @@ class App extends Component {
                 <mask id="fm-cut-mask" maskUnits="userSpaceOnUse" x="0" y="0" width=${W} height=${H}>
                   <rect width=${W} height=${H} fill=${co.keep === 'out' ? '#fff' : '#000'} />
                   <g filter=${softPx ? 'url(#fm-cut-soft)' : undefined}>
-                    ${c.closed && html`<path d=${d} fill=${co.keep === 'out' ? '#000' : '#fff'} />`}
-                    ${wnd && html`<image href=${co.keep === 'out' ? wnd.black : wnd.white} width=${W} height=${H} preserveAspectRatio="none" />`}
+                    ${co.keep === 'out' ? sel('#000', '#fff', wnd && wnd.black) : sel('#fff', '#000', wnd && wnd.white)}
                   </g>
                 </mask>
-                <mask id="fm-cut-dim" maskUnits="userSpaceOnUse" x="0" y="0" width=${W} height=${H}><rect width=${W} height=${H} fill="#fff" /><path d=${d} fill="#000" /></mask>
+                <mask id="fm-cut-dim" maskUnits="userSpaceOnUse" x="0" y="0" width=${W} height=${H}>
+                  <rect width=${W} height=${H} fill=${co.keep === 'out' ? '#000' : '#fff'} />
+                  ${co.keep === 'out' ? sel('#fff', '#000', null) : sel('#000', '#fff', null)}
+                </mask>
               </defs>
               ${preview ? html`<image href=${pf.thumb} width=${W} height=${H} preserveAspectRatio="none" mask="url(#fm-cut-mask)" />` : html`
-                ${c.closed && !live && !c.seeds.length && (co.keep === 'in' ? html`<rect width=${W} height=${H} class="cut-dim" mask="url(#fm-cut-dim)" />` : html`<path d=${d} class="cut-dim" />`)}
+                ${c.closed && !live && !c.seeds.length && html`<rect width=${W} height=${H} class="cut-dim" mask="url(#fm-cut-dim)" />`}
+                ${c.extra.map((s, i) => html`<path key=${`x${i}`} d=${dOf(s.points)} class=${`cut-line is-${s.op}`} />`)}
+                ${(liveExtra || c.draft) && html`<path d=${dOf((liveExtra || c.draft).pts, false)} class=${`cut-line is-${(liveExtra || c.draft).op}`} /><path d=${dOf((liveExtra || c.draft).pts, false)} class="cut-ants" />`}
                 ${wnd && c.seeds.length > 0 && html`<image href=${wnd.tint} width=${W} height=${H} preserveAspectRatio="none" />`}
                 <path d=${d} class="cut-line" />
                 <path d=${d} class="cut-ants" />`}
             </svg>
             ${!preview && c.seeds.map((q, i) => html`<span key=${`w${i}`} class="cut-seed" style=${`left:${q[0] * 100}%;top:${q[1] * 100}%`}></span>`)}
             ${co.mode === 'poly' && !preview && c.pts.map((q, i) => html`<span key=${i} class=${`cut-dot${i === 0 && c.pts.length > 2 && !c.closed ? ' is-first' : ''}`} style=${`left:${q[0] * 100}%;top:${q[1] * 100}%`}></span>`)}
+            ${co.mode === 'poly' && !preview && c.draft && c.draft.pts.map((q, i) => html`<span key=${`d${i}`} class=${`cut-dot${i === 0 && c.draft.pts.length > 2 ? ' is-first' : ''}`} style=${`left:${q[0] * 100}%;top:${q[1] * 100}%`}></span>`)}
             <span class="cut-hint">${hint}</span>
           </div>
           <div class="cut-side">
@@ -899,6 +929,11 @@ class App extends Component {
                 ${[['free', 'Freehand'], ['poly', 'Points'], ['wand', 'Magic wand']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${co.mode === id}
                   onClick=${() => { if (co.mode !== id) { setOpts({ mode: id }); if (!c.closed) setCut({ pts: [], closed: false }); } }}>${label}</button>`)}
               </div></div>
+            ${has && co.mode !== 'wand' && html`<div class="ctl"><span class="field-label">Next outline</span>
+              <div role="group" aria-label="Next outline" class="seg-grid">
+                ${Object.entries(opNames).map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${st.cutOp === id} onClick=${() => this.setState({ cutOp: id })}>${label}</button>`)}
+              </div>
+              <span class="rd-hint">Or hold Shift to add, Alt to subtract, Shift+Alt to intersect.${c.extra.length ? ` ${c.extra.length} more outline${c.extra.length === 1 ? '' : 's'} combined.` : ''}</span></div>`}
             ${co.mode === 'wand' && html`<label class="ctl">
               <span class="q-head"><span>Tolerance · ${co.tolerance}</span><span>${co.tolerance < 20 ? 'Exact colour' : co.tolerance < 50 ? 'Similar colours' : 'Broad'}</span></span>
               <input class="range" type="range" min="0" max="100" value=${co.tolerance} onInput=${e => setOpts({ tolerance: +e.target.value })} />
@@ -916,7 +951,7 @@ class App extends Component {
                 ${[['transparent', 'See-through'], ['white', 'White']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${co.background === id} onClick=${() => setOpts({ background: id })}>${label}</button>`)}
               </div></div>
             <button type="button" class="btn-sec" disabled=${!has} onClick=${() => this.setState({ cutView: !st.cutView })}>${preview ? 'Back to selection' : 'Preview cut-out'}</button>
-            <button type="button" class="link-btn" disabled=${!c.pts.length && !c.seeds.length} onClick=${() => { setCut({ pts: [], closed: false, seeds: [] }); this.setState({ cutView: false }); }}>Clear selection</button>
+            <button type="button" class="link-btn" disabled=${!c.pts.length && !c.seeds.length} onClick=${() => { setCut({ pts: [], closed: false, seeds: [], extra: [], draft: null }); this.setState({ cutView: false }); }}>Clear selection</button>
           </div>
         </div>
         <div class="crop-foot">

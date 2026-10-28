@@ -1636,7 +1636,7 @@ class App extends Component {
             </div>`;
     // The workspace (FM-118, mock "FileMill Workspace"): files, a big canvas with zoom, and the tool's options with the main button.
     const results = html`          <div role="status" aria-live="polite" class="status">
-            ${st.busy && html`<span class="busy"><strong>${busyTitle}</strong>${st.waiting > 0 && html`<span class="muted wait-note">FileMill is busy with your other files; carrying on in ${st.waiting} s…</span>`}<span class="progress"><span style=${`width:${jobsList.length ? settled / jobsList.length * 100 : 0}%`}></span></span></span>`}
+            ${st.busy && html`<span class="busy"><strong>${busyTitle}</strong>${st.waiting > 0 && html`<span class="muted wait-note">FileMill is busy with your other files; carrying on in ${st.waiting} s…</span>`}<span class="progress"><span style=${`--p:${jobsList.length ? (settled / jobsList.length).toFixed(3) : 0}`}></span></span></span>`}
             ${finished && done.length > 0 && html`
               <span class="check"><${Icon} d=${P.check} size=${30} sw=${3} /></span>
               <span class="done-text"><strong>${doneTitle}</strong><span class="done-story">${kb(totIn)} → ${kb(totOut)} · <strong class=${dTot > 0.5 ? 'is-bigger' : ''}>${pct(dTot)}</strong></span></span>

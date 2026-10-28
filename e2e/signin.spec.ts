@@ -56,7 +56,8 @@ test('admins see Usage and the Audit log', async ({ page }) => {
   await page.locator('.who').click();
   await page.locator('.who-menu').getByRole('button', { name: 'Usage and audit log' }).click();
   await expect(page.getByRole('heading', { name: 'Usage' })).toBeVisible();
-  await expect(page.locator('.stat').first()).toContainText('Jobs');
+  await expect(page.getByRole('heading', { name: 'What FileMill replaces' })).toBeVisible();
+  await expect(page.locator('.stat').filter({ hasText: /^Jobs/ })).toBeVisible();
   await page.getByRole('button', { name: 'Last 30 days' }).click();
   await expect(page.getByRole('button', { name: 'Last 30 days' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('group', { name: 'Activity' }).getByRole('button', { name: 'Audit log' }).click();

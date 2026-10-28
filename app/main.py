@@ -1,13 +1,15 @@
 """FastAPI app: API routes plus the static front end in web/."""
 import asyncio
 import contextlib
+import io
+import json
 import logging
 import re
 import shutil
 import time
 import uuid
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -17,7 +19,7 @@ from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import admin_settings, audit, auth, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import admin_settings, assistants as assistants_mod, audit, auth, mcp, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -34,6 +36,7 @@ SECURITY_HEADERS = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "n
                     "Cross-Origin-Opener-Policy": "same-origin"}
 # Reachable without signing in: what the page needs to show the sign-in screen, and Prometheus scraping.
 # Routes that run a job, and so count towards fair use (FM-115).
+MCP_FILES = 4  # an assistant's request can carry up to this many uploads' worth (combine)
 JOB_ROUTES = ("/api/convert", "/api/tools/", "/api/combine", "/api/preview", "/api/pdf/thumbs", "/api/pdf/find", "/api/pdf/sign-pages")
 OPEN = {"/api/health", "/api/auth/me", "/api/auth/login", "/api/auth/logout", "/api/metrics", "/api/brand.css", "/api/brand/logo"}
 log = logging.getLogger("filemill")
@@ -59,6 +62,9 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     sessions = auth.Sessions(auth.secret_for(settings), settings.session_hours) if signin else None
     throttle = auth.Throttle()
     history = history_mod.History(settings.data_dir / "history.db", settings.history_days) if signin and settings.history_days else None
+    # AI assistants (FM-101) need a person to act as, so only with sign-in on.
+    keys = assistants_mod.Keys(settings.data_dir / "assistants.db") if signin else None
+    mcp_clients: dict[str, str] = {}  # MCP session id → the assistant's name, for "via" in the audit log
     if settings.auth == "trial" and settings.deployed:
         log.warning("FILEMILL_AUTH=trial on a deployed server: anyone with the trial password can sign in under any name")
 
@@ -182,6 +188,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             "limits": {"max_mb": s.max_mb, "max_pixels": settings.max_pixels, "ttl_min": s.ttl_min},
             "retention": {"none": store.values.no_retention, "recent_in_browser": store.values.recent_in_browser},
             "disabled": store.public(),
+            "assistants": keys is not None and store.values.assistants,
             "scan": {"enabled": scanner is not None, "ok": await scanner.ping() if scanner else None},
             "auth": settings.auth,
             "brand": brands.brand.public(),
@@ -516,6 +523,159 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         finally:
             shutil.rmtree(job, ignore_errors=True)
         return JSONResponse(body, headers={"Cache-Control": "no-store"})
+
+    # --- AI assistants (FM-101): personal access keys, and MCP at /mcp ---------------------------------------------
+
+    def need_keys() -> assistants_mod.Keys:
+        if keys is None:
+            raise errors.FileMillError(404, "Not found.")
+        return keys
+
+    @app.get("/api/assistants")
+    async def my_assistants(request: Request):
+        k = need_keys()
+        return JSONResponse({"enabled": store.values.assistants, "keys": k.mine(request.state.user.name)}, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/assistants/keys")
+    async def new_key(request: Request):
+        k = need_keys()
+        note(request, action="assistant-key", target="create")
+        if not store.values.assistants:
+            raise errors.assistants_off()
+        try:
+            body = await request.json()
+        except ValueError:
+            body = {}
+        name = " ".join(str(body.get("name") or "").split())[:60] if isinstance(body, dict) else ""
+        if not name:
+            raise errors.FileMillError(400, "Give the key a name, like \"Claude on my laptop\".")
+        made = k.create(request.state.user.name, name)
+        if made is None:
+            raise errors.FileMillError(400, f"You can have up to {assistants_mod.MAX_KEYS_PER_PERSON} keys. Remove one you don't use first.")
+        row, key = made
+        return JSONResponse({**row, "key": key}, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/assistants/keys/{key_id}/remove")
+    async def remove_my_key(request: Request, key_id: int):
+        note(request, action="assistant-key", target="remove")
+        if not need_keys().remove(key_id, request.state.user.name):
+            raise errors.FileMillError(404, "That key was already removed.")
+        return JSONResponse({"ok": True})
+
+    @app.get("/api/admin/assistants")
+    async def all_keys(request: Request):
+        admin_only(request)
+        return JSONResponse({"keys": need_keys().everyone()}, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/admin/assistants/keys/{key_id}/remove")
+    async def remove_any_key(request: Request, key_id: int):
+        admin_only(request)
+        note(request, action="assistant-key", target="remove")
+        if not need_keys().remove(key_id):
+            raise errors.FileMillError(404, "That key was already removed.")
+        return JSONResponse({"ok": True})
+
+    @app.post("/api/admin/assistants/remove-all")
+    async def remove_all_keys(request: Request):
+        admin_only(request)
+        note(request, action="assistant-key", target="remove-all")
+        return JSONResponse({"removed": need_keys().remove_all()})
+
+    def client_name(info: dict) -> str:
+        raw = " ".join(str(info.get("title") or info.get("name") or "").split())[:40]
+        low = raw.lower()
+        return "Claude" if "claude" in low else "Copilot" if "copilot" in low else raw or "an assistant"
+
+    async def read_capped(request: Request, limit: int) -> bytes | None:
+        buf = bytearray()
+        async for chunk in request.stream():
+            buf += chunk
+            if len(buf) > limit:
+                return None
+        return bytes(buf)
+
+    @app.api_route("/mcp", methods=["GET", "DELETE"])
+    async def mcp_other(request: Request):
+        return Response(status_code=405, headers={"Allow": "POST"})  # answers come back as JSON, so there's no event stream
+
+    @app.post("/mcp")
+    async def mcp_post(request: Request):
+        if keys is None or not store.values.assistants:
+            e = errors.assistants_off()
+            return JSONResponse({"detail": e.detail}, status_code=e.status)
+        auth_header = request.headers.get("authorization", "")
+        user = keys.lookup(auth_header[7:].strip()) if auth_header[:7].lower() == "bearer " else None
+        if user is None:
+            return JSONResponse({"detail": "This needs your FileMill access key, sent as \"Authorization: Bearer fm_…\". Make one on the AI assistants page."},
+                                status_code=401, headers={"WWW-Authenticate": 'Bearer realm="FileMill"'})
+        s = cfg()
+        raw = await read_capped(request, s.max_bytes * MCP_FILES * 4 // 3 + MULTIPART_SLACK)  # base64 is a third bigger
+        if raw is None:
+            e = errors.too_big(s.max_mb)
+            return JSONResponse({"detail": e.detail}, status_code=e.status)
+        try:
+            msg = json.loads(raw)
+        except ValueError:
+            return JSONResponse(mcp.error(None, -32700, "Parse error."), status_code=400)
+        sid = request.headers.get("mcp-session-id")
+        via = mcp_clients.get(sid or "", "an assistant")
+        formats = [f for f in admin_settings.FORMATS if not store.format_off(f)]
+        reply, info = await mcp.handle(msg, store.assistant_tools(), formats, lambda name, args: mcp_call(request, user, via, name, args))
+        if reply is None:
+            return Response(status_code=202)
+        headers = {}
+        if info is not None:
+            sid = uuid.uuid4().hex
+            if len(mcp_clients) > 5000:
+                mcp_clients.pop(next(iter(mcp_clients)))
+            mcp_clients[sid] = client_name(info)
+            headers["Mcp-Session-Id"] = sid
+        return JSONResponse(reply, headers=headers)
+
+    async def mcp_call(request: Request, user: str, via: str, name: str, args: dict) -> dict:
+        """One tool call from an assistant, through the same route as the page, recorded like any other job."""
+        rec = request.state.audit = audit.new_record(request.state.rid, user)
+        rec["via"] = via
+        started, status, s = time.perf_counter(), 200, cfg()
+        refused = fair.enter(user, s.user_jobs_at_once, s.user_jobs_per_min)
+        if refused is not None:
+            note(request, action="tool" if name not in ("convert", "combine") else name, target=name, error=refused.reason)
+            done(audit.finish(rec, refused.status, started))
+            return mcp.tool_error(refused.detail)
+        try:
+            def upload(f) -> UploadFile:
+                fname, data = mcp.decode(f)
+                if len(data) > s.max_bytes:
+                    raise errors.too_big(s.max_mb)
+                return UploadFile(io.BytesIO(data), size=len(data), filename=fname)
+
+            if name == "combine":
+                files = args.get("files")
+                if not isinstance(files, list):
+                    raise ValueError("`files` should be a list of files.")
+                resp = await combine(request, [upload(f) for f in files])
+            elif name == "convert":
+                q, d = args.get("quality"), args.get("dpi")
+                resp = await convert(request, upload(args.get("file")), to=str(args.get("to") or ""), format=None,
+                                     quality=str(q) if q is not None else None, dpi=str(d) if d is not None else None, ico_sizes=None)
+            else:
+                resp = await run_tool(request, name, upload(args.get("file")), json.dumps(args.get("params") or {}))
+            path = Path(resp.path)
+            data = path.read_bytes()
+            fname = unquote(resp.headers["content-disposition"].split("UTF-8''", 1)[1])
+            shutil.rmtree(path.parent, ignore_errors=True)  # handed back in the answer: nothing to download later
+            return mcp.result_content(fname, resp.media_type, data, resp.headers.get("x-filemill-note", ""))
+        except errors.FileMillError as e:
+            status = e.status
+            note(request, error=e.reason)
+            return mcp.tool_error(e.detail)
+        except ValueError as e:
+            status = 400
+            note(request, error="bad_request")
+            return mcp.tool_error(str(e))
+        finally:
+            fair.leave(user)
+            done(audit.finish(rec, status, started))
 
     @app.post("/api/convert")
     async def convert(request: Request, file: UploadFile = File(...), to: str | None = Form(None), format: str | None = Form(None),

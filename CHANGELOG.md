@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-10-27
 
 #### Added
+- **AI assistants** (FM-101): people can connect Claude, Copilot or another MCP assistant with a personal access key, so it converts and edits files on the company's own FileMill. Off until an admin turns it on; admins choose which tools assistants may use and can remove any key. Jobs show "via" the assistant in the audit log.
 - **Sign a PDF** (FM-117): draw, type or upload a signature, then place it, with initials, a date or a note, anywhere on any page, and save a signed copy. A visible signature, not a certified digital one, and the page says so.
 - **Shrink to a target size** (FM-116): Compress and Compress PDF can get files under a size, like 2 MB for a form or job site. FileMill keeps as much quality as it can, and says plainly when a size can't be reached.
 - **Rollout kit** (FM-108) in `docs/rollout/`: a staff guide, an announcement email and intranet post, a browser favourites policy and a list of converter sites to block.

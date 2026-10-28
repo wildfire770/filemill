@@ -68,6 +68,10 @@ def cant_shrink(target: str, best: str, pdf: bool = False) -> FileMillError:
     return FileMillError(422, f"This can't get under {target}. The smallest FileMill could make was {best}. {why}")
 
 
+def assistants_off() -> FileMillError:
+    return FileMillError(403, "Your IT team has turned AI assistants off. Your keys are kept and will work again when it's turned back on.")
+
+
 def malware() -> FileMillError:
     return FileMillError(422, "This file was blocked because it contains malware. It has been deleted.")
 

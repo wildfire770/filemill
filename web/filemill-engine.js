@@ -76,7 +76,7 @@ export function parseHealth(h) {
   return { mode: 'server', reason: '', engines: h.engines, deployed: !!h.deployed, editor: h.editor || null, auth: h.auth || 'off', brand: h.brand || null,
     limits: { ttl_min: h.limits.ttl_min, max_mb: h.limits.max_mb, max_pixels: h.limits.max_pixels },
     disabled: { tools: (h.disabled && h.disabled.tools) || [], formats: (h.disabled && h.disabled.formats) || [] },
-    retention: { none: !!(h.retention && h.retention.none), recent: !h.retention || h.retention.recent_in_browser !== false } };
+    retention: { none: !!(h.retention && h.retention.none), recent: !h.retention || h.retention.recent_in_browser !== false }, assistants: !!h.assistants };
 }
 export async function detectServer(base) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), HEALTH_TIMEOUT_MS);

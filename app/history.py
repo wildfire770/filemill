@@ -32,12 +32,13 @@ CREATE TABLE IF NOT EXISTS jobs (
   status INTEGER,
   result TEXT,
   error TEXT,
-  ms INTEGER
+  ms INTEGER,
+  via TEXT
 );
 CREATE INDEX IF NOT EXISTS jobs_ts ON jobs (ts);
 CREATE INDEX IF NOT EXISTS jobs_user ON jobs (user, ts);
 """
-COLUMNS = ("ts", "user", "action", "target", "kinds", "files", "bytes_in", "bytes_out", "status", "result", "error", "ms")
+COLUMNS = ("ts", "user", "action", "target", "kinds", "files", "bytes_in", "bytes_out", "status", "result", "error", "ms", "via")
 
 
 class History:
@@ -49,6 +50,8 @@ class History:
         path.parent.mkdir(parents=True, exist_ok=True)
         with self._db() as db:
             db.executescript(SCHEMA)
+            if "via" not in {r["name"] for r in db.execute("PRAGMA table_info(jobs)")}:
+                db.execute("ALTER TABLE jobs ADD COLUMN via TEXT")  # FM-101: which AI assistant ran the job, if one did
         self.prune()
 
     def _db(self) -> sqlite3.Connection:

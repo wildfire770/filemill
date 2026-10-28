@@ -21,6 +21,8 @@ TOOLS = {
     "pdfcompress": "Compress PDF",
 }
 FORMATS = ["png", "jpg", "webp", "pdf", "tiff", "gif", "bmp", "ico"]
+# What AI assistants can be offered (FM-101, app/mcp.py). Cut out and Redact need someone drawing on the page; Rename never uploads.
+AI_TOOLS = ["convert", "combine", "crop", "resize", "compress", "clean", "trim", "adjust", "trace", "pages", "split", "protect", "pdfcompress", "sign"]
 
 
 class SettingsError(ValueError):
@@ -46,6 +48,9 @@ class Values:
     seat_pdf: float | None = None
     seat_picture: float | None = None
     currency: str = ""
+    # AI assistants (FM-101): off until an admin turns them on; tools listed here are kept from assistants.
+    assistants: bool = False
+    assistant_tools_off: tuple[str, ...] = ()
 
 
 def check(raw: dict) -> Values:
@@ -68,6 +73,9 @@ def check(raw: dict) -> Values:
         raise SettingsError("That list of tools or formats wasn't valid. Reload the page and try again.")
     if len(formats) == len(FORMATS) and len(tools) == len(TOOLS):
         raise SettingsError("Leave at least one tool or format switched on, or people can't do anything.")
+    ai_off = tuple(sorted(set(raw.get("assistant_tools_off") or [])))
+    if any(t not in AI_TOOLS for t in ai_off):
+        raise SettingsError("That list of tools or formats wasn't valid. Reload the page and try again.")
     def price(key: str, what: str) -> float | None:
         v = raw.get(key)
         if v in (None, ""):
@@ -100,6 +108,7 @@ def check(raw: dict) -> Values:
         user_jobs_per_min=ints("user_jobs_per_min", 10, 1000, "Jobs a minute per person"),
         seat_pdf=price("seat_pdf", "The PDF editor seat price"), seat_picture=price("seat_picture", "The picture editor seat price"),
         currency=currency,
+        assistants=bool(raw.get("assistants")), assistant_tools_off=ai_off,
     )
 
 
@@ -159,6 +168,12 @@ class AdminSettings:
     def format_off(self, fmt: str) -> bool:
         return fmt in self.values.disabled_formats
 
+    def assistant_tools(self) -> list[str]:
+        """The tools assistants may use now: allowed for assistants and not switched off for everyone."""
+        v = self.values
+        on = [t for t in AI_TOOLS if t not in v.assistant_tools_off and not self.tool_off(t)]
+        return [t for t in on if t != "convert" or len(v.disabled_formats) < len(FORMATS)]
+
     def public(self) -> dict:
         """What every page needs to know (in /api/health)."""
         v = self.values
@@ -175,4 +190,5 @@ class AdminSettings:
                          "editor_url": b.editor_url, "editor_label": b.editor_label,
                          "user_jobs_at_once": b.user_jobs_at_once, "user_jobs_per_min": b.user_jobs_per_min},
             "tools": [{"id": k, "label": t} for k, t in TOOLS.items()], "formats": FORMATS, "customised": self.customised,
+            "assistant_tools": [{"id": k, "label": "Convert" if k == "convert" else TOOLS[k]} for k in AI_TOOLS],
         }

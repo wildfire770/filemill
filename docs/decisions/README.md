@@ -22,5 +22,6 @@ Template:
 | [0003](0003-pdf-engine.md) | Build the PDF tools on PyMuPDF, not Stirling-PDF | accepted |
 | [0004](0004-licence.md) | License FileMill under AGPL-3.0 | accepted |
 | [0005](0005-sign-in.md) | FileMill signs people in itself (LDAP or trial), before SSO | accepted |
+| [0006](0006-mcp.md) | AI assistants reach FileMill over MCP with personal keys, off until an admin turns it on | accepted |
 
 Pending decisions (open an ADR when work starts): job queue for long-running engines (FM-070).

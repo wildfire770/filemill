@@ -176,6 +176,26 @@ Multipart: `files`, repeated 2–50 times, in page order. Pictures and PDFs can 
 | Office, video or audio file | 415 | `{name}: Only pictures and PDFs can go into one PDF.` |
 | Any per-file error (size, type, password, damaged, malware) | as below | `{name}: {detail}`, e.g. `Q3 report: This PDF is password-protected. Remove the password and try again.` |
 
+## AI assistants (FM-101, [ADR 0006](decisions/0006-mcp.md))
+
+Only with sign-in on, and only working while an admin has turned them on (`assistants` in the admin settings; `/api/health` has `"assistants": true|false`).
+
+| Route | Who | Does |
+| --- | --- | --- |
+| `GET /api/assistants` | signed in | `{"enabled", "keys": [{"id", "name", "tail", "created", "last_used"}]}`: your own keys, never the keys themselves |
+| `POST /api/assistants/keys` | signed in | JSON `{"name"}` (1–60 characters) → the new key's row plus `"key"`, shown this once. 403 while turned off; 400 with no name or at 10 keys |
+| `POST /api/assistants/keys/{id}/remove` | signed in | Removes one of your own keys (404 otherwise) |
+| `GET /api/admin/assistants` | admins | `{"keys": [... with "user"]}`: everyone's keys |
+| `POST /api/admin/assistants/keys/{id}/remove`, `POST /api/admin/assistants/remove-all` | admins | Remove one key or all of them (`{"removed": n}`) |
+
+### `POST /mcp`
+
+MCP Streamable HTTP, protocol versions `2025-11-25`, `2025-06-18` and `2025-03-26`. Send `Authorization: Bearer fm_…`: without a valid key the answer is 401 with `WWW-Authenticate: Bearer`, and while assistants are turned off it's 403 (the `assistants_off` message below). One JSON-RPC message per request, answered with JSON. Notifications get 202. `initialize` returns an `Mcp-Session-Id`, and sending it back lets the audit log name the assistant (`via`). `GET` and `DELETE` get 405. The body is capped at four uploads' worth of base64 (413 otherwise).
+
+- `tools/list`: the tools assistants may use now. That's `convert`, `combine`, `crop`, `resize`, `compress`, `clean`, `trim`, `adjust`, `trace`, `pages`, `split`, `protect`, `pdfcompress` and `sign`, minus any the admin unticked for assistants or switched off for everyone. Each has an `inputSchema`: `{"file": {"name", "data" (base64)}, "params": {...}}` with the same params as `/api/tools/{tool}`. `convert` takes `{"file", "to", "quality"?, "dpi"?}` and `combine` takes `{"files": [2–50 files]}`. All are marked `readOnlyHint`.
+- `tools/call` → `{"content": [{"type": "text", "text": "{name} ({bytes} bytes). {note}"}, …]}`. The second item is `{"type": "image", "data", "mimeType"}` for PNG, JPG, WEBP and GIF, otherwise `{"type": "resource", "resource": {"uri": "filemill://result/{name}", "mimeType", "blob"}}`. A problem comes back as `{"isError": true, "content": [{"type": "text", "text": <the message the page would show>}]}`, including fair-use limits. An unknown tool is JSON-RPC error -32602 and an unknown method -32601.
+- Each call is a normal job in the audit log and job history (`action` and `target` as on the page, plus `via`), and its folder is deleted as soon as the answer is sent.
+
 ## `GET /api/metrics`
 
 Prometheus text format (`text/plain; version=0.0.4`): job, error, input-type and byte counters since the process started. 404 when `FILEMILL_METRICS=false`. Metric names and labels: [operations.md](operations.md). Every `POST /api/...` request also writes one audit line, described there too.
@@ -204,6 +224,7 @@ All errors are JSON `{"detail": "..."}`. The page shows `detail` word for word. 
 | Over a per-person fair-use limit (jobs at once or a minute) | 429 | `You're sending files faster than FileMill allows for one person. It will carry on in a moment.` with `Retry-After` (seconds); the page waits and retries. Only for a signed-in or proxy-named person |
 | Needs more memory than one job may use | 413 | `This file needs more memory than FileMill allows for one job. Try a smaller one.` |
 | Can't get under the target size (FM-116) | 422 | `This can't get under 500 KB. The smallest FileMill could make was 712.4 KB. Any smaller and the picture would be too small to use.` (PDFs: `… Most of it is probably text and fonts, which don't shrink. Try splitting it into parts.`) |
+| AI assistants turned off by an admin (`/mcp`, creating a key) | 403 | `Your IT team has turned AI assistants off. Your keys are kept and will work again when it's turned back on.` |
 | Took over 60 s | 504 | `This file took too long to process. Try a smaller one.` |
 | Malware found | 422 | `This file was blocked because it contains malware. It has been deleted.` |
 | Over the scanner's size limit (clamd `StreamMaxLength`) | 413 | `This file is too big for the virus scanner, so it wasn't accepted. Try a smaller file, or ask IT to raise the scanner's limit.` |

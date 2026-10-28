@@ -81,7 +81,7 @@ class App extends Component {
     E.applyEngines(s.engines);
     let me = { user: null, history: false };
     if (s.auth !== 'off') { try { me = await E.getJSON(`${API}/api/auth/me`); } catch (e) {} }
-    this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true } });
+    this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants });
     if (s.retention && !s.retention.recent) Recent.clear(); // IT switched it off: forget what this browser kept
     setTimeout(() => this.loadRecent(), 0);
     this.setState({ mode: s.mode, modeReason: s.reason, limits: s.limits, deployed: s.deployed, editor: s.editor, auth: s.auth, user: me.user, hasHistory: !!me.history, brand: s.brand });
@@ -142,6 +142,7 @@ class App extends Component {
   async signOutNow() {
     await Promise.all([Recent.clear(), E.postJSON(`${API}/api/auth/logout`).catch(() => {})]);
     try { Object.keys(localStorage).filter(k => k.startsWith('filemill-signature')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+    this.setState({ ai: null, aiAll: null, aiDlg: null });
     this.sgRecalled = false;
     this.gen++; this.revoke(this.state.files); this.dropMerged();
     this.setState({ user: null, view: null, menu: false, files: [], step: 1, merged: null, busy: false });
@@ -163,6 +164,7 @@ class App extends Component {
       this.setState({ adData: d });
       if (tab === 'branding') this.brandLoaded(d);
       if (tab === 'settings') this.settingsLoaded(d);
+      if (tab === 'settings' && this.state.auth !== 'off') this.setState({ aiAll: (await E.getJSON(`${API}/api/admin/assistants`)).keys, aiAllConfirm: false });
     } catch (e) { if (req === this.adReq) this.setState({ adErr: e.message }); }
   }
   adReq = 0;
@@ -179,7 +181,32 @@ class App extends Component {
     document.title = d.brand && d.brand.name ? `FileMill · ${d.brand.name}` : 'FileMill';
   }
   // Settings tab: the form starts from what's saved (empty fields mean "the default").
-  settingsLoaded(d, msg = '') { this.setState({ adData: d, stEdit: { ...d.values }, stMsg: msg }); }
+
+  // AI assistants (FM-101).
+  async openAssistants() {
+    this.setState({ view: 'assistants', menu: false, ai: null, aiErr: '', aiConfirm: null, aiNew: null });
+    window.scrollTo({ top: 0 });
+    try { this.setState({ ai: await E.getJSON(`${API}/api/assistants`) }); } catch (e) { this.setState({ aiErr: e.message }); }
+  }
+  async aiCreate() {
+    const d = this.state.aiDlg; if (!d || !d.name.trim() || this.state.aiBusy) return;
+    this.setState({ aiBusy: true, aiErr: '' });
+    try {
+      const k = await E.postJSON(`${API}/api/assistants/keys`, { name: d.name.trim() });
+      this.setState(s => ({ aiDlg: { ...d, name: k.name, key: k.key, stage: 'key', tab: /copilot/i.test(k.name) ? 'copilot' : 'claude' }, aiNew: k.id,
+        ai: { ...(s.ai || { enabled: true }), keys: [{ id: k.id, name: k.name, tail: k.tail, created: k.created, last_used: null }, ...((s.ai && s.ai.keys) || [])] } }));
+    } catch (e) { this.setState({ aiErr: e.message }); }
+    this.setState({ aiBusy: false });
+  }
+  closeKeyDialog() { this.aiFocused = false; this.setState({ aiDlg: null, aiCopied: null, aiErr: '' }); }
+  async aiRemove(url, admin = false) {
+    try {
+      await E.postJSON(API + url);
+      if (admin) this.setState({ aiAll: (await E.getJSON(`${API}/api/admin/assistants`)).keys, aiAllConfirm: false });
+      else this.setState({ ai: await E.getJSON(`${API}/api/assistants`), aiConfirm: null });
+    } catch (e) { this.setState(admin ? { stMsg: e.message } : { aiErr: e.message }); }
+  }
+  settingsLoaded(d, msg = '') { this.setState({ adData: d, stEdit: { ...d.values }, stMsg: msg, aiOn: !!d.values.assistants && this.state.auth !== 'off' }); }
   async saveSettings(reset = false) {
     this.setState({ stBusy: true, stMsg: '' });
     try {
@@ -241,6 +268,7 @@ class App extends Component {
         return { key: id, kind: 'fmt', icon: P.file, label: `Convert to ${f.label}`, sub: f.hint, off: !server && !E.BROWSER_OK.includes(id) }; }),
       ...(s.off.tools.includes('combine') || s.off.formats.includes('pdf') ? [] : [{ key: 'combine', kind: 'combine', icon: P.file, label: 'Images → one PDF', sub: 'Photos and PDFs as one document', off: !server }]),
       { key: 'add', kind: 'add', icon: P.upload, label: 'Add files', sub: 'Choose files from this computer' },
+      ...(s.aiOn && s.user ? [{ key: 'assistants', kind: 'assistants', icon: P.external, label: 'AI assistants', sub: 'Connect Claude or Copilot with an access key' }] : []),
       ...(s.hasHistory && s.user ? [{ key: 'jobs', kind: 'jobs', icon: P.clock, label: 'Your recent jobs', sub: 'What you converted and edited' }] : []),
       ...(admin ? [{ key: 'usage', kind: 'usage', icon: P.clock, label: 'Usage and audit log', sub: 'Admins' }, { key: 'branding', kind: 'branding', icon: P.external, label: 'Branding', sub: 'Admins: name, colour and logo' },
         { key: 'settings', kind: 'settings', icon: P.external, label: 'Settings', sub: 'Admins: tools on or off, limits, retention' }] : []),
@@ -267,6 +295,7 @@ class App extends Component {
     else if (item.kind === 'combine') this.setState({ act: 'convert', fmt: 'pdf', combine: true, step: go, view: null });
     else if (item.kind === 'add') { this.setState({ step: 1, view: null }); setTimeout(() => this.input && this.input.click(), 0); }
     else if (item.kind === 'jobs') return this.openActivity('mine');
+    else if (item.kind === 'assistants') return this.openAssistants();
     else if (item.kind === 'usage') return this.openActivity('usage');
     else if (item.kind === 'branding') return this.openActivity('branding');
     else if (item.kind === 'settings') return this.openActivity('settings');
@@ -1071,7 +1100,7 @@ class App extends Component {
     </form>`;
     const initials = st.user ? st.user.display.split(/[\s.@_-]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') : '';
     const jobLabel = r => r.action === 'convert' ? `Convert to ${(r.target || '').toUpperCase()}` : r.action === 'tool' ? ((T.TOOLS.find(t => t.id === r.target) || {}).label || r.target)
-      : { combine: 'Images → one PDF', 'sign-in': 'Sign-in', preview: 'Preview', thumbs: 'PDF page pictures', find: 'Redact: find' }[r.action] || r.action;
+      : { combine: 'Images → one PDF', 'sign-in': 'Sign-in', preview: 'Preview', thumbs: 'PDF page pictures', find: 'Redact: find', 'sign-pages': 'Sign: page pictures', 'assistant-key': 'AI assistant key' }[r.action] || r.action;
     const when = ts => { const d = new Date(ts), now = new Date(), hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       return d.toDateString() === now.toDateString() ? hm : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${hm}`; };
     const result = r => r.result === 'ok' ? 'OK' : r.status === 401 && r.action === 'sign-in' ? 'Wrong password' : r.status === 422 && /malware/.test(r.error || '') ? 'Blocked · virus scan' : `Failed${r.error ? ` · ${r.error}` : ''}`;
@@ -1090,6 +1119,91 @@ class App extends Component {
         ${est.length ? html`<p class="rep-est"><strong class="tnum">≈ ${money(total, cur)} a month</strong> in seats not needed: ${est.map(([n, p, what]) => `${n} ${n === 1 ? 'person' : 'people'} × ${money(p, cur)} ${what} seat`).join(' and ')}. <span class="muted">An estimate from the seat prices set in Settings; it assumes each person here would otherwise need their own seat.</span></p>`
           : html`<p class="muted">Jobs people would otherwise need a paid PDF or picture editor, or an outside website, for. Set seat prices in Settings to see an estimate in money.</p>`}
       </div>`; };
+
+    // AI assistants (FM-101, mock "FileMill AI Assistants"): each person's access keys, and the setup steps for each kind of assistant.
+    const aiUrl = new URL(`${API}/mcp`, location.href).href, dlg = st.aiDlg;
+    const SETUP = {
+      claude: { label: 'Claude Code', steps: ['Open a terminal on the computer where you use Claude Code.', 'Paste the command below and press Enter.', 'In Claude Code, ask, for example, "Use FileMill to turn photo.heic into a JPG."'],
+        snippet: k => `claude mcp add --transport http filemill ${aiUrl} --header "Authorization: Bearer ${k}"`, note: 'Claude apps that only offer "sign in" connectors can’t use a key yet. Ask IT if you need one of those.' },
+      copilot: { label: 'Copilot', steps: ['In VS Code, open the command palette and run "MCP: Open User Configuration".', 'Add the settings below inside "servers", then save.', 'In Copilot Chat (agent mode), ask Copilot to use FileMill on a file.'],
+        snippet: k => `"filemill": {\n  "type": "http",\n  "url": "${aiUrl}",\n  "headers": { "Authorization": "Bearer ${k}" }\n}`, note: 'Some Copilot apps are managed by IT. If you don’t see the setting, ask them to add FileMill.' },
+      other: { label: 'Other', steps: ['In your assistant’s settings, look for MCP "servers", "tools" or "connectors".', 'Add one with this address, and the key as an Authorization header.', 'Save, then ask the assistant to use FileMill.'],
+        snippet: k => `Address:  ${aiUrl}\nHeader:   Authorization: Bearer ${k}`, note: 'FileMill uses MCP over HTTP. Most assistants that can add a server by address and header can use it.' },
+    };
+    const setup = dlg ? SETUP[dlg.tab || 'claude'] : null, snippet = dlg && dlg.key ? setup.snippet(dlg.key) : '';
+    const copy = (text, which) => { try { navigator.clipboard.writeText(text); } catch (e) {} this.setState({ aiCopied: which }); clearTimeout(this.aiCt); this.aiCt = setTimeout(() => this.setState({ aiCopied: null }), 1800); };
+    const keyIcon = 'M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4ZM16.5 7.5h.01';
+    const day = ts => ts ? new Date(ts).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : null;
+    const ai = st.ai, aiOff = ai && !ai.enabled;
+    const assistantsPage = st.view === 'assistants' && st.user && html`<section class="wrap section activity ai" aria-labelledby="ai-h">
+      <div class="act-top">
+        <div><h1 id="ai-h">AI assistants</h1>
+          <p class="muted ai-lead">Connect an AI assistant like Claude or Copilot so it can convert and edit files for you. It does the work on the company's own server, so your files never leave the company.</p></div>
+        <span class="ai-top-btns">
+          <button type="button" class="btn-go" disabled=${!ai || aiOff} onClick=${() => this.setState({ aiDlg: { stage: 'name', name: '', tab: 'claude' }, aiErr: '' })}><${Icon} d="M5 12h14M12 5v14" size=${18} sw=${2.25} />Create a key</button>
+          <button type="button" class="btn-sec" onClick=${() => this.setState({ view: null })}>Back to FileMill</button>
+        </span>
+      </div>
+      ${aiOff && html`<div role="status" class="warn">Your admin has turned AI assistants off for now. Your keys are kept and will work again when it's turned back on.</div>`}
+      ${st.aiErr && !dlg && html`<div role="alert" class="warn is-error">${st.aiErr}</div>`}
+      <section class="set-block" aria-labelledby="keys-h">
+        <div class="ai-head"><h2 id="keys-h">Your access keys</h2><span class="muted">${ai && ai.keys.length ? `${ai.keys.length} key${ai.keys.length === 1 ? '' : 's'}` : ''}</span></div>
+        ${!ai ? html`<p class="muted">Loading…</p>` : !ai.keys.length ? html`<div class="ai-empty">
+            <span class="ai-icon"><${Icon} d=${keyIcon} size=${24} /></span>
+            <strong>No keys yet</strong>
+            <p class="muted">Create a key, then paste it into your assistant's settings. FileMill walks you through it.</p>
+            <button type="button" class="chip" disabled=${aiOff} onClick=${() => this.setState({ aiDlg: { stage: 'name', name: '', tab: 'claude' }, aiErr: '' })}>Create your first key</button>
+          </div>`
+        : html`<ul class="ai-keys">${ai.keys.map(k => html`<li key=${k.id}>
+            <div class="ai-key">
+              <span class="ai-icon small"><${Icon} d=${keyIcon} size=${19} /></span>
+              <span class="ai-key-text"><span><strong>${k.name}</strong>${k.id === st.aiNew && html`<span class="ai-new">New</span>`}</span>
+                <span class="muted tnum">Created ${day(k.created)} · ${k.last_used ? `Last used ${day(k.last_used)}` : 'Not used yet'} · Ends in ${k.tail}</span></span>
+              ${st.aiConfirm !== k.id && html`<button type="button" class="chip" onClick=${() => this.setState({ aiConfirm: k.id })}>Remove</button>`}
+            </div>
+            ${st.aiConfirm === k.id && html`<div role="alertdialog" aria-label=${`Remove ${k.name}`} class="ai-confirm">
+              <span>Remove this key? <strong>${k.name}</strong> will stop working right away.</span>
+              <span class="ai-confirm-btns"><button type="button" class="chip" onClick=${() => this.setState({ aiConfirm: null })}>Keep it</button>
+                <button type="button" class="chip is-danger-fill" onClick=${() => this.aiRemove(`/api/assistants/keys/${k.id}/remove`)}>Remove key</button></span>
+            </div>`}
+          </li>`)}</ul>`}
+      </section>
+      <p class="muted ai-foot">Your assistant can only do what you can do in FileMill, and only with the tools your admin allows. Each job shows up in your recent jobs.</p>
+    </section>`;
+    const keyDialog = dlg && html`<div class="ai-backdrop" onClick=${e => { if (e.target === e.currentTarget && dlg.stage === 'name') this.setState({ aiDlg: null }); }}
+        onKeyDown=${e => { if (e.key === 'Escape') this.closeKeyDialog(); }}>
+      <div role="dialog" aria-modal="true" aria-labelledby="dlg-h" class="ai-dialog">
+        <div class="ai-dlg-top">
+          <div><h2 id="dlg-h">${dlg.stage === 'key' ? 'Your new access key' : 'Create a key'}</h2>
+            <p class="muted">${dlg.stage === 'key' ? `For “${dlg.name}”. Copy it, then follow the steps for your assistant.` : 'Give it a name you’ll recognise.'}</p></div>
+          <button type="button" class="sq small" aria-label="Close" onClick=${() => this.closeKeyDialog()}><${Icon} d=${P.x} size=${18} /></button>
+        </div>
+        ${dlg.stage === 'name' ? html`<form class="ai-dlg-body" onSubmit=${e => { e.preventDefault(); this.aiCreate(); }}>
+          <label class="ctl"><span class="field-label">Key name</span>
+            <input class="text-in" type="text" maxlength="60" autocomplete="off" placeholder="For example, Claude on my laptop" value=${dlg.name} ref=${el => el && !this.aiFocused && (this.aiFocused = true, el.focus())}
+              onInput=${e => this.setState({ aiDlg: { ...dlg, name: e.target.value } })} />
+            <span class="rd-hint">Pick something that tells you where it's used, so you know which one to remove later.</span></label>
+          <div class="chips">${['Claude on my laptop', 'Copilot at work', 'Office PC'].map(n => html`<button key=${n} type="button" class="chip" aria-pressed=${dlg.name === n} onClick=${() => this.setState({ aiDlg: { ...dlg, name: n } })}>${n}</button>`)}</div>
+          ${st.aiErr && html`<div role="alert" class="warn is-error">${st.aiErr}</div>`}
+          <div class="ai-dlg-actions"><button type="button" class="btn-sec" onClick=${() => this.closeKeyDialog()}>Cancel</button>
+            <button type="submit" class="btn-go" disabled=${!dlg.name.trim() || st.aiBusy}>Create key</button></div>
+        </form>`
+        : html`<div class="ai-dlg-body">
+          <div class="ai-keybox"><code>${dlg.key}</code>
+            <button type="button" class=${`btn-go small${st.aiCopied === 'key' ? ' is-done' : ''}`} onClick=${() => copy(dlg.key, 'key')}>${st.aiCopied === 'key' ? 'Copied' : 'Copy'}</button></div>
+          <div role="alert" class="warn"><strong>You won't see this again.</strong> Copy it now and paste it into your assistant. Treat it like a password: anyone with it can use FileMill as you.</div>
+          <h3>Set up your assistant</h3>
+          <div role="tablist" aria-label="Assistant" class="seg three">
+            <span class="seg-thumb" aria-hidden="true" style=${`transform:translateX(${['claude', 'copilot', 'other'].indexOf(dlg.tab) * 100}%)`}></span>
+            ${Object.entries(SETUP).map(([id, v]) => html`<button key=${id} type="button" role="tab" class="seg-btn" aria-selected=${dlg.tab === id} onClick=${() => this.setState({ aiDlg: { ...dlg, tab: id } })}>${v.label}</button>`)}
+          </div>
+          <ol class="ai-steps">${setup.steps.map((t, i) => html`<li key=${i}><span class="ai-step-n">${i + 1}</span><span>${t}</span></li>`)}</ol>
+          <div class="ai-snippet"><pre>${snippet}</pre><button type="button" class="chip" aria-label="Copy settings" onClick=${() => copy(snippet, 'snip')}>${st.aiCopied === 'snip' ? 'Copied' : 'Copy'}</button></div>
+          <p class="muted ai-note">${setup.note}</p>
+          <div class="ai-dlg-actions"><button type="button" class="btn-go" onClick=${() => this.closeKeyDialog()}>Done</button></div>
+        </div>`}
+      </div>
+    </div>`;
     const se = st.stEdit, setSE = o => this.setState(s => ({ stEdit: { ...s.stEdit, ...o }, stMsg: '' }));
     const flip = (k, id) => setSE({ [k]: se[k].includes(id) ? se[k].filter(x => x !== id) : [...se[k], id] });
     const groups = [['Pictures', ['crop', 'resize', 'compress', 'clean', 'trim', 'cutout', 'trace', 'adjust']], ['PDF', ['combine', 'pages', 'split', 'protect', 'redact', 'pdfcompress', 'sign']], ['File names', ['rename']]];
@@ -1143,6 +1257,37 @@ class App extends Component {
           <label class="ctl set-num"><span class="field-label">Currency</span>
             <input class="text-in" type="text" maxlength="4" placeholder="$" value=${se.currency ?? ''} onInput=${e => setSE({ currency: e.target.value })} /></label>
         </div>
+      </section>
+
+      <section class="set-block" aria-labelledby="set-ai">
+        <div class="ai-admin-top">
+          <div><h2 id="set-ai">AI assistants</h2>
+            <p class="muted">${se.assistants ? 'People can connect their own assistant with a personal access key.' : 'Off by default. When it’s on, people can connect their own assistant with a personal access key.'}</p></div>
+          <button type="button" role="switch" class="switch ai-main" aria-checked=${!!se.assistants} onClick=${() => setSE({ assistants: !se.assistants })}>Let people connect AI assistants<span class="switch-track" aria-hidden="true"><span></span></span></button>
+        </div>
+        ${!se.assistants ? html`<p class="ai-off-note">Off: assistants can't use FileMill, and existing keys stop working. ${st.aiAll ? `The ${st.aiAll.length} key${st.aiAll.length === 1 ? ' is' : 's are'} kept` : 'Keys are kept'}, so turning this back on restores them.</p>`
+        : html`<div class="set-group"><span class="field-label">Tools assistants may use</span>
+            <span class="rd-hint">Only tools that are on above can be picked here.</span>
+            <div class="ai-tools">${(ad.assistant_tools || []).map(t => { const offAll = t.id === 'convert' ? se.disabled_formats.length === ad.formats.length : se.disabled_tools.includes(t.id), on = !offAll && !se.assistant_tools_off.includes(t.id);
+              return html`<label key=${t.id} class=${`ai-tool${on ? ' is-on' : ''}${offAll ? ' is-off' : ''}`}><input type="checkbox" checked=${on} disabled=${offAll} onChange=${() => flip('assistant_tools_off', t.id)} />
+                <span><span>${t.label}</span>${offAll && html`<span class="muted">Off for everyone</span>`}</span></label>`; })}</div>
+          </div>`}
+        <div class="set-group">
+          <div class="ai-head"><div><span class="field-label">Keys across the company</span>
+            <span class="rd-hint">${!st.aiAll ? 'Loading…' : st.aiAll.length ? `${st.aiAll.length} key${st.aiAll.length === 1 ? '' : 's'} from ${new Set(st.aiAll.map(k => k.user)).size} ${new Set(st.aiAll.map(k => k.user)).size === 1 ? 'person' : 'people'}` : 'None'}</span></div>
+            ${!st.aiAllConfirm && html`<button type="button" class="chip is-danger" disabled=${!st.aiAll || !st.aiAll.length} onClick=${() => this.setState({ aiAllConfirm: true })}>Remove all keys</button>`}</div>
+          ${st.aiAllConfirm && html`<div role="alertdialog" aria-label="Remove all keys" class="ai-confirm">
+            <span>Remove all ${st.aiAll.length} keys? Everyone's assistant stops working until they create a new key. This can't be undone.</span>
+            <span class="ai-confirm-btns"><button type="button" class="chip" onClick=${() => this.setState({ aiAllConfirm: false })}>Keep them</button>
+              <button type="button" class="chip is-danger-fill" onClick=${() => this.aiRemove('/api/admin/assistants/remove-all', true)}>Remove all keys</button></span></div>`}
+          ${st.aiAll && st.aiAll.length > 0 && html`<div class="act-table ai-all" role="table" aria-label="Keys across the company">
+            <div class="act-row act-head" role="row"><span role="columnheader">Person</span><span role="columnheader">Key name</span><span role="columnheader">Last used</span><span role="columnheader"><span class="sr-only">Remove</span></span></div>
+            ${st.aiAll.map(k => html`<div key=${k.id} class="act-row" role="row"><strong role="cell">${k.user}</strong><span role="cell">${k.name}</span>
+              <span role="cell" class=${k.last_used ? '' : 'muted'}>${k.last_used ? new Date(k.last_used).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never used'}</span>
+              <span role="cell" class="ai-rm"><button type="button" class="chip" aria-label=${`Remove ${k.user}'s key ${k.name}`} onClick=${() => this.aiRemove(`/api/admin/assistants/keys/${k.id}/remove`, true)}>Remove</button></span></div>`)}
+          </div>`}
+        </div>
+        <p class="rd-hint">For IT: assistants connect over MCP (Model Context Protocol) at ${new URL(`${API}/mcp`, location.href).href}. Each request uses the person's own key and is limited to the tools picked here. Save settings to apply the switch and the tools.</p>
       </section>
       <section class="set-block" aria-labelledby="set-more">
         <h2 id="set-more">Sign-in and links</h2>
@@ -1207,7 +1352,7 @@ class App extends Component {
     const rowsOf = (rows, who) => html`<div class="act-table" role="table" aria-label=${who ? 'Audit log' : 'Your recent jobs'}>
       <div class=${`act-row act-head${who ? ' who' : ''}`} role="row"><span role="columnheader">Time</span>${who && html`<span role="columnheader">User</span>`}<span role="columnheader">Tool</span><span role="columnheader">In</span><span role="columnheader">Out</span><span role="columnheader">Result</span></div>
       ${rows.length ? rows.map((r, i) => { const [a, b] = sizes(r); return html`<div key=${i} class=${`act-row${who ? ' who' : ''}`} role="row">
-        <span class="muted" role="cell">${when(r.ts)}</span>${who && html`<span role="cell">${r.user || '—'}</span>`}<span role="cell">${jobLabel(r)}</span><span role="cell">${a}</span><span role="cell">${b}</span>
+        <span class="muted" role="cell">${when(r.ts)}</span>${who && html`<span role="cell">${r.user || '—'}</span>`}<span role="cell" class="act-tool">${jobLabel(r)}${r.via && html`<span class="via" title=${`Started by ${r.user || 'someone'}'s ${r.via} assistant`}>via ${r.via}</span>`}</span><span role="cell">${a}</span><span role="cell">${b}</span>
         <strong role="cell" class=${r.result === 'ok' ? 'c-ok' : 'c-err'}>${result(r)}</strong></div>`; })
         : html`<div class="act-empty">${who ? 'Nothing here yet.' : 'No jobs yet. Converted and edited files show up here.'}</div>`}
     </div>`;
@@ -1317,6 +1462,7 @@ class App extends Component {
           <button type="button" class="who" aria-expanded=${st.menu} aria-controls="who-menu" ref=${el => (this.whoBtn = el)} onClick=${() => this.setState({ menu: !st.menu })}>
             <span class="avatar" aria-hidden="true">${initials}</span><span class="who-text"><strong>${st.user.display}</strong><span>${st.user.via === 'trial' ? 'Trial sign-in' : 'Signed in with company login'}</span></span></button>
           ${st.menu && html`<span class="who-menu" id="who-menu" onKeyDown=${e => { if (e.key === 'Escape') { this.setState({ menu: false }); this.whoBtn && this.whoBtn.focus(); } }}>
+            ${st.aiOn && html`<button type="button" onClick=${() => this.openAssistants()}>AI assistants</button>`}
             ${isAdmin && html`<button type="button" onClick=${() => this.openActivity('settings')}>Settings</button><button type="button" onClick=${() => this.openActivity('branding')}>Branding</button>`}
             ${st.hasHistory && (isAdmin
               ? html`<button type="button" onClick=${() => this.openActivity('usage')}>Usage and audit log</button><button type="button" onClick=${() => this.openActivity('mine')}>Your recent jobs</button>`
@@ -1333,8 +1479,9 @@ class App extends Component {
 </header>
 
 <main id="main" tabindex="-1">
-${activity}
-${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
+${activity || assistantsPage}
+${keyDialog}
+${!activity && !assistantsPage && html`<section id="convert" class="hero" aria-labelledby="conv-h">
   <div id="top" class="wrap hero-in">
     <div class="hero-copy">
       <div class="hero-head">

@@ -18,7 +18,7 @@ One JSON line per `POST /api/...` request, written to standard output (so `docke
 | `ts` | When the request finished, UTC |
 | `rid` | Request id; the same value is in the `X-Request-Id` response header, so a user's error can be matched to its line |
 | `user` | The signed-in user ([sign-in](configuration.md#sign-in)); with sign-in off, the value of the `FILEMILL_USER_HEADER` header when set (left out otherwise). For `sign-in`, the name that was tried |
-| `action` | `convert`, `tool`, `combine`, `branding` and `settings` (admin changes; target says which), `sign-in` (target is the mode; failed attempts are `error` with status 401, 403 or 429; the password is never logged), `preview` (thumbnail when a file is added), `thumbs` (PDF page organizer) or `find` (Redact PDF: page pictures and suggested marks; the words searched for are never logged) |
+| `action` | `convert`, `tool`, `combine`, `branding` and `settings` (admin changes; target says which), `sign-in` (target is the mode; failed attempts are `error` with status 401, 403 or 429; the password is never logged), `preview` (thumbnail when a file is added), `thumbs` (PDF page organizer) `find` (Redact PDF: page pictures and suggested marks; the words searched for are never logged), `sign-pages` (Sign a PDF page pictures) or `assistant-key` (an access key made or removed; target `create`, `remove` or `remove-all`; never the key) |
 | `target` | Output format (`convert`), tool id (`tool`), or `pdf` (`combine`). Left out when the request named an unknown format or tool |
 | `kinds` | Detected type of each upload (`heic`, `pdf`, `jpg`…), from the file's bytes |
 | `files`, `bytes_in` | Number and total size of uploads |
@@ -26,6 +26,7 @@ One JSON line per `POST /api/...` request, written to standard output (so `docke
 | `status`, `result` | HTTP status, and `ok` (below 400) or `error` |
 | `error` | The error message as the user saw it, minus any file name, at most 200 characters |
 | `ms` | Time taken, including upload and malware scan |
+| `via` | Set when an AI assistant ran the job over `/mcp` (FM-101): the assistant's name from MCP `initialize` (`Claude`, `Copilot`, or what it calls itself) |
 
 Malware blocks also log the ClamAV signature name with the request id, on a separate line (never the file name).
 

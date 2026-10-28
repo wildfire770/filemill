@@ -140,3 +140,62 @@ test('licences saved: job counts on Usage, and money only once seat prices are s
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByText('Saved. The changes apply for everyone now.')).toBeVisible();
 });
+
+test('AI assistants: off until an admin turns them on; people make a key, an assistant uses it, and it can be removed', async ({ page, browser }) => {
+  await signIn(page, 'Sam Admin', 'admin-2026');
+  await expect(page.locator('.who')).toBeVisible();
+  await page.locator('.who').click();
+  await expect(page.locator('.who-menu').getByRole('button', { name: 'AI assistants' })).toHaveCount(0);
+  await page.locator('.who-menu').getByRole('button', { name: 'Settings' }).click();
+  const main = page.getByRole('switch', { name: 'Let people connect AI assistants' });
+  await expect(main).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByText("Off: assistants can't use FileMill")).toBeVisible();
+  await main.click();
+  await page.getByRole('checkbox', { name: 'Trace to SVG' }).uncheck();
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('Saved. The changes apply for everyone now.')).toBeVisible();
+  await page.screenshot({ path: 'screenshots/desktop-light-admin-assistants.png', fullPage: true, animations: 'disabled' });
+
+  const { ctx, page: staff } = await staffPage(browser);
+  await staff.locator('.who').click();
+  await staff.locator('.who-menu').getByRole('button', { name: 'AI assistants' }).click();
+  await expect(staff.getByRole('heading', { name: 'AI assistants', level: 1 })).toBeVisible();
+  await expect(staff.getByText('No keys yet')).toBeVisible();
+  await staff.getByRole('button', { name: 'Create a key' }).click();
+  const dialog = staff.getByRole('dialog', { name: 'Create a key' });
+  await expect(dialog.getByRole('button', { name: 'Create key' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Claude on my laptop' }).click();
+  await dialog.getByRole('button', { name: 'Create key' }).click();
+  const made = staff.getByRole('dialog', { name: 'Your new access key' });
+  const key = (await made.locator('code').textContent())!;
+  expect(key).toMatch(/^fm_[A-Za-z0-9]{32}$/);
+  await expect(made.getByText("You won't see this again.")).toBeVisible();
+  await expect(made.locator('pre')).toContainText(`claude mcp add --transport http filemill http://localhost:8770/mcp --header "Authorization: Bearer ${key}"`);
+  await made.getByRole('tab', { name: 'Copilot' }).click();
+  await expect(made.locator('pre')).toContainText('"type": "http"');
+  await staff.screenshot({ path: 'screenshots/desktop-light-assistant-key.png', animations: 'disabled' });
+  await made.getByRole('button', { name: 'Done' }).click();
+  await expect(staff.locator('.ai-keys li')).toHaveCount(1);
+  await expect(staff.locator('.ai-keys li')).toContainText(`Ends in ${key.slice(-4)}`);
+
+  // An assistant with the key sees the tools the admin allowed, and its jobs say so.
+  const call = (method: string, params = {}) => staff.request.post('/mcp', { headers: { Authorization: `Bearer ${key}` }, data: { jsonrpc: '2.0', id: 1, method, params } });
+  const init = await call('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude-code', version: '2' } });
+  expect(init.status()).toBe(200);
+  const names = ((await (await call('tools/list')).json()).result.tools as { name: string }[]).map(t => t.name);
+  expect(names).toContain('convert');
+  expect(names).not.toContain('trace');
+
+  await staff.locator('.ai-keys').getByRole('button', { name: 'Remove', exact: true }).click();
+  await staff.getByRole('alertdialog').getByRole('button', { name: 'Remove key' }).click();
+  await expect(staff.getByText('No keys yet')).toBeVisible();
+  expect((await call('ping')).status()).toBe(401);
+  await ctx.close();
+
+  await page.reload();
+  await openSettings(page);
+  await page.getByRole('checkbox', { name: 'Trace to SVG' }).check();
+  await page.getByRole('switch', { name: 'Let people connect AI assistants' }).click();
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('Saved. The changes apply for everyone now.')).toBeVisible();
+});

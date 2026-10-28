@@ -510,3 +510,21 @@ a.tool-card { text-decoration: none; }
 .skip { position: absolute; left: 16px; top: -60px; z-index: 50; padding: 12px 18px; border-radius: 12px; background: var(--color-primary); color: var(--color-primary-content); font-weight: 700; text-decoration: none; }
 .skip:focus { top: 12px; }
 main:focus { outline: none; }
+/* Ctrl+K search (FM-100). */
+.search-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; border: 0; border-radius: 12px; background: var(--color-base-300); color: var(--color-base-content); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.search-btn:hover { background: var(--tint); }
+kbd { display: inline-block; min-width: 22px; padding: 2px 6px; border-radius: 6px; background: var(--color-base-100); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; text-align: center; }
+.search-backdrop { position: fixed; inset: 0; z-index: 40; display: flex; justify-content: center; align-items: flex-start; padding: 12vh 24px 24px; background: rgba(21,19,46,.45); }
+.search { width: min(640px, 100%); max-height: 76vh; display: flex; flex-direction: column; border-radius: 16px; background: var(--color-base-100); box-shadow: 0 24px 64px -16px rgba(0,0,0,.45); overflow: hidden; }
+.search-field { display: flex; align-items: center; gap: 12px; padding: 0 18px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.search-field input { flex: 1; min-width: 0; min-height: 60px; border: 0; background: transparent; color: var(--color-base-content); font: inherit; font-size: 18px; outline: none; }
+.search-list { margin: 0; padding: 8px; list-style: none; overflow-y: auto; }
+.search-item { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 8px 12px; border-radius: 10px; cursor: pointer; }
+.search-item.is-on { background: var(--tint); box-shadow: inset 3px 0 0 var(--color-primary); }
+.search-item.is-off { cursor: default; opacity: .6; }
+.search-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.search-text strong { font-size: 15px; }
+.search-text span { font-size: 13px; color: var(--muted); }
+.search-tag { flex: none; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--color-warning); color: var(--color-warning-content); }
+.search-empty { margin: 0; padding: 18px 20px; color: var(--muted); }
+.search-help { margin: 0; padding: 10px 18px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }

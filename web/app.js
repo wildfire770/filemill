@@ -4,6 +4,7 @@ import { html, render, Component } from './vendor/htm-preact-standalone.js';
 import * as E from './filemill-engine.js';
 import * as T from './filemill-tools.js';
 import { saveAll } from './filemill-save.js';
+import * as Q from './filemill-search.js';
 
 const API = '';
 const FORCE_BROWSER = new URLSearchParams(location.search).get('mode') === 'browser';
@@ -30,6 +31,7 @@ const P = {
   external: 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
   up: 'm18 15-6-6-6 6',
   down: 'm6 9 6 6 6-6',
+  search: 'm21 21-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z',
 };
 const Icon = ({ d, size = 18, sw = 2, children }) => html`
   <svg class="i" width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=${sw} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${children}${d && html`<path d=${d} />`}</svg>`;
@@ -197,7 +199,48 @@ class App extends Component {
   onOutside = e => { if (this.state.menu && !(e.target.closest && e.target.closest('.who-wrap'))) this.setState({ menu: false }); };
   onKey = e => {
     if (e.key === 'Escape' && this.state.menu) { this.setState({ menu: false }); if (this.whoBtn) this.whoBtn.focus(); }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); this.openSearch(); }
   };
+  // Ctrl+K search (FM-100): everything you can jump to, built from the same TOOLS and FMTS lists as the page.
+  searchItems() {
+    const s = this.state, server = s.mode === 'server', admin = !!(s.user && s.user.admin), signedOut = s.auth !== 'off' && !s.user;
+    const items = [
+      ...T.TOOLS.map(t => ({ key: t.id, kind: 'tool', icon: t.icon, label: t.label, sub: t.sub, off: (!!t.pdf || !!t.server) && !server })),
+      ...['png', 'jpg', 'webp', 'pdf', 'tiff', 'gif', 'bmp', 'ico'].map(id => { const f = E.FMTS.find(x => x.id === id);
+        return { key: id, kind: 'fmt', icon: P.file, label: `Convert to ${f.label}`, sub: f.hint, off: !server && !E.BROWSER_OK.includes(id) }; }),
+      { key: 'combine', kind: 'combine', icon: P.file, label: 'Images → one PDF', sub: 'Photos and PDFs as one document', off: !server },
+      { key: 'add', kind: 'add', icon: P.upload, label: 'Add files', sub: 'Choose files from this computer' },
+      ...(s.hasHistory && s.user ? [{ key: 'jobs', kind: 'jobs', icon: P.clock, label: 'Your recent jobs', sub: 'What you converted and edited' }] : []),
+      ...(admin ? [{ key: 'usage', kind: 'usage', icon: P.clock, label: 'Usage and audit log', sub: 'Admins' }, { key: 'branding', kind: 'branding', icon: P.external, label: 'Branding', sub: 'Admins: name, colour and logo' }] : []),
+      { key: 'theme', kind: 'theme', icon: P.moon, label: 'Switch light or dark theme', sub: '' },
+      { key: 'about', kind: 'about', icon: P.external, label: 'About FileMill', sub: 'What it is, for IT' },
+    ];
+    // Until someone signs in, only what works without signing in.
+    return signedOut ? items.filter(i => ['theme', 'about'].includes(i.kind)) : items;
+  }
+  openSearch() {
+    if (this.state.searchOpen) return;
+    this.searchFrom = document.activeElement;
+    this.setState({ searchOpen: true, searchQ: '', searchAt: 0, menu: false }, () => {
+      const box = document.querySelector('.search-field input'); if (box) box.focus();
+    });
+  }
+  closeSearch() { this.setState({ searchOpen: false }); if (this.searchFrom && this.searchFrom.focus) this.searchFrom.focus(); }
+  runSearch(item) {
+    if (!item || item.off) return;
+    const n = this.state.files.filter(f => f.status !== 'rejected').length, go = n ? 2 : 1;
+    this.setState({ searchOpen: false });
+    if (item.kind === 'tool') this.setState({ act: 'edit', tool: item.key, step: go, view: null });
+    else if (item.kind === 'fmt') this.setState({ act: 'convert', fmt: item.key, combine: false, step: go, view: null });
+    else if (item.kind === 'combine') this.setState({ act: 'convert', fmt: 'pdf', combine: true, step: go, view: null });
+    else if (item.kind === 'add') { this.setState({ step: 1, view: null }); setTimeout(() => this.input && this.input.click(), 0); }
+    else if (item.kind === 'jobs') return this.openActivity('mine');
+    else if (item.kind === 'usage') return this.openActivity('usage');
+    else if (item.kind === 'branding') return this.openActivity('branding');
+    else if (item.kind === 'about') { location.href = 'about/'; return; }
+    else if (item.kind === 'theme') { const t = (this.state.theme || (prefersDark() ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); }
+    toTop();
+  }
   onScroll = () => { let a = 'convert'; for (const id of ['how', 'tools', 'formats']) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < 160) a = id; } if (a !== this.state.active) this.setState({ active: a }); };
   onScheme = () => { if (!this.state.theme) this.forceUpdate(); };
   // Ctrl+V / Cmd+V adds copied files and screenshots (FM-076). Typing fields keep their normal paste.
@@ -807,6 +850,39 @@ class App extends Component {
         : rowsOf(st.adTab === 'audit' && isAdmin ? ad.rows : ad.jobs || [], st.adTab === 'audit' && isAdmin)}
     </section>`;
 
+    const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
+    let searchBox = null;
+    if (st.searchOpen) {
+      const results = Q.search(this.searchItems(), st.searchQ || '', 8), at = Math.min(st.searchAt || 0, Math.max(results.length - 1, 0));
+      const move = by => { if (!results.length) return; let i = at; for (let k = 0; k < results.length; k++) { i = (i + by + results.length) % results.length; if (!results[i].off) break; } this.setState({ searchAt: i }); };
+      const key = e => {
+        if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
+        else if (e.key === 'Enter') { e.preventDefault(); this.runSearch(results[at]); }
+        else if (e.key === 'Escape') { e.preventDefault(); this.closeSearch(); }
+        else if (e.key === 'Tab') e.preventDefault(); // focus stays in the search box; arrows move through the results
+      };
+      searchBox = html`<div class="search-backdrop" onPointerDown=${e => { if (e.target === e.currentTarget) this.closeSearch(); }}>
+        <div class="search" role="dialog" aria-modal="true" aria-label="Search tools and formats">
+          <div class="search-field"><${Icon} d=${P.search} size=${20} />
+            <input ref=${el => { if (el && document.activeElement !== el) el.focus(); }} type="text" role="combobox" aria-expanded="true" aria-controls="search-list"
+              aria-activedescendant=${results.length ? `sr-${results[at].key}` : undefined} aria-autocomplete="list" autocomplete="off" spellcheck="false"
+              placeholder="What do you want to do? e.g. shrink, iPhone photo, black out" value=${st.searchQ || ''}
+              onInput=${e => this.setState({ searchQ: e.target.value, searchAt: 0 })} onKeyDown=${key} /></div>
+          <ul id="search-list" role="listbox" aria-label="Results" class="search-list">
+            ${results.map((r, i) => html`<li key=${r.key} id=${`sr-${r.key}`} role="option" aria-selected=${i === at} aria-disabled=${r.off ? 'true' : undefined}
+              class=${`search-item${i === at ? ' is-on' : ''}${r.off ? ' is-off' : ''}`} onPointerMove=${() => i !== at && this.setState({ searchAt: i })} onClick=${() => this.runSearch(r)}>
+              <span class="tool-card-icon"><${Icon} d=${r.icon} size=${18} /></span>
+              <span class="search-text"><strong>${r.label}</strong>${r.sub && html`<span>${r.sub}</span>`}</span>
+              ${r.off && html`<span class="search-tag">Needs the server</span>`}
+            </li>`)}
+          </ul>
+          ${!results.length && html`<p class="search-empty">Nothing matches “${st.searchQ}”. Try a plainer word, like “smaller” or “PDF”.</p>`}
+          <p class="search-help" aria-hidden="true"><kbd>↑</kbd> <kbd>↓</kbd> to choose · <kbd>Enter</kbd> to go · <kbd>Esc</kbd> to close</p>
+        </div>
+      </div>`;
+    }
+
     const nav = [['convert', 'Convert', '#top'], ['how', 'How it works', '#how'], ['tools', 'Tools', '#tools'], ['formats', 'Formats', '#formats']];
     const toggleTheme = () => { const t = isDark ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); };
     const next1Label = !n ? 'Add a file to continue' : isEdit && tool ? `Next: ${tool.pdf ? `${tool.want} the PDF` : (tool.lower || tool.label.toLowerCase())}` : 'Next: choose what to do';
@@ -847,6 +923,8 @@ class App extends Component {
     <nav aria-label="Main" class="nav">
       ${nav.map(([id, label, href]) => html`<a key=${id} href=${href} aria-current=${st.active === id ? 'true' : undefined}>${label}<span class="ul" aria-hidden="true"></span></a>`)}
       <span class="nav-end">
+        <button type="button" class="search-btn" onClick=${() => this.openSearch()} aria-keyshortcuts=${isMac ? 'Meta+K' : 'Control+K'} aria-label="Search tools and formats">
+          <${Icon} d=${P.search} size=${18} /><span>Search</span><kbd>${isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
         ${st.user && html`<span class="who-wrap">
           <button type="button" class="who" aria-expanded=${st.menu} aria-controls="who-menu" ref=${el => (this.whoBtn = el)} onClick=${() => this.setState({ menu: !st.menu })}>
             <span class="avatar" aria-hidden="true">${initials}</span><span class="who-text"><strong>${st.user.display}</strong><span>${st.user.via === 'trial' ? 'Trial sign-in' : 'Signed in with company login'}</span></span></button>
@@ -1274,6 +1352,7 @@ ${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
   <span class="foot-end"><a href="about/">About FileMill</a><span>${modeText}</span></span>
 </footer>
 
+${searchBox}
 ${st.drag && html`<div class="overlay" aria-hidden="true">
   <span class="overlay-edge"></span>
   <span class="fan"><span class="f1"></span><span class="f3"></span><span class="f2"><${Icon} d=${P.upload} size=${30} /></span></span>

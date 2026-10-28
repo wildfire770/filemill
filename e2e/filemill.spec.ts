@@ -765,3 +765,52 @@ test('PDF results have no Copy button', async ({ page }) => {
   await expect(page.locator('.job-title')).toHaveText('photo_rotated.pdf');
   await expect(page.getByRole('button', { name: /^Copy / })).toHaveCount(0);
 });
+
+// --- Ctrl+K search (FM-100) -----------------------------------------------------------------------------------
+
+test('Ctrl+K finds a tool by an everyday word and goes straight to it', async ({ page }) => {
+  await addFiles(page, 'photo_rotated.jpg');
+  await page.keyboard.press('Control+k');
+  const box = page.getByRole('combobox');
+  await expect(box).toBeFocused();
+  await box.fill('shrink');
+  await expect(page.getByRole('option').first()).toContainText('Compress');
+  await shot(page, 'search');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Compress 1 file' })).toBeVisible();
+});
+
+test('search: arrows move, words like "black out" find Redact, Escape closes and gives focus back', async ({ page }) => {
+  const btn = page.getByRole('button', { name: 'Search tools and formats' });
+  await btn.click();
+  const box = page.getByRole('combobox');
+  await box.fill('black out');
+  await expect(page.getByRole('option')).toHaveText([/Redact PDF/]);
+  await box.fill('iphone');
+  const options = page.getByRole('option');
+  await expect(options.first()).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowDown');
+  await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(box).toHaveAttribute('aria-activedescendant', await options.nth(1).getAttribute('id') as string);
+  await box.fill('zzzz');
+  await expect(page.getByText('Nothing matches “zzzz”')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(btn).toBeFocused();
+});
+
+test('search in browser mode marks server-only tools and skips them', async ({ page }) => {
+  await page.goto('/?mode=browser');
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox').fill('password');
+  const opt = page.getByRole('option', { name: /Protect PDF/ });
+  await expect(opt).toHaveAttribute('aria-disabled', 'true');
+  await expect(opt).toContainText('Needs the server');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible(); // nothing happened
+  await page.getByRole('combobox').fill('png');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('Add a file to continue')).toBeVisible();
+});

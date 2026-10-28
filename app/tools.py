@@ -58,6 +58,51 @@ class ResizeParams(_Strict):
 
 class CompressParams(_Strict):
     quality: int = Field(75, ge=40, le=95)
+    # Shrink to a target size (FM-116): when set, FileMill picks the quality (and, if it must, the dimensions).
+    target_kb: int | None = Field(None, ge=20, le=500_000)
+
+
+# Shrink to a target size: quality first (lossy formats), then the dimensions, down to these floors.
+SHRINK_QUALITY = (40, 92)
+SHRINK_MIN_SIDE = 320
+
+
+def shrink(up: Image.Image, fmt: Fmt, target: int, out: Path) -> tuple[int | None, tuple[int, int]] | int:
+    """Write the best-looking version of `up` that fits in `target` bytes to `out`. Returns (quality, size), with
+    quality None for lossless formats, or the smallest size reached when nothing fits. Mirrored in filemill-tools.js."""
+    lossy = fmt.id in ("jpg", "webp", "heic")
+
+    def enc(im: Image.Image, q: int) -> int:
+        ready, _ = imaging.prepare(im, fmt)
+        imaging.save(ready, fmt, out, quality=q)
+        return out.stat().st_size
+
+    longest, scale, smallest = max(up.size), 1.0, None
+    while True:
+        if scale < 1:
+            im = up.resize((max(1, round(up.width * scale)), max(1, round(up.height * scale))), Image.Resampling.LANCZOS)
+            im.info = dict(up.info)
+        else:
+            im = up
+        lo, hi = SHRINK_QUALITY
+        size = enc(im, lo if lossy else 90)  # 90 turns on PNG/GIF optimising; lossless formats ignore it otherwise
+        if size <= target:
+            if not lossy:
+                return None, im.size
+            best = lo
+            lo += 1
+            while lo <= hi:  # the highest quality that still fits
+                mid = (lo + hi) // 2
+                if enc(im, mid) <= target:
+                    best, lo = mid, mid + 1
+                else:
+                    hi = mid - 1
+            enc(im, best)
+            return best, im.size
+        smallest = size if smallest is None else min(smallest, size)
+        if longest * scale <= SHRINK_MIN_SIDE:
+            return smallest
+        scale = max(scale * min(0.9, max(0.5, (target / size) ** 0.5 * 0.95)), SHRINK_MIN_SIDE / longest)
 
 
 class AdjustParams(_Strict):
@@ -344,6 +389,21 @@ def run(tool: str, params: BaseModel, src: Path, kind: Kind, base: str, job: Pat
 
     if tool == "compress":
         p: CompressParams = params  # type: ignore[assignment]
+        if p.target_kb:
+            target, label = p.target_kb * 1000, imaging.size_label(p.target_kb)
+            if src.stat().st_size <= target:
+                return _original(src, kind, base, tool, f"Already under {label}. You get the original.")
+            up = imaging.upright(img)
+            path, name = _out(job, base, tool, fmt)
+            got = shrink(up, fmt, target, path)
+            if isinstance(got, int):
+                raise errors.cant_shrink(label, imaging.bytes_label(got))
+            q, (w, h) = got
+            how = [f"quality {q}"] if q is not None else []
+            if (w, h) != up.size:
+                how.append(f"made smaller, {w} x {h} px")  # notes go in a header: ASCII only
+            _, lost = imaging.prepare(up, fmt)
+            return Result(path, fmt.mime, name, " ".join(n for n in [f"Now {imaging.bytes_label(path.stat().st_size)}" + (f": {' and '.join(how)}." if how else "."), lost, *notes] if n))
         res = finish(imaging.upright(img), quality=p.quality)
         if res.path.stat().st_size >= src.stat().st_size:
             return _original(src, kind, base, tool, "Already as small as it gets. You get the original.")

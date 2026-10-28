@@ -1,4 +1,4 @@
-import { serverPost } from './filemill-engine.js';
+import { serverPost, kb } from './filemill-engine.js';
 
 // FileMill edit tools ("quick wins"). Browser fallback via <canvas>; server mode posts to /api/tools/{id}.
 export const TOOLS = [
@@ -23,8 +23,32 @@ export const TOOLS = [
 export const isPdf = f => f.cat === 'pdf';
 // Which added files a tool works on: PDF tools take PDFs, picture tools everything else, "any" tools all of them.
 export const fitsTool = (t, f) => !!t.any || !!t.pdf === isPdf(f);
+// Shrink to a target size (FM-116). Targets are decimal (2 MB = 2,000,000 bytes), like app/imaging.py size_label.
+export const SIZE_PRESETS = [500, 1000, 2000, 5000, 10000];
+export const sizeLabel = n => n < 1000 ? `${n} KB` : `${n / 1000} MB`;
+export const cantShrink = (target, best, pdf = false) => `This can't get under ${target}. The smallest FileMill could make was ${best}. ${pdf ? "Most of it is probably text and fonts, which don't shrink. Try splitting it into parts." : 'Any smaller and the picture would be too small to use.'}`;
+const SHRINK_Q = [40, 92], SHRINK_MIN_SIDE = 320;
+// Mirrors shrink() in app/tools.py: the highest quality that fits, and only then smaller dimensions.
+async function shrinkTo(bmp, W, H, type, target) {
+  const lossy = type === 'jpg' || type === 'webp', longest = Math.max(W, H);
+  let scale = 1, smallest = Infinity;
+  for (;;) {
+    const c = canvasOf(W * scale, H * scale), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, c.width, c.height);
+    let [lo, hi] = SHRINK_Q, b = await encode(c, type, lo / 100);
+    if (b.size <= target) {
+      if (!lossy) return { blob: b, q: null, w: c.width, h: c.height };
+      let best = { blob: b, q: lo };
+      lo += 1;
+      while (lo <= hi) { const mid = (lo + hi) >> 1, t = await encode(c, type, mid / 100); if (t.size <= target) { best = { blob: t, q: mid }; lo = mid + 1; } else hi = mid - 1; }
+      return { ...best, w: c.width, h: c.height };
+    }
+    smallest = Math.min(smallest, b.size);
+    if (longest * scale <= SHRINK_MIN_SIDE) return { smallest };
+    scale = Math.max(scale * Math.min(0.9, Math.max(0.5, Math.sqrt(target / b.size) * 0.95)), SHRINK_MIN_SIDE / longest);
+  }
+}
 export const RATIOS = { orig: null, sq: 1, '32': 3 / 2, '43': 4 / 3, '169': 16 / 9 };
-export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, cx: .5, cy: .5, rot: 0, flipH: false, flipV: false, gray: false }, resize: { max: 1920 }, compress: { quality: 75 }, split: { mode: 'each', ranges: '' }, pdfcompress: { level: 'balanced' },
+export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, cx: .5, cy: .5, rot: 0, flipH: false, flipV: false, gray: false }, resize: { max: 1920 }, compress: { quality: 75 }, split: { mode: 'each', ranges: '' }, pdfcompress: { level: 'balanced' }, shrink: { kb: 2000 },
   adjust: { b: 0, c: 0, s: 0, w: 0 },
   rename: { pat: '{name}_{n}', lower: false, dash: false },
   protect: { wm: true, text: 'DRAFT', num: true, pos: 'center', pw: false, pass: '' },
@@ -208,6 +232,14 @@ async function browserTool(file, tool, params, bmp, W, H, type) {
     if (d.s >= 1) return keep(`Already ${Math.max(W, H)} px or smaller. You get the original.`);
     const out = canvasOf(d.w, d.h), x = out.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, d.w, d.h);
     return done(await encode(out, type, .9));
+  }
+  if (tool === 'compress' && params && params.target_kb) {
+    const target = params.target_kb * 1000, label = sizeLabel(params.target_kb);
+    if (file.size <= target) return keep(`Already under ${label}. You get the original.`);
+    const r = await shrinkTo(bmp, W, H, type, target);
+    if (!r.blob) throw new Error(cantShrink(label, kb(r.smallest)));
+    const how = [r.q != null && `quality ${r.q}`, (r.w !== W || r.h !== H) && `made smaller, ${r.w} x ${r.h} px`].filter(Boolean);
+    return done(r.blob, `Now ${kb(r.blob.size)}${how.length ? `: ${how.join(' and ')}.` : '.'}`);
   }
   const full = canvasOf(W, H); full.getContext('2d').drawImage(bmp, 0, 0);
   if (tool === 'compress') {

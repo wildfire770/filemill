@@ -137,6 +137,17 @@ def flatten(img: Image.Image) -> Image.Image:
     return bg
 
 
+def size_label(kb: int) -> str:
+    """A target size as people write it: 500 KB, 2 MB. Targets are decimal (2 MB = 2,000,000 bytes), so a result
+    under one fits portals that count either way."""
+    return f"{kb} KB" if kb < 1000 else f"{kb / 1000:g} MB"
+
+
+def bytes_label(n: int) -> str:
+    """A file size the way the page shows it (filemill-engine.js kb())."""
+    return f"{n} B" if n < 1024 else f"{n / 1024:.1f} KB" if n < 1048576 else f"{n / 1048576:.2f} MB"
+
+
 def prepare(img: Image.Image, fmt: Fmt) -> tuple[Image.Image, str]:
     """Return an image in a mode `fmt` can store, plus a note if something was lost."""
     note = ""

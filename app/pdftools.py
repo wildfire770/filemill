@@ -20,6 +20,9 @@ PAGE_PX = 1000  # redaction preview: big enough to read the text you're marking
 PDF = "application/pdf"
 # Images above `threshold` DPI are resampled to `target` DPI and saved as JPEG at `quality`. Text and vector art are untouched.
 LEVELS = {"small": (110, 96, 60), "balanced": (170, 144, 75), "light": (240, 200, 85)}
+# Tried in this order to get under a target size; the last one is only used for that.
+TARGET_STEPS = [("light", "Best quality"), ("balanced", "Balanced"), ("small", "Smallest"), ("tiny", "the smallest possible")]
+LEVELS["tiny"] = (80, 72, 45)
 
 
 class _Strict(BaseModel):
@@ -33,6 +36,8 @@ class SplitParams(_Strict):
 
 class PdfCompressParams(_Strict):
     level: Literal["small", "balanced", "light"] = "balanced"
+    # Shrink to a target size (FM-116): when set, the lightest level that fits wins.
+    target_kb: int | None = Field(None, ge=20, le=500_000)
 
 
 class ProtectParams(_Strict):
@@ -177,15 +182,37 @@ def split(p: SplitParams, src: Path, base: str, job: Path) -> Result:
 
 
 def compress(p: PdfCompressParams, src: Path, base: str, job: Path) -> Result:
-    threshold, target, quality = LEVELS[p.level]
+    if p.target_kb:
+        return compress_to(p.target_kb, src, base, job)
     out = job / "output.pdf"
+    _rewrite(src, out, p.level)
+    if out.stat().st_size >= src.stat().st_size * 0.98:
+        return Result(src, PDF, f"{base}_compressed.pdf", "Already as small as it gets. You get the original.")
+    return Result(out, PDF, f"{base}_compressed.pdf")
+
+
+def compress_to(target_kb: int, src: Path, base: str, job: Path) -> Result:
+    target, label = target_kb * 1000, imaging.size_label(target_kb)
+    if src.stat().st_size <= target:
+        return Result(src, PDF, f"{base}_compressed.pdf", f"Already under {label}. You get the original.")
+    smallest = src.stat().st_size
+    for level, name in TARGET_STEPS:
+        out = job / f"output-{level}.pdf"
+        _rewrite(src, out, level)
+        size = out.stat().st_size
+        if size <= target:
+            return Result(out, PDF, f"{base}_compressed.pdf", f"Now {imaging.bytes_label(size)}, at {name}.")
+        smallest = min(smallest, size)
+        out.unlink()
+    raise errors.cant_shrink(label, imaging.bytes_label(smallest), pdf=True)
+
+
+def _rewrite(src: Path, out: Path, level: str) -> None:
+    threshold, target, quality = LEVELS[level]
     with _open(src) as doc:
         # Lossy and lossless pictures alike (scanners and img2pdf often store Flate/PNG images); black-and-white fax images stay as they are.
         doc.rewrite_images(dpi_threshold=threshold, dpi_target=target, quality=quality, lossy=True, lossless=True, bitonal=False)
         doc.save(out, garbage=4, deflate=True, deflate_images=True, deflate_fonts=True, use_objstms=1, clean=True)
-    if out.stat().st_size >= src.stat().st_size * 0.98:
-        return Result(src, PDF, f"{base}_compressed.pdf", "Already as small as it gets. You get the original.")
-    return Result(out, PDF, f"{base}_compressed.pdf")
 
 
 def organize(p: PagesParams, src: Path, base: str, job: Path) -> Result:

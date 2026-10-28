@@ -5,7 +5,7 @@
 export const SYNONYMS = {
   crop: ['square', 'frame', 'rotate', 'turn', 'flip', 'mirror', 'straighten', 'grayscale', 'greyscale', 'black and white', 'ratio'],
   resize: ['smaller', 'scale', 'dimensions', 'width', 'height', 'pixels', 'px', 'thumbnail', 'shrink picture'],
-  compress: ['smaller', 'shrink', 'reduce', 'file size', 'mb', 'email', 'attachment', 'too big'],
+  compress: ['smaller', 'shrink', 'reduce', 'file size', 'mb', 'email', 'attachment', 'too big', 'under 2 mb', 'target size', 'size limit', 'upload limit', 'job portal'],
   clean: ['gps', 'location', 'privacy', 'exif', 'metadata', 'camera data', 'strip'],
   trim: ['transparent', 'edges', 'borders', 'whitespace', 'empty space'],
   cutout: ['lasso', 'cut out', 'remove background', 'background', 'magic wand', 'select', 'isolate'],
@@ -16,7 +16,7 @@ export const SYNONYMS = {
   split: ['extract', 'pull out', 'separate', 'break up', 'single pages'],
   protect: ['password', 'watermark', 'page numbers', 'lock', 'secure', 'draft', 'confidential'],
   redact: ['black out', 'blackout', 'hide', 'censor', 'remove names', 'phone numbers', 'email addresses', 'account numbers', 'privacy'],
-  pdfcompress: ['smaller pdf', 'shrink pdf', 'reduce pdf', 'email', 'attachment', 'too big'],
+  pdfcompress: ['smaller pdf', 'shrink pdf', 'reduce pdf', 'email', 'attachment', 'too big', 'under 2 mb', 'target size', 'size limit', 'upload limit', 'form'],
   png: ['transparent', 'screenshot', 'lossless', 'heic', 'iphone'],
   jpg: ['jpeg', 'photo', 'picture', 'heic', 'iphone', 'smaller'],
   webp: ['web', 'website', 'smallest'],

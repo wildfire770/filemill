@@ -59,7 +59,7 @@ class App extends Component {
     moreOpen: false, cvQ: null, cvDpi: null, cvIco: [16, 32, 48, 256],
     rename: { ...T.DEFAULTS.rename },
     adjust: { ...T.DEFAULTS.adjust }, adjPreset: 'none', adjSplit: 50,
-    protect: { ...T.DEFAULTS.protect }, split: { ...T.DEFAULTS.split }, level: T.DEFAULTS.pdfcompress.level, org: {},
+    protect: { ...T.DEFAULTS.protect }, split: { ...T.DEFAULTS.split }, level: T.DEFAULTS.pdfcompress.level, bySize: false, targetKb: T.DEFAULTS.shrink.kb, org: {},
     red: {}, redKinds: { ...T.DEFAULTS.redact }, redTerms: '', redDraw: null,
     cut: {}, cutOpts: { ...T.DEFAULTS.cutout }, cutView: false, trace: { ...T.DEFAULTS.trace },
     // Sign-in (FM-073) and the activity views (FM-099). `auth` is the server's mode; `user` is null until signed in.
@@ -370,8 +370,8 @@ class App extends Component {
       return { points: c.closed ? c.pts : [], wand: c.seeds || [], tolerance: o.tolerance, keep: o.keep, feather: o.feather, background: o.background };
     }
     if (s.tool === 'redact') return { boxes: this.redactBoxes(f.id).map(b => ({ page: b.page, x0: b.rect[0], y0: b.rect[1], x1: b.rect[2], y1: b.rect[3] })) };
-    return s.tool === 'crop' ? (s.cropEach && s.cropFrames[f.id]) || s.crop : s.tool === 'resize' ? { max: s.max } : s.tool === 'compress' ? { quality: s.quality }
-      : s.tool === 'adjust' ? s.adjust : s.tool === 'trace' ? s.trace : s.tool === 'split' ? s.split : s.tool === 'pdfcompress' ? { level: s.level }
+    return s.tool === 'crop' ? (s.cropEach && s.cropFrames[f.id]) || s.crop : s.tool === 'resize' ? { max: s.max } : s.tool === 'compress' ? (s.bySize ? { target_kb: s.targetKb } : { quality: s.quality })
+      : s.tool === 'adjust' ? s.adjust : s.tool === 'trace' ? s.trace : s.tool === 'split' ? s.split : s.tool === 'pdfcompress' ? (s.bySize ? { target_kb: s.targetKb } : { level: s.level })
       : s.tool === 'protect' ? { watermark: s.protect.wm ? s.protect.text : '', numbers: s.protect.num ? s.protect.pos : 'off', password: s.protect.pw ? s.protect.pass : '' } : {};
   }
 
@@ -556,6 +556,18 @@ class App extends Component {
     };
     const snapped = !!st.cDrag && Math.abs(cp.cx - 0.5) < 0.001;
     const resizeFirst = pf ? T.resizeDims(W, H, st.max) : null;
+    // Shrink to a target size (FM-116), shared by Compress and Compress PDF.
+    const howSmall = html`<div role="group" aria-label="How to make it smaller" class="chips">
+      ${[[false, 'Choose the quality'], [true, 'Under a size']].map(([v, label]) => html`<button key=${label} type="button" class="chip" aria-pressed=${st.bySize === v} onClick=${() => this.setState({ bySize: v })}>${label}</button>`)}
+    </div>`;
+    const targetPicker = how => html`<div class="ctl"><span class="field-label" id="tgt-l">Get each file under</span>
+        <div role="group" aria-labelledby="tgt-l" class="chips">
+          ${T.SIZE_PRESETS.map(n => html`<button key=${n} type="button" class="chip" aria-pressed=${st.targetKb === n} onClick=${() => this.setState({ targetKb: n })}>${T.sizeLabel(n)}</button>`)}
+        </div></div>
+      <label class="ctl set-num"><span class="field-label">Or type a size in MB</span>
+        <input class="text-in" type="number" min="0.02" max="500" step="0.1" value=${st.targetKb / 1000}
+          onChange=${e => { const v = Math.round(+e.target.value * 1000); if (v >= 20 && v <= 500000) this.setState({ targetKb: v }); else e.target.value = st.targetKb / 1000; }} /></label>
+      <div class="info muted">${how} If it can't get that small, FileMill says so. Common limits: forms and job sites 2 MB, email 10 MB.</div>`;
     const trimCount = targets.filter(f => f.alpha).length;
     const toolGo = id => () => { this.setState({ act: 'edit', tool: id, step: n ? 2 : 1, view: null }); toTop(); };
 
@@ -1265,12 +1277,13 @@ ${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
             </div>`}
 
             ${tool && tool.id === 'compress' && html`<div class="tool-panel tight">
-              <label class="ctl">
+              ${howSmall}
+              ${st.bySize ? targetPicker('FileMill lowers the quality first, and only then the picture\'s size, until it fits.') : html`<label class="ctl">
                 <span class="q-head"><span>Quality · ${st.quality}</span><span>${st.quality >= 85 ? 'Barely smaller' : st.quality >= 70 ? 'Balanced' : 'Much smaller'}</span></span>
                 <input class="range" type="range" min="40" max="95" step="5" value=${st.quality} onInput=${e => this.setState({ quality: +e.target.value })} />
                 <span class="q-foot"><span>Smaller file</span><span>Sharper picture</span></span>
               </label>
-              <div class="info muted">JPG and WEBP use this quality. PNG stays lossless. If a result isn't smaller, you get the original back.</div>
+              <div class="info muted">JPG and WEBP use this quality. PNG stays lossless. If a result isn't smaller, you get the original back.</div>`}
             </div>`}
 
             ${tool && tool.id === 'clean' && html`<div class="note-box"><strong>Removes location, camera and date data.</strong> <span>The picture looks the same. Use before sending photos outside the company.</span></div>`}
@@ -1294,10 +1307,11 @@ ${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
             </div>`}
 
             ${tool && tool.id === 'pdfcompress' && html`<div class="tool-panel tight">
-              <div role="group" aria-label="How small" class="chips">
+              ${howSmall}
+              ${st.bySize ? targetPicker('FileMill uses the lightest compression that fits. Text stays sharp.') : html`<div role="group" aria-label="How small" class="chips">
                 ${[['small', 'Smallest'], ['balanced', 'Balanced'], ['light', 'Best quality']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${st.level === id} onClick=${() => this.setState({ level: id })}>${label}</button>`)}
               </div>
-              <div class="info muted">Shrinks the photos and scans inside the PDF. Text stays sharp. If a result isn't smaller, you get the original back.</div>
+              <div class="info muted">Shrinks the photos and scans inside the PDF. Text stays sharp. If a result isn't smaller, you get the original back.</div>`}
             </div>`}
 
             ${tool && tool.id === 'cutout' && cutter}

@@ -828,3 +828,46 @@ test('when the server says "busy" (fair use), the page waits and carries on by i
   await expect(page.locator('.job-title')).toHaveText('photo_rotated.png');
   expect(n).toBe(2);
 });
+
+// Shrink to a target size (FM-116): a noisy photo made in the page, so it's big enough to need it.
+async function bigPhoto(page: Page) {
+  const b64 = await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 1600; c.height = 1200;
+    const x = c.getContext('2d')!, d = x.createImageData(c.width, c.height);
+    for (let i = 0; i < d.data.length; i++) d.data[i] = i % 4 === 3 ? 255 : (Math.random() * 255) | 0;
+    x.putImageData(d, 0, 0);
+    return c.toDataURL('image/jpeg', 0.95).split(',')[1];
+  });
+  await page.locator('input[type=file]').setInputFiles({ name: 'site-photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') });
+  await expect(page.locator('.file')).toHaveCount(1);
+}
+
+for (const mode of ['server', 'browser']) {
+  test(`Compress: get a photo under a size (${mode})`, async ({ page }) => {
+    if (mode === 'browser') await page.goto('/?mode=browser');
+    await bigPhoto(page);
+    await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^Compress Same/ }).click();
+    await page.getByRole('button', { name: 'Under a size' }).click();
+    await expect(page.getByRole('button', { name: '2 MB' })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: '500 KB' }).click();
+    if (mode === 'server') await shot(page, 'step2-shrink');
+    await page.getByRole('button', { name: 'Compress 1 file' }).click();
+    await expect(page.locator('.job-title')).toHaveText('site-photo_compressed.jpg');
+    await expect(page.locator('.job-note')).toContainText(/^Now \d+(\.\d)? KB: quality \d+/);
+  });
+}
+
+test('Compress PDF: under a size, typed in MB', async ({ page }) => {
+  await addFiles(page, 'two_pages.pdf');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Compress PDF/ }).click();
+  await page.getByRole('button', { name: 'Under a size' }).click();
+  await page.getByLabel('Or type a size in MB').fill('0.5');
+  await page.getByLabel('Or type a size in MB').blur();
+  await expect(page.getByRole('button', { name: '500 KB' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Compress 1 PDF' }).click();
+  await expect(page.locator('.job-note')).toHaveText('Already under 500 KB. You get the original.');
+});

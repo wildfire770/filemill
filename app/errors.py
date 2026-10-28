@@ -63,6 +63,11 @@ def empty_selection() -> FileMillError:
     return FileMillError(422, "Nothing is left inside the selection. Draw it again around the part to keep.")
 
 
+def cant_shrink(target: str, best: str, pdf: bool = False) -> FileMillError:
+    why = "Most of it is probably text and fonts, which don't shrink. Try splitting it into parts." if pdf else "Any smaller and the picture would be too small to use."
+    return FileMillError(422, f"This can't get under {target}. The smallest FileMill could make was {best}. {why}")
+
+
 def malware() -> FileMillError:
     return FileMillError(422, "This file was blocked because it contains malware. It has been deleted.")
 

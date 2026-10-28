@@ -173,7 +173,7 @@ Build these one at a time. Each tool needs an entry in `TOOLS` in `filemill-tool
 | --- | --- | --- |
 | FM-070 | Job queue (e.g. RQ/Arq) instead of in-request processing | Needed once OCR, video or Office jobs exceed request timeouts |
 | FM-071 | ~~Server-side ZIP for "Download all"~~ | Done differently on 2026-10-26: `web/filemill-save.js` writes to one picked folder (Chrome/Edge) or builds a ZIP in the browser, so it works in browser mode too and needs no server round trip. |
-| FM-074 | Crop variants from the research page (free aspect, handles) | Polishes the crop UX |
+| FM-074 | Crop variants from the research page (free aspect, handles) | **Done 2026-10-28.** Corner handles on every frame (the shape is kept), and a **Free** shape with corner and edge handles for any shape (`ratio: "free"`, `fw`/`fh`); Alt+arrows resize from the keyboard; the frame can now go down to 5%. `crop_rect` and `cropRect` still match (parity tests include Free). |
 | FM-075 | Move tokens to daisyUI/Tailwind | Token names already match, so it's a rename-free swap |
 | FM-076 | Paste from clipboard (Ctrl+V) to add files | **Done 2026-10-27.** Works anywhere on the page except text fields; screenshots named `image.png` become `Pasted image {date} {time}.png`. The drop hint mentions it. |
 | FM-082 | "Advanced editor" link for power users | **Done 2026-10-27.** `FILEMILL_EDITOR_URL` (+ `FILEMILL_EDITOR_LABEL`) adds a card in Tools that opens the editor in a new tab; https/http only, checked at start-up. Hosting the editor (PdfCraft, Stirling-PDF…) is up to IT. |

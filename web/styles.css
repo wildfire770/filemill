@@ -709,3 +709,9 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 6px; border-radius: 6
 .cmp.is-loading { height: 160px; display: grid; place-items: center; font-size: 14px; }
 .tl-sizes { display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.45; }
 .tl-sizes strong { font-size: 16px; }
+/* Crop handles (FM-074): corners keep the shape; a Free frame also has edge handles. */
+.frame .handle { width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 1.5px rgba(21,19,46,.55), 0 1px 4px rgba(0,0,0,.35); }
+.frame .handle.is-nw { left: 0; top: 0; cursor: nwse-resize; } .frame .handle.is-se { left: 100%; top: 100%; cursor: nwse-resize; }
+.frame .handle.is-ne { left: 100%; top: 0; cursor: nesw-resize; } .frame .handle.is-sw { left: 0; top: 100%; cursor: nesw-resize; }
+.frame .handle.is-n { left: 50%; top: 0; cursor: ns-resize; } .frame .handle.is-s { left: 50%; top: 100%; cursor: ns-resize; }
+.frame .handle.is-e { left: 100%; top: 50%; cursor: ew-resize; } .frame .handle.is-w { left: 0; top: 50%; cursor: ew-resize; }

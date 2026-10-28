@@ -26,6 +26,7 @@ FileMill aims to meet **WCAG 2.2 level AA**. This page says what was checked, ho
 - **Ctrl+K search** to jump to any tool or format; arrows, Enter and Escape.
 - **Crop & rotate:** arrow keys move the frame (Shift for larger steps); shape, size, rotate and flip are buttons.
 - **PDF pages:** select pages, then Rotate, Earlier, Later, Delete and Undo, without dragging.
+- **Crop & rotate:** the frame moves with the arrow keys (Shift for bigger steps) and resizes with Alt and the arrow keys, so the handles aren't needed.
 - **Before/after previews** (Adjust photo, Compress, Resize): the divider is a slider ("Before and after divider"), and the sizes below it are announced when they change.
 - **AI assistants:** the Create a key dialog takes focus, closes with Escape, and its Claude Code / Copilot / Other choice is a tab list. Removing a key asks first in an inline alert, not a pop-up.
 - **Sign a PDF:** typing a name makes a signature without drawing. Every placed box is a button: arrow keys move it (Shift for bigger steps), Alt and arrows resize it, Delete removes it, Escape lets go; moves are announced. The placed list has a Remove button for each item.

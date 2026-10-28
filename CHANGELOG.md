@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-10-27
 
 #### Added
+- **Crop handles and a Free shape** (FM-074): drag the frame's corners to resize it, or pick Free and drag corners and edges to any shape. Alt and the arrow keys resize it too.
 - **Before/after preview** (FM-111) for Compress and Resize: a full-size detail of the picture as it is and as it will be saved, with a divider, and both file sizes, before anything is saved.
 - **Blur or pixelate** (FM-106): drag boxes over faces, number plates or details and blur, pixelate or black them out. The pixels change for good, and the photo's camera and location details are removed so its hidden preview can't give it away.
 - **AI assistants** (FM-101): people can connect Claude, Copilot or another MCP assistant with a personal access key, so it converts and edits files on the company's own FileMill. Off until an admin turns it on; admins choose which tools assistants may use and can remove any key. Jobs show "via" the assistant in the audit log.

@@ -725,11 +725,33 @@ class App extends Component {
     const fitCenter = (cx, cy) => { const r = T.cropRect(W, H, { ...cp, cx, cy }); return { cx: (r.x + r.w / 2) / r.Wr, cy: (r.y + r.h / 2) / r.Hr }; };
     const frameC = { x: (R.x + R.w / 2) / R.Wr, y: (R.y + R.h / 2) / R.Hr };
     const cDown = e => { const p = frac(e); e.currentTarget.setPointerCapture(e.pointerId); this.setState({ cDrag: { dx: p.x - frameC.x, dy: p.y - frameC.y } }); };
-    const cMove = e => { if (!st.cDrag) return; const p = frac(e); let cx = p.x - st.cDrag.dx; if (Math.abs(cx - 0.5) < 0.02) cx = 0.5; setCrop(fitCenter(cx, p.y - st.cDrag.dy)); };
+    // Handles (FM-074): the opposite side stays put. Free frames take any shape; the others keep theirs.
+    const hDown = (e, h) => { if (e.button) return; e.stopPropagation(); this.stage.setPointerCapture(e.pointerId); this.setState({ cDrag: { handle: h, x0: R.x, y0: R.y, x1: R.x + R.w, y1: R.y + R.h } }); };
+    const frameTo = (d, q) => {
+      const cl = (v, a, b) => Math.min(b, Math.max(a, v)), h = d.handle, minW = R.Wr * 0.02, minH = R.Hr * 0.02;
+      let { x0, y0, x1, y1 } = d;
+      const px = cl(q.x, 0, 1) * R.Wr, py = cl(q.y, 0, 1) * R.Hr;
+      if (h.includes('w')) x0 = Math.min(px, x1 - minW); if (h.includes('e')) x1 = Math.max(px, x0 + minW);
+      if (h.includes('n')) y0 = Math.min(py, y1 - minH); if (h.includes('s')) y1 = Math.max(py, y0 + minH);
+      if (cp.ratio === 'free') return { fw: (x1 - x0) / R.Wr, fh: (y1 - y0) / R.Hr, cx: (x0 + x1) / 2 / R.Wr, cy: (y0 + y1) / 2 / R.Hr };
+      const a = T.RATIOS[cp.ratio] || R.Wr / R.Hr, w = Math.max(x1 - x0, (y1 - y0) * a), scale = cl(Math.max(w / R.Wr, w / a / R.Hr), 0.05, 1), r = T.cropRect(W, H, { ...cp, scale });
+      const nx = h.includes('w') ? d.x1 - r.w : d.x0, ny = h.includes('n') ? d.y1 - r.h : d.y0;
+      return { scale, cx: (nx + r.w / 2) / R.Wr, cy: (ny + r.h / 2) / R.Hr };
+    };
+    const cMove = e => {
+      if (!st.cDrag) return; const p = frac(e);
+      if (st.cDrag.handle) return setCrop(frameTo(st.cDrag, p));
+      let cx = p.x - st.cDrag.dx; if (Math.abs(cx - 0.5) < 0.02) cx = 0.5; setCrop(fitCenter(cx, p.y - st.cDrag.dy));
+    };
     const cUp = () => st.cDrag && this.setState({ cDrag: null });
     const cKey = e => {
       const m = e.shiftKey ? 0.1 : 0.02, d = { ArrowLeft: [-m, 0], ArrowRight: [m, 0], ArrowUp: [0, -m], ArrowDown: [0, m] }[e.key];
-      if (!d) return; e.preventDefault(); setCrop(fitCenter(frameC.x + d[0], frameC.y + d[1]));
+      if (!d) return; e.preventDefault();
+      if (!e.altKey) return setCrop(fitCenter(frameC.x + d[0], frameC.y + d[1]));
+      // Alt + arrows resize from the bottom-right corner (FM-074).
+      const cl = (v, a, b) => Math.min(b, Math.max(a, v));
+      if (cp.ratio === 'free') setCrop({ fw: cl(R.w / R.Wr + d[0], 0.02, 1), fh: cl(R.h / R.Hr + d[1], 0.02, 1), cx: cl((R.x + (R.w + d[0] * R.Wr) / 2) / R.Wr, 0, 1), cy: cl((R.y + (R.h + d[1] * R.Hr) / 2) / R.Hr, 0, 1) });
+      else setCrop({ scale: cl(cp.scale + d[0] + d[1], 0.05, 1) });
     };
     const snapped = !!st.cDrag && Math.abs(cp.cx - 0.5) < 0.001;
     const resizeFirst = pf ? T.resizeDims(W, H, st.max) : null;
@@ -1698,25 +1720,28 @@ ${!activity && !assistantsPage && html`<section id="convert" class="hero" aria-l
             ${tool && tool.id === 'crop' && html`<div class="tool-panel">
               <div ref=${el => (this.stage = el)} class="stage" style=${`width:${stageW};aspect-ratio:${R.Wr} / ${R.Hr}`}
                 onPointerDown=${cDown} onPointerMove=${cMove} onPointerUp=${cUp} onPointerCancel=${cUp} onKeyDown=${cKey}
-                tabindex="0" role="group" aria-roledescription="crop frame" aria-label="Crop frame. Drag it, or use the arrow keys to move it. Hold Shift to move further.">
+                tabindex="0" role="group" aria-roledescription="crop frame" aria-label="Crop frame. Drag it or its corners, or use the arrow keys to move it. Hold Shift to move further, Alt to resize.">
                 ${pf && pf.thumb && html`<img src=${pf.thumb} alt=${`Preview of ${pf.name}`} draggable="false"
                   style=${`width:${R.side ? `${W / H * 100}%` : '100%'};height:${R.side ? `${H / W * 100}%` : '100%'};transform:translate(-50%,-50%) scale(${cp.flipH ? -1 : 1}, ${cp.flipV ? -1 : 1}) rotate(${cp.rot}deg);filter:grayscale(${cp.gray ? 1 : 0})`} />`}
                 ${snapped && html`<span class="snap" aria-hidden="true"></span>`}
                 <span class=${`frame${st.cDrag ? ' is-drag' : ''}`} style=${`left:${R.x / R.Wr * 100}%;top:${R.y / R.Hr * 100}%;width:${R.w / R.Wr * 100}%;height:${R.h / R.Hr * 100}%`}>
                   <span class="v1" aria-hidden="true"></span><span class="v2" aria-hidden="true"></span><span class="h1" aria-hidden="true"></span><span class="h2" aria-hidden="true"></span>
+                  ${(cp.ratio === 'free' ? ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] : ['nw', 'ne', 'se', 'sw']).map(h => html`<span key=${h} class=${`handle is-${h}`} aria-hidden="true" data-handle=${h} onPointerDown=${e => hDown(e, h)}></span>`)}
                 </span>
               </div>
               <div class="controls">
                 <div class="ctl">
                   <span class="field-label">Shape</span>
                   <div role="group" aria-label="Shape" class="chips">
-                    ${[['orig', 'Original'], ['sq', 'Square'], ['32', '3:2'], ['43', '4:3'], ['169', '16:9']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${cp.ratio === id} onClick=${() => setCrop({ ratio: id })}>${label}</button>`)}
+                    ${[['orig', 'Original'], ['free', 'Free'], ['sq', 'Square'], ['32', '3:2'], ['43', '4:3'], ['169', '16:9']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${cp.ratio === id}
+                      onClick=${() => setCrop(id === 'free' ? { ratio: id, fw: R.w / R.Wr, fh: R.h / R.Hr } : { ratio: id, scale: cp.ratio === 'free' ? Math.max(R.w / R.Wr, R.h / R.Hr) : cp.scale })}>${label}</button>`)}
                   </div>
                 </div>
-                <label class="ctl grow">
+                ${cp.ratio === 'free' ? html`<span class="ctl grow rd-hint">Drag the frame's corners and edges to any shape. Alt and the arrow keys resize it.</span>`
+                : html`<label class="ctl grow">
                   <span class="field-label">Frame size · ${Math.round(cp.scale * 100)}%</span>
-                  <input class="range" type="range" min="30" max="100" value=${Math.round(cp.scale * 100)} onInput=${e => setCrop({ scale: +e.target.value / 100 })} />
-                </label>
+                  <input class="range" type="range" min="5" max="100" value=${Math.round(cp.scale * 100)} onInput=${e => setCrop({ scale: +e.target.value / 100 })} />
+                </label>`}
                 <div class="chips">
                   <button type="button" class="sq" aria-label="Rotate left" onClick=${() => setCrop({ rot: cp.rot - 90 })}><${Icon} d=${P.rotL} /></button>
                   <button type="button" class="sq" aria-label="Rotate right" onClick=${() => setCrop({ rot: cp.rot + 90 })}><${Icon} d=${P.rotR} /></button>
@@ -1732,7 +1757,7 @@ ${!activity && !assistantsPage && html`<section id="convert" class="hero" aria-l
                 Frame each file separately<span class="switch-track" aria-hidden="true"><span></span></span>
               </button>`}
               <div class="crop-foot">
-                <span class="tnum"><strong>${Math.round(R.w)} × ${Math.round(R.h)} px</strong> · ${m > 1 ? (st.cropEach ? `frame for ${pf ? pf.name : 'this file'}` : `same frame for all ${m} files`) : 'drag the frame to move it'}</span>
+                <span class="tnum"><strong>${Math.round(R.w)} × ${Math.round(R.h)} px</strong> · ${m > 1 ? (st.cropEach ? `frame for ${pf ? pf.name : 'this file'}` : `same frame for all ${m} files`) : 'drag the frame to move it, its handles to resize it'}</span>
                 ${targets.length > 1 && html`<span class="pager">
                   <button type="button" class="sq small" aria-label="Previous file" onClick=${() => this.setState({ prev: (pIdx - 1 + targets.length) % targets.length })}><${Icon} d=${P.chevL} size=${16} sw=${2.25} /></button>
                   <span class="pager-label">${pIdx + 1} of ${targets.length}</span>

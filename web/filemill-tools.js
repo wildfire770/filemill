@@ -118,8 +118,8 @@ export async function previewTool(file, tool, params) {
   } catch (e) { return { err: e.message }; }
   finally { before.close(); if (after) after.close(); }
 }
-export const RATIOS = { orig: null, sq: 1, '32': 3 / 2, '43': 4 / 3, '169': 16 / 9 };
-export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, cx: .5, cy: .5, rot: 0, flipH: false, flipV: false, gray: false }, resize: { max: 1920 }, compress: { quality: 75 }, split: { mode: 'each', ranges: '' }, pdfcompress: { level: 'balanced' }, shrink: { kb: 2000 },
+export const RATIOS = { orig: null, free: null, sq: 1, '32': 3 / 2, '43': 4 / 3, '169': 16 / 9 };
+export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, fw: .9, fh: .9, cx: .5, cy: .5, rot: 0, flipH: false, flipV: false, gray: false }, resize: { max: 1920 }, compress: { quality: 75 }, split: { mode: 'each', ranges: '' }, pdfcompress: { level: 'balanced' }, shrink: { kb: 2000 },
   adjust: { b: 0, c: 0, s: 0, w: 0 },
   rename: { pat: '{name}_{n}', lower: false, dash: false },
   protect: { wm: true, text: 'DRAFT', num: true, pos: 'center', pw: false, pass: '' },
@@ -155,6 +155,7 @@ export function cropRect(W, H, p) {
   const rot = ((p.rot % 360) + 360) % 360, side = rot % 180 !== 0, Wr = side ? H : W, Hr = side ? W : H;
   const a = RATIOS[p.ratio] || Wr / Hr;
   let w = p.scale * Wr, h = w / a; if (h > p.scale * Hr) { h = p.scale * Hr; w = h * a; }
+  if (p.ratio === 'free') { w = p.fw * Wr; h = p.fh * Hr; }
   const x = Math.min(Math.max(p.cx * Wr - w / 2, 0), Wr - w), y = Math.min(Math.max(p.cy * Hr - h / 2, 0), Hr - h);
   return { Wr, Hr, x, y, w, h, rot, side };
 }

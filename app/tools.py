@@ -24,7 +24,7 @@ TRACE_MAX_MB = 15
 # vtracer settings per detail level: speckle size dropped (px), colour precision (bits), gap between colour layers.
 TRACE_DETAIL = {"simple": (10, 4, 32), "balanced": (4, 6, 16), "detailed": (2, 7, 8)}
 WAND_PX = 1000  # the magic wand finds connected areas at this size, then sharpens the edges at full resolution
-RATIOS = {"orig": None, "sq": 1.0, "32": 3 / 2, "43": 4 / 3, "169": 16 / 9}
+RATIOS = {"orig": None, "free": None, "sq": 1.0, "32": 3 / 2, "43": 4 / 3, "169": 16 / 9}
 # Rec. 709 luma, the weights CSS grayscale() uses, so server and browser results match.
 GRAY = (0.2126, 0.7152, 0.0722, 0)
 
@@ -34,8 +34,11 @@ class _Strict(BaseModel):
 
 
 class CropParams(_Strict):
-    ratio: Literal["orig", "sq", "32", "43", "169"] = "orig"
-    scale: float = Field(0.9, ge=0.3, le=1)
+    ratio: Literal["orig", "free", "sq", "32", "43", "169"] = "orig"
+    scale: float = Field(0.9, ge=0.05, le=1)
+    # "free" (FM-074): the frame's own width and height, as fractions of the turned picture, set with the handles.
+    fw: float = Field(0.9, ge=0.02, le=1)
+    fh: float = Field(0.9, ge=0.02, le=1)
     cx: float = Field(0.5, ge=0, le=1)
     cy: float = Field(0.5, ge=0, le=1)
     rot: int = 0
@@ -340,12 +343,15 @@ def crop_rect(W: float, H: float, p: CropParams) -> Rect:
     rot = ((p.rot % 360) + 360) % 360
     side = rot % 180 != 0
     Wr, Hr = (H, W) if side else (W, H)
-    a = RATIOS[p.ratio] or Wr / Hr
-    w = p.scale * Wr
-    h = w / a
-    if h > p.scale * Hr:
-        h = p.scale * Hr
-        w = h * a
+    if p.ratio == "free":
+        w, h = p.fw * Wr, p.fh * Hr
+    else:
+        a = RATIOS[p.ratio] or Wr / Hr
+        w = p.scale * Wr
+        h = w / a
+        if h > p.scale * Hr:
+            h = p.scale * Hr
+            w = h * a
     x = min(max(p.cx * Wr - w / 2, 0), Wr - w)
     y = min(max(p.cy * Hr - h / 2, 0), Hr - h)
     return Rect(Wr, Hr, x, y, w, h, rot, side)

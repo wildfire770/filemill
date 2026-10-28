@@ -986,3 +986,35 @@ test('No preview for pictures this browser cannot open, and the tool still works
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^Resize/ }).click();
   await expect(page.getByText("No preview for photo.heic: this browser can't open it. The server will still resize it.")).toBeVisible();
 });
+
+// Crop handles and a Free shape (FM-074).
+test('Crop: drag a corner or edge, a Free shape, and Alt+arrows to resize', async ({ page }) => {
+  await addFiles(page, 'photo_rotated.jpg');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
+  const size = page.locator('.crop-foot strong'), stage = page.locator('.stage');
+  await stage.scrollIntoViewIfNeeded();
+  await expect(page.locator('.frame .handle')).toHaveCount(4);
+  const before = await size.textContent();
+  // A corner keeps the shape and makes the frame smaller.
+  const se = (await page.locator('.handle.is-se').boundingBox())!, sb = (await stage.boundingBox())!;
+  await page.mouse.move(se.x + 8, se.y + 8); await page.mouse.down();
+  await page.mouse.move(sb.x + sb.width * 0.6, sb.y + sb.height * 0.6, { steps: 5 }); await page.mouse.up();
+  await expect(page.getByText(/^Frame size · \d+%$/)).not.toHaveText('Frame size · 90%');
+  // Free: edges too, any shape.
+  await page.getByRole('group', { name: 'Shape' }).getByRole('button', { name: 'Free' }).click();
+  await expect(page.locator('.frame .handle')).toHaveCount(8);
+  const e = (await page.locator('.handle.is-e').boundingBox())!;
+  await page.mouse.move(e.x + 8, e.y + 8); await page.mouse.down();
+  await page.mouse.move(sb.x + sb.width * 0.3, e.y + 8, { steps: 5 }); await page.mouse.up();
+  const [w1, h1] = (await size.textContent())!.match(/\d+/g)!.map(Number);
+  expect(w1).toBeLessThan(h1);
+  await stage.focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(size).not.toHaveText(`${w1} × ${h1} px`);
+  expect(await size.textContent()).not.toBe(before);
+  await shot(page, 'step2-crop-free');
+  await page.getByRole('button', { name: 'Crop 1 file' }).click();
+  await expect(page.locator('.job-title')).toHaveText('photo_rotated_cropped.jpg');
+});

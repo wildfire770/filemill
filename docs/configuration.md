@@ -20,6 +20,18 @@ All settings are environment variables, read once at startup in `app/config.py`.
 | `FILEMILL_HISTORY_DAYS` | `30` | How long job history is kept for "Your recent jobs" and the admin views; `0` keeps none. Only kept while sign-in is on |
 | `FILEMILL_SCAN` | `auto` | `auto`: scan when deployed or when `FILEMILL_CLAMD` is set. `required`: always scan. `off`: never (local development only) |
 
+## Fair use
+
+So one person's big batch, script or ten open tabs can't slow FileMill down for everyone (FM-115):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `FILEMILL_MAX_JOBS` | number of CPUs | Jobs running at once on this server; more wait their turn (no error) |
+| `FILEMILL_USER_JOBS_AT_ONCE` | `2` | Per person, jobs at once (1–10). Editable on the Settings tab |
+| `FILEMILL_USER_JOBS_PER_MIN` | `120` | Per person, jobs a minute (10–1000), counting picture previews. Editable on the Settings tab |
+
+Over a per-person limit the server answers 429 with `Retry-After`, and the page waits and carries on by itself (for up to about a minute), so a batch slows down rather than failing. "Per person" means someone signed in, or named by a sign-in proxy (`FILEMILL_USER_HEADER`). Without either there's no per-person limit, because everyone behind the same proxy would otherwise share one allowance; the server-wide limit still applies.
+
 ## Worker processes
 
 | Variable | Default | Meaning |
@@ -64,6 +76,7 @@ With sign-in on, admins have **Settings** in the user menu (FM-102, FM-104, FM-1
 | Keep job history for | `FILEMILL_HISTORY_DAYS` | 1–3650 days |
 | A sign-in lasts | `FILEMILL_SESSION_HOURS` | 1–720 hours, for new sign-ins |
 | Advanced editor link and name | `FILEMILL_EDITOR_URL`, `FILEMILL_EDITOR_LABEL` | http(s) only |
+| Jobs at once / a minute, per person | `FILEMILL_USER_JOBS_AT_ONCE`, `FILEMILL_USER_JOBS_PER_MIN` | 1–10 and 10–1000 ([fair use](#fair-use)) |
 
 Not on the page, on purpose: the secret key, directory and trial passwords, ClamAV, and deployed mode stay in the environment.
 

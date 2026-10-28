@@ -17,7 +17,7 @@ from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import admin_settings, audit, auth, branding, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import admin_settings, audit, auth, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -33,6 +33,8 @@ SECURITY_HEADERS = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "n
                     "X-Frame-Options": "SAMEORIGIN", "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
                     "Cross-Origin-Opener-Policy": "same-origin"}
 # Reachable without signing in: what the page needs to show the sign-in screen, and Prometheus scraping.
+# Routes that run a job, and so count towards fair use (FM-115).
+JOB_ROUTES = ("/api/convert", "/api/tools/", "/api/combine", "/api/preview", "/api/pdf/thumbs", "/api/pdf/find")
 OPEN = {"/api/health", "/api/auth/me", "/api/auth/login", "/api/auth/logout", "/api/metrics", "/api/brand.css", "/api/brand/logo"}
 log = logging.getLogger("filemill")
 
@@ -51,6 +53,8 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     # reads limits, retention and the editor link through it, so a change applies at once.
     store = admin_settings.AdminSettings(settings.data_dir, settings)
     cfg = lambda: store.effective  # noqa: E731
+    fair = fairuse.FairUse()
+    job_slots = asyncio.Semaphore(settings.max_jobs)  # server-wide: the rest wait their turn
     signin = settings.auth != "off"
     sessions = auth.Sessions(auth.secret_for(settings), settings.session_hours) if signin else None
     throttle = auth.Throttle()
@@ -91,15 +95,29 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             user = user[:200] if user else None
             request.state.audit = audit.new_record(rid, user)
             started = time.perf_counter()
+        who = None
         try:
-            too_big = oversized(request) if jobs else None
-            response = await call_next(request) if too_big is None else JSONResponse({"detail": too_big.detail}, status_code=too_big.status)
-            if too_big is not None:
-                note(request, error=too_big.reason)
+            refused = oversized(request) if jobs else None
+            # Fair use, checked before the upload is even read: per person, jobs at once and jobs a minute. Only when
+            # there is a person (signed in, or named by a sign-in proxy): by address alone, everyone behind the same
+            # proxy would share one person's allowance. The server-wide cap in run_job applies either way.
+            person = request.state.audit.get("user") if jobs else None
+            if refused is None and person and path.startswith(JOB_ROUTES):
+                s = cfg()
+                refused = fair.enter(person, s.user_jobs_at_once, s.user_jobs_per_min)
+                who = person if refused is None else None
+            if refused is None:
+                response = await call_next(request)
+            else:
+                response = JSONResponse({"detail": refused.detail}, status_code=refused.status, headers=refused.headers)
+                note(request, error=refused.reason)
         except Exception:
             if jobs:
                 done(audit.finish(request.state.audit, 500, started))
             raise
+        finally:
+            if who is not None:
+                fair.leave(who)
         response.headers["X-Request-Id"] = rid
         for k, v in SECURITY_HEADERS.items():
             response.headers.setdefault(k, v)  # a route with a stricter policy (the logo) keeps its own
@@ -145,7 +163,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     @app.exception_handler(errors.FileMillError)
     async def filemill_error(request: Request, exc: errors.FileMillError):
         note(request, error=exc.reason)
-        return JSONResponse({"detail": exc.detail}, status_code=exc.status)
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status, headers=exc.headers)
 
     @app.get("/api/health")
     async def health():
@@ -410,9 +428,8 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         with memory and CPU caps and no network (app/worker.py); otherwise in a thread."""
         s = cfg()
         try:
-            if s.isolation == "process":
-                return await asyncio.to_thread(worker.run, fn, args, s, s.job_timeout_s, s.job_memory_mb)
-            return await asyncio.wait_for(run_in_threadpool(fn, *args), s.job_timeout_s)
+            async with job_slots:
+                return await _run(fn, args, s)
         except asyncio.TimeoutError:
             raise errors.timed_out()
         except errors.FileMillError:
@@ -423,6 +440,11 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         except Exception:
             log.exception("job failed")
             raise errors.damaged()
+
+    async def _run(fn, args, s):
+        if s.isolation == "process":
+            return await asyncio.to_thread(worker.run, fn, args, s, s.job_timeout_s, s.job_memory_mb)
+        return await asyncio.wait_for(run_in_threadpool(fn, *args), s.job_timeout_s)
 
     def send(request: Request, result: convert_mod.Result, job: Path) -> FileResponse:
         note(request, bytes_out=result.path.stat().st_size)

@@ -196,6 +196,8 @@ All errors are JSON `{"detail": "..."}`. The page shows `detail` word for word. 
 | Unknown tool | 404 | `Unknown tool "{tool}".` |
 | PDF tool given a picture | 415 | `This tool works on PDFs. Pictures have their own tools.` |
 | Picture tool given a PDF | 415 | `The edit tools work on pictures. Convert this file first.` |
+| Over a per-person fair-use limit (jobs at once or a minute) | 429 | `You're sending files faster than FileMill allows for one person. It will carry on in a moment.` with `Retry-After` (seconds); the page waits and retries. Only for a signed-in or proxy-named person |
+| Needs more memory than one job may use | 413 | `This file needs more memory than FileMill allows for one job. Try a smaller one.` |
 | Took over 60 s | 504 | `This file took too long to process. Try a smaller one.` |
 | Malware found | 422 | `This file was blocked because it contains malware. It has been deleted.` |
 | Over the scanner's size limit (clamd `StreamMaxLength`) | 413 | `This file is too big for the virus scanner, so it wasn't accepted. Try a smaller file, or ask IT to raise the scanner's limit.` |

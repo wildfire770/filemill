@@ -814,3 +814,17 @@ test('search in browser mode marks server-only tools and skips them', async ({ p
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('Add a file to continue')).toBeVisible();
 });
+
+test('when the server says "busy" (fair use), the page waits and carries on by itself (FM-115)', async ({ page }) => {
+  let n = 0;
+  await page.route('**/api/convert', async route => {
+    if (++n === 1) return route.fulfill({ status: 429, headers: { 'Retry-After': '1' }, json: { detail: 'busy' } });
+    return route.continue();
+  });
+  await addFiles(page, 'photo_rotated.jpg');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('group', { name: 'Common formats' }).getByRole('button', { name: /^PNG/ }).click();
+  await page.getByRole('button', { name: 'Convert 1 file to PNG' }).click();
+  await expect(page.locator('.job-title')).toHaveText('photo_rotated.png');
+  expect(n).toBe(2);
+});

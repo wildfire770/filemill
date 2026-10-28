@@ -40,6 +40,8 @@ class Values:
     session_hours: int | None = None
     editor_url: str | None = None
     editor_label: str | None = None
+    user_jobs_at_once: int | None = None
+    user_jobs_per_min: int | None = None
 
 
 def check(raw: dict) -> Values:
@@ -75,6 +77,8 @@ def check(raw: dict) -> Values:
         history_days=ints("history_days", 1, 3650, "How long job history is kept"),
         session_hours=ints("session_hours", 1, 720, "How long a sign-in lasts"),
         editor_url=url, editor_label=label,
+        user_jobs_at_once=ints("user_jobs_at_once", 1, 10, "Jobs at once per person"),
+        user_jobs_per_min=ints("user_jobs_per_min", 10, 1000, "Jobs a minute per person"),
     )
 
 
@@ -104,7 +108,8 @@ class AdminSettings:
             b, max_mb=v.max_mb or b.max_mb, ttl_min=v.ttl_min or b.ttl_min, history_days=v.history_days or b.history_days,
             session_hours=v.session_hours or b.session_hours,
             editor_url=v.editor_url if v.editor_url is not None else b.editor_url,
-            editor_label=v.editor_label or b.editor_label)
+            editor_label=v.editor_label or b.editor_label,
+            user_jobs_at_once=v.user_jobs_at_once or b.user_jobs_at_once, user_jobs_per_min=v.user_jobs_per_min or b.user_jobs_per_min)
 
     @property
     def customised(self) -> bool:
@@ -143,8 +148,10 @@ class AdminSettings:
         return {
             "values": dataclasses.asdict(v) | {"disabled_tools": list(v.disabled_tools), "disabled_formats": list(v.disabled_formats)},
             "effective": {"max_mb": e.max_mb, "ttl_min": e.ttl_min, "history_days": e.history_days, "session_hours": e.session_hours,
-                          "editor_url": e.editor_url, "editor_label": e.editor_label},
+                          "editor_url": e.editor_url, "editor_label": e.editor_label,
+                          "user_jobs_at_once": e.user_jobs_at_once, "user_jobs_per_min": e.user_jobs_per_min},
             "defaults": {"max_mb": b.max_mb, "ttl_min": b.ttl_min, "history_days": b.history_days, "session_hours": b.session_hours,
-                         "editor_url": b.editor_url, "editor_label": b.editor_label},
+                         "editor_url": b.editor_url, "editor_label": b.editor_label,
+                         "user_jobs_at_once": b.user_jobs_at_once, "user_jobs_per_min": b.user_jobs_per_min},
             "tools": [{"id": k, "label": t} for k, t in TOOLS.items()], "formats": FORMATS, "customised": self.customised,
         }

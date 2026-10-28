@@ -2,12 +2,13 @@
 
 
 class FileMillError(Exception):
-    def __init__(self, status: int, detail: str, reason: str | None = None):
+    def __init__(self, status: int, detail: str, reason: str | None = None, headers: dict | None = None):
         super().__init__(detail)
         self.status = status
         self.detail = detail
         # The message without any file name, for the audit log.
         self.reason = reason or detail
+        self.headers = headers or {}
 
 
 def too_big(max_mb: int) -> FileMillError:
@@ -158,6 +159,11 @@ def admins_only() -> FileMillError:
 
 def too_much_memory() -> FileMillError:
     return FileMillError(413, "This file needs more memory than FileMill allows for one job. Try a smaller one.")
+
+
+def too_busy(retry_s: int) -> FileMillError:
+    return FileMillError(429, "You're sending files faster than FileMill allows for one person. It will carry on in a moment.",
+                         headers={"Retry-After": str(retry_s)})
 
 
 def timed_out() -> FileMillError:

@@ -101,9 +101,23 @@ const fileNameFrom = cd => {
   const plain = /filename="([^"]+)"/i.exec(cd); return plain ? plain[1] : '';
 };
 
+// Upload a form, waiting out fair-use limits (FM-115): on 429 the server says how long to wait (Retry-After), and the
+// page waits and tries again, up to about a minute in all, so a big batch slows down rather than failing.
+export async function postForm(url, fd, { maxWaitS = 75 } = {}) {
+  let waited = 0;
+  for (;;) {
+    let r; try { r = await fetch(url, { method: 'POST', body: fd }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
+    const wait = r.status === 429 ? Math.min(Math.max(+(r.headers.get('Retry-After') || 2), 1), 30) : 0;
+    if (!wait || waited + wait > maxWaitS) return r;
+    window.dispatchEvent(new CustomEvent('filemill-waiting', { detail: { seconds: wait } }));
+    await new Promise(res => setTimeout(res, wait * 1000));
+    waited += wait;
+  }
+}
+
 // POST a form to the FileMill server. Errors carry the server's `detail` text word for word.
 export async function serverPost(url, fd) {
-  let r; try { r = await fetch(url, { method: 'POST', body: fd }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
+  const r = await postForm(url, fd);
   if (r.status === 401) signedOut();
   if (!r.ok) { let m = ''; try { m = (await r.json()).detail || ''; } catch (e) {} throw new Error(m || `The server couldn't do this (error ${r.status}).`); }
   return { blob: await r.blob(), name: fileNameFrom(r.headers.get('Content-Disposition')), note: r.headers.get('X-FileMill-Note') || '' };
@@ -113,7 +127,7 @@ export async function serverPost(url, fd) {
 // does and sends a small upright thumbnail. Returns { w, h, alpha, kind, thumb (data URL), pages? }.
 export async function preview(file, base) {
   const fd = new FormData(); fd.append('file', file, file.name);
-  let r; try { r = await fetch(base + '/api/preview', { method: 'POST', body: fd }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
+  const r = await postForm(base + '/api/preview', fd);
   let body = {}; try { body = await r.json(); } catch (e) {}
   if (r.status === 401) signedOut();
   if (!r.ok) throw new Error(body.detail || `The server couldn't read this file (error ${r.status}).`);
@@ -157,7 +171,7 @@ export async function fileFromUrl(url) {
 // Page thumbnails for the PDF page organizer: { pages: [{ w, h, thumb }] }.
 export async function pdfThumbs(file, base) {
   const fd = new FormData(); fd.append('file', file, file.name);
-  let r; try { r = await fetch(base + '/api/pdf/thumbs', { method: 'POST', body: fd }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
+  const r = await postForm(base + '/api/pdf/thumbs', fd);
   let body = {}; try { body = await r.json(); } catch (e) {}
   if (r.status === 401) signedOut();
   if (!r.ok) throw new Error(body.detail || `The server couldn't read this PDF (error ${r.status}).`);
@@ -190,7 +204,7 @@ export async function convert(file, fmt, mode, base, opts = {}) {
 // Rects are fractions 0–1 of the page as shown. With images: false only the marks come back (for a new word search).
 export async function pdfFind(file, params, base) {
   const fd = new FormData(); fd.append('file', file, file.name); fd.append('params', JSON.stringify(params || {}));
-  let r; try { r = await fetch(base + '/api/pdf/find', { method: 'POST', body: fd }); } catch (e) { throw new Error("Couldn't reach the FileMill server."); }
+  const r = await postForm(base + '/api/pdf/find', fd);
   let body = {}; try { body = await r.json(); } catch (e) {}
   if (r.status === 401) signedOut();
   if (!r.ok) throw new Error(body.detail || `The server couldn't read this PDF (error ${r.status}).`);

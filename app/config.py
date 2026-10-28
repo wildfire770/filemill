@@ -63,6 +63,11 @@ class Settings:
     # development and the tests. See app/worker.py.
     isolation: str = field(default_factory=lambda: os.environ.get("FILEMILL_ISOLATION", "process").strip().lower())
     job_memory_mb: int = field(default_factory=lambda: _int("FILEMILL_JOB_MEMORY_MB", 3072))
+    # Fair use (FM-115): per person, jobs at once and jobs a minute (editable on the Settings tab); server-wide, jobs
+    # running at once (one per CPU by default; the rest wait their turn).
+    user_jobs_at_once: int = field(default_factory=lambda: _int("FILEMILL_USER_JOBS_AT_ONCE", 2))
+    user_jobs_per_min: int = field(default_factory=lambda: _int("FILEMILL_USER_JOBS_PER_MIN", 120))
+    max_jobs: int = field(default_factory=lambda: _int("FILEMILL_MAX_JOBS", os.cpu_count() or 2))
     scan_timeout_s: float = 30.0
     job_timeout_s: float = 60.0
     sweep_every_s: float = 300.0
@@ -80,6 +85,8 @@ class Settings:
             load_brand(self.brand_name, self.brand_color, self.brand_strip, self.brand_logo)
         except BrandError as e:
             raise ConfigError(str(e))
+        if not 1 <= self.user_jobs_at_once <= 10 or not 10 <= self.user_jobs_per_min <= 1000 or not 1 <= self.max_jobs <= 256:
+            raise ConfigError("Fair-use limits: FILEMILL_USER_JOBS_AT_ONCE 1–10, FILEMILL_USER_JOBS_PER_MIN 10–1000, FILEMILL_MAX_JOBS 1–256.")
         if self.isolation not in {"process", "thread"}:
             raise ConfigError(f"FILEMILL_ISOLATION must be process or thread, not {self.isolation!r}.")
         if not 256 <= self.job_memory_mb <= 65536:

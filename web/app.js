@@ -220,6 +220,8 @@ class App extends Component {
     } catch (e) { this.setState({ copied: `x${f.id}` }); }
     clearTimeout(this.copiedT); this.copiedT = setTimeout(() => this.setState({ copied: null }), 1800);
   }
+  // Fair use (FM-115): while the page waits out a "too many at once" answer, the busy line says so.
+  onWaiting = e => { clearTimeout(this.waitT); this.setState({ waiting: e.detail.seconds }); this.waitT = setTimeout(() => this.setState({ waiting: 0 }), e.detail.seconds * 1000 + 200); };
   // The user menu closes on a click anywhere else, and on Escape wherever focus is.
   onOutside = e => { if (this.state.menu && !(e.target.closest && e.target.closest('.who-wrap'))) this.setState({ menu: false }); };
   onKey = e => {
@@ -289,6 +291,7 @@ class App extends Component {
     window.addEventListener('scroll', this.onScroll, { passive: true });
     window.addEventListener('paste', this.onPaste);
     window.addEventListener('filemill-signed-out', this.onSignedOut);
+    window.addEventListener('filemill-waiting', this.onWaiting);
     document.addEventListener('pointerdown', this.onOutside);
     document.addEventListener('keydown', this.onKey);
     this.mq = window.matchMedia && matchMedia('(prefers-color-scheme: dark)');
@@ -303,6 +306,7 @@ class App extends Component {
     window.removeEventListener('scroll', this.onScroll);
     window.removeEventListener('paste', this.onPaste);
     window.removeEventListener('filemill-signed-out', this.onSignedOut);
+    window.removeEventListener('filemill-waiting', this.onWaiting);
     document.removeEventListener('pointerdown', this.onOutside);
     document.removeEventListener('keydown', this.onKey);
     if (this.mq) this.mq.removeEventListener('change', this.onScheme);
@@ -840,6 +844,16 @@ class App extends Component {
           <input class="text-in" type="number" min="1" max="3650" placeholder=${String(ad.defaults.history_days)} value=${se.history_days ?? ''} onInput=${e => setSE({ history_days: e.target.value })} />
           <span class="rd-hint">Default ${ad.defaults.history_days}. Never holds file names or files.</span></label>`}
       </section>
+      <section class="set-block" aria-labelledby="set-fair">
+        <h2 id="set-fair">Fair use</h2>
+        <p class="muted">So one person's big batch can't slow FileMill down for everyone. The page waits and carries on by itself when someone hits a limit.</p>
+        <label class="ctl set-num"><span class="field-label">Jobs at once, per person</span>
+          <input class="text-in" type="number" min="1" max="10" placeholder=${String(ad.defaults.user_jobs_at_once)} value=${se.user_jobs_at_once ?? ''} onInput=${e => setSE({ user_jobs_at_once: e.target.value })} />
+          <span class="rd-hint">Default ${ad.defaults.user_jobs_at_once}. The page sends one file at a time, so this mostly limits scripts and many open tabs.</span></label>
+        <label class="ctl set-num"><span class="field-label">Jobs a minute, per person</span>
+          <input class="text-in" type="number" min="10" max="1000" placeholder=${String(ad.defaults.user_jobs_per_min)} value=${se.user_jobs_per_min ?? ''} onInput=${e => setSE({ user_jobs_per_min: e.target.value })} />
+          <span class="rd-hint">Default ${ad.defaults.user_jobs_per_min}. Picture previews count too.</span></label>
+      </section>
       <section class="set-block" aria-labelledby="set-more">
         <h2 id="set-more">Sign-in and links</h2>
         ${ad.auth !== 'off' && html`<label class="ctl set-num"><span class="field-label">A sign-in lasts (hours)</span>
@@ -1359,7 +1373,7 @@ ${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
 
         ${st.step === 3 && html`<div class="panel">
           <div role="status" aria-live="polite" class="status">
-            ${st.busy && html`<span class="busy"><strong>${busyTitle}</strong><span class="progress"><span style=${`width:${jobsList.length ? settled / jobsList.length * 100 : 0}%`}></span></span></span>`}
+            ${st.busy && html`<span class="busy"><strong>${busyTitle}</strong>${st.waiting > 0 && html`<span class="muted wait-note">FileMill is busy with your other files; carrying on in ${st.waiting} s…</span>`}<span class="progress"><span style=${`width:${jobsList.length ? settled / jobsList.length * 100 : 0}%`}></span></span></span>`}
             ${finished && done.length > 0 && html`
               <span class="check"><${Icon} d=${P.check} size=${30} sw=${3} /></span>
               <span class="done-text"><strong>${doneTitle}</strong><span class="done-story">${kb(totIn)} → ${kb(totOut)} · <strong class=${dTot > 0.5 ? 'is-bigger' : ''}>${pct(dTot)}</strong></span></span>

@@ -57,8 +57,11 @@ def sweep(root: Path, ttl_min: float, now: float | None = None) -> int:
     return removed
 
 
-async def sweep_forever(settings: Settings) -> None:
+async def sweep_forever(settings) -> None:
+    """`settings` is a Settings, or a function returning the current ones (so an admin's new retention applies)."""
+    current = settings if callable(settings) else (lambda: settings)
     while True:
+        settings = current()
         try:
             n = await asyncio.to_thread(sweep, settings.tmp, settings.ttl_min)
             if n:

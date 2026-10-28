@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-10-27
 
 #### Added
+- **Admin Settings** (FM-102, FM-104, FM-113, FM-107): admins switch individual tools and output formats on or off (the server refuses switched-off ones too), set the upload limit, how long results and job history are kept, sign-in length and the advanced-editor link, all on the page and applied at once. A **no-retention mode** deletes each job the moment its result is sent back. **Recent results** stay in the person's browser for an hour so a closed tab isn't a lost result.
 - **Accessibility statement** (FM-110, [docs/accessibility.md](docs/accessibility.md)) and automated WCAG checks on every main screen. Fixed what they found: low-contrast arrows in the formats catalog, a missing main heading on the activity views, and the Branding preview's link colour in dark mode.
 - **Ctrl+K search** (FM-100): press Ctrl+K (⌘K on a Mac) or the Search button and type what you want, in everyday words ("shrink", "iPhone photo", "black out", "password"), to jump straight to the tool or format. Keyboard first; server-only tools are marked in browser mode.
 - **Copy a picture result** to the clipboard (FM-105), to paste straight into email, Teams or Word.

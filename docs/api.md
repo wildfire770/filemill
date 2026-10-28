@@ -108,7 +108,15 @@ With `FILEMILL_AUTH` set to `trial` or `ldap` ([configuration](configuration.md#
 | `POST /api/admin/branding/logo` | no, admins | Multipart `file`: PNG, JPG or WEBP up to 2 MB, re-saved as PNG (≤ 400 px). Anything else: 400 `Upload the logo as a PNG, JPG or WEBP picture.` |
 | `POST /api/admin/branding/logo/remove`, `POST /api/admin/branding/reset` | no, admins | Remove the logo (also hides one set by `FILEMILL_BRAND_LOGO`); go back to the `FILEMILL_BRAND_*` defaults |
 
-History routes return 404 when sign-in is off or `FILEMILL_HISTORY_DAYS=0`; branding admin routes return 404 when sign-in is off. Every branding change is in the audit log (`action` `branding`, `target` `save`, `logo`, `remove-logo` or `reset`). Admin routes return **403** `Only FileMill admins can see this.` for everyone else: hiding the menu item isn't the protection.
+| `GET /api/admin/settings` | no, admins | `{"values", "effective", "defaults", "tools", "formats", "customised", "history", "auth"}`: what's saved (empty = default), what's in force, and the `FILEMILL_*` defaults |
+| `POST /api/admin/settings` | no, admins | JSON `{"disabled_tools": [...], "disabled_formats": [...], "max_mb" 1–500, "ttl_min" 5–1440, "no_retention", "recent_in_browser", "history_days" 1–3650, "session_hours" 1–720, "editor_url", "editor_label"}`; empty numbers mean the default. Applies at once. 400 with a message for a value out of range, an editor link that isn't http(s), or everything switched off |
+| `POST /api/admin/settings/reset` | no, admins | Back to the `FILEMILL_*` defaults |
+
+History routes return 404 when sign-in is off or `FILEMILL_HISTORY_DAYS=0`; branding and settings admin routes return 404 when sign-in is off. Every branding change is in the audit log (`action` `branding`, `target` `save`, `logo`, `remove-logo` or `reset`), and every settings change too (`action` `settings`, `target` `save` or `reset`).
+
+**Switched-off tools and formats** (FM-104) are refused by the server, not just hidden: `/api/tools/{tool}`, `/api/convert` (by output format), `/api/combine` (`combine`), `/api/pdf/thumbs` (`pages`) and `/api/pdf/find` (`redact`) return **403** `Your IT team has turned off {tool name}.` or `Your IT team has turned off converting to {FORMAT}.`
+
+**No-retention mode** (FM-113): the job folder (upload and result) is deleted as soon as the response has been sent, instead of after `ttl_min`. Admin routes return **403** `Only FileMill admins can see this.` for everyone else: hiding the menu item isn't the protection.
 
 | Sign-in case | Status | `detail` |
 | --- | --- | --- |
@@ -119,7 +127,7 @@ History routes return 404 when sign-in is off or `FILEMILL_HISTORY_DAYS=0`; bran
 | 5 failures for one name (or 50 from one address) in 15 minutes | 429 | `Too many tries. Wait 15 minutes, then try again.` |
 | Directory unreachable, TLS failure or wrong service account | 503 | `FileMill can't reach the company directory right now. Try again in a few minutes.` |
 
-`GET /api/health` also reports `"auth"` (the mode) and `"brand"` (`{"name", "strip", "color", "logo": bool}` or null).
+`GET /api/health` also reports `"auth"` (the mode), `"brand"` (`{"name", "strip", "color", "logo": bool, "rev"}` or null), `"disabled"` (`{"tools": [...], "formats": [...]}` switched off by an admin) and `"retention"` (`{"none": bool, "recent_in_browser": bool}`). `limits.max_mb`, `limits.ttl_min` and `editor` reflect the admin's settings.
 
 ## `POST /api/pdf/thumbs`
 

@@ -5,6 +5,7 @@ import * as E from './filemill-engine.js';
 import * as T from './filemill-tools.js';
 import { saveAll } from './filemill-save.js';
 import * as Q from './filemill-search.js';
+import * as Recent from './filemill-recent.js';
 
 const API = '';
 const FORCE_BROWSER = new URLSearchParams(location.search).get('mode') === 'browser';
@@ -66,6 +67,8 @@ class App extends Component {
     view: null, adTab: 'usage', adDays: 7, adProblems: false, adData: null, adErr: '',
     // Branding tab (FM-094 follow-up): the form, the server's readability check for the colour, and save status.
     brEdit: null, brCheck: null, brBusy: false, brMsg: '',
+    // What IT switched off (FM-104) and how results are kept (FM-113, FM-107), from /api/health; the Settings tab form.
+    off: { tools: [], formats: [] }, retention: { none: false, recent: true }, recent: [], stEdit: null, stBusy: false, stMsg: '',
   };
   uid = 0; dc = 0; input = null; stage = null;
   // Files added before detection finishes wait for it, so PDFs and the preview fallback get the right mode.
@@ -76,6 +79,9 @@ class App extends Component {
     E.applyEngines(s.engines);
     let me = { user: null, history: false };
     if (s.auth !== 'off') { try { me = await E.getJSON(`${API}/api/auth/me`); } catch (e) {} }
+    this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true } });
+    if (s.retention && !s.retention.recent) Recent.clear(); // IT switched it off: forget what this browser kept
+    setTimeout(() => this.loadRecent(), 0);
     this.setState({ mode: s.mode, modeReason: s.reason, limits: s.limits, deployed: s.deployed, editor: s.editor, auth: s.auth, user: me.user, hasHistory: !!me.history, brand: s.brand });
   })();
 
@@ -123,10 +129,16 @@ class App extends Component {
     try {
       const me = await E.postJSON(`${API}/api/auth/login`, { username: u, password: p });
       this.setState({ user: me.user, hasHistory: !!me.history, signIn: { u: '', p: '', err: '', busy: false } });
+      this.loadRecent();
     } catch (err) { this.setState(s => ({ signIn: { ...s.signIn, p: '', busy: false, err: err.message } })); }
   }
+  // Recent results in this browser (FM-107).
+  recentOn() { return this.state.retention.recent && !(this.state.auth !== 'off' && !this.state.user); }
+  async loadRecent() { this.setState({ recent: this.recentOn() ? await Recent.list(this.state.user && this.state.user.name) : [] }); }
+  // Renamed copies are the person's own files under new names, so they aren't kept.
+  async keepRecent(blob, name) { if (this.recentOn() && !(this.state.act === 'edit' && this.state.tool === 'rename')) await Recent.keep(blob, name, this.state.user && this.state.user.name); }
   async signOutNow() {
-    try { await E.postJSON(`${API}/api/auth/logout`); } catch (e) {}
+    await Promise.all([Recent.clear(), E.postJSON(`${API}/api/auth/logout`).catch(() => {})]);
     this.gen++; this.revoke(this.state.files); this.dropMerged();
     this.setState({ user: null, view: null, menu: false, files: [], step: 1, merged: null, busy: false });
   }
@@ -138,7 +150,7 @@ class App extends Component {
   }
   async loadActivity(tab, o = {}) {
     const s = { ...this.state, ...o };
-    const url = tab === 'mine' ? '/api/me/jobs' : tab === 'usage' ? `/api/admin/usage?days=${s.adDays}` : tab === 'branding' ? '/api/admin/branding' : `/api/admin/audit?problems=${s.adProblems}`;
+    const url = tab === 'mine' ? '/api/me/jobs' : tab === 'usage' ? `/api/admin/usage?days=${s.adDays}` : tab === 'branding' ? '/api/admin/branding' : tab === 'settings' ? '/api/admin/settings' : `/api/admin/audit?problems=${s.adProblems}`;
     const req = ++this.adReq;
     this.setState({ adTab: tab, adData: null, adErr: '', brMsg: '', ...o });
     try {
@@ -146,6 +158,7 @@ class App extends Component {
       if (req !== this.adReq) return;
       this.setState({ adData: d });
       if (tab === 'branding') this.brandLoaded(d);
+      if (tab === 'settings') this.settingsLoaded(d);
     } catch (e) { if (req === this.adReq) this.setState({ adErr: e.message }); }
   }
   adReq = 0;
@@ -160,6 +173,18 @@ class App extends Component {
     const link = document.querySelector('link[href^="api/brand.css"]');
     if (link) link.href = `api/brand.css?v=${Date.now()}`;
     document.title = d.brand && d.brand.name ? `FileMill · ${d.brand.name}` : 'FileMill';
+  }
+  // Settings tab: the form starts from what's saved (empty fields mean "the default").
+  settingsLoaded(d, msg = '') { this.setState({ adData: d, stEdit: { ...d.values }, stMsg: msg }); }
+  async saveSettings(reset = false) {
+    this.setState({ stBusy: true, stMsg: '' });
+    try {
+      const d = reset ? await E.postJSON(`${API}/api/admin/settings/reset`) : await E.postJSON(`${API}/api/admin/settings`, this.state.stEdit);
+      this.settingsLoaded(d, reset ? 'Back to the defaults IT set.' : 'Saved. The changes apply for everyone now.');
+      const h = await E.detectServer(API);   // pick up what changed for this page too
+      if (h.mode === 'server') { this.setState({ off: h.disabled, retention: h.retention, limits: h.limits, editor: h.editor }); if (!h.retention.recent) { await Recent.clear(); this.loadRecent(); } }
+    } catch (e) { this.setState({ stMsg: e.message }); }
+    finally { this.setState({ stBusy: false }); }
   }
   checkColor(color) {
     clearTimeout(this.brTimer);
@@ -205,13 +230,14 @@ class App extends Component {
   searchItems() {
     const s = this.state, server = s.mode === 'server', admin = !!(s.user && s.user.admin), signedOut = s.auth !== 'off' && !s.user;
     const items = [
-      ...T.TOOLS.map(t => ({ key: t.id, kind: 'tool', icon: t.icon, label: t.label, sub: t.sub, off: (!!t.pdf || !!t.server) && !server })),
-      ...['png', 'jpg', 'webp', 'pdf', 'tiff', 'gif', 'bmp', 'ico'].map(id => { const f = E.FMTS.find(x => x.id === id);
+      ...T.TOOLS.filter(t => !s.off.tools.includes(t.id)).map(t => ({ key: t.id, kind: 'tool', icon: t.icon, label: t.label, sub: t.sub, off: (!!t.pdf || !!t.server) && !server })),
+      ...['png', 'jpg', 'webp', 'pdf', 'tiff', 'gif', 'bmp', 'ico'].filter(id => !s.off.formats.includes(id)).map(id => { const f = E.FMTS.find(x => x.id === id);
         return { key: id, kind: 'fmt', icon: P.file, label: `Convert to ${f.label}`, sub: f.hint, off: !server && !E.BROWSER_OK.includes(id) }; }),
-      { key: 'combine', kind: 'combine', icon: P.file, label: 'Images → one PDF', sub: 'Photos and PDFs as one document', off: !server },
+      ...(s.off.tools.includes('combine') || s.off.formats.includes('pdf') ? [] : [{ key: 'combine', kind: 'combine', icon: P.file, label: 'Images → one PDF', sub: 'Photos and PDFs as one document', off: !server }]),
       { key: 'add', kind: 'add', icon: P.upload, label: 'Add files', sub: 'Choose files from this computer' },
       ...(s.hasHistory && s.user ? [{ key: 'jobs', kind: 'jobs', icon: P.clock, label: 'Your recent jobs', sub: 'What you converted and edited' }] : []),
-      ...(admin ? [{ key: 'usage', kind: 'usage', icon: P.clock, label: 'Usage and audit log', sub: 'Admins' }, { key: 'branding', kind: 'branding', icon: P.external, label: 'Branding', sub: 'Admins: name, colour and logo' }] : []),
+      ...(admin ? [{ key: 'usage', kind: 'usage', icon: P.clock, label: 'Usage and audit log', sub: 'Admins' }, { key: 'branding', kind: 'branding', icon: P.external, label: 'Branding', sub: 'Admins: name, colour and logo' },
+        { key: 'settings', kind: 'settings', icon: P.external, label: 'Settings', sub: 'Admins: tools on or off, limits, retention' }] : []),
       { key: 'theme', kind: 'theme', icon: P.moon, label: 'Switch light or dark theme', sub: '' },
       { key: 'about', kind: 'about', icon: P.external, label: 'About FileMill', sub: 'What it is, for IT' },
     ];
@@ -237,6 +263,7 @@ class App extends Component {
     else if (item.kind === 'jobs') return this.openActivity('mine');
     else if (item.kind === 'usage') return this.openActivity('usage');
     else if (item.kind === 'branding') return this.openActivity('branding');
+    else if (item.kind === 'settings') return this.openActivity('settings');
     else if (item.kind === 'about') { location.href = 'about/'; return; }
     else if (item.kind === 'theme') { const t = (this.state.theme || (prefersDark() ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); }
     toTop();
@@ -425,6 +452,7 @@ class App extends Component {
       const { blob, name, note } = await E.combine(todo.map(f => f.file), this.state.mode, API);
       if (gen !== this.gen) return; // thrown away (signed out or started over) while it ran
       p = { job: 'done', outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '' };
+      this.keepRecent(blob, name);
     } catch (e) { if (gen !== this.gen) return; p = { job: 'err', err2: e.message }; }
     if (gen !== this.gen) { this.revoke([p], { thumbs: false }); return; }
     this.setState(s => ({ busy: false, merged: { ...s.merged, ...p } }));
@@ -450,11 +478,13 @@ class App extends Component {
           : await T.runTool(f.file, tool, params, this.state.mode, API);
         if (gen !== this.gen) return;
         this.patch(f.id, { job: 'done', outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '' });
+        this.keepRecent(blob, name);
       } catch (e) {
         this.patch(f.id, { job: 'err', err2: e.message });
       }
     }
     if (gen === this.gen) this.setState({ busy: false });
+    this.loadRecent();
   }
 
   render(_, st) {
@@ -463,13 +493,14 @@ class App extends Component {
     if (document.documentElement.getAttribute('data-theme') !== theme) document.documentElement.setAttribute('data-theme', theme);
     const ok = st.files.filter(f => f.status !== 'rejected'), analyzed = ok.filter(f => f.kind);
     // Edit shows the tools that fit the added files: picture tools, PDF tools, or both for a mix.
-    const shown = TL.filter(t => (!t.server || st.mode === 'server') && (!ok.length || ok.some(f => T.fitsTool(t, f))));
+    const offT = st.off.tools, offF = st.off.formats;
+    const shown = TL.filter(t => !offT.includes(t.id) && (!t.server || st.mode === 'server') && (!ok.length || ok.some(f => T.fitsTool(t, f))));
     const fmt = FM.find(x => x.id === st.fmt), tool = shown.find(x => x.id === st.tool), isEdit = st.act === 'edit';
     const tileGroups = [{ name: 'Pictures', tools: shown.filter(t => !t.pdf && !t.any) }, { name: 'PDF', tools: shown.filter(t => t.pdf) }, { name: 'File names', tools: shown.filter(t => t.any) }].filter(g => g.tools.length);
     const rn = st.rename, renamed = tool && tool.id === 'rename' ? T.renameAll(ok.map(f => f.file), rn) : [];
     const renameProblem = (renamed.find(r => r.problem) || {}).problem || '';
     const targets = isEdit && tool ? ok.filter(f => T.fitsTool(tool, f)) : ok;
-    const rec = E.recommend(ok), recF = rec && FM.find(x => x.id === rec.fmt);
+    const rec0 = E.recommend(ok), rec = rec0 && !st.off.formats.includes(rec0.fmt) ? rec0 : null, recF = rec && FM.find(x => x.id === rec.fmt);
     const warn = E.warning(analyzed, fmt, st.mode);
     const showQ = !!fmt && !!Q_DEFAULT[fmt.id], showDpi = !!fmt && fmt.id !== 'pdf' && ok.some(T.isPdf), showIco = !!fmt && fmt.id === 'ico';
     const moreOpts = showQ || showDpi || showIco, qVal = st.cvQ || (fmt && Q_DEFAULT[fmt.id]) || 85;
@@ -494,7 +525,7 @@ class App extends Component {
       return { title, num, cur, past, locked, label: past ? 'Done' : `Step ${num}`, aria: `Step ${num}: ${title}${past ? ', done' : cur ? ', current' : ''}` };
     });
     const go = s => () => this.setState({ step: s });
-    const ci = COMMON.indexOf(st.fmt);
+    const common = COMMON.filter(id => !offF.includes(id)), more = MORE.filter(id => !offF.includes(id)), ci = common.indexOf(st.fmt);
     const tipF = fmt || recF, isRecSel = recF && fmt && fmt.id === recF.id, recTip = isRecSel || (!fmt && recF);
     const totIn = done.reduce((a, f) => a + f.bytes, 0), totOut = done.reduce((a, f) => a + f.outBytes, 0);
     const dTot = totIn ? (totOut - totIn) / totIn * 100 : 0;
@@ -776,7 +807,56 @@ class App extends Component {
       return d.toDateString() === now.toDateString() ? hm : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${hm}`; };
     const result = r => r.result === 'ok' ? 'OK' : r.status === 401 && r.action === 'sign-in' ? 'Wrong password' : r.status === 422 && /malware/.test(r.error || '') ? 'Blocked · virus scan' : `Failed${r.error ? ` · ${r.error}` : ''}`;
     const sizes = r => [r.bytes_in ? kb(r.bytes_in) : '—', r.bytes_out != null ? kb(r.bytes_out) : '—'];
-    const ad = st.adData, isAdmin = !!(st.user && st.user.admin), tabs = isAdmin ? [['usage', 'Usage'], ['audit', 'Audit log'], ['branding', 'Branding'], ['mine', 'Your jobs']] : [];
+    const ad = st.adData, isAdmin = !!(st.user && st.user.admin), tabs = isAdmin ? [['usage', 'Usage'], ['audit', 'Audit log'], ['branding', 'Branding'], ['settings', 'Settings'], ['mine', 'Your jobs']] : [];
+    const se = st.stEdit, setSE = o => this.setState(s => ({ stEdit: { ...s.stEdit, ...o }, stMsg: '' }));
+    const flip = (k, id) => setSE({ [k]: se[k].includes(id) ? se[k].filter(x => x !== id) : [...se[k], id] });
+    const groups = [['Pictures', ['crop', 'resize', 'compress', 'clean', 'trim', 'cutout', 'trace', 'adjust']], ['PDF', ['combine', 'pages', 'split', 'protect', 'redact', 'pdfcompress']], ['File names', ['rename']]];
+    const settingsForm = isAdmin && st.adTab === 'settings' && ad && se && html`<div class="settings">
+      <section class="set-block" aria-labelledby="set-tools">
+        <h2 id="set-tools">Tools</h2>
+        <p class="muted">Switch off what people shouldn't use. It disappears from the page and the server refuses it.</p>
+        ${groups.map(([g, ids]) => html`<div key=${g} class="set-group"><span class="field-label">${g}</span>
+          <div class="set-switches">${ids.map(id => { const t = ad.tools.find(x => x.id === id); return html`<button key=${id} type="button" role="switch" class="switch" aria-checked=${!se.disabled_tools.includes(id)} onClick=${() => flip('disabled_tools', id)}>${t ? t.label : id}<span class="switch-track" aria-hidden="true"><span></span></span></button>`; })}</div>
+        </div>`)}
+        <div class="set-group"><span class="field-label">Convert to</span>
+          <div class="set-switches">${ad.formats.map(id => html`<button key=${id} type="button" role="switch" class="switch" aria-checked=${!se.disabled_formats.includes(id)} onClick=${() => flip('disabled_formats', id)}>${id.toUpperCase()}<span class="switch-track" aria-hidden="true"><span></span></span></button>`)}</div>
+        </div>
+      </section>
+      <section class="set-block" aria-labelledby="set-files">
+        <h2 id="set-files">Uploads and what's kept</h2>
+        <label class="ctl set-num"><span class="field-label">Upload limit per file (MB)</span>
+          <input class="text-in" type="number" min="1" max="500" placeholder=${String(ad.defaults.max_mb)} value=${se.max_mb ?? ''} onInput=${e => setSE({ max_mb: e.target.value })} />
+          <span class="rd-hint">Default ${ad.defaults.max_mb} MB. The web server in front of FileMill must allow uploads this big too.</span></label>
+        <button type="button" role="switch" class="switch" aria-checked=${!!se.no_retention} onClick=${() => setSE(se.no_retention ? { no_retention: false } : { no_retention: true, recent_in_browser: false })}>
+          Don't keep anything on the server<span class="switch-track" aria-hidden="true"><span></span></span></button>
+        <span class="rd-hint">${se.no_retention ? 'Uploads and results are deleted the moment each result is sent back. Good for health, legal and finance teams.' : 'Off: results stay on the server for a while, then are deleted automatically.'}</span>
+        ${!se.no_retention && html`<label class="ctl set-num"><span class="field-label">Keep results on the server for (minutes)</span>
+          <input class="text-in" type="number" min="5" max="1440" placeholder=${String(ad.defaults.ttl_min)} value=${se.ttl_min ?? ''} onInput=${e => setSE({ ttl_min: e.target.value })} />
+          <span class="rd-hint">Default ${ad.defaults.ttl_min}. Deletion runs every 5 minutes.</span></label>`}
+        <button type="button" role="switch" class="switch" aria-checked=${!!se.recent_in_browser} onClick=${() => setSE({ recent_in_browser: !se.recent_in_browser })}>
+          Keep recent results in people's browsers<span class="switch-track" aria-hidden="true"><span></span></span></button>
+        <span class="rd-hint">For an hour, so a closed tab isn't a lost result. Stays on that computer only; cleared on sign-out.</span>
+        ${ad.history && html`<label class="ctl set-num"><span class="field-label">Keep job history for (days)</span>
+          <input class="text-in" type="number" min="1" max="3650" placeholder=${String(ad.defaults.history_days)} value=${se.history_days ?? ''} onInput=${e => setSE({ history_days: e.target.value })} />
+          <span class="rd-hint">Default ${ad.defaults.history_days}. Never holds file names or files.</span></label>`}
+      </section>
+      <section class="set-block" aria-labelledby="set-more">
+        <h2 id="set-more">Sign-in and links</h2>
+        ${ad.auth !== 'off' && html`<label class="ctl set-num"><span class="field-label">A sign-in lasts (hours)</span>
+          <input class="text-in" type="number" min="1" max="720" placeholder=${String(ad.defaults.session_hours)} value=${se.session_hours ?? ''} onInput=${e => setSE({ session_hours: e.target.value })} />
+          <span class="rd-hint">Default ${ad.defaults.session_hours}. Applies to new sign-ins. Passwords and the directory are set by IT on the server.</span></label>`}
+        <label class="ctl"><span class="field-label">Advanced editor link (optional)</span>
+          <input class="text-in" type="url" placeholder="https://pdf.example.com/" value=${se.editor_url ?? ''} onInput=${e => setSE({ editor_url: e.target.value })} />
+          <span class="rd-hint">A card in Edit tools that opens a full editor (e.g. Stirling-PDF) for power users.</span></label>
+        <label class="ctl"><span class="field-label">Its name</span>
+          <input class="text-in" type="text" maxlength="40" placeholder="Advanced editor" value=${se.editor_label ?? ''} onInput=${e => setSE({ editor_label: e.target.value })} /></label>
+      </section>
+      <div class="brand-actions">
+        <button type="button" class="btn-go" disabled=${st.stBusy} onClick=${() => this.saveSettings()}>Save settings</button>
+        ${ad.customised && html`<button type="button" class="btn-sec" disabled=${st.stBusy} onClick=${() => this.saveSettings(true)}>Reset to defaults</button>`}
+        <span class="saved-note" role="status">${st.stMsg}</span>
+      </div>
+    </div>`;
     const be = st.brEdit, bc = st.brCheck, setBE = o => { this.setState(s => ({ brEdit: { ...s.brEdit, ...o }, brMsg: '' })); if (o.color !== undefined) this.checkColor(o.color.trim().toUpperCase()); };
     const hexOk = be && (!be.color || /^#[0-9a-f]{6}$/i.test(be.color.trim()));
     const pv = bc && bc.tokens ? bc.tokens.light : null; // the preview uses the colours the server will actually use
@@ -829,8 +909,8 @@ class App extends Component {
     </div>`;
     const activity = st.view === 'activity' && st.user && html`<section class="wrap section activity" aria-labelledby="act-h">
       <div class="act-top">
-        <div><h1 id="act-h">${isAdmin ? ({ mine: 'Your recent jobs', usage: 'Usage', branding: 'Branding', audit: 'Audit log' })[st.adTab] : 'Your recent jobs'}</h1>
-          <p class="muted">${!isAdmin || st.adTab === 'mine' ? 'Only your own jobs are shown.' : ({ usage: 'Jobs on this FileMill, from the job history.', branding: 'Make FileMill look like your company\'s own tool. Colours are adjusted so text stays readable.', audit: 'Every job and sign-in, never file names or contents.' })[st.adTab]}</p></div>
+        <div><h1 id="act-h">${isAdmin ? ({ mine: 'Your recent jobs', usage: 'Usage', branding: 'Branding', settings: 'Settings', audit: 'Audit log' })[st.adTab] : 'Your recent jobs'}</h1>
+          <p class="muted">${!isAdmin || st.adTab === 'mine' ? 'Only your own jobs are shown.' : ({ usage: 'Jobs on this FileMill, from the job history.', settings: 'What people can use, and what FileMill keeps. Changes apply at once; the Docker settings are the defaults.', branding: 'Make FileMill look like your company\'s own tool. Colours are adjusted so text stays readable.', audit: 'Every job and sign-in, never file names or contents.' })[st.adTab]}</p></div>
         <button type="button" class="btn-sec" onClick=${() => this.setState({ view: null })}>Back to FileMill</button>
       </div>
       <div class="act-bar">
@@ -841,6 +921,7 @@ class App extends Component {
       </div>
       ${st.adErr ? html`<div role="alert" class="warn">${st.adErr}</div>` : !ad ? html`<p class="muted" aria-live="polite">Loading…</p>`
         : st.adTab === 'branding' && isAdmin ? brandForm
+        : st.adTab === 'settings' && isAdmin ? settingsForm
         : st.adTab === 'usage' && isAdmin ? html`<div class="usage">
           <div class="stats">${[['Jobs', ad.jobs, `${ad.people} ${ad.people === 1 ? 'person' : 'people'}`], ['Failed', ad.failed, ad.jobs ? `${Math.round(ad.failed / ad.jobs * 100)}% of jobs` : '—'], ['Space saved', kb(ad.saved_bytes), 'Smaller results than uploads']].map(([label, val, sub]) => html`<div key=${label} class="stat"><span>${label}</span><strong class="tnum">${val}</strong><span>${sub}</span></div>`)}</div>
           <span class="field-label">Jobs per tool</span>
@@ -900,7 +981,9 @@ class App extends Component {
     const ttl = st.limits ? st.limits.ttl_min : 60;
     const ttlText = ttl % 60 === 0 ? `${ttl / 60} hour${ttl === 60 ? '' : 's'}` : `${ttl} minutes`;
     const canCopy = !!(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write);
-    const keepNote = st.mode === 'server' ? `Results are deleted from the server about ${ttlText} after they're made. Save what you need.`
+    const noKeep = st.mode === 'server' && st.retention.none;
+    const keepNote = noKeep ? "Nothing is kept on the server: your files are deleted as soon as the result comes back. Save what you need."
+      : st.mode === 'server' ? `Results are deleted from the server about ${ttlText} after they're made. Save what you need.`
       : 'Done in this browser: nothing was uploaded. Results you haven\'t saved are gone when you close the tab.';
     const modeText = st.mode === 'checking' ? 'Checking for server…' : st.mode === 'server' ? 'Working on the FileMill server'
       : { demo: 'Browser demo · working in this browser', invalid: 'Server answered unexpectedly · working in this browser', timeout: 'Server too slow to answer · working in this browser' }[st.modeReason] || 'Server not connected · working in this browser';
@@ -911,7 +994,7 @@ class App extends Component {
     const card = t => { const off = (!!t.pdf || !!t.server) && needsServer; return { label: t.label, sub: off ? `Needs the server · ${t.sub}` : t.sub, icon: t.icon, planned: off, go: toolGo(t.id) }; };
     const editor = st.mode === 'server' && st.editor;
     let editorHost = ''; try { editorHost = editor ? new URL(editor.url).host : ''; } catch (e) {}
-    const toolCards = [...TL.filter(t => !t.pdf).map(card), pdfCard, ...TL.filter(t => t.pdf).map(card), ...PLANNED.map(p => ({ label: p[0], sub: `Planned · ${p[1]}`, icon: p[2], planned: true }))];
+    const toolCards = [...TL.filter(t => !t.pdf && !offT.includes(t.id)).map(card), ...(offT.includes('combine') || offF.includes('pdf') ? [] : [pdfCard]), ...TL.filter(t => t.pdf && !offT.includes(t.id)).map(card), ...PLANNED.map(p => ({ label: p[0], sub: `Planned · ${p[1]}`, icon: p[2], planned: true }))];
 
     return html`
 <a class="skip" href="#main">Skip to the content</a>
@@ -929,7 +1012,7 @@ class App extends Component {
           <button type="button" class="who" aria-expanded=${st.menu} aria-controls="who-menu" ref=${el => (this.whoBtn = el)} onClick=${() => this.setState({ menu: !st.menu })}>
             <span class="avatar" aria-hidden="true">${initials}</span><span class="who-text"><strong>${st.user.display}</strong><span>${st.user.via === 'trial' ? 'Trial sign-in' : 'Signed in with company login'}</span></span></button>
           ${st.menu && html`<span class="who-menu" id="who-menu" onKeyDown=${e => { if (e.key === 'Escape') { this.setState({ menu: false }); this.whoBtn && this.whoBtn.focus(); } }}>
-            ${isAdmin && html`<button type="button" onClick=${() => this.openActivity('branding')}>Branding</button>`}
+            ${isAdmin && html`<button type="button" onClick=${() => this.openActivity('settings')}>Settings</button><button type="button" onClick=${() => this.openActivity('branding')}>Branding</button>`}
             ${st.hasHistory && (isAdmin
               ? html`<button type="button" onClick=${() => this.openActivity('usage')}>Usage and audit log</button><button type="button" onClick=${() => this.openActivity('mine')}>Your recent jobs</button>`
               : html`<button type="button" onClick=${() => this.openActivity('mine')}>Your recent jobs</button>`)}
@@ -996,6 +1079,17 @@ ${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
               <button type="button" class="rm" aria-label=${`Remove ${f.name}`} onClick=${() => { this.revoke([f]); this.setState(s => ({ files: s.files.filter(x => x.id !== f.id), prev: 0 })); }}><${Icon} d=${P.x} /></button>
             </li>`)}
           </ul>
+          ${st.recent.length > 0 && html`<details class="recent">
+            <summary>Recent results in this browser <span class="muted">(${st.recent.length}, last hour)</span></summary>
+            <ul class="recent-list">
+              ${st.recent.map(r => html`<li key=${r.id}>
+                <span class="recent-name">${r.name}</span><span class="muted tnum">${kb(r.size)} · ${new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                <button type="button" class="save" aria-label=${`Save ${r.name} again`} onClick=${() => { const u = URL.createObjectURL(r.blob), a = document.createElement('a'); a.href = u; a.download = r.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }}>Save</button>
+              </li>`)}
+            </ul>
+            <button type="button" class="link-btn" onClick=${async () => { await Recent.clear(); this.loadRecent(); }}>Clear this list</button>
+            <p class="muted recent-note">Kept only in this browser, for an hour. Cleared when you sign out.</p>
+          </details>`}
           <div class="row-end">
             <span class="total-line">${n ? `${plural} · ${kb(ok.reduce((a, f) => a + f.bytes, 0))}` : ''}</span>
             <button type="button" class="btn-go" disabled=${!n} onClick=${() => this.setState({ step: 2, fmt: st.fmt || (recF ? recF.id : null) })}>${next1Label}<${Icon} d=${P.arrow} sw=${2.25} /></button>
@@ -1010,15 +1104,15 @@ ${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
 
           ${!isEdit && html`<div class="sub-panel">
             <p class="lead">What should ${n > 1 ? `these ${n} files` : 'this file'} become?</p>
-            <div role="group" aria-label="Common formats" class="seg four">
+            ${common.length > 0 && html`<div role="group" aria-label="Common formats" class="seg four" style=${`--n:${common.length}`}>
               <span class="seg-thumb" aria-hidden="true" style=${`transform:translateX(${Math.max(ci, 0) * 100}%);opacity:${ci >= 0 ? 1 : 0}`}></span>
-              ${COMMON.map(id => { const f = FM.find(x => x.id === id); return html`<button key=${id} type="button" class="fmt-btn" aria-pressed=${st.fmt === id} onClick=${() => this.setState({ fmt: id })}>
+              ${common.map(id => { const f = FM.find(x => x.id === id); return html`<button key=${id} type="button" class="fmt-btn" aria-pressed=${st.fmt === id} onClick=${() => this.setState({ fmt: id })}>
                 <span class="fmt-label">${f.label}</span><span class="fmt-sub">${recF && recF.id === id ? 'Suggested' : ''}</span></button>`; })}
-            </div>
-            <div role="group" aria-label="More formats" class="more">
+            </div>`}
+            ${more.length > 0 && html`<div role="group" aria-label="More formats" class="more">
               <span class="more-label">More:</span>
-              ${MORE.map(id => { const f = FM.find(x => x.id === id); return html`<button key=${id} type="button" class="pill" aria-pressed=${st.fmt === id} onClick=${() => this.setState({ fmt: id })}>${recF && recF.id === id ? `${f.label} · Suggested` : f.label}</button>`; })}
-            </div>
+              ${more.map(id => { const f = FM.find(x => x.id === id); return html`<button key=${id} type="button" class="pill" aria-pressed=${st.fmt === id} onClick=${() => this.setState({ fmt: id })}>${recF && recF.id === id ? `${f.label} · Suggested` : f.label}</button>`; })}
+            </div>`}
             ${tipF && html`<div class=${`tip${recTip ? ' is-rec' : ''}`}>
               <span class="tip-text"><strong>${recTip ? `${tipF.label} · suggested` : tipF.label}</strong><span>${recTip ? rec.why : tipF.hint + '.'}</span></span>
               ${recF && fmt && fmt.id !== recF.id && html`<button type="button" class="use-rec" onClick=${() => this.setState({ fmt: recF.id })}>Use ${recF.label}</button>`}
@@ -1045,7 +1139,7 @@ ${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
                 </div>`}
               </div>`}
             </div>`}
-            ${st.fmt === 'pdf' && n > 1 && html`<div class="tool-panel tight">
+            ${st.fmt === 'pdf' && n > 1 && !offT.includes('combine') && html`<div class="tool-panel tight">
               <div role="group" aria-label="How many PDFs" class="chips">
                 ${[[false, 'One PDF per file'], [true, 'All in one PDF']].map(([v, label]) => html`<button key=${label} type="button" class="chip" aria-pressed=${!!st.combine === v} onClick=${() => this.setState({ combine: v })}>${label}</button>`)}
               </div>
@@ -1304,7 +1398,7 @@ ${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
 
 <section class="wrap trust" aria-label="How your files are handled">
   <div class="trust-in">
-    <div class="fact"><span class="fact-icon"><${Icon} d=${P.clock} size=${20}><circle cx="12" cy="12" r="10" /></${Icon}></span><span class="fact-text"><strong>${st.mode === 'server' ? `Deleted after ${ttlText}` : 'Stays on your computer'}</strong><span>${st.mode === 'server' ? 'Results are removed from the server automatically.' : 'In this browser demo nothing is uploaded.'}</span></span></div>
+    <div class="fact"><span class="fact-icon"><${Icon} d=${P.clock} size=${20}><circle cx="12" cy="12" r="10" /></${Icon}></span><span class="fact-text"><strong>${noKeep ? 'Nothing kept' : st.mode === 'server' ? `Deleted after ${ttlText}` : 'Stays on your computer'}</strong><span>${noKeep ? 'Files are deleted the moment your result comes back.' : st.mode === 'server' ? 'Results are removed from the server automatically.' : 'In this browser demo nothing is uploaded.'}</span></span></div>
     <div class="fact"><span class="fact-icon"><${Icon} d=${P.file} size=${20} /></span><span class="fact-text"><strong>Originals untouched</strong><span>You get a new copy; the source never changes.</span></span></div>
     <div class="fact"><span class="fact-icon"><${Icon} size=${20}><rect width="20" height="8" x="2" y="2" rx="2" /><rect width="20" height="8" x="2" y="14" rx="2" /></${Icon}></span><span class="fact-text"><strong>${deployed ? 'Company servers' : 'Prototype'}</strong><span>${deployed ? 'Files stay on company servers. No outside converter sites.' : 'Not on company servers yet. Use non-sensitive files.'}</span></span></div>
   </div>

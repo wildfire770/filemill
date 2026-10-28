@@ -144,6 +144,10 @@ def directory_down() -> FileMillError:
     return FileMillError(503, "FileMill can't reach the company directory right now. Try again in a few minutes.")
 
 
+def turned_off(what: str) -> FileMillError:
+    return FileMillError(403, f"Your IT team has turned off {what}.")
+
+
 def admins_only() -> FileMillError:
     return FileMillError(403, "Only FileMill admins can see this.")
 

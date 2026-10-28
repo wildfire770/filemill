@@ -1,0 +1,150 @@
+"""Settings admins change on the page (FM-102, FM-104, FM-113, FM-107), saved as settings.json in the data folder.
+
+Each saved value overrides the FILEMILL_* setting of the same name, which stays the default that "Reset to defaults"
+goes back to. Secrets and infrastructure (secret key, directory and trial passwords, ClamAV, deployed mode) are not
+here on purpose: they stay in the environment. Contract in docs/api.md."""
+import dataclasses
+import json
+import logging
+import threading
+from pathlib import Path
+
+from .config import Settings
+
+log = logging.getLogger("filemill.settings")
+
+# Every tool and conversion an admin can turn off, with the name people see (and that messages use).
+TOOLS = {
+    "crop": "Crop & rotate", "resize": "Resize", "compress": "Compress", "clean": "Remove location", "trim": "Trim borders",
+    "cutout": "Cut out", "trace": "Trace to SVG", "adjust": "Adjust photo", "rename": "Rename files",
+    "combine": "Images → one PDF", "pages": "PDF pages", "split": "Split PDF", "protect": "Protect PDF", "redact": "Redact PDF",
+    "pdfcompress": "Compress PDF",
+}
+FORMATS = ["png", "jpg", "webp", "pdf", "tiff", "gif", "bmp", "ico"]
+
+
+class SettingsError(ValueError):
+    pass
+
+
+@dataclasses.dataclass(frozen=True)
+class Values:
+    """What admins can change. None means "use the FILEMILL_* default"."""
+    disabled_tools: tuple[str, ...] = ()
+    disabled_formats: tuple[str, ...] = ()
+    max_mb: int | None = None
+    ttl_min: int | None = None
+    no_retention: bool = False
+    recent_in_browser: bool = True
+    history_days: int | None = None
+    session_hours: int | None = None
+    editor_url: str | None = None
+    editor_label: str | None = None
+
+
+def check(raw: dict) -> Values:
+    """Validate what an admin sent; raises SettingsError with a message for them."""
+    def ints(key: str, lo: int, hi: int, what: str) -> int | None:
+        v = raw.get(key)
+        if v in (None, ""):
+            return None
+        try:
+            v = int(v)
+        except (TypeError, ValueError):
+            raise SettingsError(f"{what} must be a whole number.")
+        if not lo <= v <= hi:
+            raise SettingsError(f"{what} must be between {lo} and {hi}.")
+        return v
+
+    tools = tuple(sorted(set(raw.get("disabled_tools") or [])))
+    formats = tuple(sorted(set(raw.get("disabled_formats") or [])))
+    if any(t not in TOOLS for t in tools) or any(f not in FORMATS for f in formats):
+        raise SettingsError("That list of tools or formats wasn't valid. Reload the page and try again.")
+    if len(formats) == len(FORMATS) and len(tools) == len(TOOLS):
+        raise SettingsError("Leave at least one tool or format switched on, or people can't do anything.")
+    url = (raw.get("editor_url") or "").strip() or None
+    if url and not url.lower().startswith(("https://", "http://")):
+        raise SettingsError("The editor link must start with https:// or http://.")
+    label = (raw.get("editor_label") or "").strip()[:40] or None
+    return Values(
+        disabled_tools=tools, disabled_formats=formats,
+        max_mb=ints("max_mb", 1, 500, "The upload limit"),
+        ttl_min=ints("ttl_min", 5, 1440, "How long results are kept"),
+        no_retention=bool(raw.get("no_retention")),
+        recent_in_browser=bool(raw.get("recent_in_browser", True)),
+        history_days=ints("history_days", 1, 3650, "How long job history is kept"),
+        session_hours=ints("session_hours", 1, 720, "How long a sign-in lasts"),
+        editor_url=url, editor_label=label,
+    )
+
+
+class AdminSettings:
+    def __init__(self, data_dir: Path, base: Settings) -> None:
+        self.file = data_dir / "settings.json"
+        self.base = base
+        self._lock = threading.Lock()
+        self.values = self._load()
+        self.effective = self._apply(self.values)
+
+    def _load(self) -> Values:
+        try:
+            raw = json.loads(self.file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return Values()
+        try:
+            return check(raw)
+        except SettingsError as e:
+            log.warning("saved settings ignored: %s", e)
+            return Values()
+
+    def _apply(self, v: Values) -> Settings:
+        """The FILEMILL_* settings with the admin's changes on top."""
+        b = self.base
+        return dataclasses.replace(
+            b, max_mb=v.max_mb or b.max_mb, ttl_min=v.ttl_min or b.ttl_min, history_days=v.history_days or b.history_days,
+            session_hours=v.session_hours or b.session_hours,
+            editor_url=v.editor_url if v.editor_url is not None else b.editor_url,
+            editor_label=v.editor_label or b.editor_label)
+
+    @property
+    def customised(self) -> bool:
+        return self.file.is_file()
+
+    def save(self, raw: dict) -> Values:
+        v = check(raw)
+        with self._lock:
+            self.file.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.file.with_suffix(".tmp")
+            tmp.write_text(json.dumps(dataclasses.asdict(v)), encoding="utf-8")
+            tmp.replace(self.file)
+            self.values, self.effective = v, self._apply(v)
+        return v
+
+    def reset(self) -> Values:
+        with self._lock:
+            self.file.unlink(missing_ok=True)
+            self.values = Values()
+            self.effective = self._apply(self.values)
+        return self.values
+
+    def tool_off(self, tool: str) -> bool:
+        return tool in self.values.disabled_tools
+
+    def format_off(self, fmt: str) -> bool:
+        return fmt in self.values.disabled_formats
+
+    def public(self) -> dict:
+        """What every page needs to know (in /api/health)."""
+        v = self.values
+        return {"tools": list(v.disabled_tools), "formats": list(v.disabled_formats)}
+
+    def admin_view(self) -> dict:
+        v, e, b = self.values, self.effective, self.base
+        return {
+            "values": dataclasses.asdict(v) | {"disabled_tools": list(v.disabled_tools), "disabled_formats": list(v.disabled_formats)},
+            "effective": {"max_mb": e.max_mb, "ttl_min": e.ttl_min, "history_days": e.history_days, "session_hours": e.session_hours,
+                          "editor_url": e.editor_url, "editor_label": e.editor_label},
+            "defaults": {"max_mb": b.max_mb, "ttl_min": b.ttl_min, "history_days": b.history_days, "session_hours": b.session_hours,
+                         "editor_url": b.editor_url, "editor_label": b.editor_label},
+            "tools": [{"id": k, "label": t} for k, t in TOOLS.items()], "formats": FORMATS, "customised": self.customised,
+        }

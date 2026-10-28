@@ -42,6 +42,24 @@ All settings are environment variables, read once at startup in `app/config.py`.
 | `FILEMILL_LDAP_STARTTLS` | `false` | Upgrade an `ldap://` connection with StartTLS |
 | `FILEMILL_LDAP_CA_FILE` | empty | CA certificate (PEM) for the directory's TLS certificate, if it isn't from a public CA. Certificates are always verified |
 
+## Settings admins change on the page
+
+With sign-in on, admins have **Settings** in the user menu (FM-102, FM-104, FM-113, FM-107). Each value overrides the environment setting of the same name, which stays the default; **Reset to defaults** goes back to the environment. Saved as `settings.json` in `FILEMILL_DATA_DIR`, checked on the server, admin-only, audited, and applied at once without a restart.
+
+| On the page | Environment default | Notes |
+| --- | --- | --- |
+| Tools on or off | all on | Switched-off tools disappear from Edit, the tool cards and Ctrl+K search, and the server refuses them (403) |
+| Convert to (formats on or off) | all on | Same, for output formats |
+| Upload limit per file | `FILEMILL_MAX_MB` | 1–500 MB. The web server in front must allow it too |
+| Don't keep anything on the server | off | No-retention mode: each job's upload and result are deleted as soon as the result is sent back |
+| Keep results on the server for | `FILEMILL_TTL_MIN` | 5–1440 minutes; the sweep runs every 5 minutes |
+| Keep recent results in people's browsers | on | The last hour's results, in that browser only, cleared on sign-out. Switched off automatically when no-retention is switched on (it can be switched back) |
+| Keep job history for | `FILEMILL_HISTORY_DAYS` | 1–3650 days |
+| A sign-in lasts | `FILEMILL_SESSION_HOURS` | 1–720 hours, for new sign-ins |
+| Advanced editor link and name | `FILEMILL_EDITOR_URL`, `FILEMILL_EDITOR_LABEL` | http(s) only |
+
+Not on the page, on purpose: the secret key, directory and trial passwords, ClamAV, and deployed mode stay in the environment.
+
 ## Branding
 
 Make FileMill look like the company's own tool ([FM-094](backlog.md), mock 6b).

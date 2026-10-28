@@ -1,0 +1,152 @@
+"""Settings admins change on the page (FM-102 settings, FM-104 tools on/off, FM-113 no-retention, FM-107 recent results)."""
+import json
+import logging
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
+from conftest import fixture, upload
+from test_audit import Lines
+
+TRIAL = dict(auth="trial", secret_key="k" * 40, trial_password="pilot-2026", trial_admin_password="admin-2026")
+
+
+@pytest.fixture
+def app(tmp_path):
+    s = Settings(tmp=tmp_path / "work", data_dir=tmp_path / "data", **TRIAL)
+    with TestClient(create_app(s)) as c:
+        c.work = tmp_path / "work"
+        yield c
+
+
+def as_(c, password, name="Sam"):
+    c.post("/api/auth/logout")
+    assert c.post("/api/auth/login", json={"username": name, "password": password}).status_code == 200
+
+
+def save(c, **values):
+    return c.post("/api/admin/settings", json=values)
+
+
+def test_only_admins(app, client):
+    as_(app, "pilot-2026")
+    assert app.get("/api/admin/settings").status_code == 403
+    assert save(app, max_mb=10).status_code == 403
+    assert app.post("/api/admin/settings/reset").status_code == 403
+    assert client.get("/api/admin/settings").status_code == 404  # sign-in off: no admins
+
+
+def test_defaults_come_from_the_environment(app):
+    as_(app, "admin-2026")
+    d = app.get("/api/admin/settings").json()
+    assert d["effective"]["max_mb"] == 50 and d["effective"]["ttl_min"] == 60 and d["customised"] is False
+    assert {t["id"] for t in d["tools"]} >= {"crop", "redact", "combine", "rename"} and "png" in d["formats"]
+
+
+def test_turned_off_tools_and_formats_are_refused_by_the_server(app):
+    as_(app, "admin-2026")
+    assert save(app, disabled_tools=["redact", "combine", "crop"], disabled_formats=["webp"]).status_code == 200
+    h = app.get("/api/health").json()
+    assert h["disabled"] == {"tools": ["combine", "crop", "redact"], "formats": ["webp"]}
+    as_(app, "pilot-2026", "Jo")
+    r = upload(app, "/api/tools/crop", "photo_rotated.jpg", {"params": "{}"})
+    assert (r.status_code, r.json()["detail"]) == (403, "Your IT team has turned off Crop & rotate.")
+    r = upload(app, "/api/convert", "photo_rotated.jpg", {"to": "webp"})
+    assert (r.status_code, r.json()["detail"]) == (403, "Your IT team has turned off converting to WEBP.")
+    assert upload(app, "/api/pdf/find", "agreement.pdf").status_code == 403
+    with fixture("photo_rotated.jpg").open("rb") as a, fixture("photo_rotated.jpg").open("rb") as b:
+        r = app.post("/api/combine", files=[("files", ("a.jpg", a)), ("files", ("b.jpg", b))])
+    assert r.json()["detail"] == "Your IT team has turned off Images → one PDF."
+    assert upload(app, "/api/convert", "photo_rotated.jpg", {"to": "png"}).status_code == 200  # the rest still works
+    assert upload(app, "/api/tools/resize", "photo_rotated.jpg", {"params": '{"max": 100}'}).status_code == 200
+
+
+def test_upload_limit_and_retention_apply_at_once(app, tmp_path):
+    as_(app, "admin-2026")
+    assert save(app, max_mb=1, ttl_min=30).status_code == 200
+    h = app.get("/api/health").json()["limits"]
+    assert (h["max_mb"], h["ttl_min"]) == (1, 30)
+    big = tmp_path / "big.bin"
+    big.write_bytes(b"\0" * (2 * 1024 * 1024 + 10))
+    with big.open("rb") as fh:
+        r = app.post("/api/convert", files={"file": ("big.png", fh)}, data={"to": "png"})
+    assert (r.status_code, r.json()["detail"]) == (413, "This file is over 1 MB. Try a smaller one.")
+
+
+def test_no_retention_leaves_nothing_on_disk(app):
+    as_(app, "admin-2026")
+    assert save(app, no_retention=True, recent_in_browser=False).status_code == 200
+    assert app.get("/api/health").json()["retention"] == {"none": True, "recent_in_browser": False}
+    r = upload(app, "/api/convert", "photo_rotated.jpg", {"to": "png"})
+    assert r.status_code == 200 and r.content[:4] == b"\x89PNG"
+    deadline = time.time() + 2
+    while any(app.work.iterdir()) and time.time() < deadline:
+        time.sleep(0.05)
+    assert not any(app.work.iterdir())
+
+
+def test_results_are_kept_without_no_retention(app):
+    as_(app, "admin-2026")
+    assert upload(app, "/api/convert", "photo_rotated.jpg", {"to": "png"}).status_code == 200
+    assert any(app.work.iterdir())  # kept until the retention sweep
+
+
+def test_session_length_and_history_days_apply(app):
+    as_(app, "admin-2026")
+    assert save(app, session_hours=2, history_days=7).status_code == 200
+    r = app.post("/api/auth/login", json={"username": "Sam", "password": "admin-2026"})
+    assert "Max-Age=7200" in r.headers["set-cookie"]
+
+
+def test_editor_link_from_the_page(app):
+    as_(app, "admin-2026")
+    assert save(app, editor_url="https://pdf.corp.example.com/", editor_label="Stirling-PDF").status_code == 200
+    assert app.get("/api/health").json()["editor"] == {"url": "https://pdf.corp.example.com/", "label": "Stirling-PDF"}
+
+
+@pytest.mark.parametrize("values, detail", [
+    ({"max_mb": 0}, "The upload limit must be between 1 and 500."),
+    ({"max_mb": "lots"}, "The upload limit must be a whole number."),
+    ({"ttl_min": 2}, "How long results are kept must be between 5 and 1440."),
+    ({"session_hours": 1000}, "How long a sign-in lasts must be between 1 and 720."),
+    ({"editor_url": "javascript:alert(1)"}, "The editor link must start with https:// or http://."),
+    ({"disabled_tools": ["nope"]}, "That list of tools or formats wasn't valid. Reload the page and try again."),
+])
+def test_bad_values_are_refused(app, values, detail):
+    as_(app, "admin-2026")
+    r = save(app, **values)
+    assert (r.status_code, r.json()["detail"]) == (400, detail)
+
+
+def test_everything_off_is_refused(app):
+    from app.admin_settings import FORMATS, TOOLS
+    as_(app, "admin-2026")
+    r = save(app, disabled_tools=list(TOOLS), disabled_formats=FORMATS)
+    assert r.status_code == 400 and "at least one" in r.json()["detail"]
+
+
+def test_reset_and_persistence(tmp_path):
+    s = Settings(tmp=tmp_path / "work", data_dir=tmp_path / "data", **TRIAL)
+    with TestClient(create_app(s)) as c:
+        as_(c, "admin-2026")
+        save(c, max_mb=5, disabled_tools=["trace"])
+    with TestClient(create_app(s)) as c:  # a restart keeps them
+        h = c.get("/api/health").json()
+        assert h["limits"]["max_mb"] == 5 and h["disabled"]["tools"] == ["trace"]
+        as_(c, "admin-2026")
+        d = c.post("/api/admin/settings/reset").json()
+        assert d["customised"] is False and d["effective"]["max_mb"] == 50
+        assert c.get("/api/health").json()["disabled"] == {"tools": [], "formats": []}
+
+
+def test_changes_are_audited(app):
+    h = Lines(); logging.getLogger("filemill.audit").addHandler(h)
+    try:
+        as_(app, "admin-2026")
+        save(app, max_mb=20)
+    finally:
+        logging.getLogger("filemill.audit").removeHandler(h)
+    assert any(r.get("action") == "settings" and r.get("target") == "save" and r.get("user") == "Sam" for r in h.records)

@@ -13,10 +13,11 @@ from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
+from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import audit, auth, branding, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import admin_settings, audit, auth, branding, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -36,6 +37,10 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     if scanner is None and settings.deployed:
         log.warning("FILEMILL_SCAN=off on a deployed server: uploads are NOT scanned for malware")
     brands = branding.BrandStore(settings.data_dir, settings.brand_name, settings.brand_color, settings.brand_strip, settings.brand_logo)
+    # Admin settings (FM-102/104/113/107): `cfg()` is FILEMILL_* with the admin's saved changes on top. Request handling
+    # reads limits, retention and the editor link through it, so a change applies at once.
+    store = admin_settings.AdminSettings(settings.data_dir, settings)
+    cfg = lambda: store.effective  # noqa: E731
     signin = settings.auth != "off"
     sessions = auth.Sessions(auth.secret_for(settings), settings.session_hours) if signin else None
     throttle = auth.Throttle()
@@ -45,7 +50,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
-        task = asyncio.create_task(storage.sweep_forever(settings))
+        task = asyncio.create_task(storage.sweep_forever(cfg))
         try:
             yield
         finally:
@@ -107,11 +112,14 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         except (KeyError, ValueError):
             # Browsers always declare the size of a form upload; a request that doesn't can't be size-checked early.
             return errors.length_required()
+        s = cfg()
         if request.url.path == "/api/combine":
-            if length > settings.max_bytes * combine_mod.MAX_FILES + MULTIPART_SLACK:
-                return errors.combine_too_big(settings.max_mb * combine_mod.MAX_FILES)
-        elif length > settings.max_bytes + MULTIPART_SLACK:
-            return errors.too_big(settings.max_mb)
+            if length > s.max_bytes * combine_mod.MAX_FILES + MULTIPART_SLACK:
+                return errors.combine_too_big(s.max_mb * combine_mod.MAX_FILES)
+        elif request.url.path.startswith("/api/admin/branding/logo"):
+            return None  # its own 2 MB limit
+        elif length > s.max_bytes + MULTIPART_SLACK:
+            return errors.too_big(s.max_mb)
         return None
 
     def note(request: Request, **fields) -> None:
@@ -126,10 +134,11 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
 
     @app.get("/api/health")
     async def health():
+        s = cfg()
         return {
             "ok": True,
             "deployed": settings.deployed,
-            "editor": {"url": settings.editor_url, "label": settings.editor_label[:40]} if settings.editor_url else None,
+            "editor": {"url": s.editor_url, "label": s.editor_label[:40]} if s.editor_url else None,
             "engines": {
                 "heic": imaging.HAS_HEIF,
                 "pdf": imaging.HAS_PDF,
@@ -137,7 +146,9 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
                 "office": False,
                 "media": False,
             },
-            "limits": {"max_mb": settings.max_mb, "max_pixels": settings.max_pixels, "ttl_min": settings.ttl_min},
+            "limits": {"max_mb": s.max_mb, "max_pixels": settings.max_pixels, "ttl_min": s.ttl_min},
+            "retention": {"none": store.values.no_retention, "recent_in_browser": store.values.recent_in_browser},
+            "disabled": store.public(),
             "scan": {"enabled": scanner is not None, "ok": await scanner.ping() if scanner else None},
             "auth": settings.auth,
             "brand": brands.brand.public(),
@@ -282,6 +293,56 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         brands.reset()
         return JSONResponse(brand_body(), headers={"Cache-Control": "no-store"})
 
+    # --- Admin settings (FM-102, FM-104, FM-113, FM-107) ---------------------------------------------------------
+
+    def settings_body() -> dict:
+        return store.admin_view() | {"history": history is not None, "auth": settings.auth}
+
+    @app.get("/api/admin/settings")
+    async def get_settings(request: Request):
+        admin_only(request)
+        return JSONResponse(settings_body(), headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/admin/settings")
+    async def save_settings(request: Request):
+        note(request, action="settings", target="save")
+        admin_only(request)
+        try:
+            body = await request.json()
+            if not isinstance(body, dict):
+                raise ValueError
+        except ValueError:
+            raise errors.bad_params("settings")
+        try:
+            store.save(body)
+        except admin_settings.SettingsError as e:
+            raise errors.FileMillError(400, str(e))
+        apply_live()
+        return JSONResponse(settings_body(), headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/admin/settings/reset")
+    async def reset_settings(request: Request):
+        note(request, action="settings", target="reset")
+        admin_only(request)
+        store.reset()
+        apply_live()
+        return JSONResponse(settings_body(), headers={"Cache-Control": "no-store"})
+
+    def apply_live() -> None:
+        """The few settings held by long-lived objects."""
+        s = cfg()
+        if sessions is not None:
+            sessions.ttl = int(s.session_hours * 3600)
+        if history is not None:
+            history.days = s.history_days
+
+    def allowed(tool: str | None = None, fmt: str | None = None) -> None:
+        """Refuse what an admin turned off (FM-104). Hiding it on the page isn't the protection; this is."""
+        if tool and store.tool_off(tool):
+            raise errors.turned_off(admin_settings.TOOLS.get(tool, tool))
+        if fmt and store.format_off(fmt):
+            raise errors.turned_off(f"converting to {fmt.upper()}")
+
     @app.get("/api/me/jobs")
     async def my_jobs(request: Request):
         rows = need_history().mine(request.state.user.name)
@@ -305,7 +366,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
 
     async def intake(request: Request, upload: UploadFile, job: Path, name: str = "input"):
         """Save, malware-scan and identify one upload into `job`."""
-        src = await storage.save_upload(upload, job, settings, name)
+        src = await storage.save_upload(upload, job, cfg(), name)
         rec = request.state.audit
         rec["files"] += 1
         rec["bytes_in"] += src.stat().st_size
@@ -340,12 +401,14 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             log.exception("job failed")
             raise errors.damaged()
 
-    def send(request: Request, result: convert_mod.Result) -> FileResponse:
+    def send(request: Request, result: convert_mod.Result, job: Path) -> FileResponse:
         note(request, bytes_out=result.path.stat().st_size)
         headers = {"Content-Disposition": content_disposition(result.filename), "Cache-Control": "no-store"}
         if result.note:
             headers["X-FileMill-Note"] = result.note
-        return FileResponse(result.path, media_type=result.media_type, headers=headers)
+        # No-retention mode (FM-113): the job folder (upload and result) is deleted as soon as the response is sent.
+        gone = BackgroundTask(shutil.rmtree, job, ignore_errors=True) if store.values.no_retention else None
+        return FileResponse(result.path, media_type=result.media_type, headers=headers, background=gone)
 
     async def process(request: Request, upload: UploadFile, work):
         job, src, kind = await accept(request, upload)
@@ -355,7 +418,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             # Nothing to download, so don't keep the upload until the TTL sweep.
             shutil.rmtree(job, ignore_errors=True)
             raise
-        return send(request, result)
+        return send(request, result, job)
 
     @app.post("/api/preview")
     async def make_preview(request: Request, file: UploadFile = File(...)):
@@ -371,6 +434,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     @app.post("/api/pdf/thumbs")
     async def pdf_thumbs(request: Request, file: UploadFile = File(...)):
         note(request, action="thumbs")
+        allowed(tool="pages")
         job, src, kind = await accept(request, file)
         try:
             body = await run_job(pdftools.thumbs, src, kind)
@@ -381,6 +445,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     @app.post("/api/pdf/find")
     async def pdf_find(request: Request, file: UploadFile = File(...), params: str | None = Form(None)):
         note(request, action="find")
+        allowed(tool="redact")
         try:
             p = pdftools.FindParams.model_validate_json(params or "{}")
         except ValidationError:
@@ -402,6 +467,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         if target not in imaging.FORMATS:
             raise errors.unknown_format(target)
         note(request, target=target)
+        allowed(fmt=target)
         opts = convert_options(quality, dpi, ico_sizes)
         return await process(request, file, lambda src, kind, base, job: convert_mod.convert(src, kind, target, base, job, settings, opts))
 
@@ -410,11 +476,13 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         note(request, action="tool")
         p = tools.parse_params(tool, params)
         note(request, target=tool)
+        allowed(tool=tool)
         return await process(request, file, lambda src, kind, base, job: tools.run(tool, p, src, kind, base, job, settings))
 
     @app.post("/api/combine")
     async def combine(request: Request, files: list[UploadFile] = File(...)):
         note(request, action="combine", target="pdf")
+        allowed(tool="combine")
         if len(files) < 2:
             raise errors.too_few_files()
         if len(files) > combine_mod.MAX_FILES:
@@ -433,7 +501,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         except errors.FileMillError:
             shutil.rmtree(job, ignore_errors=True)
             raise
-        return send(request, result)
+        return send(request, result, job)
 
     @app.get("/api/metrics")
     async def get_metrics():

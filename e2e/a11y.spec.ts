@@ -168,7 +168,7 @@ test.describe('sign-in and admin', () => {
     await page.locator('.who-menu').getByRole('button', { name: 'Usage and audit log' }).click();
     await expect(page.getByRole('heading', { name: 'Usage' })).toBeVisible();
     expect(await audit(page)).toEqual([]);
-    for (const tab of ['Audit log', 'Branding', 'Your jobs']) {
+    for (const tab of ['Audit log', 'Branding', 'Settings', 'Your jobs']) {
       await page.getByRole('group', { name: 'Activity' }).getByRole('button', { name: tab }).click();
       await expect(page.locator('.activity')).not.toContainText('Loading…');
       expect(await audit(page), tab).toEqual([]);

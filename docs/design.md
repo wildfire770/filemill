@@ -22,10 +22,16 @@ Radius: 12px for cards and buttons, 10px for small controls, 999px for pills. Us
 
 ## Motion
 
+From the Claude Design "FileMill Motion Pass" (FM-120). Motion explains what changed; it's never decoration.
+
 - Every animation plays once, in response to something. No infinite loops.
-- Easing `cubic-bezier(.3,.7,.2,1)`; 0.35–0.45 s for movement, 0.2 s for colour.
-- Hero demo: 3.4 s after a 0.8 s delay, once.
-- `prefers-reduced-motion: reduce`: all durations are 1 ms and the demo shows its end state.
+- Use the tokens only: `--dur-1` 120 ms for state and exits, `--dur-2` 200 ms for enters, `--dur-3` 300 ms for moves; `--ease-enter`, `--ease-exit`, `--ease-move`. A raw ms value or `cubic-bezier` in a review is a bug.
+- Animate only `transform` and `opacity`; colour changes on small controls may use `--dur-1`. Never width, height, min-height, left/top or margin.
+- Controls are usable from the first frame: no delay on buttons, nothing waits for an animation to end. Direct manipulation (drag, draw, lasso, crop handles, arrow keys) follows the input 1:1.
+- No bounce or overshoot, no glow or blur-in, no hover lift, no shimmer or pulsing, no counting numbers, no stagger longer than ~300 ms (30 ms per item).
+- The moments: the card grows into the workspace and back (View Transition `fm-surface`); steps slide 12 px the way you went; files and PDF pages move with FLIP (`web/filemill-motion.js`); found Redact marks appear in reading order; zoom eases from the old size; the job tick fades in without bounce and Download is usable at once; "Saving…" shows only after 400 ms; pictures fade in over still placeholders; the theme cross-fades the whole page.
+- Hero demo: 3.4 s after a 0.8 s delay, once (the only exception).
+- `prefers-reduced-motion: reduce` sets the tokens to 0, stops all animations, transitions and view transitions, and the demo shows its end state (`e2e/a11y.spec.ts` checks nothing is still running).
 
 ## Supported screens
 

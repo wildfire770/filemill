@@ -18,6 +18,7 @@ The suite should run with no warnings; treat a new one as a bug.
 | `tests/test_convert.py` | Every input × every output (including ICO), orientation, alpha, animation, PDF in/out, "More options" (quality, PDF resolution, icon sizes), filenames, original untouched |
 | `tests/test_combine.py` | Pictures and PDFs into one PDF: order, bookmarks, limits, errors naming the file |
 | `tests/test_errors.py` | Every row of the error table with its exact text; failed jobs cleaned up at once; oversized and size-less requests refused before reading |
+| `e2e/a11y.spec.ts` (motion) | With reduced motion on, nothing is still running after adding and removing files, opening the workspace and finishing a job; with it off, a leaving file and moving PDF pages animate |
 | `tests/test_blur.py` | Blur or pixelate: only the boxes change (blur, pixelate, black box), EXIF dropped, turned photos marked as shown, bad settings |
 | `tests/test_mcp.py` | AI assistants: off by default and without sign-in, keys shown once and only to their owner, key needed, initialize/list/call with the page's checks, results as images or resources, tool errors, admin's tool choice, switching off keeps keys, removing keys, key limit, big files |
 | `tests/test_sign.py` | Sign a PDF: pictures and text where they were placed (shape kept, against the left edge), right way up on pages turned 90/180/270, page pictures, bad settings and non-PNG pictures refused |

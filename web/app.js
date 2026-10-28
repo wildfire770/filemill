@@ -6,6 +6,7 @@ import * as T from './filemill-tools.js';
 import { saveAll } from './filemill-save.js';
 import * as Q from './filemill-search.js';
 import * as Recent from './filemill-recent.js';
+import * as M from './filemill-motion.js';
 
 const API = '';
 const FORCE_BROWSER = new URLSearchParams(location.search).get('mode') === 'browser';
@@ -509,7 +510,7 @@ class App extends Component {
     const same = items.filter(i => i.page === page && i.type === type).length, id = ++this.sgUid;
     const text = type === 'date' ? T.today() : type === 'text' ? 'Approved' : type === 'initials' ? (T.initialsOf(this.state.sg.name) || 'AB') : '';
     const it = { id, type, page, w, h, x: (100 - w) / 2, y: Math.max(4, (type === 'signature' ? 70 : 44) - same * 9), text };
-    this.sgEdit(f.id, list => [...list, it]); this.sgFocus = id;
+    this.sgEdit(f.id, list => [...list, it]); this.sgFocus = id; this.sgFresh = id;
     this.setState({ sgSel: id, sgLive: `${T.SIGN_LABEL[type]} added to page ${page}` });
     if (type === 'initials') this.signText(f, it, text);
   }
@@ -624,7 +625,7 @@ class App extends Component {
     return m ? [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)) : [75, 63, 214];
   }
   setOrg(id, p) { this.setState(s => ({ org: { ...s.org, [id]: { ...(s.org[id] || {}), ...p } } })); }
-  orgPush(id, pages, extra = {}) { this.setState(s => { const o = s.org[id]; return { org: { ...s.org, [id]: { ...o, hist: [...o.hist, o.pages], pages, ...extra } } }; }); }
+  orgPush(id, pages, extra = {}, done) { this.setState(s => { const o = s.org[id]; return { org: { ...s.org, [id]: { ...o, hist: [...o.hist, o.pages], pages, ...extra } } }; }, done); }
 
   // Combining makes one result from every file, so step 3 shows a single job (`merged`) instead of one per file.
   async runCombine(todo) {
@@ -784,20 +785,22 @@ class App extends Component {
       const pages = (o && o.pages) || [], sel = (o && o.sel) || [], hist = (o && o.hist) || [], none = !sel.length;
       const setSel = next => this.setOrg(of.id, { sel: next });
       const toggle = num => setSel(sel.includes(num) ? sel.filter(x => x !== num) : [...sel, num]);
+      // Moves play with FLIP (FM-120): every page slides from where it was to where it is now.
+      const push = (next, extra) => M.flip(this.orgGrid, '.pg', () => new Promise(r => this.orgPush(of.id, next, extra, r)));
       const rotate = () => this.orgPush(of.id, pages.map(p => sel.includes(p.n) ? { ...p, rot: (p.rot + 90) % 360 } : p));
-      const remove = () => { if (none || sel.length >= pages.length) return; this.orgPush(of.id, pages.filter(p => !sel.includes(p.n)), { sel: [] }); };
-      const undo = () => hist.length && this.setOrg(of.id, { pages: hist[hist.length - 1], hist: hist.slice(0, -1), sel: [] });
+      const remove = () => { if (none || sel.length >= pages.length) return; push(pages.filter(p => !sel.includes(p.n)), { sel: [] }); };
+      const undo = () => hist.length && M.flip(this.orgGrid, '.pg', () => new Promise(r => this.setState(s => ({ org: { ...s.org, [of.id]: { ...s.org[of.id], pages: hist[hist.length - 1], hist: hist.slice(0, -1), sel: [] } } }), r)));
       // Move the selected pages one place earlier or later, keeping their order (for keyboard users and anyone who finds dragging hard).
       const shift = by => {
         const next = [...pages], idx = next.map((p, i) => sel.includes(p.n) ? i : -1).filter(i => i >= 0);
         if (!idx.length || (by < 0 ? idx[0] === 0 : idx[idx.length - 1] === next.length - 1)) return;
         for (const i of by < 0 ? idx : [...idx].reverse()) [next[i], next[i + by]] = [next[i + by], next[i]];
-        this.orgPush(of.id, next);
+        push(next);
       };
       const drop = to => e => {
         e.preventDefault(); const from = this.pgDrag; this.pgDrag = null;
         if (from == null || from === to) return;
-        const next = [...pages], [moved] = next.splice(from, 1); next.splice(to, 0, moved); this.orgPush(of.id, next);
+        const next = [...pages], [moved] = next.splice(from, 1); next.splice(to, 0, moved); push(next);
       };
       const status = o && o.loading ? 'Reading pages…' : sel.length ? `${sel.length} selected` : `${pages.length} pages · click to select, drag to reorder`;
       const all = sel.length >= pages.length;
@@ -813,9 +816,9 @@ class App extends Component {
             <button type="button" class="chip" disabled=${!hist.length} onClick=${undo}>Undo</button>
           </span>
         </div>
-        <div class="org-grid" role="group" aria-label=${`Pages of ${of.name}`}>
+        <div ref=${el => (this.orgGrid = el)} class="org-grid" role="group" aria-label=${`Pages of ${of.name}`}>
           ${pages.map((p, i) => { const t = o.thumbs[p.n - 1], on = sel.includes(p.n);
-            return html`<button key=${p.n} type="button" class="pg" aria-pressed=${on} aria-label=${`Page ${p.n}${p.rot ? `, turned ${p.rot}°` : ''}${on ? ', selected' : ''}`}
+            return html`<button key=${p.n} data-k=${p.n} type="button" class="pg" aria-pressed=${on} aria-label=${`Page ${p.n}${p.rot ? `, turned ${p.rot}°` : ''}${on ? ', selected' : ''}`}
               draggable="true" onDragStart=${() => { this.pgDrag = i; }} onDragOver=${e => e.preventDefault()} onDrop=${drop(i)} onClick=${() => toggle(p.n)}>
               <span class="pg-paper"><img src=${t.thumb} alt="" draggable="false" style=${`aspect-ratio:${t.w} / ${t.h};${t.w >= t.h ? 'width' : 'height'}:100%;transform:rotate(${p.rot}deg)`} /></span>
               <span class="pg-label">${p.n}</span>
@@ -1037,7 +1040,7 @@ class App extends Component {
       const fit = (txt, a, h) => `min(${h}cqh, ${Math.round(92 / Math.max(txt.length, 2) / a)}cqw)`;
       const box = it => {
         const sel = placing && st.sgSel === it.id, url = it.type === 'signature' ? sg.sig && sg.sig.url : it.type === 'initials' ? it.url : null;
-        return html`<div key=${it.id} data-pl=${it.id} class=${`sg-item${sel ? ' is-sel' : ''}${placing ? ' is-live' : ''}`} tabIndex=${placing ? 0 : -1} role="button" aria-pressed=${sel}
+        return html`<div key=${it.id} data-pl=${it.id} class=${`sg-item${sel ? ' is-sel' : ''}${placing ? ' is-live' : ''}${it.id === this.sgFresh ? ' is-new' : ''}`} tabIndex=${placing ? 0 : -1} role="button" aria-pressed=${sel}
           aria-label=${`${T.SIGN_LABEL[it.type]} on page ${it.page}. Arrow keys move it, Alt and arrow keys resize it, Delete removes it.`}
           style=${`left:${it.x}%;top:${it.y}%;width:${it.w}%;height:${it.h}%`}
           onPointerDown=${e => this.signGrab(e, sf, it, 'move')} onKeyDown=${e => this.signKey(e, sf, it)} onFocus=${() => placing && st.sgSel !== it.id && this.setState({ sgSel: it.id })}>
@@ -1181,7 +1184,7 @@ class App extends Component {
               onPointerDown=${pg && dDown} onPointerMove=${dMove} onPointerUp=${dUp} onPointerCancel=${() => { this.redDraw = null; this.setState({ redDraw: null }); }}
               role="group" aria-label=${pg ? `Page ${pi + 1} of ${rf.name}. Drag to mark an area; select a mark to skip or remove it.` : 'Reading the PDF'}>
               ${pg && html`<img src=${pg.image} alt="" draggable="false" />`}
-              ${onPage.map(mk => { const k = T.markKey(mk), off = !!rd.skip[k]; return html`<button key=${k} type="button" class=${`rd-mark${off ? ' is-off' : ''}`} style=${pos(mk.rect)}
+              ${onPage.map((mk, mi) => { const k = T.markKey(mk), off = !!rd.skip[k]; return html`<button key=${k} type="button" class=${`rd-mark${off ? ' is-off' : ''}`} style=${`${pos(mk.rect)};--i:${mi}`}
                 aria-pressed=${!off} aria-label=${`${what[mk.kind]} “${mk.text}”: ${off ? 'skipped' : 'marked'}`} title=${off ? 'Skipped. Select to mark again.' : 'Marked. Select to skip.'}
                 onPointerDown=${e => e.stopPropagation()} onClick=${() => this.setRed(rf.id, { skip: { ...rd.skip, [k]: !off } })}></button>`; })}
               ${drawn.map((b, i) => html`<button key=${`b${i}:${b.rect.join()}`} type="button" class="rd-mark is-drawn" style=${pos(b.rect)} aria-label="Area you drew. Select to remove it." title="Select to remove"
@@ -1554,18 +1557,19 @@ class App extends Component {
     }
 
     const nav = [['convert', 'Convert', '#top'], ['how', 'How it works', '#how'], ['tools', 'Tools', '#tools'], ['formats', 'Formats', '#formats']];
-    const toggleTheme = () => { const t = isDark ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); };
+    const toggleTheme = () => { const t = isDark ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} M.swap(() => new Promise(r => this.setState({ theme: t }, r)), 'theme'); };
     const next1Label = !n ? 'Add a file to continue' : isEdit && tool ? `Next: ${tool.pdf ? `${tool.want} the PDF` : (tool.lower || tool.label.toLowerCase())}` : 'Next: choose what to do';
     const runLabel = isEdit ? (!tool ? 'Pick a tool first' : tool.id === 'pages' ? (m > 1 ? `Save ${m} new PDFs` : 'Save as new PDF') : tool.id === 'blur' ? (blurFiles ? `${({ blur: 'Blur', pixelate: 'Pixelate', box: 'Cover' })[st.blurStyle]} ${blurFiles} picture${blurFiles === 1 ? '' : 's'}` : 'Mark something to hide') : tool.id === 'sign' ? (!st.sg.sig ? 'Make your signature first' : !sgFiles ? 'Place your signature first' : sgFiles === 1 ? 'Sign and save as new PDF' : `Sign ${sgFiles} PDFs`) : tool.id === 'redact' ? (redTotal ? `Redact ${redTotal} area${redTotal === 1 ? '' : 's'}` : 'Mark something to redact') : `${tool.verb} ${mPlural}`) : merging ? `Combine ${plural} into one PDF` : (fmt ? `Convert ${plural} to ${fmt.label}` : 'Pick a format first');
     const busyTitle = st.merged ? `Combining ${st.merged.count} files…` : `${isEdit && tool ? BUSY_VERB[tool.id] : 'Converting'} ${Math.min(settled + 1, jobsList.length)} of ${jobsList.length}…`;
     const doneTitle = st.merged ? 'One PDF ready' : done.length === jobsList.length ? `${done.length} file${done.length > 1 ? 's' : ''} ready` : `${done.length} of ${jobsList.length} ready`;
     const downloadAll = async () => {
       this.setState({ saving: true, saved: null });
+      clearTimeout(this.slowSave); this.slowSave = setTimeout(() => this.setState({ savingSlow: true }), 400);
       try {
         const r = await saveAll(done.map(f => ({ name: f.outName, url: f.outUrl })));
         this.setState({ saved: r.how === 'folder' ? `Saved ${r.count} files to “${r.folder}”.` : r.how === 'zip' ? `Saved as one ZIP with ${r.count} files.` : null });
       } catch (e) { this.setState({ saved: `Couldn't save: ${e.message}` }); }
-      finally { this.setState({ saving: false }); }
+      finally { clearTimeout(this.slowSave); this.setState({ saving: false, savingSlow: false }); }
     };
     const ttl = st.limits ? st.limits.ttl_min : 60;
     const ttlText = ttl % 60 === 0 ? `${ttl / 60} hour${ttl === 60 ? '' : 's'}` : `${ttl} minutes`;
@@ -1641,7 +1645,7 @@ class App extends Component {
               <span class="check"><${Icon} d=${P.check} size=${30} sw=${3} /></span>
               <span class="done-text"><strong>${doneTitle}</strong><span class="done-story">${kb(totIn)} → ${kb(totOut)} · <strong class=${dTot > 0.5 ? 'is-bigger' : ''}>${pct(dTot)}</strong></span></span>
               ${done.length === 1 && html`<a class="btn-dl" href=${done[0].outUrl} download=${done[0].outName}><${Icon} d=${P.download} sw=${2.25} />Download</a>`}
-              ${done.length > 1 && html`<button type="button" class="btn-dl" onClick=${downloadAll} disabled=${st.saving}><${Icon} d=${P.download} sw=${2.25} />Download all (${done.length})</button>`}
+              ${done.length > 1 && html`<button type="button" class="btn-dl" onClick=${downloadAll} disabled=${st.saving}><${Icon} d=${P.download} sw=${2.25} />${st.savingSlow ? 'Saving…' : `Download all (${done.length})`}</button>`}
               ${done.length > 1 && st.saved && html`<span class="saved-note">${st.saved}</span>`}`}
             ${finished && done.length === 0 && html`
               <span class="check is-err"><${Icon} d=${P.x} size=${28} sw=${2.5} /></span>
@@ -1662,8 +1666,10 @@ class App extends Component {
               </li>`; })}
           </ul>`;
     const wsTool = isEdit && tool && CANVAS.includes(tool.id) ? tool : null;
-    const openWs = () => { this.setState({ ws: wsTool.id, wsZoom: 1 }); window.scrollTo({ top: 0 }); };
-    const closeWs = () => this.setState({ ws: null });
+    const openWs = () => M.swap(() => new Promise(r => this.setState({ ws: wsTool.id, wsZoom: 1 }, () => {
+      window.scrollTo({ top: 0 }); const h = document.querySelector('.ws-head h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } r();
+    })), 'open');
+    const closeWs = () => M.swap(() => new Promise(r => this.setState({ ws: null }, r)), 'close');
     const handoff = wsTool && html`<div class="ws-hand">
       <span class="ws-hand-icon"><${Icon} d=${wsTool.icon} size=${26} /></span>
       <div><strong>${wsTool.label} opens in the editor</strong>
@@ -1673,7 +1679,10 @@ class App extends Component {
     </div>`;
     const wsChunk = wsTool && { sign: signer, redact: redactor, pages: organizer, cutout: cutter, crop: cropper, blur: blurrer }[wsTool.id];
     const wsCur = wsTool && targets[Math.min(st.prev, Math.max(targets.length - 1, 0))];
-    const wsZoomable = wsTool && wsTool.id !== 'pages', zoomTo = z => this.setState({ wsZoom: Math.min(Math.max(+z.toFixed(2), 0.5), 4) });
+    const wsZoomable = wsTool && wsTool.id !== 'pages', zoomTo = z => {
+      const canvas = () => document.querySelector('.ws-tool .rd-page, .ws-tool .cut-stage, .ws-tool .bl-stage, .ws-tool .stage'), el = canvas(), w = el && el.getBoundingClientRect().width;
+      this.setState({ wsZoom: Math.min(Math.max(+z.toFixed(2), 0.5), 4) }, () => M.grow(canvas(), w));
+    };
     const wsView = wsTool && st.ws === wsTool.id && st.step >= 2 && html`<section class="ws" aria-label=${`${wsTool.label} editor`}>
       <div class="ws-bar">
         <nav aria-label="Breadcrumb" class="ws-crumb"><button type="button" class="link-btn" onClick=${closeWs}>Tools</button><span aria-hidden="true">/</span><span aria-current="page">${wsTool.label}</span></nav>
@@ -1707,6 +1716,7 @@ class App extends Component {
           <span class="muted">${m > 1 ? `Saves new copies. Your ${m} originals stay as they are.` : `Saves a new file. ${wsCur ? wsCur.name : 'The original'} stays as it is.`}</span>`}</div>
       </div>
     </section>`;
+    if (this.stepWas !== st.step) { this.stepDir = st.step < (this.stepWas || 1) ? 'back' : 'fwd'; this.stepWas = st.step; }
     return html`
 <a class="skip" href="#main">Skip to the content</a>
 <header class="hdr">
@@ -1770,7 +1780,7 @@ ${!activity && !assistantsPage && !wsView && html`<section id="convert" class="h
             <span class="step-text"><span class="step-num">${s.label}</span><span class="step-title">${s.title}</span></span>
           </button></li>`)}
       </ol>
-      <div class="card-body">
+      <div class="card-body" data-dir=${this.stepDir}>
         ${st.step === 1 && html`<div class="panel">
           ${isEdit && tool && html`<div class="pretool"><span>${tool.pdf ? html`Add the PDFs you want to <strong>${tool.want}</strong>.` : html`Add the files you want to <strong>${(tool.lower || tool.label.toLowerCase())}</strong>.`}</span><button type="button" class="link-btn" onClick=${() => this.setState({ act: 'convert', tool: null })}>Just convert</button></div>`}
           <div class=${`drop${st.files.length ? ' has-files' : ''}`} onDragOver=${e => e.preventDefault()}>
@@ -1781,7 +1791,7 @@ ${!activity && !assistantsPage && !wsView && html`<section id="convert" class="h
             <input ref=${el => (this.input = el)} type="file" multiple hidden onChange=${e => { this.addFiles([...e.target.files]); e.target.value = ''; }} />
           </div>
           <ul class="files" aria-live="polite">
-            ${st.files.map(f => html`<li key=${f.id} class=${`file${f.status === 'rejected' ? ' is-rejected' : ''}`}>
+            ${st.files.map(f => html`<li key=${f.id} data-k=${f.id} class=${`file${f.status === 'rejected' ? ' is-rejected' : ''}`}>
               <span class="thumb">${f.thumb ? html`<span aria-hidden="true" style=${`background-image:url(${f.thumb})`}></span>` : html`<${Icon} d=${P.file} size=${20} />`}</span>
               <span class="file-text">
                 <span class="file-name">${f.name}</span>
@@ -1789,7 +1799,7 @@ ${!activity && !assistantsPage && !wsView && html`<section id="convert" class="h
                   ? html`<span class="file-meta">${(f.ext || '').toUpperCase()}${f.w ? ` · ${f.w}×${f.h}` : ''}${f.pages > 1 ? ` · ${f.pages} pages` : ''} · ${kb(f.bytes)}${f.kind ? ` · ${f.alpha ? 'transparent' : f.kind}` : ''}${f.reading ? ' · reading…' : ''}</span>`
                   : html`<span class="file-err">${f.err}</span>`}
               </span>
-              <button type="button" class="rm" aria-label=${`Remove ${f.name}`} onClick=${() => { this.revoke([f]); this.setState(s => ({ files: s.files.filter(x => x.id !== f.id), prev: 0 })); }}><${Icon} d=${P.x} /></button>
+              <button type="button" class="rm" aria-label=${`Remove ${f.name}`} onClick=${e => { const row = e.currentTarget.closest('.file'); M.leave(row, row && row.parentElement, '.file', () => new Promise(r => { this.revoke([f]); this.setState(s => ({ files: s.files.filter(x => x.id !== f.id), prev: 0 }), r); })); }}><${Icon} d=${P.x} /></button>
             </li>`)}
           </ul>
           ${st.recent.length > 0 && html`<details class="recent">

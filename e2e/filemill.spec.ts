@@ -59,6 +59,7 @@ test('edit, crop, download', async ({ page }) => {
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
   await page.getByRole('button', { name: 'Open the editor' }).click();
+  await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
   await page.getByRole('button', { name: 'Square' }).click();
   await page.getByRole('button', { name: 'Rotate right' }).click();
   // Keyboard control of the frame.
@@ -215,6 +216,7 @@ test('HEIC gets a server preview: thumbnail, suggestion and crop stage', async (
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
   await page.getByRole('button', { name: 'Open the editor' }).click();
+  await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
   await expect(page.getByRole('img', { name: 'Preview of photo.heic' })).toBeVisible();
   await expect(page.locator('.crop-foot strong')).toHaveText('360 × 270 px');
   await shot(page, 'heic-crop');
@@ -335,6 +337,7 @@ test('crop: 3:2, flips and grayscale, and a separate frame per file', async ({ p
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
   await page.getByRole('button', { name: 'Open the editor' }).click();
+  await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
   const foot = page.locator('.crop-foot .tnum');
   await expect(foot).toContainText('same frame for all 2 files');
   // Frame each file: the first file gets 3:2 + grayscale, the second keeps the shared frame.
@@ -943,6 +946,7 @@ for (const mode of ['server', 'browser']) {
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Blur or pixelate/ }).click();
     await page.getByRole('button', { name: 'Open the editor' }).click();
+    await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
     await expect(page.getByRole('button', { name: 'Mark something to hide' })).toBeDisabled();
     const stage = page.locator('.bl-stage');
     await stage.scrollIntoViewIfNeeded();
@@ -998,6 +1002,7 @@ test('Crop: drag a corner or edge, a Free shape, and Alt+arrows to resize', asyn
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
   await page.getByRole('button', { name: 'Open the editor' }).click();
+  await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
   const size = page.locator('.crop-foot strong'), stage = page.locator('.stage');
   await stage.scrollIntoViewIfNeeded();
   await expect(page.locator('.frame .handle')).toHaveCount(4);
@@ -1033,6 +1038,7 @@ for (const mode of ['server', 'browser']) {
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Cut out/ }).click();
     await page.getByRole('button', { name: 'Open the editor' }).click();
+    await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
     const stage = page.locator('.cut-stage');
     await stage.scrollIntoViewIfNeeded();
     const b = (await stage.boundingBox())!;
@@ -1066,6 +1072,7 @@ test('Workspace: hand-off, zoom, files, Back keeps the work, and the result insi
   await expect(page.locator('.step2-foot .btn-go')).toHaveCount(0);
   await shot(page, 'step2-handoff');
   await page.getByRole('button', { name: 'Open the editor' }).click();
+  await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
 
   const ws = page.getByRole('region', { name: 'Blur or pixelate editor' });
   await expect(ws.getByRole('heading', { name: 'Blur or pixelate', level: 1 })).toBeVisible();
@@ -1087,6 +1094,7 @@ test('Workspace: hand-off, zoom, files, Back keeps the work, and the result insi
   await ws.getByRole('button', { name: 'Back to FileMill' }).click();
   await expect(page.getByText('Blur or pixelate opens in the editor')).toBeVisible();
   await page.getByRole('button', { name: 'Open the editor' }).click();
+  await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
   await expect(page.locator('.bl-box')).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Blur 1 picture' }).click();

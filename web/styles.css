@@ -816,3 +816,4 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 /* Pictures fade in when they arrive, over a still placeholder; the "Making a preview" text waits 300 ms so it never flashes. */
 .sg-thumb img, .ws-file-thumb img, .rd-page img, .thumb img { animation: fm-in var(--dur-2) var(--ease-enter); }
 .cmp.is-loading span { animation: fm-in var(--dur-1) var(--ease-enter) 300ms both; }
+.btn-dl { min-width: 15ch; justify-content: center; }

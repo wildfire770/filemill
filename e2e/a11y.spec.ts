@@ -137,6 +137,7 @@ test.describe('app', () => {
     for (const tool of ['Redact PDF', 'PDF pages']) {
       await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: new RegExp(`^${tool}`) }).click();
       await page.getByRole('button', { name: 'Open the editor' }).click();
+      await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
       await expect(page.getByRole('region', { name: `${tool} editor` })).toBeVisible();
       await expect(page.locator(tool === 'Redact PDF' ? '.rd-page img' : '.pg img').first()).toBeVisible();
       expect(await audit(page), `${tool} editor`).toEqual([]);
@@ -199,4 +200,48 @@ test('no Content-Security-Policy violations on the main screens', async ({ page 
   await page.getByRole('button', { name: /^Convert to/ }).click();
   await expect(page.locator('[data-result-name]')).toBeVisible();
   expect(violations).toEqual([]);
+});
+
+// Motion (FM-120): with reduced motion on, nothing is still moving a moment after each of these.
+test('reduced motion: nothing keeps moving', async ({ page }) => {
+  test.skip(test.info().project.name !== 'desktop-light', 'one run is enough');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const running = () => page.evaluate(async () => { await new Promise(r => setTimeout(r, 50)); return document.getAnimations().filter(a => a.playState === 'running').length; });
+  await page.goto('/');
+  await page.locator('input[type=file]').setInputFiles([fx('logo_padded.png'), fx('photo_rotated.jpg')]);
+  await expect(page.locator('.file')).toHaveCount(2);
+  expect(await running(), 'files added').toBe(0);
+  await page.getByRole('button', { name: 'Remove logo_padded.png' }).click();
+  await expect(page.locator('.file')).toHaveCount(1);
+  expect(await running(), 'a file removed').toBe(0);
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
+  await page.getByRole('button', { name: 'Open the editor' }).click();
+  await expect(page.getByRole('heading', { name: 'Crop & rotate', level: 1 })).toBeVisible();
+  expect(await running(), 'workspace opened').toBe(0);
+  await page.getByRole('button', { name: 'Crop 1 file' }).click();
+  await expect(page.locator('.job-title')).toHaveText('photo_rotated_cropped.jpg');
+  expect(await running(), 'job finished').toBe(0);
+});
+
+test('motion plays when reduced motion is off: files leave, pages slide', async ({ page }) => {
+  test.skip(test.info().project.name !== 'desktop-light', 'one run is enough');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const moving = () => page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length);
+  await page.goto('/');
+  await page.locator('input[type=file]').setInputFiles([fx('two_pages.pdf'), fx('logo_padded.png')]);
+  await expect(page.locator('.file')).toHaveCount(2);
+  await page.waitForTimeout(400);
+  await page.getByRole('button', { name: 'Remove logo_padded.png' }).click();
+  expect(await moving(), 'a file leaving').toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^PDF pages/ }).click();
+  await page.getByRole('button', { name: 'Open the editor' }).click();
+  await page.waitForFunction(() => !document.documentElement.dataset.vt);
+  await page.locator('.pg').first().click();
+  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'Move later' }).click();
+  expect(await moving(), 'pages sliding').toBeGreaterThan(0);
 });

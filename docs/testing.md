@@ -31,6 +31,7 @@ The suite should run with no warnings; treat a new one as a bug.
 | `tests/test_cleanup.py` | TTL sweep |
 | `tests/test_preview.py` | Preview for HEIC, rotated JPG, transparent PNG, TIFF, large images and PDF; errors; nothing left on disk |
 | `tests/test_scan.py` | ClamAV gate against a fake clamd: clean, infected, scanner down, bad replies, startup rules |
+| `e2e/a11y.spec.ts` | Accessibility (FM-110) on every main screen in both themes: accessible names, alt text, headings, ids, tabindex, language, text contrast on solid backgrounds (transitions off), focus rings by tabbing; see [accessibility.md](accessibility.md) |
 | `e2e/landing.spec.ts` | The product page: `/about` redirect, desktop sizes and 200% zoom, the live demo (converts a sample, uploads nothing), the two trips (wait, then travel once in view; in full with reduced motion), the tool rows and examples, FAQ by keyboard, links into the app, no JavaScript, a GitHub Pages-style subfolder |
 | `e2e/desktop-sizes.spec.ts` | Desktop window sizes and 200% zoom (see Layers) |
 | `e2e/signin.spec.ts` | Against a second server in trial mode with "Acme Equipment" branding in yellow (port 8767): branding (title, strip, logo, dark button text on yellow), the sign-in card, a wrong password, your recent jobs (no file names), admin Usage and Audit log with CSV, sign out, and an ended session going back to sign-in |

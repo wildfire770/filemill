@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-10-27
 
 #### Added
+- **Accessibility statement** (FM-110, [docs/accessibility.md](docs/accessibility.md)) and automated WCAG checks on every main screen. Fixed what they found: low-contrast arrows in the formats catalog, a missing main heading on the activity views, and the Branding preview's link colour in dark mode.
 - **Ctrl+K search** (FM-100): press Ctrl+K (⌘K on a Mac) or the Search button and type what you want, in everyday words ("shrink", "iPhone photo", "black out", "password"), to jump straight to the tool or format. Keyboard first; server-only tools are marked in browser mode.
 - **Copy a picture result** to the clipboard (FM-105), to paste straight into email, Teams or Word.
 - **Product page at `/about/`** (FM-103, mock D2): what FileMill is, for IT evaluators, with a live demo that converts a picture in the browser, "Where does the file go?", the tools, setup and an FAQ. Linked from the app's footer.

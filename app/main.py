@@ -227,7 +227,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         b = brands.brand
         return {"brand": b.public(), "name": b.name, "color": b.color, "strip": b.strip, "logo": b.logo is not None,
                 "custom_logo": brands.logo_file.is_file(), "customised": brands.customised, "notes": list(b.notes),
-                "checks": branding.checks(b.color) if b.color else []}
+                "checks": branding.checks(b.color) if b.color else [], "tokens": branding.palette(b.color)[0] if b.color else None}
 
     @app.get("/api/admin/branding")
     async def get_branding(request: Request):

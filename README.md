@@ -29,7 +29,7 @@ How FileMill compares with similar tools: [docs/comparison.md](docs/comparison.m
 | **PDF page organizer (dark theme)** | **Redact a PDF** |
 | ![PDF page cards with Rotate, Delete and Undo](docs/img/pdf-pages-dark.png) | ![Redact PDF: found phone number, email and account number marked on the page](docs/img/redact-light.png) |
 
-FileMill is for **desktop browsers** (Chrome and Edge first; tested in Chromium). There's no phone or tablet layout; windows from 1024 px wide and 200% zoom are supported.
+FileMill is for **desktop browsers** (Chrome and Edge first; tested in Chromium) and aims for WCAG 2.2 AA ([accessibility statement](docs/accessibility.md)). There's no phone or tablet layout; windows from 1024 px wide and 200% zoom are supported.
 
 **Product page:** `/about/` explains FileMill for IT, with a live in-browser demo ([docs/landing.md](docs/landing.md)).
 

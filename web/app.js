@@ -154,7 +154,7 @@ class App extends Component {
     // Logo changes save on their own; they mustn't throw away name or colour edits that aren't saved yet.
     if (keepEdits && this.state.brEdit) this.setState({ adData: d, brMsg: msg, brand: d.brand });
     else {
-      this.setState({ adData: d, brEdit: { name: d.name, color: d.color, strip: d.strip }, brCheck: d.color ? { checks: d.checks, notes: d.notes, tokens: null } : null, brMsg: msg, brand: d.brand });
+      this.setState({ adData: d, brEdit: { name: d.name, color: d.color, strip: d.strip }, brCheck: d.color ? { checks: d.checks, notes: d.notes, tokens: d.tokens } : null, brMsg: msg, brand: d.brand });
       if (d.color) this.checkColor(d.color);
     }
     const link = document.querySelector('link[href^="api/brand.css"]');
@@ -829,7 +829,7 @@ class App extends Component {
     </div>`;
     const activity = st.view === 'activity' && st.user && html`<section class="wrap section activity" aria-labelledby="act-h">
       <div class="act-top">
-        <div><h2 id="act-h">${isAdmin ? ({ mine: 'Your recent jobs', usage: 'Usage', branding: 'Branding', audit: 'Audit log' })[st.adTab] : 'Your recent jobs'}</h2>
+        <div><h1 id="act-h">${isAdmin ? ({ mine: 'Your recent jobs', usage: 'Usage', branding: 'Branding', audit: 'Audit log' })[st.adTab] : 'Your recent jobs'}</h1>
           <p class="muted">${!isAdmin || st.adTab === 'mine' ? 'Only your own jobs are shown.' : ({ usage: 'Jobs on this FileMill, from the job history.', branding: 'Make FileMill look like your company\'s own tool. Colours are adjusted so text stays readable.', audit: 'Every job and sign-in, never file names or contents.' })[st.adTab]}</p></div>
         <button type="button" class="btn-sec" onClick=${() => this.setState({ view: null })}>Back to FileMill</button>
       </div>

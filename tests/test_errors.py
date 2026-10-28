@@ -104,3 +104,11 @@ def test_upload_without_declared_size_is_refused(client):
     r = client.post("/api/convert?to=png", content=chunks(), headers={"Content-Type": "multipart/form-data; boundary=x"})
     assert r.status_code == 411
     assert r.json()["detail"] == "FileMill couldn't tell how big this upload is. Try again from the FileMill page."
+
+
+def test_small_json_requests_need_no_declared_size(client):
+    """Only uploads must declare their size; a body-less POST (like a reset) isn't refused with 411."""
+    def nothing():
+        yield b""
+    r = client.post("/api/auth/logout", content=nothing())
+    assert r.status_code == 200

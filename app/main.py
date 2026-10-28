@@ -110,8 +110,11 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         try:
             length = int(request.headers["content-length"])
         except (KeyError, ValueError):
-            # Browsers always declare the size of a form upload; a request that doesn't can't be size-checked early.
-            return errors.length_required()
+            # Browsers always declare the size of a form upload; an upload that doesn't can't be size-checked early.
+            # Other requests (sign-in, settings) are small JSON or empty and are read with their own limits.
+            if request.headers.get("content-type", "").startswith("multipart/"):
+                return errors.length_required()
+            return None
         s = cfg()
         if request.url.path == "/api/combine":
             if length > s.max_bytes * combine_mod.MAX_FILES + MULTIPART_SLACK:
@@ -296,7 +299,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     # --- Admin settings (FM-102, FM-104, FM-113, FM-107) ---------------------------------------------------------
 
     def settings_body() -> dict:
-        return store.admin_view() | {"history": history is not None, "auth": settings.auth}
+        return store.admin_view() | {"history": history is not None, "auth": settings.auth, "scanning": scanner is not None}
 
     @app.get("/api/admin/settings")
     async def get_settings(request: Request):

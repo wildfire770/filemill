@@ -89,7 +89,7 @@ Every upload is streamed to ClamAV before anything else reads it, including the 
 
 The app **won't start** when scanning is required (`FILEMILL_DEPLOYED=true` or `FILEMILL_SCAN=required`) and `FILEMILL_CLAMD` isn't set. On a deployed server, `FILEMILL_SCAN=off` is the only way past that, and it logs a warning.
 
-clamd's `StreamMaxLength` must be at least `FILEMILL_MAX_MB` (50 MB by default); larger uploads would otherwise be refused with 503. Blocked uploads are logged with the request id and the signature name, never the file name.
+clamd's `StreamMaxLength` (100 MB by default) must be at least the upload limit (`FILEMILL_MAX_MB`, or the admin's Settings value). A bigger upload can't be scanned, so it's refused (fail closed) with 413 `This file is too big for the virus scanner, so it wasn't accepted. Try a smaller file, or ask IT to raise the scanner's limit.` FileMill tells this apart from a scanner that's down by pinging clamd when it hangs up mid-upload; the Settings tab reminds admins of the limit. Blocked uploads are logged with the request id and the signature name, never the file name.
 
 ## Fixed limits
 

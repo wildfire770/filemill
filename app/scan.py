@@ -47,6 +47,15 @@ class Address:
         return f"unix://{self.path}" if self.path else f"tcp://{self.host}:{self.port}"
 
 
+class TooBig(Exception):
+    """The upload is over clamd's StreamMaxLength, so it couldn't be scanned (and isn't accepted)."""
+
+
+class HungUp(ScannerUnavailable):
+    """clamd closed the connection while the upload was still being sent. Usually the size limit (its reply is
+    often lost with the connection); check() tells that apart from a dead scanner by pinging it."""
+
+
 class Scanner:
     def __init__(self, address: Address, timeout_s: float = 30.0):
         self.address = address
@@ -62,8 +71,19 @@ class Scanner:
             async with asyncio.timeout(self.timeout_s):
                 reader, writer = await self._connect()
                 try:
-                    await payload_writer(writer)
-                    reply = await reader.read(4096)
+                    try:
+                        await payload_writer(writer)
+                        reply = await reader.read(4096)
+                    except (BrokenPipeError, ConnectionResetError):
+                        # clamd stops reading and hangs up when a stream passes its StreamMaxLength, after writing
+                        # "INSTREAM size limit exceeded. ERROR". The reply may still be readable; often it's lost.
+                        try:
+                            reply = await reader.read(4096)
+                        except OSError:
+                            reply = b""
+                        if b"size limit" in reply:
+                            raise TooBig()
+                        raise HungUp(f"clamd at {self.address} hung up")
                 finally:
                     writer.close()
                     with _quiet():
@@ -97,6 +117,8 @@ class Scanner:
         # Replies: "stream: OK", "stream: <Signature> FOUND", "<message> ERROR"
         if reply.endswith(" FOUND"):
             raise Infected(reply.removeprefix("stream: ").removesuffix(" FOUND").strip())
+        if "size limit" in reply:
+            raise TooBig()
         if reply != "stream: OK":
             raise ScannerUnavailable(f"clamd at {self.address} replied {reply!r}")
 
@@ -119,6 +141,17 @@ async def check(scanner: Scanner | None, path: Path, request_id: str) -> None:
         # Log the signature for the security team, never the file name or contents.
         log.warning("%s blocked upload: malware signature %s", request_id, e.signature)
         raise errors.malware()
+    except HungUp:
+        # Alive and answering? Then it hung up because the upload was over its size limit. Refused either way.
+        if await scanner.ping():
+            log.warning("%s upload refused: clamd hung up mid-upload (over its StreamMaxLength)", request_id)
+            raise errors.too_big_to_scan()
+        log.error("%s scan failed, upload refused: clamd hung up and isn't answering", request_id)
+        raise errors.scanner_down()
+    except TooBig:
+        # Still refused (fail closed), but say why: the scanner is fine, the file is over its limit.
+        log.warning("%s upload refused: over clamd's StreamMaxLength", request_id)
+        raise errors.too_big_to_scan()
     except ScannerUnavailable as e:
         log.error("%s scan failed, upload refused: %s", request_id, e)
         raise errors.scanner_down()

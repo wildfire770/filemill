@@ -52,6 +52,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Hero and page description now say "simple picture and PDF tools" instead of listing only the first picture tools.
 
 #### Fixed
+- An upload over the virus scanner's own size limit (possible once an admin raises the upload limit) said "FileMill can't check files for viruses right now". It's still refused, but now says the file is too big for the scanner (413). ClamAV switched on and checked end to end (FM-049b).
+- Small requests without a body (such as resetting settings from a script) were refused with 411; only file uploads need to declare their size.
 - Any answer from `/api/health` counted as "server mode", including a sign-in proxy's HTML page, and a server that never answered left the page waiting forever. Only a real FileMill answer counts now, within 5 seconds; the footer says why it fell back to the browser.
 - A picture dragged in from another site that finished downloading after a batch had started wiped the batch. It's now left out, with a note to drop it again.
 - "Deleted after 1 hour" was shown in browser mode and ignored `FILEMILL_TTL_MIN`. The page now uses the server's setting, and browser mode says nothing is uploaded.

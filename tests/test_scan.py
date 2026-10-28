@@ -21,9 +21,11 @@ class FakeClamd(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
 
-    def __init__(self, reply_override: bytes | None = None):
+    def __init__(self, reply_override: bytes | None = None, limit: int | None = None, silent: bool = False):
         super().__init__(("127.0.0.1", 0), _Handler)
         self.reply_override = reply_override
+        self.limit = limit  # like StreamMaxLength: over it, reply with the size error and hang up mid-stream
+        self.silent = silent  # hang up without a reply, as real clamd often appears to (the reply is lost with the reset)
         self.scanned: list[int] = []
 
     @property
@@ -52,6 +54,11 @@ class _Handler(socketserver.BaseRequestHandler):
         data = b""
         while (size := struct.unpack(">I", self._read(4))[0]) != 0:
             data += self._read(size)
+            if self.server.limit is not None and len(data) > self.server.limit:
+                if not self.server.silent:
+                    self.request.sendall(b"INSTREAM size limit exceeded. ERROR\0")
+                self.request.shutdown(2)  # hang up hard, mid-stream
+                return
         self.server.scanned.append(len(data))
         if self.server.reply_override is not None:
             self.request.sendall(self.server.reply_override)
@@ -110,7 +117,7 @@ def test_scanner_down_refuses_uploads(tmp_path):
     assert health["scan"] == {"enabled": True, "ok": False}
 
 
-@pytest.mark.parametrize("reply", [b"INSTREAM size limit exceeded. ERROR\0", b"", b"stream: garbage\0"])
+@pytest.mark.parametrize("reply", [b"", b"stream: garbage\0"])
 def test_anything_but_a_clean_verdict_fails_closed(tmp_path, reply):
     srv = FakeClamd(reply_override=reply)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -158,3 +165,21 @@ def test_address_parsing(value, expected):
 def test_bad_address_is_a_clear_error():
     with pytest.raises(ValueError, match="FILEMILL_CLAMD"):
         Address.parse("clamav")
+
+
+@pytest.mark.parametrize("srv_kw", [dict(reply_override=b"INSTREAM size limit exceeded. ERROR\0"), dict(limit=1000), dict(limit=1000, silent=True)],
+                         ids=["reply", "reply-then-hang-up", "silent-hang-up"])
+def test_over_the_scanners_size_limit_is_refused_with_its_own_message(tmp_path, srv_kw):
+    """clamd refuses streams over StreamMaxLength (and may hang up mid-upload). Still refused, but not "scanner down"."""
+    srv = FakeClamd(**srv_kw)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        with _client(tmp_path, srv.url) as c:
+            r = upload(c, "/api/convert", "photo_rotated.jpg", {"to": "png"})
+        assert r.status_code == 413
+        assert r.json()["detail"] == ("This file is too big for the virus scanner, so it wasn't accepted. "
+                                      "Try a smaller file, or ask IT to raise the scanner's limit.")
+        assert list((tmp_path / "work").iterdir()) == []
+    finally:
+        srv.shutdown()
+        srv.server_close()

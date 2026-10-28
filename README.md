@@ -85,11 +85,11 @@ Run these from this folder:
 
 FileMill runs at http://localhost:8000. Results are kept inside the container, so `down` also clears them. The image is `python:3.12-slim` with ImageMagick, runs as a non-root user and has a healthcheck on `/api/health`.
 
-### Malware scanning (ClamAV): off for now
+### Malware scanning (ClamAV)
 
-Scanning is coded and tested (`app/scan.py`) but **off by default**; switching it on is backlog **FM-049b**.
+Every upload is scanned by ClamAV before anything reads it (`app/scan.py`), checked against real ClamAV 1.4 on 2026-10-28 (FM-049b): the EICAR test file is blocked, a 49 MB upload is scanned, and an upload over ClamAV's own limit is refused with its own message. The plain `docker-compose.yml` leaves it off for quick local trials; the overlay below and the [install guide](docs/install.md)'s production setup switch it on.
 
-> **Before deploying to a company server** (`FILEMILL_DEPLOYED=true`), switch scanning on. A deployed server refuses to start without a scanner, unless `FILEMILL_SCAN=off` is set on purpose.
+> **Before deploying to a company server** (`FILEMILL_DEPLOYED=true`), run with ClamAV. A deployed server refuses to start without a scanner, unless `FILEMILL_SCAN=off` is set on purpose.
 
 To run with ClamAV:
 
@@ -97,7 +97,7 @@ To run with ClamAV:
 docker compose -f docker-compose.yml -f docker-compose.clamav.yml up --build -d
 ```
 
-The first start waits about 3–5 minutes while ClamAV downloads its virus definitions, and ClamAV needs about 2–3 GB of RAM. `curl localhost:8000/api/health` should then show `"scan": {"enabled": true, "ok": true}`. FM-049b lists the remaining checks: the EICAR test file is blocked, and uploads near 50 MB pass.
+The first start waits a few minutes while ClamAV downloads its virus definitions, and ClamAV needs about 1–3 GB of RAM (about 1 GB measured at rest). `curl localhost:8000/api/health` should then show `"scan": {"enabled": true, "ok": true}`. ClamAV accepts uploads up to 100 MB by default (`StreamMaxLength`); raise it to match if an admin sets a bigger upload limit on the Settings tab.
 
 ### Disk space
 
@@ -106,7 +106,7 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 | Task | Command |
 | --- | --- |
 | See what Docker is using | `docker system df` |
-| Remove the ClamAV image (377 MB) until FM-049b | `docker image rm clamav/clamav:1.4` |
+| Remove the ClamAV image (377 MB) if you only run without scanning | `docker image rm clamav/clamav:1.4` |
 | Remove old build layers and stopped containers | `docker system prune` |
 
 ## Current behaviour

@@ -29,13 +29,13 @@ The [backlog](backlog.md) is what we're building; this page is what we *might* b
 | IK-002 | ★ **"Licences saved" report** | Turns usage metrics (FM-072) into "412 PDF merges this month ≈ X Acrobat seats not needed", which is what gets management to approve it. | S | → FM-109 |
 | IK-003 | ★ **No-retention mode** | Return the result directly and keep nothing on disk; also make the 1-hour storage window configurable. Healthcare, legal and finance compliance teams may require it. | M | → FM-113 |
 | IK-004 | ★ **Windows Server install without Docker** | Many small and mid-size IT teams run only Windows: a Windows service plus IIS in front, with an installer script. | M | new |
-| IK-005 | SBOM, signed images, security headers | Procurement and security reviews ask for an SBOM (a list of every component in the image) and signed images. A strict browser security policy so the page can't load outside resources. | S | new |
+| IK-005 | SBOM, signed images, security headers | Procurement and security reviews ask for an SBOM (a list of every component in the image) and signed images. A strict browser security policy so the page can't load outside resources. | S | → FM-114 |
 | IK-006 | Accessibility statement (WCAG 2.2 AA) | Public sector and larger companies often require one before rollout. The page is already built to the rules; this is mostly documenting and checking. | S | → FM-110 |
 | IK-007 | Admin settings | Turn tools on or off, set limits per group (e.g. a bigger upload limit for marketing) and set retention, without editing env vars. Needs sign-in (FM-073). | M | → FM-102 |
-| IK-008 | Fair-use limits | Per-user limits on concurrent jobs and jobs per minute, so one person's 500-file batch doesn't slow everyone else. | S | new |
+| IK-008 | Fair-use limits | Per-user limits on concurrent jobs and jobs per minute, so one person's 500-file batch doesn't slow everyone else. | S | → FM-115 |
 | IK-009 | Offline / private-network install | Mirror ClamAV definitions internally and keep the image complete, so it runs with no internet at all. | S | new |
 | IK-010 | Teams / SharePoint tab | Put FileMill where people already work: mostly a manifest and allowing the page to be embedded. | S | new |
-| IK-011 | "Stateless by design" note | Document that nothing needs backing up and that scaling means running more copies behind a load balancer. Answers two standard IT questions in advance. | S | new |
+| IK-011 | ~~"Stateless by design" note~~ | Superseded 2026-10-28: FileMill now keeps job history, branding and settings in `/data`, so the useful note is "what to back up", which [install.md](install.md) covers. | S | superseded |
 | IK-012 | **Check and report a suspicious file or link** | Employees check a pasted link (against locally mirrored phishing and malware-URL lists) or, later, a file (ClamAV, optional hash lookup) and report it through Security's existing route. Results are only "known threat found", "no known threat found — this does not mean the item is safe", or "check incomplete"; never "safe". Security-owned and gated on discovery, Security approval and the pilot prerequisites. Full plan: [proposals/suspicious-check.md](proposals/suspicious-check.md). | L | new (not approved) |
 
 ## Everyday staff (non-technical)
@@ -43,9 +43,9 @@ The [backlog](backlog.md) is what we're building; this page is what we *might* b
 | ID | Idea | Why it might matter | Size | Status |
 | --- | --- | --- | --- | --- |
 | IK-101 | ★ **Start from the task, not the format** | Big buttons: "Make it smaller for email", "Send as a PDF", "Open an iPhone photo", "Combine into one PDF". People think in tasks, not file formats. The biggest simplicity win. | M | new |
-| IK-102 | ★ **Shrink to a target size** | "Make it under 2 MB" for job portals, government forms and email limits. Lower quality, then dimensions, until it fits. | M | new |
-| IK-103 | ★ **Sign a PDF** | Draw, type or upload a signature and place it on the page. One of the most common reasons people ask for Acrobat. | M | new |
-| IK-104 | ★ **Scan a document with a phone camera** | Photo → detect page edges → straighten → black-and-white → PDF. Huge for field staff, drivers and techs; replaces phone scanner apps. | L | new |
+| IK-102 | ★ **Shrink to a target size** | "Make it under 2 MB" for job portals, government forms and email limits. Lower quality, then dimensions, until it fits. | M | → FM-116 |
+| IK-103 | ★ **Sign a PDF** | Draw, type or upload a signature and place it on the page. One of the most common reasons people ask for Acrobat. | M | → FM-117 |
+| IK-104 | ★ **Straighten a photo of a document into a clean PDF** | Reworded 2026-10-28 for desktop-only: someone photographs a page on their phone, adds the photo on their computer, and FileMill detects the page edges, straightens it, makes it black-and-white and saves a PDF. Replaces phone scanner apps for field staff, drivers and techs without a phone layout. | L | new |
 | IK-105 | Annotate a screenshot | Arrows, boxes, text and highlights. Constant need for IT tickets, how-to guides and reporting problems. | M | new |
 | IK-106 | Blur faces, plates or details | One-click blur or pixelate on a region, for insurance photos, social posts and incident reports. | S | → FM-106 |
 | IK-107 | Copy result to clipboard | Paste straight into email, Teams or Word, with no saving or finding the file. | S | → FM-105 |

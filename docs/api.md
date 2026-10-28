@@ -198,6 +198,7 @@ All errors are JSON `{"detail": "..."}`. The page shows `detail` word for word. 
 | Picture tool given a PDF | 415 | `The edit tools work on pictures. Convert this file first.` |
 | Took over 60 s | 504 | `This file took too long to process. Try a smaller one.` |
 | Malware found | 422 | `This file was blocked because it contains malware. It has been deleted.` |
+| Over the scanner's size limit (clamd `StreamMaxLength`) | 413 | `This file is too big for the virus scanner, so it wasn't accepted. Try a smaller file, or ask IT to raise the scanner's limit.` |
 | Scanner unavailable | 503 | `FileMill can't check files for viruses right now, so it isn't accepting uploads. Try again in a few minutes.` |
 
 The page shows the server's `detail` after "Didn't work." in the file's row.

@@ -66,6 +66,10 @@ def malware() -> FileMillError:
     return FileMillError(422, "This file was blocked because it contains malware. It has been deleted.")
 
 
+def too_big_to_scan() -> FileMillError:
+    return FileMillError(413, "This file is too big for the virus scanner, so it wasn't accepted. Try a smaller file, or ask IT to raise the scanner's limit.")
+
+
 def scanner_down() -> FileMillError:
     return FileMillError(503, "FileMill can't check files for viruses right now, so it isn't accepting uploads. Try again in a few minutes.")
 

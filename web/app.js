@@ -826,7 +826,7 @@ class App extends Component {
         <h2 id="set-files">Uploads and what's kept</h2>
         <label class="ctl set-num"><span class="field-label">Upload limit per file (MB)</span>
           <input class="text-in" type="number" min="1" max="500" placeholder=${String(ad.defaults.max_mb)} value=${se.max_mb ?? ''} onInput=${e => setSE({ max_mb: e.target.value })} />
-          <span class="rd-hint">Default ${ad.defaults.max_mb} MB. The web server in front of FileMill must allow uploads this big too.</span></label>
+          <span class="rd-hint">Default ${ad.defaults.max_mb} MB. The web server in front of FileMill must allow uploads this big too${ad.scanning ? ", and so must the virus scanner (ClamAV's StreamMaxLength, 100 MB unless IT changed it)" : ''}.</span></label>
         <button type="button" role="switch" class="switch" aria-checked=${!!se.no_retention} onClick=${() => setSE(se.no_retention ? { no_retention: false } : { no_retention: true, recent_in_browser: false })}>
           Don't keep anything on the server<span class="switch-track" aria-hidden="true"><span></span></span></button>
         <span class="rd-hint">${se.no_retention ? 'Uploads and results are deleted the moment each result is sent back. Good for health, legal and finance teams.' : 'Off: results stay on the server for a while, then are deleted automatically.'}</span>

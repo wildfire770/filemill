@@ -58,6 +58,7 @@ test('edit, crop, download', async ({ page }) => {
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
+  await page.getByRole('button', { name: 'Open the editor' }).click();
   await page.getByRole('button', { name: 'Square' }).click();
   await page.getByRole('button', { name: 'Rotate right' }).click();
   // Keyboard control of the frame.
@@ -213,6 +214,7 @@ test('HEIC gets a server preview: thumbnail, suggestion and crop stage', async (
   await expect(page.getByText('These look like photos.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
+  await page.getByRole('button', { name: 'Open the editor' }).click();
   await expect(page.getByRole('img', { name: 'Preview of photo.heic' })).toBeVisible();
   await expect(page.locator('.crop-foot strong')).toHaveText('360 × 270 px');
   await shot(page, 'heic-crop');
@@ -332,6 +334,7 @@ test('crop: 3:2, flips and grayscale, and a separate frame per file', async ({ p
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
+  await page.getByRole('button', { name: 'Open the editor' }).click();
   const foot = page.locator('.crop-foot .tnum');
   await expect(foot).toContainText('same frame for all 2 files');
   // Frame each file: the first file gets 3:2 + grayscale, the second keeps the shared frame.
@@ -939,6 +942,7 @@ for (const mode of ['server', 'browser']) {
     await page.getByRole('button', { name: 'Next: choose what to do' }).click();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Blur or pixelate/ }).click();
+    await page.getByRole('button', { name: 'Open the editor' }).click();
     await expect(page.getByRole('button', { name: 'Mark something to hide' })).toBeDisabled();
     const stage = page.locator('.bl-stage');
     await stage.scrollIntoViewIfNeeded();
@@ -993,6 +997,7 @@ test('Crop: drag a corner or edge, a Free shape, and Alt+arrows to resize', asyn
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
+  await page.getByRole('button', { name: 'Open the editor' }).click();
   const size = page.locator('.crop-foot strong'), stage = page.locator('.stage');
   await stage.scrollIntoViewIfNeeded();
   await expect(page.locator('.frame .handle')).toHaveCount(4);
@@ -1027,6 +1032,7 @@ for (const mode of ['server', 'browser']) {
     await page.getByRole('button', { name: 'Next: choose what to do' }).click();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Cut out/ }).click();
+    await page.getByRole('button', { name: 'Open the editor' }).click();
     const stage = page.locator('.cut-stage');
     await stage.scrollIntoViewIfNeeded();
     const b = (await stage.boundingBox())!;
@@ -1048,3 +1054,44 @@ for (const mode of ['server', 'browser']) {
     await expect(page.locator('.job-title')).toHaveText('logo_padded_cutout.png');
   });
 }
+
+// The workspace for hands-on tools (FM-118, mock "FileMill Workspace").
+test('Workspace: hand-off, zoom, files, Back keeps the work, and the result inside', async ({ page }) => {
+  await addFiles(page, 'logo_padded.png', 'photo_rotated.jpg', 'two_pages.pdf');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Blur or pixelate/ }).click();
+  await expect(page.getByText('Blur or pixelate opens in the editor')).toBeVisible();
+  await expect(page.getByText('Your 2 pictures go with you; the other 1 stays here.', { exact: false })).toBeVisible();
+  await expect(page.locator('.step2-foot .btn-go')).toHaveCount(0);
+  await shot(page, 'step2-handoff');
+  await page.getByRole('button', { name: 'Open the editor' }).click();
+
+  const ws = page.getByRole('region', { name: 'Blur or pixelate editor' });
+  await expect(ws.getByRole('heading', { name: 'Blur or pixelate', level: 1 })).toBeVisible();
+  await expect(ws.locator('.ws-file')).toHaveCount(2);
+  const stage = page.locator('.bl-stage'), w0 = (await stage.boundingBox())!.width;
+  await ws.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(ws.getByRole('group', { name: 'Zoom' })).toContainText('125%');
+  await expect.poll(async () => (await stage.boundingBox())!.width).toBeGreaterThan(w0 * 1.2);
+  await ws.getByRole('button', { name: 'Fit' }).click();
+
+  // Mark the second picture, then go back and in again: the box is still there.
+  await ws.locator('.ws-file').nth(1).click();
+  await expect(ws.locator('.ws-name')).toHaveText('photo_rotated.jpg');
+  const b = (await stage.boundingBox())!;
+  await page.mouse.move(b.x + b.width * 0.2, b.y + b.height * 0.2); await page.mouse.down();
+  await page.mouse.move(b.x + b.width * 0.6, b.y + b.height * 0.5, { steps: 4 }); await page.mouse.up();
+  await expect(page.locator('.bl-box')).toHaveCount(1);
+  await shot(page, 'workspace-blur');
+  await ws.getByRole('button', { name: 'Back to FileMill' }).click();
+  await expect(page.getByText('Blur or pixelate opens in the editor')).toBeVisible();
+  await page.getByRole('button', { name: 'Open the editor' }).click();
+  await expect(page.locator('.bl-box')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Blur 1 picture' }).click();
+  await expect(ws.locator('.job-title')).toHaveText('photo_rotated_blurred.jpg');
+  await expect(ws.getByRole('link', { name: 'Save photo_rotated_blurred.jpg' })).toBeVisible();
+  await ws.getByRole('button', { name: 'Make changes' }).click();
+  await expect(page.getByRole('button', { name: 'Blur 1 picture' })).toBeVisible();
+});

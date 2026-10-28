@@ -718,3 +718,73 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 6px; border-radius: 6
 /* Combining selections in Cut out (FM-084). */
 .cut-line.is-subtract { stroke: #FF6B5E; }
 .cut-line.is-intersect { stroke: #F4CB6B; }
+/* Workspace for hands-on tools (FM-118, mock "FileMill Workspace"): files, a big canvas, and the options with the main button. */
+body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
+.ws { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+.ws-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 4px; }
+.ws-crumb { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--muted); }
+.ws-crumb .link-btn { padding: 0; min-height: 0; color: var(--muted); }
+.ws-crumb [aria-current] { color: var(--color-base-content); }
+.ws-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 700; }
+.ws-grid { display: grid; grid-template-columns: 256px minmax(0, 1fr) 380px; grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 16px;
+  height: calc(100vh - 168px); min-height: 640px; --zoom: 1; }
+.ws-files { grid-column: 1; grid-row: 1 / -1; background: var(--color-base-100); border-radius: 12px; box-shadow: var(--shadow); padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.ws-files h2 { margin: 0; font-size: 17px; font-weight: 800; }
+.ws-files ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; overflow: auto; min-height: 0; }
+.ws-file { width: 100%; display: flex; gap: 10px; align-items: center; padding: 8px; border: 0; border-radius: 10px; background: var(--color-base-300); color: var(--color-base-content); font: inherit; text-align: left; cursor: pointer; }
+.ws-file[aria-current="true"] { background: var(--tint); box-shadow: inset 0 0 0 2px var(--color-primary); }
+.ws-file-thumb { width: 52px; height: 52px; flex: none; border-radius: 8px; background: var(--color-base-100); color: var(--brand); display: grid; place-items: center; overflow: hidden; }
+.ws-file-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.ws-file-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 14px; }
+.ws-file-text strong { overflow-wrap: anywhere; }
+.ws-file-text .muted { font-size: 13px; }
+.ws-add { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; }
+.ws-files-note { margin: auto 0 0; font-size: 13px; line-height: 1.45; }
+.ws-top { grid-column: 2; grid-row: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px 12px; min-height: 54px; }
+.ws-name { font-size: 17px; min-width: 0; overflow-wrap: anywhere; }
+.ws-zoom { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 12px; background: var(--color-base-100); box-shadow: var(--shadow); font-size: 13px; font-weight: 700; }
+.ws-zoom button { min-width: 34px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--color-base-content); font: inherit; font-weight: 700; display: grid; place-items: center; cursor: pointer; }
+.ws-zoom button[aria-pressed="true"] { background: var(--tint); color: var(--brand); }
+.ws-zoom button:disabled { opacity: .4; cursor: default; }
+.ws-zoom .tnum { min-width: 48px; text-align: center; }
+.ws-zoom-sep { width: 1px; height: 20px; background: var(--line); margin: 0 2px; }
+/* The tool's own pieces become cells of the grid: its canvas in the middle, its options on the right. */
+.ws-tool, .ws-tool > .tool-panel, .ws-tool .rd, .ws-tool .cut { display: contents; }
+.ws-tool .rd-view, .ws-tool .ws-canvas, .ws-tool .org-grid, .ws-tool > .tool-panel > .warn { grid-column: 2; grid-row: 2; min-height: 0; overflow: auto; padding: 8px 4px 12px; }
+.ws-tool .ws-canvas { display: flex; }
+.ws-tool .ws-canvas > * { margin: auto; }
+/* Canvases fill the space they're given (container units), times the zoom. */
+.ws-tool .ws-canvas, .ws-tool .rd-view { container-type: size; }
+.ws-tool .cut-stage, .ws-tool .bl-stage, .ws-tool .stage {
+  width: calc(min(100cqw - 8px, (100cqh - 24px) * var(--ar, 1)) * var(--zoom)) !important; max-width: none; flex: none; margin-inline: auto; }
+.ws-tool .org-grid { align-content: start; }
+.ws-tool > .tool-panel > .crop-foot, .ws-tool > .tool-panel > .info { grid-column: 2; padding: 0 4px; }
+.ws-head { grid-column: 3; grid-row: 1; background: var(--color-base-100); border-radius: 12px 12px 0 0; padding: 20px 20px 4px; }
+.ws-head h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.01em; }
+.ws-head p { margin: 4px 0 0; font-size: 15px; line-height: 1.45; }
+.ws-tool .rd-side, .ws-tool .cut-side, .ws-tool .ws-opts, .ws-tool .org-bar, .ws-done {
+  grid-column: 3; grid-row: 2; min-height: 0; overflow: auto; max-width: none; background: var(--color-base-100); padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 16px; }
+.ws-tool .org-bar { align-items: flex-start; }
+.ws-tool .org-bar .chips { flex-wrap: wrap; }
+.ws-grid.is-done .ws-tool .rd-side, .ws-grid.is-done .ws-tool .cut-side, .ws-grid.is-done .ws-tool .ws-opts, .ws-grid.is-done .ws-tool .org-bar { display: none; }
+.ws-done .jobs { margin: 0; }
+.ws-done-btns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ws-foot { grid-column: 3; grid-row: 3; background: var(--color-base-100); border-radius: 0 0 12px 12px; padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 -12px 16px -12px rgba(16,24,32,.12); text-align: center; font-size: 13px; }
+.ws-foot .btn-go { width: 100%; justify-content: center; }
+/* The hand-off in step 2. */
+.ws-hand { display: flex; gap: 18px; align-items: center; padding: 20px; border-radius: 12px; background: var(--tint); animation: rowIn .3s ease-out both; }
+.ws-hand > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ws-hand strong { font-size: 18px; }
+.ws-hand .muted { font-size: 15px; line-height: 1.5; }
+.ws-hand-icon { width: 56px; height: 56px; flex: none; border-radius: 12px; background: var(--color-primary); color: var(--color-primary-content); display: grid; place-items: center; }
+.ws-hand-btns { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.ws-hand-btns .btn-go { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.ws-tool .sg-head { display: none; }
+.ws-tool .rd-view .rd-page { width: calc(min(100cqw - 8px, (100cqh - 64px) * var(--ar, 1)) * var(--zoom)) !important; max-width: none; flex: none; margin-inline: auto; }
+.ws-tool .sg .rd-view .rd-page { width: calc(min(100cqw - 8px, (100cqh - 150px) * var(--ar, 1)) * var(--zoom)) !important; }
+.ws-tool > .tool-panel > .info { background: transparent; padding: 4px; font-size: 13px; line-height: 1.45; }
+.ws-tool .stage { transition: none; }
+.ws-tool .org-bar { justify-content: flex-start; }
+.ws-tool .org-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); max-height: none; gap: 16px; }
+.ws-tool .pg { background: var(--color-base-100); box-shadow: var(--shadow); }
+.ws-tool .pg-paper img { max-width: 88%; max-height: 88%; }

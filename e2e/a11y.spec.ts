@@ -129,10 +129,18 @@ test.describe('app', () => {
     await page.locator('input[type=file]').setInputFiles([fx('agreement.pdf')]);
     await page.getByRole('button', { name: 'Next: choose what to do' }).click();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
-    for (const tool of ['PDF pages', 'Split PDF', 'Protect PDF', 'Redact PDF', 'Compress PDF']) {
+    for (const tool of ['PDF pages', 'Split PDF', 'Protect PDF', 'Redact PDF', 'Compress PDF', 'Sign a PDF']) {
       await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: new RegExp(`^${tool}`) }).click();
-      if (tool === 'Redact PDF') await expect(page.locator('.rd-page img')).toBeVisible();
       expect(await audit(page), tool).toEqual([]);
+    }
+    // Hands-on tools open in the workspace (FM-118).
+    for (const tool of ['Redact PDF', 'PDF pages']) {
+      await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: new RegExp(`^${tool}`) }).click();
+      await page.getByRole('button', { name: 'Open the editor' }).click();
+      await expect(page.getByRole('region', { name: `${tool} editor` })).toBeVisible();
+      await expect(page.locator(tool === 'Redact PDF' ? '.rd-page img' : '.pg img').first()).toBeVisible();
+      expect(await audit(page), `${tool} editor`).toEqual([]);
+      await page.getByRole('button', { name: 'Back to FileMill' }).click();
     }
   });
 

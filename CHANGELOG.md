@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-10-27
 
 #### Added
+- **Full-screen workspace** (FM-118) for the hands-on tools (Sign a PDF, Redact, PDF pages, Cut out, Crop & rotate, Blur or pixelate): files on the left, a big canvas with zoom in the middle, options and the main button on the right, and the results right there. Quick tools stay in the three-step card.
 - **Combine selections in Cut out** (FM-084): add, subtract or intersect more outlines, with buttons or Shift / Alt like Photoshop.
 - **Crop handles and a Free shape** (FM-074): drag the frame's corners to resize it, or pick Free and drag corners and edges to any shape. Alt and the arrow keys resize it too.
 - **Before/after preview** (FM-111) for Compress and Resize: a full-size detail of the picture as it is and as it will be saved, with a divider, and both file sizes, before anything is saved.

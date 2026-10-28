@@ -46,6 +46,11 @@ const Wordmark = ({ size = 30 }) => html`
 const PLANNED = [
   ['Searchable PDF', 'Text recognition for scans', 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6'],
 ];
+// Tools you work on the page or picture with open full screen in the workspace (FM-118, mock "FileMill Workspace").
+const CANVAS = ['sign', 'redact', 'pages', 'cutout', 'crop', 'blur'];
+const WS_LEAD = { sign: 'Make your signature, then place it on the page.', redact: 'Mark what to hide. It is removed from the new copy.',
+  pages: 'Select pages to turn, move or delete them. Drag to reorder.', cutout: 'Draw around what you want to keep.',
+  crop: 'Drag the frame or its handles. Pick a shape to lock the proportions.', blur: 'Drag over faces, number plates or details to hide them.' };
 const BUSY_VERB = { trace: 'Tracing', cutout: 'Cutting out', rename: 'Renaming', adjust: 'Adjusting', crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming', pages: 'Saving', split: 'Splitting', pdfcompress: 'Compressing', protect: 'Protecting', redact: 'Redacting', sign: 'Signing', blur: 'Blurring' };
 const COMMON = ['png', 'jpg', 'webp', 'pdf'], MORE = ['tiff', 'gif', 'bmp', 'ico'];
 // "More options" on Convert (mock 6e, FM-065). Quality defaults match imaging.save() on the server.
@@ -58,7 +63,7 @@ class App extends Component {
     combine: false, merged: null, cropEach: false, cropFrames: {},
     moreOpen: false, cvQ: null, cvDpi: null, cvIco: [16, 32, 48, 256],
     rename: { ...T.DEFAULTS.rename },
-    adjust: { ...T.DEFAULTS.adjust }, adjPreset: 'none', adjSplit: 50, tlPrev: null, tlSplit: 50,
+    adjust: { ...T.DEFAULTS.adjust }, adjPreset: 'none', adjSplit: 50, tlPrev: null, tlSplit: 50, ws: null, wsZoom: 1,
     protect: { ...T.DEFAULTS.protect }, split: { ...T.DEFAULTS.split }, level: T.DEFAULTS.pdfcompress.level, bySize: false, targetKb: T.DEFAULTS.shrink.kb, org: {},
     red: {}, redKinds: { ...T.DEFAULTS.redact }, redTerms: '', redDraw: null,
     sg: { tab: 'draw', name: '', font: 0, drawFull: null, drawUrl: null, drawEmpty: true, upOrig: null, upUrl: null, upName: '', upErr: '', upHover: false, remember: false, sig: null, stage: 'make' },
@@ -303,7 +308,7 @@ class App extends Component {
     else if (item.kind === 'theme') { const t = (this.state.theme || (prefersDark() ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); }
     toTop();
   }
-  onScroll = () => { let a = 'convert'; for (const id of ['how', 'tools', 'formats']) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < 160) a = id; } if (a !== this.state.active) this.setState({ active: a }); };
+  onScroll = () => { let a = 'convert'; for (const id of ['how', 'tools', 'formats']) { const el = document.getElementById(id); if (el && el.getClientRects().length /* hidden while the workspace is open */ && el.getBoundingClientRect().top < 160) a = id; } if (a !== this.state.active) this.setState({ active: a }); };
   onScheme = () => { if (!this.state.theme) this.forceUpdate(); };
   // Ctrl+V / Cmd+V adds copied files and screenshots (FM-076). Typing fields keep their normal paste.
   onPaste = e => {
@@ -891,7 +896,7 @@ class App extends Component {
       const opNames = { new: 'New', add: 'Add', subtract: 'Subtract', intersect: 'Intersect' };
       cutter = html`<div class="tool-panel">
         <div class="cut">
-          <div ref=${el => (this.cutStage = el)} class=${`cut-stage${preview && co.background === 'white' ? ' is-white' : ''}`} style=${`width:min(100%, ${Math.round(340 * W / H)}px);aspect-ratio:${W} / ${H}`}
+          <div class="ws-canvas"><div ref=${el => (this.cutStage = el)} class=${`cut-stage${preview && co.background === 'white' ? ' is-white' : ''}`} style=${`width:min(100%, ${Math.round(340 * W / H)}px);aspect-ratio:${W} / ${H};--ar:${(W / H).toFixed(4)}`}
             onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${() => { this.cutLive = null; this.setState({ cutLive: null }); }}
             onDblClick=${() => co.mode === 'poly' && c.pts.length > 2 && !c.closed && setCut({ pts: c.pts, closed: true })} onKeyDown=${key}
             tabindex="0" role="group" aria-label=${`Picture to cut out: ${pf.name}. ${co.mode === 'free' ? 'Drag around the part to keep.' : 'Click corner by corner; Enter or a click on the first point closes the outline, Backspace removes the last point.'} Escape clears.`}>
@@ -922,7 +927,7 @@ class App extends Component {
             ${co.mode === 'poly' && !preview && c.pts.map((q, i) => html`<span key=${i} class=${`cut-dot${i === 0 && c.pts.length > 2 && !c.closed ? ' is-first' : ''}`} style=${`left:${q[0] * 100}%;top:${q[1] * 100}%`}></span>`)}
             ${co.mode === 'poly' && !preview && c.draft && c.draft.pts.map((q, i) => html`<span key=${`d${i}`} class=${`cut-dot${i === 0 && c.draft.pts.length > 2 ? ' is-first' : ''}`} style=${`left:${q[0] * 100}%;top:${q[1] * 100}%`}></span>`)}
             <span class="cut-hint">${hint}</span>
-          </div>
+          </div></div>
           <div class="cut-side">
             <div class="ctl"><span class="field-label">Tool</span>
               <div role="group" aria-label="Selection tool" class="seg-grid three">
@@ -983,15 +988,16 @@ class App extends Component {
       const pos = b => `left:${b.x0 * 100}%;top:${b.y0 * 100}%;width:${(b.x1 - b.x0) * 100}%;height:${(b.y1 - b.y0) * 100}%`;
       const dr = st.blurDraw && { x0: Math.min(st.blurDraw[0], st.blurDraw[2]), y0: Math.min(st.blurDraw[1], st.blurDraw[3]), x1: Math.max(st.blurDraw[0], st.blurDraw[2]), y1: Math.max(st.blurDraw[1], st.blurDraw[3]) };
       blurrer = html`<div class="tool-panel">
-        <div role="group" aria-label="How to hide it" class="seg-grid three">${T.BLUR_STYLES.map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${st.blurStyle === id} onClick=${() => this.setState({ blurStyle: id })}>${label}</button>`)}</div>
-        <div ref=${el => (this.blurStage = el)} class=${`bl-stage is-${st.blurStyle}`} style=${`width:min(100%, ${Math.round(380 * W / H)}px);aspect-ratio:${W} / ${H}`}
+        <div class="ws-opts"><div role="group" aria-label="How to hide it" class="seg-grid three">${T.BLUR_STYLES.map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${st.blurStyle === id} onClick=${() => this.setState({ blurStyle: id })}>${label}</button>`)}</div>
+        <div class="info muted">The pixels are changed for good in the new copy, and the photo's camera and location details are removed. Only pictures with something marked are changed.</div></div>
+        <div class="ws-canvas"><div ref=${el => (this.blurStage = el)} class=${`bl-stage is-${st.blurStyle}`} style=${`width:min(100%, ${Math.round(380 * W / H)}px);aspect-ratio:${W} / ${H};--ar:${(W / H).toFixed(4)}`}
           onPointerDown=${bDown} onPointerMove=${bMove} onPointerUp=${bUp} onPointerCancel=${() => { this.blurDraw = null; this.setState({ blurDraw: null }); }}
           role="group" aria-label=${`${pf.name}. Drag over a face, number plate or detail to hide it; select a box to remove it.`}>
           ${pf.thumb && html`<img src=${pf.thumb} alt="" draggable="false" />`}
           ${boxes.map((b, i) => html`<button key=${`${i}:${b.x0}:${b.y0}`} type="button" class="bl-box" style=${pos(b)} aria-label=${`Hidden area ${i + 1}. Select to remove it.`} title="Select to remove"
             onPointerDown=${e => e.stopPropagation()} onClick=${() => setBoxes(boxes.filter(x => x !== b))}></button>`)}
           ${dr && html`<span class="bl-box is-drawing" aria-hidden="true" style=${pos(dr)}></span>`}
-        </div>
+        </div></div>
         <div class="crop-foot">
           <span class="tnum">${boxes.length ? `${boxes.length} area${boxes.length === 1 ? '' : 's'} to ${st.blurStyle === 'box' ? 'cover' : st.blurStyle}${m > 1 ? ` · ${done} of ${m} pictures marked` : ''}` : 'Drag over what to hide'}</span>
           ${targets.length > 1 && html`<span class="pager">
@@ -1000,7 +1006,6 @@ class App extends Component {
             <button type="button" class="sq small" aria-label="Next file" onClick=${() => this.setState({ prev: (pIdx + 1) % targets.length })}><${Icon} d=${P.chevR} size=${16} sw=${2.25} /></button>
           </span>`}
         </div>
-        <div class="info muted">The pixels are changed for good in the new copy, and the photo's camera and location details are removed. Only pictures with something marked are changed.</div>
       </div>`;
     }
 
@@ -1113,7 +1118,7 @@ class App extends Component {
         <div class="rd sg">
           <div class="rd-view">
             <div class="sg-head"><strong>${sf.name}</strong><span class="muted tnum">${!sd || sd.loading ? 'Reading the PDF…' : placing ? `${pl(items.length, 'item')} placed on ${pl(used, 'page')}` : `${pl(pages.length, 'page')} · preview`}</span></div>
-            <div ref=${el => (this.sgPage = el)} class=${`rd-page sg-page${placing ? ' is-placing' : ''}`} style=${pg ? `aspect-ratio:${pg.w} / ${pg.h};width:min(100%, 460px, ${(70 * pg.w / pg.h).toFixed(2)}vh)` : ''}
+            <div ref=${el => (this.sgPage = el)} class=${`rd-page sg-page${placing ? ' is-placing' : ''}`} style=${pg ? `aspect-ratio:${pg.w} / ${pg.h};width:min(100%, 460px, ${(70 * pg.w / pg.h).toFixed(2)}vh);--ar:${(pg.w / pg.h).toFixed(4)}` : ''}
               onPointerDown=${e => { if (placing && !e.target.closest('[data-pl]')) this.setState({ sgSel: null }); }} onPointerMove=${this.signMove} onPointerUp=${this.signDrop} onPointerCancel=${this.signDrop}
               role="group" aria-label=${pg ? `Page ${pi + 1} of ${sf.name}` : 'Reading the PDF'}>
               ${pg && html`<img src=${pg.image} alt="" draggable="false" />`}
@@ -1172,7 +1177,7 @@ class App extends Component {
         ${rd && rd.err ? html`<div role="alert" class="warn">${rf.name}: ${rd.err}</div>` : html`
         <div class="rd">
           <div class="rd-view">
-            <div ref=${el => (this.redPage = el)} class="rd-page" style=${pg ? `aspect-ratio:${pg.w} / ${pg.h};width:min(100%, 460px, ${(70 * pg.w / pg.h).toFixed(2)}vh)` : ''}
+            <div ref=${el => (this.redPage = el)} class="rd-page" style=${pg ? `aspect-ratio:${pg.w} / ${pg.h};width:min(100%, 460px, ${(70 * pg.w / pg.h).toFixed(2)}vh);--ar:${(pg.w / pg.h).toFixed(4)}` : ''}
               onPointerDown=${pg && dDown} onPointerMove=${dMove} onPointerUp=${dUp} onPointerCancel=${() => { this.redDraw = null; this.setState({ redDraw: null }); }}
               role="group" aria-label=${pg ? `Page ${pi + 1} of ${rf.name}. Drag to mark an area; select a mark to skip or remove it.` : 'Reading the PDF'}>
               ${pg && html`<img src=${pg.image} alt="" draggable="false" />`}
@@ -1580,6 +1585,128 @@ class App extends Component {
     let editorHost = ''; try { editorHost = editor ? new URL(editor.url).host : ''; } catch (e) {}
     const toolCards = [...TL.filter(t => !t.pdf && !offT.includes(t.id)).map(card), ...(offT.includes('combine') || offF.includes('pdf') ? [] : [pdfCard]), ...TL.filter(t => t.pdf && !offT.includes(t.id)).map(card), ...PLANNED.map(p => ({ label: p[0], sub: `Planned · ${p[1]}`, icon: p[2], planned: true }))];
 
+
+    const cropper = tool && tool.id === 'crop' && html`<div class="tool-panel">
+              <div class="ws-canvas"><div ref=${el => (this.stage = el)} class="stage" style=${`width:${stageW};aspect-ratio:${R.Wr} / ${R.Hr};--ar:${(R.Wr / R.Hr).toFixed(4)}`}
+                onPointerDown=${cDown} onPointerMove=${cMove} onPointerUp=${cUp} onPointerCancel=${cUp} onKeyDown=${cKey}
+                tabindex="0" role="group" aria-roledescription="crop frame" aria-label="Crop frame. Drag it or its corners, or use the arrow keys to move it. Hold Shift to move further, Alt to resize.">
+                ${pf && pf.thumb && html`<img src=${pf.thumb} alt=${`Preview of ${pf.name}`} draggable="false"
+                  style=${`width:${R.side ? `${W / H * 100}%` : '100%'};height:${R.side ? `${H / W * 100}%` : '100%'};transform:translate(-50%,-50%) scale(${cp.flipH ? -1 : 1}, ${cp.flipV ? -1 : 1}) rotate(${cp.rot}deg);filter:grayscale(${cp.gray ? 1 : 0})`} />`}
+                ${snapped && html`<span class="snap" aria-hidden="true"></span>`}
+                <span class=${`frame${st.cDrag ? ' is-drag' : ''}`} style=${`left:${R.x / R.Wr * 100}%;top:${R.y / R.Hr * 100}%;width:${R.w / R.Wr * 100}%;height:${R.h / R.Hr * 100}%`}>
+                  <span class="v1" aria-hidden="true"></span><span class="v2" aria-hidden="true"></span><span class="h1" aria-hidden="true"></span><span class="h2" aria-hidden="true"></span>
+                  ${(cp.ratio === 'free' ? ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] : ['nw', 'ne', 'se', 'sw']).map(h => html`<span key=${h} class=${`handle is-${h}`} aria-hidden="true" data-handle=${h} onPointerDown=${e => hDown(e, h)}></span>`)}
+                </span>
+              </div></div>
+              <div class="ws-opts"><div class="controls">
+                <div class="ctl">
+                  <span class="field-label">Shape</span>
+                  <div role="group" aria-label="Shape" class="chips">
+                    ${[['orig', 'Original'], ['free', 'Free'], ['sq', 'Square'], ['32', '3:2'], ['43', '4:3'], ['169', '16:9']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${cp.ratio === id}
+                      onClick=${() => setCrop(id === 'free' ? { ratio: id, fw: R.w / R.Wr, fh: R.h / R.Hr } : { ratio: id, scale: cp.ratio === 'free' ? Math.max(R.w / R.Wr, R.h / R.Hr) : cp.scale })}>${label}</button>`)}
+                  </div>
+                </div>
+                ${cp.ratio === 'free' ? html`<span class="ctl grow rd-hint">Drag the frame's corners and edges to any shape. Alt and the arrow keys resize it.</span>`
+                : html`<label class="ctl grow">
+                  <span class="field-label">Frame size · ${Math.round(cp.scale * 100)}%</span>
+                  <input class="range" type="range" min="5" max="100" value=${Math.round(cp.scale * 100)} onInput=${e => setCrop({ scale: +e.target.value / 100 })} />
+                </label>`}
+                <div class="chips">
+                  <button type="button" class="sq" aria-label="Rotate left" onClick=${() => setCrop({ rot: cp.rot - 90 })}><${Icon} d=${P.rotL} /></button>
+                  <button type="button" class="sq" aria-label="Rotate right" onClick=${() => setCrop({ rot: cp.rot + 90 })}><${Icon} d=${P.rotR} /></button>
+                </div>
+                <div class="ctl">
+                  <span class="field-label">Flip & colour</span>
+                  <div role="group" aria-label="Flip and colour" class="chips">
+                    ${[['flipH', 'Flip ↔', 'Flip left to right'], ['flipV', 'Flip ↕', 'Flip upside down'], ['gray', 'Grayscale']].map(([k, label, aria]) => html`<button key=${k} type="button" class="chip" aria-label=${aria} aria-pressed=${!!cp[k]} onClick=${() => setCrop({ [k]: !cp[k] })}>${label}</button>`)}
+                  </div>
+                </div>
+              </div>
+              ${m > 1 && html`<button type="button" role="switch" class="switch" aria-checked=${!!st.cropEach} onClick=${() => this.setState(s => ({ cropEach: !s.cropEach }))}>
+                Frame each file separately<span class="switch-track" aria-hidden="true"><span></span></span>
+              </button>`}</div>
+              <div class="crop-foot">
+                <span class="tnum"><strong>${Math.round(R.w)} × ${Math.round(R.h)} px</strong> · ${m > 1 ? (st.cropEach ? `frame for ${pf ? pf.name : 'this file'}` : `same frame for all ${m} files`) : 'drag the frame to move it, its handles to resize it'}</span>
+                ${targets.length > 1 && html`<span class="pager">
+                  <button type="button" class="sq small" aria-label="Previous file" onClick=${() => this.setState({ prev: (pIdx - 1 + targets.length) % targets.length })}><${Icon} d=${P.chevL} size=${16} sw=${2.25} /></button>
+                  <span class="pager-label">${pIdx + 1} of ${targets.length}</span>
+                  <button type="button" class="sq small" aria-label="Next file" onClick=${() => this.setState({ prev: (pIdx + 1) % targets.length })}><${Icon} d=${P.chevR} size=${16} sw=${2.25} /></button>
+                </span>`}
+              </div>
+            </div>`;
+    // The workspace (FM-118, mock "FileMill Workspace"): files, a big canvas with zoom, and the tool's options with the main button.
+    const results = html`          <div role="status" aria-live="polite" class="status">
+            ${st.busy && html`<span class="busy"><strong>${busyTitle}</strong>${st.waiting > 0 && html`<span class="muted wait-note">FileMill is busy with your other files; carrying on in ${st.waiting} s…</span>`}<span class="progress"><span style=${`width:${jobsList.length ? settled / jobsList.length * 100 : 0}%`}></span></span></span>`}
+            ${finished && done.length > 0 && html`
+              <span class="check"><${Icon} d=${P.check} size=${30} sw=${3} /></span>
+              <span class="done-text"><strong>${doneTitle}</strong><span class="done-story">${kb(totIn)} → ${kb(totOut)} · <strong class=${dTot > 0.5 ? 'is-bigger' : ''}>${pct(dTot)}</strong></span></span>
+              ${done.length === 1 && html`<a class="btn-dl" href=${done[0].outUrl} download=${done[0].outName}><${Icon} d=${P.download} sw=${2.25} />Download</a>`}
+              ${done.length > 1 && html`<button type="button" class="btn-dl" onClick=${downloadAll} disabled=${st.saving}><${Icon} d=${P.download} sw=${2.25} />Download all (${done.length})</button>`}
+              ${done.length > 1 && st.saved && html`<span class="saved-note">${st.saved}</span>`}`}
+            ${finished && done.length === 0 && html`
+              <span class="check is-err"><${Icon} d=${P.x} size=${28} sw=${2.5} /></span>
+              <strong class="fail-title">Nothing was saved</strong>`}
+          </div>
+          <ul class="jobs">
+            ${jobsList.map((f, i) => { const isDone = f.job === 'done', d = isDone ? (f.outBytes - f.bytes) / f.bytes * 100 : 0;
+              const sub = isDone ? `${kb(f.bytes)} → ${kb(f.outBytes)} · ${pct(d)}` : f.job === 'busy' ? 'Working…' : f.job === 'wait' ? 'Waiting' : `Didn't work. ${f.err2 || ''}`;
+              return html`<li key=${f.id} class="job" style=${`animation-delay:${i * 0.06}s`}>
+                <span class="job-thumb">${f.thumb && html`<span aria-hidden="true" style=${`background-image:url(${f.thumb})`}></span>`}</span>
+                <span class="job-text">
+                  <span class="job-title">${isDone ? f.outName : f.name}</span>
+                  <span class=${`job-sub${f.job === 'err' ? ' is-err' : ''}`}>${sub}</span>
+                  ${isDone && f.note && html`<span class="job-note">${f.note}</span>`}
+                </span>
+                ${isDone && canCopy && /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.outName) && html`<button type="button" class="save" aria-label=${`Copy ${f.outName}`} onClick=${() => this.copyResult(f)}>${st.copied === f.id ? 'Copied' : st.copied === `x${f.id}` ? "Couldn't copy" : 'Copy'}</button>`}
+                ${isDone && html`<a class="save" href=${f.outUrl} download=${f.outName} aria-label=${`Save ${f.outName}`}>Save</a>`}
+              </li>`; })}
+          </ul>`;
+    const wsTool = isEdit && tool && CANVAS.includes(tool.id) ? tool : null;
+    const openWs = () => { this.setState({ ws: wsTool.id, wsZoom: 1 }); window.scrollTo({ top: 0 }); };
+    const closeWs = () => this.setState({ ws: null });
+    const handoff = wsTool && html`<div class="ws-hand">
+      <span class="ws-hand-icon"><${Icon} d=${wsTool.icon} size=${26} /></span>
+      <div><strong>${wsTool.label} opens in the editor</strong>
+        <span class="muted">It opens full screen so you can ${({ sign: 'place your signature on the pages', redact: 'check every page before anything is removed', pages: 'see every page while you rearrange them', cutout: 'draw around what to keep', crop: 'drag a frame on each picture', blur: 'mark exactly what to hide' })[wsTool.id]}. ${m === n ? `Your ${m === 1 ? 'file goes' : `${m} files go`} with you.` : `Your ${m} ${wsTool.pdf ? `PDF${m === 1 ? '' : 's'}` : `picture${m === 1 ? '' : 's'}`} go with you; the other ${n - m} stay${n - m === 1 ? 's' : ''} here.`} Back to FileMill returns you to this step.</span></div>
+      <span class="ws-hand-btns"><button type="button" class="btn-go" disabled=${!m} onClick=${openWs}>Open the editor<${Icon} d=${P.arrow} sw=${2.25} /></button>
+        <button type="button" class="link-btn" onClick=${() => this.setState({ tool: null })}>Choose another tool</button></span>
+    </div>`;
+    const wsChunk = wsTool && { sign: signer, redact: redactor, pages: organizer, cutout: cutter, crop: cropper, blur: blurrer }[wsTool.id];
+    const wsCur = wsTool && targets[Math.min(st.prev, Math.max(targets.length - 1, 0))];
+    const wsZoomable = wsTool && wsTool.id !== 'pages', zoomTo = z => this.setState({ wsZoom: Math.min(Math.max(+z.toFixed(2), 0.5), 4) });
+    const wsView = wsTool && st.ws === wsTool.id && st.step >= 2 && html`<section class="ws" aria-label=${`${wsTool.label} editor`}>
+      <div class="ws-bar">
+        <nav aria-label="Breadcrumb" class="ws-crumb"><button type="button" class="link-btn" onClick=${closeWs}>Tools</button><span aria-hidden="true">/</span><span aria-current="page">${wsTool.label}</span></nav>
+        <button type="button" class="btn-sec ws-back" onClick=${closeWs}><${Icon} d="m12 19-7-7 7-7M19 12H5" size=${16} sw=${2.25} />Back to FileMill</button>
+      </div>
+      <div class=${`ws-grid${st.step === 3 ? ' is-done' : ''}`} style=${`--zoom:${st.wsZoom}`}>
+        <aside class="ws-files" aria-label="Files">
+          <h2>Files</h2>
+          <ul>${targets.map((f, i) => html`<li key=${f.id}><button type="button" class="ws-file" aria-current=${f === wsCur ? 'true' : undefined} onClick=${() => this.setState({ prev: i })}>
+            <span class="ws-file-thumb">${f.thumb ? html`<img src=${f.thumb} alt="" />` : html`<${Icon} d=${P.file} size=${20} />`}</span>
+            <span class="ws-file-text"><strong>${f.name}</strong><span class="muted">${f.pages ? `${f.pages} page${f.pages === 1 ? '' : 's'} · ` : f.w ? `${f.w} × ${f.h} · ` : ''}${kb(f.bytes || (f.file && f.file.size) || 0)}</span></span></button></li>`)}</ul>
+          <button type="button" class="chip ws-add" onClick=${() => this.input && this.input.click()}><${Icon} d="M5 12h14M12 5v14" size=${15} sw=${2.25} />Add files</button>
+          <p class="muted ws-files-note">${targets.length > 1 ? `Click a file to work on it. ${wsTool.id === 'crop' && !st.cropEach ? 'The same frame applies to every picture.' : 'Each one keeps its own settings.'}` : 'Your original stays as it is.'}</p>
+        </aside>
+        <div class="ws-top">
+          <span class="ws-name"><strong>${wsCur ? wsCur.name : ''}</strong></span>
+          ${wsZoomable && html`<div role="group" aria-label="Zoom" class="ws-zoom">
+            <button type="button" aria-pressed=${st.wsZoom === 1} onClick=${() => zoomTo(1)}>Fit</button>
+            <span class="ws-zoom-sep" aria-hidden="true"></span>
+            <button type="button" aria-label="Zoom out" disabled=${st.wsZoom <= 0.5} onClick=${() => zoomTo(st.wsZoom / 1.25)}><${Icon} d="M5 12h14" size=${16} sw=${2.25} /></button>
+            <span class="tnum" aria-live="polite">${Math.round(st.wsZoom * 100)}%</span>
+            <button type="button" aria-label="Zoom in" disabled=${st.wsZoom >= 4} onClick=${() => zoomTo(st.wsZoom * 1.25)}><${Icon} d="M5 12h14M12 5v14" size=${16} sw=${2.25} /></button>
+          </div>`}
+        </div>
+        <div class="ws-tool">${wsChunk}</div>
+        <div class="ws-head"><h1>${wsTool.label}</h1><p class="muted">${WS_LEAD[wsTool.id]}</p></div>
+        ${st.step === 3 && html`<div class="ws-done">${results}
+          <div class="ws-done-btns"><button type="button" class="chip" disabled=${st.busy} onClick=${go(2)}>Make changes</button>
+            <button type="button" class="link-btn" disabled=${st.busy} onClick=${closeWs}>Back to FileMill</button></div></div>`}
+        <div class="ws-foot">${st.step === 2 && html`<button type="button" class="btn-go" disabled=${!chosen} onClick=${() => this.runAll()}>${runLabel}</button>
+          <span class="muted">${m > 1 ? `Saves new copies. Your ${m} originals stay as they are.` : `Saves a new file. ${wsCur ? wsCur.name : 'The original'} stays as it is.`}</span>`}</div>
+      </div>
+    </section>`;
     return html`
 <a class="skip" href="#main">Skip to the content</a>
 <header class="hdr">
@@ -1612,10 +1739,10 @@ class App extends Component {
   </div>
 </header>
 
-<main id="main" tabindex="-1">
-${activity || assistantsPage}
+<main id="main" tabindex="-1" class=${wsView ? 'is-ws' : ''}>
+${activity || assistantsPage || wsView}
 ${keyDialog}
-${!activity && !assistantsPage && html`<section id="convert" class="hero" aria-labelledby="conv-h">
+${!activity && !assistantsPage && !wsView && html`<section id="convert" class="hero" aria-labelledby="conv-h">
   <div id="top" class="wrap hero-in">
     <div class="hero-copy">
       <div class="hero-head">
@@ -1678,7 +1805,7 @@ ${!activity && !assistantsPage && html`<section id="convert" class="hero" aria-l
           </details>`}
           <div class="row-end">
             <span class="total-line">${n ? `${plural} · ${kb(ok.reduce((a, f) => a + f.bytes, 0))}` : ''}</span>
-            <button type="button" class="btn-go" disabled=${!n} onClick=${() => this.setState({ step: 2, fmt: st.fmt || (recF ? recF.id : null) })}>${next1Label}<${Icon} d=${P.arrow} sw=${2.25} /></button>
+            <button type="button" class="btn-go" disabled=${!n} onClick=${() => this.setState({ step: 2, fmt: st.fmt || (recF ? recF.id : null), ws: isEdit && tool && CANVAS.includes(tool.id) ? tool.id : null, wsZoom: 1 })}>${next1Label}<${Icon} d=${P.arrow} sw=${2.25} /></button>
           </div>
         </div>`}
 
@@ -1745,61 +1872,13 @@ ${!activity && !assistantsPage && html`<section id="convert" class="hero" aria-l
               ${tileGroups.map(g => html`<div key=${g.name} class="tile-group">
                 ${tileGroups.length > 1 && html`<span class="field-label">${g.name}</span>`}
                 <div class="tiles" style=${`--cols:${g.tools.length === 4 ? 4 : Math.min(g.tools.length, 3)}`}>
-                  ${g.tools.map(t => html`<button key=${t.id} type="button" class="tile" aria-pressed=${st.tool === t.id} onClick=${() => this.setState({ tool: t.id })}>
+                  ${g.tools.map(t => html`<button key=${t.id} type="button" class="tile" aria-pressed=${st.tool === t.id} onClick=${() => this.setState({ tool: t.id, ws: null })}>
                     <span class="tile-icon"><${Icon} d=${t.icon} /></span><strong>${t.label}</strong><span class="tile-sub">${t.sub}</span></button>`)}
                 </div>
               </div>`)}
             </div>
             ${!tool && html`<p class="hint">Pick a tool. Each one saves a new copy; your originals stay as they are.</p>`}
-
-            ${tool && tool.id === 'crop' && html`<div class="tool-panel">
-              <div ref=${el => (this.stage = el)} class="stage" style=${`width:${stageW};aspect-ratio:${R.Wr} / ${R.Hr}`}
-                onPointerDown=${cDown} onPointerMove=${cMove} onPointerUp=${cUp} onPointerCancel=${cUp} onKeyDown=${cKey}
-                tabindex="0" role="group" aria-roledescription="crop frame" aria-label="Crop frame. Drag it or its corners, or use the arrow keys to move it. Hold Shift to move further, Alt to resize.">
-                ${pf && pf.thumb && html`<img src=${pf.thumb} alt=${`Preview of ${pf.name}`} draggable="false"
-                  style=${`width:${R.side ? `${W / H * 100}%` : '100%'};height:${R.side ? `${H / W * 100}%` : '100%'};transform:translate(-50%,-50%) scale(${cp.flipH ? -1 : 1}, ${cp.flipV ? -1 : 1}) rotate(${cp.rot}deg);filter:grayscale(${cp.gray ? 1 : 0})`} />`}
-                ${snapped && html`<span class="snap" aria-hidden="true"></span>`}
-                <span class=${`frame${st.cDrag ? ' is-drag' : ''}`} style=${`left:${R.x / R.Wr * 100}%;top:${R.y / R.Hr * 100}%;width:${R.w / R.Wr * 100}%;height:${R.h / R.Hr * 100}%`}>
-                  <span class="v1" aria-hidden="true"></span><span class="v2" aria-hidden="true"></span><span class="h1" aria-hidden="true"></span><span class="h2" aria-hidden="true"></span>
-                  ${(cp.ratio === 'free' ? ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] : ['nw', 'ne', 'se', 'sw']).map(h => html`<span key=${h} class=${`handle is-${h}`} aria-hidden="true" data-handle=${h} onPointerDown=${e => hDown(e, h)}></span>`)}
-                </span>
-              </div>
-              <div class="controls">
-                <div class="ctl">
-                  <span class="field-label">Shape</span>
-                  <div role="group" aria-label="Shape" class="chips">
-                    ${[['orig', 'Original'], ['free', 'Free'], ['sq', 'Square'], ['32', '3:2'], ['43', '4:3'], ['169', '16:9']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${cp.ratio === id}
-                      onClick=${() => setCrop(id === 'free' ? { ratio: id, fw: R.w / R.Wr, fh: R.h / R.Hr } : { ratio: id, scale: cp.ratio === 'free' ? Math.max(R.w / R.Wr, R.h / R.Hr) : cp.scale })}>${label}</button>`)}
-                  </div>
-                </div>
-                ${cp.ratio === 'free' ? html`<span class="ctl grow rd-hint">Drag the frame's corners and edges to any shape. Alt and the arrow keys resize it.</span>`
-                : html`<label class="ctl grow">
-                  <span class="field-label">Frame size · ${Math.round(cp.scale * 100)}%</span>
-                  <input class="range" type="range" min="5" max="100" value=${Math.round(cp.scale * 100)} onInput=${e => setCrop({ scale: +e.target.value / 100 })} />
-                </label>`}
-                <div class="chips">
-                  <button type="button" class="sq" aria-label="Rotate left" onClick=${() => setCrop({ rot: cp.rot - 90 })}><${Icon} d=${P.rotL} /></button>
-                  <button type="button" class="sq" aria-label="Rotate right" onClick=${() => setCrop({ rot: cp.rot + 90 })}><${Icon} d=${P.rotR} /></button>
-                </div>
-                <div class="ctl">
-                  <span class="field-label">Flip & colour</span>
-                  <div role="group" aria-label="Flip and colour" class="chips">
-                    ${[['flipH', 'Flip ↔', 'Flip left to right'], ['flipV', 'Flip ↕', 'Flip upside down'], ['gray', 'Grayscale']].map(([k, label, aria]) => html`<button key=${k} type="button" class="chip" aria-label=${aria} aria-pressed=${!!cp[k]} onClick=${() => setCrop({ [k]: !cp[k] })}>${label}</button>`)}
-                  </div>
-                </div>
-              </div>
-              ${m > 1 && html`<button type="button" role="switch" class="switch" aria-checked=${!!st.cropEach} onClick=${() => this.setState(s => ({ cropEach: !s.cropEach }))}>
-                Frame each file separately<span class="switch-track" aria-hidden="true"><span></span></span>
-              </button>`}
-              <div class="crop-foot">
-                <span class="tnum"><strong>${Math.round(R.w)} × ${Math.round(R.h)} px</strong> · ${m > 1 ? (st.cropEach ? `frame for ${pf ? pf.name : 'this file'}` : `same frame for all ${m} files`) : 'drag the frame to move it, its handles to resize it'}</span>
-                ${targets.length > 1 && html`<span class="pager">
-                  <button type="button" class="sq small" aria-label="Previous file" onClick=${() => this.setState({ prev: (pIdx - 1 + targets.length) % targets.length })}><${Icon} d=${P.chevL} size=${16} sw=${2.25} /></button>
-                  <span class="pager-label">${pIdx + 1} of ${targets.length}</span>
-                  <button type="button" class="sq small" aria-label="Next file" onClick=${() => this.setState({ prev: (pIdx + 1) % targets.length })}><${Icon} d=${P.chevR} size=${16} sw=${2.25} /></button>
-                </span>`}
-              </div>
-            </div>`}
+            ${tool && CANVAS.includes(tool.id) && handoff}
 
             ${tool && tool.id === 'resize' && html`<div class="tool-panel tight">
               <span class="field-label">Longest side</span>
@@ -1853,7 +1932,6 @@ ${!activity && !assistantsPage && html`<section id="convert" class="hero" aria-l
               <div class="info muted">Shrinks the photos and scans inside the PDF. Text stays sharp. If a result isn't smaller, you get the original back.</div>`}
             </div>`}
 
-            ${tool && tool.id === 'cutout' && cutter}
             ${tool && tool.id === 'trace' && html`<div class="tool-panel tight">
               <div class="ctl"><span class="field-label">Colours</span>
                 <div role="group" aria-label="Colours" class="chips">
@@ -1865,10 +1943,6 @@ ${!activity && !assistantsPage && html`<section id="convert" class="hero" aria-l
                 </div></div>
               <div class="info muted">${st.trace.colors === 'bw' ? 'Black & white suits signatures, stamps and line drawings.' : 'Full colour suits logos and icons with a few flat colours.'} You get an SVG that stays sharp at any size. Photos don't trace well.</div>
             </div>`}
-            ${tool && tool.id === 'pages' && organizer}
-            ${tool && tool.id === 'redact' && redactor}
-            ${tool && tool.id === 'sign' && signer}
-            ${tool && tool.id === 'blur' && blurrer}
 
             ${tool && tool.id === 'rename' && html`<div class="tool-panel tight">
               <label class="ctl"><span class="field-label">Name pattern</span>
@@ -1948,37 +2022,12 @@ ${!activity && !assistantsPage && html`<section id="convert" class="hero" aria-l
 
           <div class="step2-foot">
             <button type="button" class="btn-back" onClick=${go(1)}>Back</button>
-            <button type="button" class="btn-go" disabled=${!chosen} onClick=${() => this.runAll()}>${runLabel}</button>
+            ${!(isEdit && tool && CANVAS.includes(tool.id)) && html`<button type="button" class="btn-go" disabled=${!chosen} onClick=${() => this.runAll()}>${runLabel}</button>`}
           </div>
         </div>`}
 
         ${st.step === 3 && html`<div class="panel">
-          <div role="status" aria-live="polite" class="status">
-            ${st.busy && html`<span class="busy"><strong>${busyTitle}</strong>${st.waiting > 0 && html`<span class="muted wait-note">FileMill is busy with your other files; carrying on in ${st.waiting} s…</span>`}<span class="progress"><span style=${`width:${jobsList.length ? settled / jobsList.length * 100 : 0}%`}></span></span></span>`}
-            ${finished && done.length > 0 && html`
-              <span class="check"><${Icon} d=${P.check} size=${30} sw=${3} /></span>
-              <span class="done-text"><strong>${doneTitle}</strong><span class="done-story">${kb(totIn)} → ${kb(totOut)} · <strong class=${dTot > 0.5 ? 'is-bigger' : ''}>${pct(dTot)}</strong></span></span>
-              ${done.length === 1 && html`<a class="btn-dl" href=${done[0].outUrl} download=${done[0].outName}><${Icon} d=${P.download} sw=${2.25} />Download</a>`}
-              ${done.length > 1 && html`<button type="button" class="btn-dl" onClick=${downloadAll} disabled=${st.saving}><${Icon} d=${P.download} sw=${2.25} />Download all (${done.length})</button>`}
-              ${done.length > 1 && st.saved && html`<span class="saved-note">${st.saved}</span>`}`}
-            ${finished && done.length === 0 && html`
-              <span class="check is-err"><${Icon} d=${P.x} size=${28} sw=${2.5} /></span>
-              <strong class="fail-title">Nothing was saved</strong>`}
-          </div>
-          <ul class="jobs">
-            ${jobsList.map((f, i) => { const isDone = f.job === 'done', d = isDone ? (f.outBytes - f.bytes) / f.bytes * 100 : 0;
-              const sub = isDone ? `${kb(f.bytes)} → ${kb(f.outBytes)} · ${pct(d)}` : f.job === 'busy' ? 'Working…' : f.job === 'wait' ? 'Waiting' : `Didn't work. ${f.err2 || ''}`;
-              return html`<li key=${f.id} class="job" style=${`animation-delay:${i * 0.06}s`}>
-                <span class="job-thumb">${f.thumb && html`<span aria-hidden="true" style=${`background-image:url(${f.thumb})`}></span>`}</span>
-                <span class="job-text">
-                  <span class="job-title">${isDone ? f.outName : f.name}</span>
-                  <span class=${`job-sub${f.job === 'err' ? ' is-err' : ''}`}>${sub}</span>
-                  ${isDone && f.note && html`<span class="job-note">${f.note}</span>`}
-                </span>
-                ${isDone && canCopy && /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.outName) && html`<button type="button" class="save" aria-label=${`Copy ${f.outName}`} onClick=${() => this.copyResult(f)}>${st.copied === f.id ? 'Copied' : st.copied === `x${f.id}` ? "Couldn't copy" : 'Copy'}</button>`}
-                ${isDone && html`<a class="save" href=${f.outUrl} download=${f.outName} aria-label=${`Save ${f.outName}`}>Save</a>`}
-              </li>`; })}
-          </ul>
+          ${results}
           <div class="step3-foot">
             <button type="button" class="btn-sec" disabled=${st.busy} onClick=${go(2)}>Back to options</button>
             <button type="button" class="btn-sec" disabled=${st.busy} onClick=${() => this.startOver()}>Start with new files</button>

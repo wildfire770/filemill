@@ -78,48 +78,82 @@
 
 <section id="route" class="l-sec l-pale" aria-labelledby="route-h">
   <div class="l-wrap l-stack">
-    <div class="l-route-top">
+    <div class="l-sec-head">
       <h2 id="route-h">Where does the file go?</h2>
-      <div class="l-seg l-seg-big" role="group" aria-label="Compare routes" data-routes hidden>
-        <button type="button" data-route="web" aria-pressed="false">A free website</button><button type="button" data-route="fm" aria-pressed="true">FileMill</button>
+      <p>Same contract, same deadline. Two very different trips.</p>
+    </div>
+    <div class="l-paths" data-paths>
+      <div class="l-path is-web">
+        <div class="l-path-head"><h3>A free converter website</h3><span class="l-tag">No contract</span></div>
+        <div class="l-timeline">
+          <span class="l-line" aria-hidden="true"></span><span class="l-line-fill" aria-hidden="true"></span>
+          <ol>
+            <li><span class="l-dot" aria-hidden="true"></span><span><strong>Your computer</strong><span>A contract, an ID scan, a customer photo.</span></span></li>
+            <li><span class="l-dot" aria-hidden="true"></span><span><strong>The public internet</strong><span>Uploaded to a site someone found by searching.</span></span></li>
+            <li><span class="l-dot" aria-hidden="true"></span><span><strong>Their server</strong><span>Run by a company you have no agreement with, somewhere you can't check.</span></span></li>
+            <li class="is-end"><span class="l-dot" aria-hidden="true"></span><span><strong>Kept for…</strong><span>Nobody knows. Often with ads, size caps and an upsell.</span></span></li>
+          </ol>
+        </div>
+      </div>
+      <div class="l-path is-fm">
+        <div class="l-path-head"><h3>Your FileMill</h3><span class="l-tag">Your servers</span></div>
+        <div class="l-timeline">
+          <span class="l-line" aria-hidden="true"></span><span class="l-line-fill" aria-hidden="true"></span>
+          <ol>
+            <li><span class="l-dot" aria-hidden="true"></span><span><strong>Your computer</strong><span>The same file.</span></span></li>
+            <li><span class="l-dot" aria-hidden="true"></span><span><strong>Your network</strong><span>Signed in with the work account people already have.</span></span></li>
+            <li><span class="l-dot" aria-hidden="true"></span><span><strong>Your FileMill</strong><span>One container on your own server. The file isn't sent anywhere else.</span></span></li>
+            <li class="is-end"><span class="l-dot" aria-hidden="true"></span><span><strong>Deleted in 60 minutes</strong><span>Removed on a timer. The original is never changed.</span></span></li>
+          </ol>
+        </div>
       </div>
     </div>
-    <div class="l-card l-route" data-route-card>
-      <div class="l-track" aria-hidden="true"><span class="l-track-fill" data-fill></span><span class="l-chip" data-chip>contract.pdf · deleted</span></div>
-      <ol class="l-stops" data-stops>
-        <li><strong>Your computer</strong><span>A contract, an ID scan, a customer photo.</span></li>
-        <li><strong>Your network</strong><span>Signed in with the work account people already have.</span></li>
-        <li><strong>Your FileMill</strong><span>One container on your own server. The file isn't sent anywhere else.</span></li>
-        <li><strong>Deleted in 60 minutes</strong><span>Removed on a timer. The original on the computer is never changed.</span></li>
-      </ol>
-    </div>
-    <p class="l-verdict" aria-live="polite" data-verdict>With FileMill the file stays on equipment you control, and the copy on the server is gone an hour later.</p>
   </div>
 </section>
 
 <section id="uses" class="l-sec" aria-labelledby="uses-h">
-  <div class="l-wrap l-split">
-    <div class="l-uses">
+  <div class="l-wrap l-stack">
+    <div class="l-sec-head">
       <h2 id="uses-h">What people use it for</h2>
-      <ul class="l-jobs">
-        <li><span>IMG_4021.HEIC</span><b>→ PNG</b></li>
-        <li><span>three scans</span><b>→ one PDF</b></li>
-        <li><span>headshot.jpg</span><b>→ square crop</b></li>
-        <li><span>site-photo.jpg</span><b>→ no location data</b></li>
-        <li><span>contract.pdf</span><b>→ phone numbers blacked out</b></li>
-        <li><span>product.jpg</span><b>→ background cut out</b></li>
-        <li><span>logo.png</span><b>→ SVG</b></li>
-      </ul>
+      <p>The file chores that fill an office week, each a few clicks.</p>
     </div>
-    <div class="l-tools">
-      <dl>
-        <div><dt>Convert</dt><dd>Between the common picture formats and PDF, many files at once. Suggests a better format when there is one, and says plainly when a file can't be read.</dd></div>
-        <div><dt>Picture tools</dt><dd>Crop and rotate, resize, compress, adjust light and colour, remove location data, trim empty edges, cut out with a lasso or magic wand, and trace a logo to SVG.</dd></div>
-        <div><dt>PDF tools</dt><dd>Combine pictures and PDFs into one, reorder and rotate pages, split, compress, add a watermark, page numbers or a password, and redact names and numbers for real.</dd></div>
-        <div><dt>Rename files</dt><dd>Give a whole batch tidy names with a pattern, without uploading anything.</dd></div>
-      </dl>
-      <p class="l-next">Not built yet: Word, Excel and PowerPoint to PDF, searchable scans, video and audio, and automatic background removal. The app shows these as "Not yet" rather than failing.</p>
-    </div>
+    <ul class="l-toollist">
+        <li class="l-tool">
+          <div class="l-tool-text"><h3>Convert</h3><p>Between all the common picture formats and PDF, many files at once. Suggests a better format when there is one.</p></div>
+          <ul class="l-examples" aria-label="Examples: Convert">
+              <li><span class="l-from">IMG_4021.HEIC</span><span class="l-arrow" aria-hidden="true">→</span><span class="l-sr"> becomes </span><span class="l-to">IMG_4021.png</span></li>
+              <li><span class="l-from">scan_0042.tiff</span><span class="l-arrow" aria-hidden="true">→</span><span class="l-sr"> becomes </span><span class="l-to">scan_0042.pdf</span></li>
+          </ul>
+        </li>
+        <li class="l-tool">
+          <div class="l-tool-text"><h3>Crop and resize</h3><p>Drag a frame, pick a shape, or set the longest side. Presets for email, web and slides.</p></div>
+          <ul class="l-examples" aria-label="Examples: Crop and resize">
+              <li><span class="l-from">headshot.jpg</span><span class="l-arrow" aria-hidden="true">→</span><span class="l-sr"> becomes </span><span class="l-to">Square crop</span></li>
+              <li><span class="l-from">banner.png</span><span class="l-arrow" aria-hidden="true">→</span><span class="l-sr"> becomes </span><span class="l-to">1600 px wide</span></li>
+          </ul>
+        </li>
+        <li class="l-tool">
+          <div class="l-tool-text"><h3>Compress</h3><p>One slider for size against quality. Says so when a file can't get any smaller.</p></div>
+          <ul class="l-examples" aria-label="Examples: Compress">
+              <li><span class="l-from">offsite.jpg · 4.8 MB</span><span class="l-arrow" aria-hidden="true">→</span><span class="l-sr"> becomes </span><span class="l-to">Same photo, far smaller</span></li>
+          </ul>
+        </li>
+        <li class="l-tool">
+          <div class="l-tool-text"><h3>Clean and trim</h3><p>Strip location and camera data before a photo leaves the company. Cut empty edges off logos.</p></div>
+          <ul class="l-examples" aria-label="Examples: Clean and trim">
+              <li><span class="l-from">site-photo.jpg</span><span class="l-arrow" aria-hidden="true">→</span><span class="l-sr"> becomes </span><span class="l-to">No location data</span></li>
+              <li><span class="l-from">logo.png</span><span class="l-arrow" aria-hidden="true">→</span><span class="l-sr"> becomes </span><span class="l-to">Edges trimmed</span></li>
+          </ul>
+        </li>
+        <li class="l-tool">
+          <div class="l-tool-text"><h3>PDF tools</h3><p>Combine, reorder, split and compress PDFs, add a watermark or password, and redact names and numbers for real.</p></div>
+          <ul class="l-examples" aria-label="Examples: PDF tools">
+              <li><span class="l-from">three scans</span><span class="l-arrow" aria-hidden="true">→</span><span class="l-sr"> becomes </span><span class="l-to">one PDF</span></li>
+              <li><span class="l-from">contract.pdf</span><span class="l-arrow" aria-hidden="true">→</span><span class="l-sr"> becomes </span><span class="l-to">Phone numbers blacked out</span></li>
+          </ul>
+        </li>
+    </ul>
+    <p class="l-next">Also: cut out with a lasso or magic wand, adjust light and colour, trace a logo to SVG, and rename a whole batch. Not built yet: Word, Excel and PowerPoint to PDF, searchable scans, video and audio, and automatic background removal.</p>
   </div>
 </section>
 

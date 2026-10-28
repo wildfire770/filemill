@@ -1,5 +1,5 @@
-// Product page behaviour: the live demo (FileMill's own browser converter), the "Where does the file go?" route,
-// and the copy button. The page reads fine without it: the demo then links to the app, and the route shows FileMill's.
+// Product page behaviour: the live demo (FileMill's own browser converter), the "Where does the file go?" trips,
+// and the copy button. The page reads fine without it: the demo then links to the app, and both trips show in full.
 import * as E from '../filemill-engine.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -99,57 +99,21 @@ function demo() {
   render();
 }
 
-// --- Where does the file go? -----------------------------------------------------------------------------------
-
-const ROUTES = {
-  web: { color: 'var(--err)', chip: 'contract.pdf', end: 'contract.pdf · kept by ?', bad: 2,
-    verdict: 'A free converter site is a third party with your file and no contract. Nobody at your company can say where it went.',
-    stops: [['Your computer', 'A contract, an ID scan, a customer photo.'], ['The public internet', 'Uploaded to a site someone found by searching.'],
-      ['Their server', "Run by a company you have no agreement with, somewhere you can't check."], ['Kept for…', 'Nobody knows. Often with ads, size caps and an upsell.']] },
-  fm: { color: 'var(--ok)', chip: 'contract.pdf', end: 'contract.pdf · deleted', bad: 9,
-    verdict: 'With FileMill the file stays on equipment you control, and the copy on the server is gone an hour later.',
-    stops: [['Your computer', 'A contract, an ID scan, a customer photo.'], ['Your network', 'Signed in with the work account people already have.'],
-      ['Your FileMill', "One container on your own server. The file isn't sent anywhere else."], ['Deleted in 60 minutes', 'Removed on a timer. The original on the computer is never changed.']] },
-};
+// --- Where does the file go? --------------------------------------------------------------------------------
+// Both trips are in the HTML, fully lit (that's what shows without JavaScript or with reduced motion). Here they wait
+// at the first stop until the section comes into view, then travel once, stop by stop (timings in landing.css).
 
 function route() {
-  const card = $('[data-route-card]'), group = $('[data-routes]');
-  if (!card || !group) return;
-  group.hidden = false;
-  const fill = $('[data-fill]', card), chip = $('[data-chip]', card), stops = $('[data-stops]', card), verdict = $('[data-verdict]');
-  let current = 'web', timers = [];
-
-  // Show route `id`; with `move`, the file travels along it once (skipped for reduced motion).
-  function play(id, move = true) {
-    timers.forEach(clearTimeout); timers = [];
-    current = id;
-    const R = ROUTES[id];
-    for (const b of group.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.route === id));
-    card.style.setProperty('--route', R.color);
-    stops.innerHTML = '';
-    R.stops.forEach(([t, d], i) => {
-      const li = document.createElement('li'); if (i >= R.bad) li.classList.add('is-bad');
-      li.innerHTML = '<strong></strong><span></span>'; li.firstChild.textContent = t; li.lastChild.textContent = d;
-      stops.append(li);
-    });
-    verdict.textContent = R.verdict;
-    const items = [...stops.children], ahead = n => items.forEach((li, i) => li.classList.toggle('is-ahead', i >= n));
-    if (reduce) { card.classList.remove('is-moving'); card.style.setProperty('--pos', '100%'); chip.textContent = R.end; ahead(4); return; }
-    // Back to the start without animating, then travel once.
-    card.classList.remove('is-moving'); card.style.setProperty('--pos', '0%'); chip.textContent = R.chip; ahead(1);
-    if (!move) return;
-    void card.offsetWidth;
-    timers.push(setTimeout(() => { card.classList.add('is-moving'); card.style.setProperty('--pos', '100%'); }, 80));
-    timers.push(setTimeout(() => ahead(3), 1400));
-    timers.push(setTimeout(() => { chip.textContent = R.end; ahead(4); }, 2300));
-  }
-  for (const b of group.querySelectorAll('button')) b.addEventListener('click', () => { if (b.dataset.route !== current) play(b.dataset.route); });
-
-  // Start with the free website, played when the section comes into view; FileMill's route is one click away.
-  if (reduce || !('IntersectionObserver' in window)) return play('web');
-  play('web', false);
-  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); play(current); } }, { threshold: .35 });
-  io.observe(card);
+  const paths = $('[data-paths]');
+  if (!paths || reduce || !('IntersectionObserver' in window)) return;
+  paths.classList.add('is-waiting');
+  const io = new IntersectionObserver(es => {
+    if (!es.some(e => e.isIntersecting)) return;
+    io.disconnect();
+    paths.classList.add('is-moving');
+    requestAnimationFrame(() => requestAnimationFrame(() => paths.classList.remove('is-waiting')));
+  }, { threshold: .35 });
+  io.observe(paths);
 }
 
 // --- Copy the install commands ---------------------------------------------------------------------------------

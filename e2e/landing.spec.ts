@@ -49,23 +49,37 @@ test('the live demo converts a sample in the browser and uploads nothing', async
   expect(posts).toEqual([]);
 });
 
-test('where the file goes: a free website, then FileMill', async ({ page }) => {
+test('where the file goes: both trips wait at the first stop, then travel once in view', async ({ page }) => {
   await page.goto('/about/');
-  await page.locator('#route').scrollIntoViewIfNeeded();
-  const verdict = page.locator('[data-verdict]');
-  await expect(verdict).toContainText('A free converter site is a third party');
-  await page.getByRole('group', { name: 'Compare routes' }).getByRole('button', { name: 'FileMill' }).click();
-  await expect(verdict).toContainText('the file stays on equipment you control');
-  await expect(page.locator('[data-chip]')).toHaveText('contract.pdf · deleted', { timeout: 5000 });
-  await expect(page.getByRole('group', { name: 'Compare routes' }).getByRole('button', { name: 'FileMill' })).toHaveAttribute('aria-pressed', 'true');
+  const paths = page.locator('[data-paths]');
+  await expect(paths).toHaveClass(/is-waiting/);
+  await expect(paths.locator('.is-fm li').nth(3)).toHaveCSS('opacity', '0.3');
+  await paths.scrollIntoViewIfNeeded();
+  await expect(paths).not.toHaveClass(/is-waiting/);
+  await expect(paths.locator('.is-fm li').nth(3)).toHaveCSS('opacity', '1', { timeout: 5000 });
+  await expect(paths.getByRole('heading', { name: 'A free converter website' })).toBeVisible();
+  await expect(paths.locator('.is-fm')).toContainText("The file isn't sent anywhere else.");
+  await expect(paths.locator('.is-web')).toContainText('Kept for…');
+  await page.waitForTimeout(2300); // let the trip finish for the screenshot
+  await page.screenshot({ path: 'screenshots/landing-route.png', animations: 'disabled' });
+  await page.locator('#uses').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'screenshots/landing-uses.png', animations: 'disabled' });
 });
 
-test('with reduced motion the route jumps straight to the end', async ({ browser }) => {
+test('with reduced motion both trips show in full straight away', async ({ browser }) => {
   const ctx = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   await page.goto('/about/');
-  await expect(page.locator('[data-chip]')).toHaveText('contract.pdf · kept by ?');
+  await expect(page.locator('[data-paths]')).not.toHaveClass(/is-waiting/);
+  await expect(page.locator('.is-web li').nth(3)).toHaveCSS('opacity', '1');
   await ctx.close();
+});
+
+test('every tool row shows real before → after examples', async ({ page }) => {
+  await page.goto('/about/');
+  await expect(page.locator('.l-tool h3')).toHaveText(['Convert', 'Crop and resize', 'Compress', 'Clean and trim', 'PDF tools']);
+  await expect(page.getByRole('list', { name: 'Examples: Convert' })).toContainText('IMG_4021.HEIC');
+  await expect(page.getByRole('list', { name: 'Examples: PDF tools' })).toContainText('Phone numbers blacked out');
 });
 
 test('the FAQ opens with the keyboard, and the links go somewhere real', async ({ page }) => {
@@ -91,7 +105,7 @@ test('without JavaScript the page still reads, and the demo points to the app', 
   await page.goto('/about/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open the browser demo of FileMill' })).toBeVisible();
-  await expect(page.locator('[data-verdict]')).toContainText('equipment you control');
+  await expect(page.locator('.is-fm li').nth(3)).toHaveCSS('opacity', '1'); // both trips shown in full
   await ctx.close();
 });
 

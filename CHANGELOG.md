@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-10-27
 
 #### Added
+- **Rollout kit** (FM-108) in `docs/rollout/`: a staff guide, an announcement email and intranet post, a browser favourites policy and a list of converter sites to block.
 - **Licences saved** (FM-109): the Usage tab shows what FileMill replaces (PDF jobs, picture editing and conversions, with how many people did each), and an estimate in money once an admin enters seat prices in Settings.
 - **Fair use** (FM-115): per-person limits on jobs at once and a minute (editable on the Settings tab), and at most one job per CPU at once server-wide. The page waits out a limit and carries on by itself, so a big batch slows down instead of failing.
 - **Locked-down file reading** (FM-092): every job runs in its own worker process with memory and CPU caps and no network, and is killed at the time limit (it used to keep running in the background). The container runs read-only with no Linux capabilities. Dependabot and a `SECURITY.md`.

@@ -109,3 +109,34 @@ test('bad values get a plain message', async ({ page }) => {
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByText('The upload limit must be between 1 and 500.')).toBeVisible();
 });
+
+test('licences saved: job counts on Usage, and money only once seat prices are set', async ({ page, browser }) => {
+  const { ctx, page: staff } = await staffPage(browser);
+  const fs = await import('node:fs');
+  const r = await staff.request.post('/api/convert', { multipart: { to: 'png', file: { name: 'p.jpg', mimeType: 'image/jpeg', buffer: fs.readFileSync(fx('photo_rotated.jpg')) } } });
+  expect(r.status()).toBe(200);
+  const t = await staff.request.post('/api/tools/resize', { multipart: { params: '{"max": 100}', file: { name: 'p.jpg', mimeType: 'image/jpeg', buffer: fs.readFileSync(fx('photo_rotated.jpg')) } } });
+  expect(t.status()).toBe(200);
+  await ctx.close();
+
+  await signIn(page, 'Sam Admin', 'admin-2026');
+  await page.locator('.who').click();
+  await page.locator('.who-menu').getByRole('button', { name: 'Usage and audit log' }).click();
+  const rep = page.locator('.replaces');
+  await expect(rep.getByRole('heading', { name: 'What FileMill replaces' })).toBeVisible();
+  await expect(rep.locator('.stat').filter({ hasText: 'Conversions' }).locator('strong')).not.toHaveText('0');
+  await expect(rep.getByText('Set seat prices in Settings')).toBeVisible();
+
+  await page.getByRole('group', { name: 'Activity' }).getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Picture editor, per person a month').fill('23');
+  await page.getByLabel('Currency').fill('$');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('Saved. The changes apply for everyone now.')).toBeVisible();
+  await page.getByRole('group', { name: 'Activity' }).getByRole('button', { name: 'Usage' }).click();
+  await expect(page.locator('.rep-est')).toContainText('× $23 picture editor seat');
+  await page.screenshot({ path: 'screenshots/desktop-light-licences-saved.png', fullPage: true, animations: 'disabled' });
+  await page.getByRole('group', { name: 'Activity' }).getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Picture editor, per person a month').fill('');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('Saved. The changes apply for everyone now.')).toBeVisible();
+});

@@ -42,6 +42,10 @@ class Values:
     editor_label: str | None = None
     user_jobs_at_once: int | None = None
     user_jobs_per_min: int | None = None
+    # "What FileMill replaces" (FM-109): monthly seat prices the admin enters, for an estimate in money. No defaults.
+    seat_pdf: float | None = None
+    seat_picture: float | None = None
+    currency: str = ""
 
 
 def check(raw: dict) -> Values:
@@ -64,6 +68,21 @@ def check(raw: dict) -> Values:
         raise SettingsError("That list of tools or formats wasn't valid. Reload the page and try again.")
     if len(formats) == len(FORMATS) and len(tools) == len(TOOLS):
         raise SettingsError("Leave at least one tool or format switched on, or people can't do anything.")
+    def price(key: str, what: str) -> float | None:
+        v = raw.get(key)
+        if v in (None, ""):
+            return None
+        try:
+            v = round(float(v), 2)
+        except (TypeError, ValueError):
+            raise SettingsError(f"{what} must be a number, like 20 or 12.50.")
+        if not 0 <= v <= 10000:
+            raise SettingsError(f"{what} must be between 0 and 10000.")
+        return v
+
+    currency = (raw.get("currency") or "").strip()
+    if len(currency) > 4:
+        raise SettingsError("The currency should be a symbol or short code, like $, £, € or USD.")
     url = (raw.get("editor_url") or "").strip() or None
     if url and not url.lower().startswith(("https://", "http://")):
         raise SettingsError("The editor link must start with https:// or http://.")
@@ -79,6 +98,8 @@ def check(raw: dict) -> Values:
         editor_url=url, editor_label=label,
         user_jobs_at_once=ints("user_jobs_at_once", 1, 10, "Jobs at once per person"),
         user_jobs_per_min=ints("user_jobs_per_min", 10, 1000, "Jobs a minute per person"),
+        seat_pdf=price("seat_pdf", "The PDF editor seat price"), seat_picture=price("seat_picture", "The picture editor seat price"),
+        currency=currency,
     )
 
 

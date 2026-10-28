@@ -385,7 +385,10 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     async def admin_usage(request: Request, days: int = 7):
         if days not in (7, 30):
             raise errors.bad_params("usage")
-        return JSONResponse(need_admin(request).usage(days), headers={"Cache-Control": "no-store"})
+        body = need_admin(request).usage(days)
+        v = store.values
+        body["prices"] = {"pdf": v.seat_pdf, "picture": v.seat_picture, "currency": v.currency}  # FM-109, set on the Settings tab
+        return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/admin/audit")
     async def admin_audit(request: Request, problems: bool = False):

@@ -14,6 +14,10 @@ from pathlib import Path
 
 # What counts as a job in "Your recent jobs" and Usage; previews, page pictures and sign-ins are only in the audit log.
 JOBS = ("convert", "tool", "combine")
+# "What FileMill replaces" on the Usage tab (FM-109): jobs people would otherwise need a PDF editor or a picture
+# editor for. Conversions are counted on their own.
+PDF_TOOLS = ("pages", "split", "protect", "redact", "pdfcompress")
+PICTURE_TOOLS = ("crop", "resize", "compress", "clean", "trim", "cutout", "trace", "adjust")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
   id INTEGER PRIMARY KEY,
@@ -105,5 +109,10 @@ class History:
                 (since, *JOBS)).fetchone()
             per = db.execute(f"SELECT action, target, COUNT(*) AS n {q} AND result = 'ok' GROUP BY action, target ORDER BY n DESC",
                              (since, *JOBS)).fetchall()
+            rows = db.execute(f"SELECT user, action, target {q} AND result = 'ok'", (since, *JOBS)).fetchall()
+        groups = {"pdf": lambda r: r["action"] == "combine" or (r["action"] == "tool" and r["target"] in PDF_TOOLS),
+                  "picture": lambda r: r["action"] == "tool" and r["target"] in PICTURE_TOOLS,
+                  "convert": lambda r: r["action"] == "convert"}
+        replaces = {k: {"jobs": sum(1 for r in rows if f(r)), "people": len({r["user"] for r in rows if f(r) and r["user"]})} for k, f in groups.items()}
         return {"days": days, "jobs": total or 0, "failed": failed or 0, "saved_bytes": saved or 0, "people": people or 0,
-                "per_tool": [{"action": r["action"], "target": r["target"], "n": r["n"]} for r in per]}
+                "per_tool": [{"action": r["action"], "target": r["target"], "n": r["n"]} for r in per], "replaces": replaces}

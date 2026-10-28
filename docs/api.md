@@ -97,7 +97,7 @@ With `FILEMILL_AUTH` set to `trial` or `ldap` ([configuration](configuration.md#
 | `POST /api/auth/login` | yes | JSON `{"username", "password"}` (in trial mode `username` is the person's name). Sets the session cookie (`HttpOnly`, `SameSite=Lax`, `Secure` when deployed) and returns the same body as `me`. 404 when sign-in is off |
 | `POST /api/auth/logout` | yes | Clears the cookie |
 | `GET /api/me/jobs` | no | `{"jobs": [...]}`: your own last 20 `convert`, `tool` and `combine` jobs, newest first, with the audit fields ([operations.md](operations.md#job-history)) |
-| `GET /api/admin/usage?days=7\|30` | no, admins | `{"days", "jobs", "failed", "people", "saved_bytes", "per_tool": [{"action", "target", "n"}]}` (successful jobs per tool) |
+| `GET /api/admin/usage?days=7\|30` | no, admins | `{"days", "jobs", "failed", "people", "saved_bytes", "per_tool": [{"action", "target", "n"}], "replaces": {"pdf"\|"picture"\|"convert": {"jobs", "people"}}, "prices": {"pdf", "picture", "currency"}}` (successful jobs per tool; "What FileMill replaces" counts with distinct people; seat prices are `null` until an admin sets them) |
 | `GET /api/admin/audit[?problems=true]` | no, admins | `{"rows": [...]}`: the latest 200 records of every kind, including sign-ins; `problems` keeps only errors |
 | `GET /api/admin/audit.csv[?problems=true]` | no, admins | Everything kept, as CSV (`filemill-audit.csv`) |
 | `GET /api/brand.css` | yes | The company colours as CSS custom properties for both themes; empty without `FILEMILL_BRAND_COLOR`. Linked from `index.html` |

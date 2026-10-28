@@ -812,6 +812,19 @@ class App extends Component {
     const result = r => r.result === 'ok' ? 'OK' : r.status === 401 && r.action === 'sign-in' ? 'Wrong password' : r.status === 422 && /malware/.test(r.error || '') ? 'Blocked · virus scan' : `Failed${r.error ? ` · ${r.error}` : ''}`;
     const sizes = r => [r.bytes_in ? kb(r.bytes_in) : '—', r.bytes_out != null ? kb(r.bytes_out) : '—'];
     const ad = st.adData, isAdmin = !!(st.user && st.user.admin), tabs = isAdmin ? [['usage', 'Usage'], ['audit', 'Audit log'], ['branding', 'Branding'], ['settings', 'Settings'], ['mine', 'Your jobs']] : [];
+    // "What FileMill replaces" (FM-109): real counts from the job history, and money only from prices an admin entered.
+    const money = (n, cur) => `${cur || ''}${n.toLocaleString(undefined, { maximumFractionDigits: n < 100 ? 2 : 0 })}`;
+    const replaces = d => { if (!d.replaces) return null; const r = d.replaces, pr = d.prices || {}, cur = pr.currency || '';
+      const est = [[r.pdf.people, pr.pdf, 'PDF editor'], [r.picture.people, pr.picture, 'picture editor']].filter(([n, p]) => n && p);
+      const total = est.reduce((a, [n, p]) => a + n * p, 0);
+      return html`<div class="replaces" aria-labelledby="rep-h">
+        <h2 id="rep-h">What FileMill replaces</h2>
+        <div class="stats">
+          ${[['PDF jobs', r.pdf, 'Combine, pages, split, protect, redact, compress'], ['Picture editing', r.picture, 'Crop, resize, cut out, adjust and more'], ['Conversions', r.convert, 'Into PNG, JPG, PDF and more']].map(([label, g, sub]) => html`<div key=${label} class="stat"><span>${label}</span><strong class="tnum">${g.jobs.toLocaleString()}</strong><span>${g.people} ${g.people === 1 ? 'person' : 'people'} · ${sub}</span></div>`)}
+        </div>
+        ${est.length ? html`<p class="rep-est"><strong class="tnum">≈ ${money(total, cur)} a month</strong> in seats not needed: ${est.map(([n, p, what]) => `${n} ${n === 1 ? 'person' : 'people'} × ${money(p, cur)} ${what} seat`).join(' and ')}. <span class="muted">An estimate from the seat prices set in Settings; it assumes each person here would otherwise need their own seat.</span></p>`
+          : html`<p class="muted">Jobs people would otherwise need a paid PDF or picture editor, or an outside website, for. Set seat prices in Settings to see an estimate in money.</p>`}
+      </div>`; };
     const se = st.stEdit, setSE = o => this.setState(s => ({ stEdit: { ...s.stEdit, ...o }, stMsg: '' }));
     const flip = (k, id) => setSE({ [k]: se[k].includes(id) ? se[k].filter(x => x !== id) : [...se[k], id] });
     const groups = [['Pictures', ['crop', 'resize', 'compress', 'clean', 'trim', 'cutout', 'trace', 'adjust']], ['PDF', ['combine', 'pages', 'split', 'protect', 'redact', 'pdfcompress']], ['File names', ['rename']]];
@@ -853,6 +866,18 @@ class App extends Component {
         <label class="ctl set-num"><span class="field-label">Jobs a minute, per person</span>
           <input class="text-in" type="number" min="10" max="1000" placeholder=${String(ad.defaults.user_jobs_per_min)} value=${se.user_jobs_per_min ?? ''} onInput=${e => setSE({ user_jobs_per_min: e.target.value })} />
           <span class="rd-hint">Default ${ad.defaults.user_jobs_per_min}. Picture previews count too.</span></label>
+      </section>
+      <section class="set-block" aria-labelledby="set-seats">
+        <h2 id="set-seats">Licences saved</h2>
+        <p class="muted">Monthly seat prices your company pays (or would pay), for the estimate on the Usage tab. Leave empty to show job counts only.</p>
+        <div class="set-row">
+          <label class="ctl set-num"><span class="field-label">PDF editor, per person a month</span>
+            <input class="text-in" type="number" min="0" step="0.01" placeholder="e.g. 20" value=${se.seat_pdf ?? ''} onInput=${e => setSE({ seat_pdf: e.target.value })} /></label>
+          <label class="ctl set-num"><span class="field-label">Picture editor, per person a month</span>
+            <input class="text-in" type="number" min="0" step="0.01" placeholder="e.g. 23" value=${se.seat_picture ?? ''} onInput=${e => setSE({ seat_picture: e.target.value })} /></label>
+          <label class="ctl set-num"><span class="field-label">Currency</span>
+            <input class="text-in" type="text" maxlength="4" placeholder="$" value=${se.currency ?? ''} onInput=${e => setSE({ currency: e.target.value })} /></label>
+        </div>
       </section>
       <section class="set-block" aria-labelledby="set-more">
         <h2 id="set-more">Sign-in and links</h2>
@@ -937,6 +962,7 @@ class App extends Component {
         : st.adTab === 'branding' && isAdmin ? brandForm
         : st.adTab === 'settings' && isAdmin ? settingsForm
         : st.adTab === 'usage' && isAdmin ? html`<div class="usage">
+          ${replaces(ad)}
           <div class="stats">${[['Jobs', ad.jobs, `${ad.people} ${ad.people === 1 ? 'person' : 'people'}`], ['Failed', ad.failed, ad.jobs ? `${Math.round(ad.failed / ad.jobs * 100)}% of jobs` : '—'], ['Space saved', kb(ad.saved_bytes), 'Smaller results than uploads']].map(([label, val, sub]) => html`<div key=${label} class="stat"><span>${label}</span><strong class="tnum">${val}</strong><span>${sub}</span></div>`)}</div>
           <span class="field-label">Jobs per tool</span>
           ${ad.per_tool.length ? ad.per_tool.map(r => html`<div key=${r.action + r.target} class="bar-row"><span>${jobLabel(r)}</span><span class="ubar"><span style=${`width:${r.n / ad.per_tool[0].n * 100}%`}></span></span><strong class="tnum">${r.n}</strong></div>`)

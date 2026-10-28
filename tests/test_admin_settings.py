@@ -150,3 +150,21 @@ def test_changes_are_audited(app):
     finally:
         logging.getLogger("filemill.audit").removeHandler(h)
     assert any(r.get("action") == "settings" and r.get("target") == "save" and r.get("user") == "Sam" for r in h.records)
+
+
+def test_what_filemill_replaces_counts_and_estimate(app):
+    """FM-109: real counts from the job history; money only from seat prices an admin entered."""
+    as_(app, "pilot-2026", "Jo")
+    upload(app, "/api/tools/split", "two_pages.pdf", {"params": "{}"})
+    upload(app, "/api/tools/resize", "photo_rotated.jpg", {"params": '{"max": 100}'})
+    upload(app, "/api/convert", "photo_rotated.jpg", {"to": "png"})
+    as_(app, "pilot-2026", "Al")
+    upload(app, "/api/tools/pdfcompress", "two_pages.pdf", {"params": "{}"})
+    as_(app, "admin-2026")
+    u = app.get("/api/admin/usage?days=7").json()
+    assert u["replaces"] == {"pdf": {"jobs": 2, "people": 2}, "picture": {"jobs": 1, "people": 1}, "convert": {"jobs": 1, "people": 1}}
+    assert u["prices"] == {"pdf": None, "picture": None, "currency": ""}  # no invented defaults
+    assert save(app, seat_pdf="19.99", seat_picture=23, currency="$").status_code == 200
+    assert app.get("/api/admin/usage?days=7").json()["prices"] == {"pdf": 19.99, "picture": 23.0, "currency": "$"}
+    r = save(app, seat_pdf="lots")
+    assert (r.status_code, r.json()["detail"]) == (400, "The PDF editor seat price must be a number, like 20 or 12.50.")

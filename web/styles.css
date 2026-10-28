@@ -546,3 +546,8 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 6px; border-radius: 6
 .set-num { max-width: 420px; }
 .set-num .text-in { max-width: 160px; }
 .wait-note { display: block; font-size: 13px; }
+/* What FileMill replaces (FM-109). */
+.replaces { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.replaces h2 { margin: 0; font-size: 18px; }
+.rep-est { margin: 0; font-size: 15px; line-height: 1.5; }
+.set-row { display: flex; flex-wrap: wrap; gap: 16px; }

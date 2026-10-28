@@ -703,3 +703,9 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 6px; border-radius: 6
 .bl-stage.is-box .bl-box { background: #000; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .bl-box:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
 .bl-box.is-drawing { pointer-events: none; outline-color: var(--color-primary); }
+/* Before/after preview for Compress and Resize (FM-111). */
+.tl-prev { display: flex; flex-direction: column; gap: 8px; }
+.tl-cmp { height: auto; max-height: 320px; }
+.cmp.is-loading { height: 160px; display: grid; place-items: center; font-size: 14px; }
+.tl-sizes { display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.45; }
+.tl-sizes strong { font-size: 16px; }

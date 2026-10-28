@@ -102,6 +102,22 @@ async function shrinkTo(bmp, W, H, type, target) {
     scale = Math.max(scale * Math.min(0.9, Math.max(0.5, Math.sqrt(target / b.size) * 0.95)), SHRINK_MIN_SIDE / longest);
   }
 }
+// Before/after preview for Compress and Resize (FM-111): the middle of the picture at full size, as it is and as the
+// tool would save it (made in this browser), plus both file sizes. Null when this browser can't read the file.
+const PREVIEW_W = 560, PREVIEW_H = 320;
+export async function previewTool(file, tool, params) {
+  let before, after;
+  try { before = await createImageBitmap(file); } catch (e) { return null; }
+  try {
+    const r = await runTool(file, tool, params, 'browser', '');
+    after = await createImageBitmap(r.blob);
+    const W = before.width, H = before.height, w = Math.min(W, PREVIEW_W), h = Math.min(H, PREVIEW_H), x = (W - w) / 2, y = (H - h) / 2;
+    const kx = after.width / W, ky = after.height / H, shot = (img, sx, sy, sw, sh) => {
+      const c = canvasOf(w, h), cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h); return c.toDataURL('image/png'); };
+    return { before: shot(before, x, y, w, h), after: shot(after, x * kx, y * ky, w * kx, h * ky), w, h, inBytes: file.size, outBytes: r.blob.size, note: r.note, same: r.blob === file };
+  } catch (e) { return { err: e.message }; }
+  finally { before.close(); if (after) after.close(); }
+}
 export const RATIOS = { orig: null, sq: 1, '32': 3 / 2, '43': 4 / 3, '169': 16 / 9 };
 export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, cx: .5, cy: .5, rot: 0, flipH: false, flipV: false, gray: false }, resize: { max: 1920 }, compress: { quality: 75 }, split: { mode: 'each', ranges: '' }, pdfcompress: { level: 'balanced' }, shrink: { kb: 2000 },
   adjust: { b: 0, c: 0, s: 0, w: 0 },

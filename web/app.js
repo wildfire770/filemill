@@ -58,7 +58,7 @@ class App extends Component {
     combine: false, merged: null, cropEach: false, cropFrames: {},
     moreOpen: false, cvQ: null, cvDpi: null, cvIco: [16, 32, 48, 256],
     rename: { ...T.DEFAULTS.rename },
-    adjust: { ...T.DEFAULTS.adjust }, adjPreset: 'none', adjSplit: 50,
+    adjust: { ...T.DEFAULTS.adjust }, adjPreset: 'none', adjSplit: 50, tlPrev: null, tlSplit: 50,
     protect: { ...T.DEFAULTS.protect }, split: { ...T.DEFAULTS.split }, level: T.DEFAULTS.pdfcompress.level, bySize: false, targetKb: T.DEFAULTS.shrink.kb, org: {},
     red: {}, redKinds: { ...T.DEFAULTS.redact }, redTerms: '', redDraw: null,
     sg: { tab: 'draw', name: '', font: 0, drawFull: null, drawUrl: null, drawEmpty: true, upOrig: null, upUrl: null, upName: '', upErr: '', upHover: false, remember: false, sig: null, stage: 'make' },
@@ -413,6 +413,7 @@ class App extends Component {
   // PDF page organizer (mock 4b): one arrangement per PDF, with an undo history behind every change.
   componentDidUpdate() {
     const s = this.state;
+    if (s.step === 2 && s.act === 'edit' && (s.tool === 'compress' || s.tool === 'resize')) this.schedulePreview();
     if (s.step !== 2 || s.act !== 'edit' || s.mode !== 'server') return;
     const pdfs = s.files.filter(f => f.status !== 'rejected' && T.isPdf(f)), f = pdfs[s.prev % Math.max(pdfs.length, 1)];
     if (s.tool === 'pages' && f && !s.org[f.id]) this.loadPages(f);
@@ -452,6 +453,25 @@ class App extends Component {
     this.setState({ redSearching: false, redFound: terms.join(', ') });
   }
 
+  // Before/after preview for Compress and Resize (FM-111): remade a moment after the settings or the file change.
+  previewKey() {
+    const s = this.state, f = this.previewFile();
+    return f ? [f.id, s.tool, s.tool === 'resize' ? s.max : s.bySize ? `t${s.targetKb}` : s.quality].join('|') : '';
+  }
+  previewFile() {
+    const s = this.state, t = T.TOOLS.find(x => x.id === s.tool), list = t ? s.files.filter(f => f.status !== 'rejected' && T.fitsTool(t, f)) : [];
+    return list[Math.min(s.prev, Math.max(list.length - 1, 0))];
+  }
+  schedulePreview() {
+    const key = this.previewKey(); if (!key || key === this.previewWanted) return;
+    this.previewWanted = key; clearTimeout(this.previewTimer);
+    this.previewTimer = setTimeout(async () => {
+      const s = this.state, f = this.previewFile(); if (!f || this.previewKey() !== key) return;
+      const params = s.tool === 'resize' ? { max: s.max } : s.bySize ? { target_kb: s.targetKb } : { quality: s.quality };
+      const r = await T.previewTool(f.file, s.tool, params);
+      if (this.previewWanted === key) this.setState({ tlPrev: { key, ...(r || { none: true }) } });
+    }, 350);
+  }
   sgUid = 0;
   // Sign a PDF (FM-117). Items are { id, type, page, x, y, w, h, text, url } in % of the page as shown.
   setSg(p) { this.setState(s => ({ sg: { ...s.sg, ...p } })); }
@@ -926,6 +946,23 @@ class App extends Component {
         <div class="info muted">The pixels are changed for good in the new copy, and the photo's camera and location details are removed. Only pictures with something marked are changed.</div>
       </div>`;
     }
+
+    // Before/after preview for Compress and Resize (FM-111), kept in step with the settings by componentDidUpdate.
+    const pvw = st.tlPrev, pvwOn = tool && (tool.id === 'compress' || tool.id === 'resize') && pf;
+    const previewBox = pvwOn && html`<div class="tl-prev" aria-live="polite">
+      ${!pvw || pvw.key !== this.previewKey() ? html`<div class="cmp is-loading"><span class="muted">Making a preview…</span></div>`
+      : pvw.none ? html`<div class="info muted">No preview for ${pf.name}: this browser can't open it. The server will still ${tool.id === 'resize' ? 'resize' : 'compress'} it.</div>`
+      : pvw.err ? html`<div class="info muted">No preview: ${pvw.err}</div>`
+      : html`<div class="cmp tl-cmp" style=${`aspect-ratio:${pvw.w} / ${pvw.h}`}>
+          <img src=${pvw.after} alt=${`${pf.name}, detail after ${tool.id === 'resize' ? 'resizing' : 'compressing'}`} draggable="false" />
+          <span class="cmp-before" style=${`clip-path:inset(0 ${100 - st.tlSplit}% 0 0)`}><img src=${pvw.before} alt="" draggable="false" /></span>
+          <span class="cmp-line" aria-hidden="true" style=${`left:${st.tlSplit}%`}></span>
+          <span class="cmp-tag is-left" aria-hidden="true">Original</span><span class="cmp-tag is-right" aria-hidden="true">${tool.id === 'resize' ? 'Resized' : 'Compressed'}</span>
+        </div>
+        <input class="range" type="range" min="0" max="100" value=${st.tlSplit} aria-label="Before and after divider" onInput=${e => this.setState({ tlSplit: +e.target.value })} />
+        <div class="tl-sizes"><strong class="tnum">${pvw.same ? `${kb(pvw.inBytes)} · stays as it is` : `${kb(pvw.inBytes)} → ${kb(pvw.outBytes)}`}</strong>
+          <span class="muted">Detail from the middle of ${pf.name}, at full size. Made in this browser, so the saved file can differ a little.</span></div>`}
+    </div>`;
 
     let signer = null;
     const sf = tool && tool.id === 'sign' ? of : null, sd = sf && st.sgDoc[sf.id], sg = st.sg;
@@ -1714,6 +1751,7 @@ ${!activity && !assistantsPage && html`<section id="convert" class="hero" aria-l
               ${resizeFirst && html`<div class="info tnum">${resizeFirst.s >= 1
                 ? `${pf.name} is already ${Math.max(W, H)} px or smaller and stays as it is.`
                 : `${pf.name}: ${W} × ${H} → ${resizeFirst.w} × ${resizeFirst.h} px${m > 1 ? `, and the same limit for the other ${m - 1}` : ''}`}</div>`}
+              ${previewBox}
             </div>`}
 
             ${tool && tool.id === 'compress' && html`<div class="tool-panel tight">
@@ -1724,6 +1762,7 @@ ${!activity && !assistantsPage && html`<section id="convert" class="hero" aria-l
                 <span class="q-foot"><span>Smaller file</span><span>Sharper picture</span></span>
               </label>
               <div class="info muted">JPG and WEBP use this quality. PNG stays lossless. If a result isn't smaller, you get the original back.</div>`}
+              ${previewBox}
             </div>`}
 
             ${tool && tool.id === 'clean' && html`<div class="note-box"><strong>Removes location, camera and date data.</strong> <span>The picture looks the same. Use before sending photos outside the company.</span></div>`}

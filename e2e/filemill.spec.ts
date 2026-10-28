@@ -959,3 +959,30 @@ for (const mode of ['server', 'browser']) {
     await expect(page.locator('.job-note')).toContainText('1 area pixelated for good.');
   });
 }
+
+// Before/after preview for Compress and Resize (FM-111).
+test('Compress and Resize show a before/after preview with both sizes', async ({ page }) => {
+  await bigPhoto(page);
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^Compress Same/ }).click();
+  const sizes = page.locator('.tl-sizes strong');
+  await expect(sizes).toHaveText(/^\d.* MB → \d.* (KB|MB)$/);
+  await expect(page.getByRole('img', { name: 'site-photo.jpg, detail after compressing' })).toBeVisible();
+  const first = await sizes.textContent();
+  await page.getByRole('slider', { name: /^Quality/ }).fill('40');
+  await expect(sizes).not.toHaveText(first!);
+  await shot(page, 'step2-compress-preview');
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^Resize/ }).click();
+  await expect(page.getByRole('img', { name: 'site-photo.jpg, detail after resizing' })).toBeVisible();
+  await page.getByLabel('Before and after divider').fill('20');
+  await expect(page.locator('.tl-cmp .cmp-before')).toHaveAttribute('style', /inset\(0px 80% 0px 0px\)|inset\(0 80% 0 0\)/);
+});
+
+test('No preview for pictures this browser cannot open, and the tool still works', async ({ page }) => {
+  await addFiles(page, 'photo.heic');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^Resize/ }).click();
+  await expect(page.getByText("No preview for photo.heic: this browser can't open it. The server will still resize it.")).toBeVisible();
+});

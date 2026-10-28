@@ -33,6 +33,33 @@ Malware blocks also log the ClamAV signature name with the request id, on a sepa
 
 With sign-in on, every audit record is also written to `history.db` (SQLite) in `FILEMILL_DATA_DIR`, with the same fields and the same privacy rule. It powers "Your recent jobs" (everyone: their own last 20 `convert`, `tool` and `combine` jobs) and, for admins, Usage (7 or 30 days: jobs, failures, people, space saved, jobs per tool) and the Audit log (latest 200 records, "Problems" for failures only, Export CSV with everything kept). Records older than `FILEMILL_HISTORY_DAYS` (30) are deleted hourly. The file can be deleted at any time; FileMill starts a new one. Each copy of FileMill keeps its own history unless they share the volume.
 
+## Worker processes
+
+Each job (convert, edit tools, combine, previews, PDF page pictures) runs in its own process (FM-092):
+
+- **Time:** killed at 60 seconds; the person gets "This file took too long to process".
+- **Memory:** `FILEMILL_JOB_MEMORY_MB` (3072) caps the worker's address space. A worker starts at about 850 MB of address space (libraries mapped in; only ~95 MB actually used), so the default leaves about 2.2 GB for the file itself, plenty for the 80-megapixel limit. Over it: "This file needs more memory than FileMill allows for one job" (413).
+- **CPU:** capped a little above the time limit.
+- **Network:** blocked inside the worker, so a library can't reach out even if a file tries to make it.
+- **Crashes:** a crash in a library fails that job only ("looks damaged"), with the details in the server log.
+
+On Linux workers are forked from a pre-loaded fork server, so starting one costs a few milliseconds. `FILEMILL_ISOLATION=thread` turns this off (local development on Windows, where workers are slow to start).
+
+The container itself is locked down in `docker-compose.yml` and the install guide: read-only filesystem, a RAM-backed `/tmp` (2 GB), no Linux capabilities, no privilege escalation, at most 256 processes.
+
+## Checking a published image
+
+Published images (`.github/workflows/image.yml`, on a version tag) carry an SBOM and build provenance and are signed with cosign, keyless, by the workflow's GitHub identity. To check one before running it:
+
+```
+cosign verify ghcr.io/wildfire770/filemill:1 \
+  --certificate-identity-regexp 'https://github.com/wildfire770/filemill/.github/workflows/image.yml@.*' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+docker buildx imagetools inspect ghcr.io/wildfire770/filemill:1 --format '{{ json .SBOM }}'
+```
+
+The Python component list is also kept with each workflow run (`filemill-python-sbom`, CycloneDX). Dependabot (`.github/dependabot.yml`) proposes updates to Python packages, the base image, Playwright and the workflow actions. **Not run yet:** no version has been tagged, so check the first run's log.
+
 ## Metrics
 
 `GET /api/metrics` returns counters in Prometheus text format, counted since the process started. Switch it off with `FILEMILL_METRICS=false`. It contains no user names or file details, but block it at the proxy if you'd rather staff couldn't see it.

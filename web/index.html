@@ -14,15 +14,7 @@
 <link rel="stylesheet" href="styles.css">
 <!-- Company colours (FM-094); empty unless IT sets FILEMILL_BRAND_COLOR. Missing in browser-only mode, which is fine. -->
 <link rel="stylesheet" href="api/brand.css">
-<script>
-  // Set the theme before first paint so there's no flash. app.js keeps it in sync afterwards.
-  (function () {
-    var t = null;
-    try { t = localStorage.getItem('filemill-theme'); } catch (e) {}
-    if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-theme', t);
-  })();
-</script>
+<script src="theme.js"></script>
 <script type="module" src="app.js"></script>
 </head>
 <body>

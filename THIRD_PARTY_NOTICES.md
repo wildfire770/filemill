@@ -14,7 +14,8 @@ FileMill is licensed under the GNU Affero General Public License v3.0 (see `LICE
 
 | Package | Licence |
 | --- | --- |
-| PyMuPDF | AGPL-3.0 (or Artifex commercial licence) |
+| PyMuPDF | AGPL-3.0 (or Artifex commercial licence). Its optional `onnxruntime` dependency (page-layout analysis) is excluded on purpose (`pyproject.toml`) |
+| NumPy, NetworkX (needed by PyMuPDF) | BSD-3-Clause |
 | pillow-heif | BSD-3-Clause; its binary wheels bundle libheif and libde265 (LGPL-3.0) and the x265 HEVC encoder (GPL-2.0-or-later) |
 | img2pdf | LGPL-3.0 |
 | Pillow | MIT-CMU (HPND) |

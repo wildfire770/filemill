@@ -59,6 +59,10 @@ class Settings:
     brand_color: str = field(default_factory=lambda: os.environ.get("FILEMILL_BRAND_COLOR", ""))
     brand_strip: str = field(default_factory=lambda: os.environ.get("FILEMILL_BRAND_STRIP", ""))
     brand_logo: str = field(default_factory=lambda: os.environ.get("FILEMILL_BRAND_LOGO", ""))
+    # Each job in its own process with memory and CPU caps (FM-092): "process" (default), or "thread" for local
+    # development and the tests. See app/worker.py.
+    isolation: str = field(default_factory=lambda: os.environ.get("FILEMILL_ISOLATION", "process").strip().lower())
+    job_memory_mb: int = field(default_factory=lambda: _int("FILEMILL_JOB_MEMORY_MB", 3072))
     scan_timeout_s: float = 30.0
     job_timeout_s: float = 60.0
     sweep_every_s: float = 300.0
@@ -76,6 +80,10 @@ class Settings:
             load_brand(self.brand_name, self.brand_color, self.brand_strip, self.brand_logo)
         except BrandError as e:
             raise ConfigError(str(e))
+        if self.isolation not in {"process", "thread"}:
+            raise ConfigError(f"FILEMILL_ISOLATION must be process or thread, not {self.isolation!r}.")
+        if not 256 <= self.job_memory_mb <= 65536:
+            raise ConfigError("FILEMILL_JOB_MEMORY_MB must be between 256 and 65536.")
         if not 0 <= self.history_days <= 3650:
             raise ConfigError("FILEMILL_HISTORY_DAYS must be between 0 (off) and 3650.")
         if self.auth not in {"off", "trial", "ldap"}:

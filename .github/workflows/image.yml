@@ -1,5 +1,7 @@
-# Builds the FileMill image and publishes it to GitHub Container Registry (backlog FM-093).
-# Runs only when a version tag is pushed (git tag v1.0.0 && git push origin v1.0.0) or when started by hand.
+# Builds the FileMill image and publishes it to GitHub Container Registry (backlog FM-093), with an SBOM and build
+# provenance attached to the image and a keyless cosign signature (FM-114). The Python component list is also kept as
+# a workflow artifact. Runs only when a version tag is pushed (git tag v1.0.0 && git push origin v1.0.0) or by hand.
+# Not run yet: check the first run's log, the GHCR package page and `cosign verify` (docs/operations.md).
 name: Publish image
 
 on:
@@ -10,6 +12,7 @@ on:
 permissions:
   contents: read
   packages: write
+  id-token: write   # keyless signing: cosign gets a short-lived certificate for this workflow from Sigstore
 
 jobs:
   image:
@@ -39,11 +42,31 @@ jobs:
           labels: |
             org.opencontainers.image.licenses=AGPL-3.0-only
 
-      - uses: docker/build-push-action@v6
+      - id: build
+        uses: docker/build-push-action@v6
         with:
           context: .
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          sbom: true                 # SBOM of everything in the image (Debian packages and Python), attached to it
+          provenance: mode=max       # how and from what it was built
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - uses: sigstore/cosign-installer@v3
+
+      - name: Sign the image (keyless)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "ghcr.io/${{ github.repository }}@${DIGEST}"
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Python component list (CycloneDX)
+        run: uv export --format cyclonedx1.5 --no-dev --frozen > filemill-python-sbom.cdx.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: filemill-python-sbom
+          path: filemill-python-sbom.cdx.json

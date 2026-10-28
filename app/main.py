@@ -17,11 +17,21 @@ from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import admin_settings, audit, auth, branding, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import admin_settings, audit, auth, branding, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 MULTIPART_SLACK = 1024 * 1024  # form fields and part headers around the file itself
+# Browser security headers on every response (FM-114). The page loads only FileMill's own files: no inline scripts,
+# no other sites' scripts, styles or fonts. connect-src allows https: because dragging a picture in from another
+# website has the *browser* fetch it (FM-068); the server itself never fetches anything. Inline style attributes are
+# allowed (the page sets sizes and colours that way). Nothing may frame FileMill except itself (clickjacking).
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+       "font-src 'self'; connect-src 'self' https: data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; "
+       "frame-ancestors 'self'")
+SECURITY_HEADERS = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+                    "X-Frame-Options": "SAMEORIGIN", "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+                    "Cross-Origin-Opener-Policy": "same-origin"}
 # Reachable without signing in: what the page needs to show the sign-in screen, and Prometheus scraping.
 OPEN = {"/api/health", "/api/auth/me", "/api/auth/login", "/api/auth/logout", "/api/metrics", "/api/brand.css", "/api/brand/logo"}
 log = logging.getLogger("filemill")
@@ -71,7 +81,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         request.state.user = sessions.read(request.cookies.get(auth.COOKIE)) if sessions else None
         if sessions and path.startswith("/api/") and path not in OPEN and request.state.user is None:
             e = errors.sign_in_required()
-            return JSONResponse({"detail": e.detail}, status_code=e.status, headers={"X-Request-Id": rid})
+            return JSONResponse({"detail": e.detail}, status_code=e.status, headers={"X-Request-Id": rid, **SECURITY_HEADERS})
         jobs = request.method == "POST" and path.startswith("/api/")
         if jobs:
             if request.state.user:
@@ -91,6 +101,8 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
                 done(audit.finish(request.state.audit, 500, started))
             raise
         response.headers["X-Request-Id"] = rid
+        for k, v in SECURITY_HEADERS.items():
+            response.headers.setdefault(k, v)  # a route with a stricter policy (the logo) keeps its own
         if jobs:
             done(audit.finish(request.state.audit, response.status_code, started))
         return response
@@ -394,12 +406,20 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             raise
 
     async def run_job(fn, *args):
+        """Run a job with the time limit. With FILEMILL_ISOLATION=process (the default), in its own worker process
+        with memory and CPU caps and no network (app/worker.py); otherwise in a thread."""
+        s = cfg()
         try:
-            return await asyncio.wait_for(run_in_threadpool(fn, *args), settings.job_timeout_s)
+            if s.isolation == "process":
+                return await asyncio.to_thread(worker.run, fn, args, s, s.job_timeout_s, s.job_memory_mb)
+            return await asyncio.wait_for(run_in_threadpool(fn, *args), s.job_timeout_s)
         except asyncio.TimeoutError:
             raise errors.timed_out()
         except errors.FileMillError:
             raise
+        except worker.Crashed as e:
+            log.error("job failed in its worker: %s", e)
+            raise errors.damaged()
         except Exception:
             log.exception("job failed")
             raise errors.damaged()
@@ -413,10 +433,11 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         gone = BackgroundTask(shutil.rmtree, job, ignore_errors=True) if store.values.no_retention else None
         return FileResponse(result.path, media_type=result.media_type, headers=headers, background=gone)
 
-    async def process(request: Request, upload: UploadFile, work):
+    async def process(request: Request, upload: UploadFile, fn, *extra):
+        """A single-file job: fn(src, kind, base, job, *extra), an entry point in app/jobs.py."""
         job, src, kind = await accept(request, upload)
         try:
-            result = await run_job(work, src, kind, safe_base(upload.filename), job)
+            result = await run_job(fn, src, kind, safe_base(upload.filename), job, *extra)
         except errors.FileMillError:
             # Nothing to download, so don't keep the upload until the TTL sweep.
             shutil.rmtree(job, ignore_errors=True)
@@ -428,7 +449,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         note(request, action="preview")
         job, src, kind = await accept(request, file)
         try:
-            body = await run_job(preview_mod.preview, src, kind, settings)
+            body = await run_job(preview_mod.preview, src, kind, cfg())
         finally:
             # A preview is never downloaded, so nothing needs to wait for the TTL sweep.
             shutil.rmtree(job, ignore_errors=True)
@@ -472,7 +493,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         note(request, target=target)
         allowed(fmt=target)
         opts = convert_options(quality, dpi, ico_sizes)
-        return await process(request, file, lambda src, kind, base, job: convert_mod.convert(src, kind, target, base, job, settings, opts))
+        return await process(request, file, jobs.convert, target, cfg(), opts)
 
     @app.post("/api/tools/{tool}")
     async def run_tool(request: Request, tool: str, file: UploadFile = File(...), params: str | None = Form(None)):
@@ -480,7 +501,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         p = tools.parse_params(tool, params)
         note(request, target=tool)
         allowed(tool=tool)
-        return await process(request, file, lambda src, kind, base, job: tools.run(tool, p, src, kind, base, job, settings))
+        return await process(request, file, jobs.tool, tool, p, cfg())
 
     @app.post("/api/combine")
     async def combine(request: Request, files: list[UploadFile] = File(...)):
@@ -500,7 +521,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
                 except errors.FileMillError as e:
                     raise errors.in_file(base, e)
                 parts.append((src, kind, base))
-            result = await run_job(combine_mod.combine, parts, job, settings)
+            result = await run_job(combine_mod.combine, parts, job, cfg())
         except errors.FileMillError:
             shutil.rmtree(job, ignore_errors=True)
             raise

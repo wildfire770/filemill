@@ -13,7 +13,7 @@ The suite should run with no warnings; treat a new one as a bug.
 
 | File | Covers |
 | --- | --- |
-| `tests/test_health.py` | Health shape, deployed flag, editor link, static page, request id |
+| `tests/test_health.py` | Security headers on every response and no inline scripts in the pages; health shape, deployed flag, editor link, static page, request id |
 | `tests/test_sniff.py` | Magic bytes for every fixture and family; rejects `fake.png` and `empty.txt` |
 | `tests/test_convert.py` | Every input × every output (including ICO), orientation, alpha, animation, PDF in/out, "More options" (quality, PDF resolution, icon sizes), filenames, original untouched |
 | `tests/test_combine.py` | Pictures and PDFs into one PDF: order, bookmarks, limits, errors naming the file |
@@ -29,6 +29,7 @@ The suite should run with no warnings; treat a new one as a bug.
 | `tests/test_branding.py` | Every derived colour readable for 220 sample colours in both themes; adjustments explained; brand.css, logo (with CSP) and health; branding files open without sign-in; bad settings refuse to start; admin branding: admins only (403), save applies at once, reset, bad values, logo re-saved as PNG, SVG and other files refused, audited |
 | `e2e/branding.spec.ts` | On its own server (port 8769), desktop only because saving changes shared state: an admin changes name, colour and logo on the page; a fresh visitor sees it at once; reset |
 | `tests/test_admin_settings.py` | Admin settings: admins only, environment defaults, switched-off tools and formats refused by the server, upload limit and retention applied at once, no-retention leaves nothing on disk, session length, editor link, bad values, persistence across restarts, reset, audit |
+| `tests/test_worker.py` | Worker processes: jobs end to end in process mode, a hanging job killed at the limit, no network from a worker, errors crossing the process boundary, the memory cap (Linux only; also checked in the container) |
 | `tests/test_cleanup.py` | TTL sweep |
 | `tests/test_preview.py` | Preview for HEIC, rotated JPG, transparent PNG, TIFF, large images and PDF; errors; nothing left on disk |
 | `tests/test_scan.py` | ClamAV gate against a fake clamd: clean, infected, scanner down, bad replies, startup rules, uploads over clamd's size limit (reply, reply then hang-up, silent hang-up) refused with 413 not 503 |

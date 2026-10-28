@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-10-27
 
 #### Added
+- **Locked-down file reading** (FM-092): every job runs in its own worker process with memory and CPU caps and no network, and is killed at the time limit (it used to keep running in the background). The container runs read-only with no Linux capabilities. Dependabot and a `SECURITY.md`.
+- **Security headers and supply chain** (FM-114): a strict Content-Security-Policy and related headers on every response; the image workflow now attaches an SBOM and provenance and signs the image (runs on the first version tag).
 - **Admin Settings** (FM-102, FM-104, FM-113, FM-107): admins switch individual tools and output formats on or off (the server refuses switched-off ones too), set the upload limit, how long results and job history are kept, sign-in length and the advanced-editor link, all on the page and applied at once. A **no-retention mode** deletes each job the moment its result is sent back. **Recent results** stay in the person's browser for an hour so a closed tab isn't a lost result.
 - **Accessibility statement** (FM-110, [docs/accessibility.md](docs/accessibility.md)) and automated WCAG checks on every main screen. Fixed what they found: low-contrast arrows in the formats catalog, a missing main heading on the activity views, and the Branding preview's link colour in dark mode.
 - **Ctrl+K search** (FM-100): press Ctrl+K (⌘K on a Mac) or the Search button and type what you want, in everyday words ("shrink", "iPhone photo", "black out", "password"), to jump straight to the tool or format. Keyboard first; server-only tools are marked in browser mode.
@@ -42,6 +44,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Decisions: [ADR 0003](docs/decisions/0003-pdf-engine.md), the PDF tools are built on PyMuPDF rather than running Stirling-PDF behind FileMill (FM-091); [ADR 0004](docs/decisions/0004-licence.md), licensed under AGPL-3.0, with `THIRD_PARTY_NOTICES.md` (FM-095).
 
 #### Changed
+- PyMuPDF's optional page-layout component (`onnxruntime`, with bundled telemetry) is no longer installed: FileMill never used it, and workers start lighter without it.
 - The formats catalog and tool cards say what works where: "Works here", "Needs the server", "Not set up on this server" or "Not yet". PDF no longer looks unbuilt in browser mode.
 - Jobs no longer wait a minimum of 0.45 s each: results appear as soon as they're ready.
 - Accessibility: a "Skip to the content" link; the user menu is a simple drop-down that closes with Escape (focus goes back to its button) or a click elsewhere; scrolling to the top respects the reduced-motion setting.

@@ -175,3 +175,20 @@ test.describe('sign-in and admin', () => {
     }
   });
 });
+
+// FM-114: the Content-Security-Policy mustn't block anything the page needs.
+test('no Content-Security-Policy violations on the main screens', async ({ page }) => {
+  const violations: string[] = [];
+  page.on('console', m => { if (/Content.Security.Policy|Refused to/i.test(m.text())) violations.push(m.text()); });
+  await page.goto('/');
+  await page.locator('input[type=file]').setInputFiles([fx('photo_rotated.jpg')]);
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^Adjust photo/ }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^Cut out/ }).click();
+  await page.goto('/about/');
+  await page.getByRole('button', { name: 'logo.png' }).click();
+  await page.getByRole('button', { name: /^Convert to/ }).click();
+  await expect(page.locator('[data-result-name]')).toBeVisible();
+  expect(violations).toEqual([]);
+});

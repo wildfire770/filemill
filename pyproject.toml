@@ -28,3 +28,9 @@ dev = [
 testpaths = ["tests"]
 pythonpath = [".", "tests"]
 filterwarnings = ["ignore::DeprecationWarning:pymupdf"]
+
+[tool.uv]
+# PyMuPDF 2.0 pulls in onnxruntime for its optional page-layout analysis, which FileMill doesn't use. Without it
+# PyMuPDF skips that module cleanly, every worker starts ~1 GB lighter and ~0.5 s faster, and the bundled telemetry
+# component (which doesn't fit "nothing is sent out") isn't installed at all. See FM-092 in docs/backlog.md.
+override-dependencies = ["onnxruntime; sys_platform == 'never'"]

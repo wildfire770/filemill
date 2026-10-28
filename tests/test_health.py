@@ -53,3 +53,23 @@ def test_editor_link_must_be_http(tmp_path):
 
     with pytest.raises(ConfigError, match="FILEMILL_EDITOR_URL"):
         create_app(Settings(tmp=tmp_path, editor_url="javascript:alert(1)"))
+
+
+def test_security_headers_on_every_response(client):
+    """FM-114: the page may load only FileMill's own files, and nothing else may frame it."""
+    for path in ("/", "/api/health", "/about/", "/styles.css"):
+        h = client.get(path).headers
+        csp = h["content-security-policy"]
+        assert "default-src 'self'" in csp and "script-src 'self';" in csp and "frame-ancestors 'self'" in csp
+        assert "'unsafe-eval'" not in csp and "script-src 'self' 'unsafe-inline'" not in csp
+        assert h["x-content-type-options"] == "nosniff" and h["referrer-policy"] == "no-referrer"
+    # The logo keeps its own, stricter policy.
+    assert client.get("/api/brand/logo").status_code == 404
+
+
+def test_no_inline_scripts_in_the_pages():
+    import re
+    from pathlib import Path
+    for page in ("web/index.html", "web/about/index.html"):
+        html = Path(page).read_text(encoding="utf-8")
+        assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html), page

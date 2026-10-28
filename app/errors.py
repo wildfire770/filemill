@@ -156,5 +156,9 @@ def admins_only() -> FileMillError:
     return FileMillError(403, "Only FileMill admins can see this.")
 
 
+def too_much_memory() -> FileMillError:
+    return FileMillError(413, "This file needs more memory than FileMill allows for one job. Try a smaller one.")
+
+
 def timed_out() -> FileMillError:
     return FileMillError(504, "This file took too long to process. Try a smaller one.")

@@ -62,7 +62,9 @@ When the browser can't decode a file in server mode, the page calls `POST /api/p
 
 The upload is never modified. File names, file contents and tool settings (such as a PDF password) are never logged; the audit line records only the kind of job, sizes, result and the request id ([operations.md](operations.md)).
 
-A job that times out gets its 504, but Python can't stop the worker thread, which runs to the end in the background. A separate, killable worker process is backlog FM-092.
+Each job runs in its own worker process (`app/worker.py`, FM-092), forked on Linux from a pre-loaded fork server: a memory cap and a CPU cap, no network, and killed at the time limit (504) rather than left running. A crash inside an image or PDF library fails only that job. `FILEMILL_ISOLATION=thread` runs jobs in the server process instead, for local development and most tests. Entry points that cross into a worker are named functions in `app/jobs.py`.
+
+The server adds browser security headers to every response (`SECURITY_HEADERS` in `app/main.py`): a Content-Security-Policy that allows only FileMill's own files, no inline scripts and no framing by other sites.
 
 ## Engines
 

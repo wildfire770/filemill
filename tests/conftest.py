@@ -13,6 +13,8 @@ FIXTURES = Path(__file__).parent / "fixtures"
 def _own_data_dir(tmp_path: Path, monkeypatch):
     """Every test gets its own data folder, so saved branding or job history never leaks between tests (or from a dev run)."""
     monkeypatch.setenv("FILEMILL_DATA_DIR", str(tmp_path / "data"))
+    # Jobs run in-process in the tests (fast); tests/test_worker.py checks the worker processes themselves.
+    monkeypatch.setenv("FILEMILL_ISOLATION", "thread")
 
 
 @pytest.fixture

@@ -1,6 +1,6 @@
 # FileMill. `docker compose up --build`, then open http://localhost:8000.
 #
-# Malware scanning is off in this file (backlog FM-049b). To run with ClamAV, add the overlay:
+# Malware scanning is off in this file, for quick local trials. To run with ClamAV (always, on a company server):
 #   docker compose -f docker-compose.yml -f docker-compose.clamav.yml up --build
 # Note: FILEMILL_DEPLOYED=true refuses to start without a scanner unless FILEMILL_SCAN=off is set.
 services:
@@ -16,7 +16,15 @@ services:
       # FILEMILL_TRIAL_ADMIN_PASSWORD: change-me-too
       # FILEMILL_SECRET_KEY: output of `openssl rand -hex 32`
     volumes:
-      - filemill-data:/data   # job history, only used when sign-in is on
+      - filemill-data:/data   # job history, saved branding and settings
+    # Locked down (FM-092): nothing in the image can be changed, uploads live in a RAM-backed /tmp, no Linux
+    # capabilities, no privilege escalation, a cap on processes. Each job also runs in its own capped worker.
+    read_only: true
+    tmpfs:
+      - /tmp:size=2g,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
     restart: unless-stopped
 
 volumes:

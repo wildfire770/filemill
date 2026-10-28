@@ -27,7 +27,15 @@ services:
       FILEMILL_CLAMD: tcp://clamav:3310          # every upload is scanned; if ClamAV is down, uploads are refused
       # FILEMILL_AUTH, FILEMILL_SECRET_KEY …      # sign-in (see section 4)
     volumes:
-      - filemill-data:/data                       # job history and saved branding (see the top of this guide)
+      - filemill-data:/data                       # job history, saved branding and settings (see the top of this guide)
+    # Locked down (FM-092): nothing in the image can be changed, uploads live in a RAM-backed /tmp, no Linux
+    # capabilities, no privilege escalation, a cap on processes. Each job also runs in its own capped worker.
+    read_only: true
+    tmpfs:
+      - /tmp:size=2g,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
     depends_on:
       clamav:
         condition: service_healthy
@@ -181,6 +189,7 @@ What drives it: each job works on one file at a time, and a very large photo (th
 - [ ] HTTPS works with a certificate staff browsers trust
 - [ ] A 50 MB file uploads through the proxy, and combining several files works
 - [ ] Port 8000 isn't reachable except from the proxy
+- [ ] The FileMill container keeps the hardening lines from the compose file above (`read_only`, `cap_drop`, `no-new-privileges`)
 - [ ] Audit lines appear in your log system
 - [ ] Sign-in chosen: `FILEMILL_AUTH` (`trial` for a pilot, `ldap` for production) with `FILEMILL_SECRET_KEY` set, or a sign-in proxy with `FILEMILL_USER_HEADER`
 - [ ] With `ldap`: one test account signs in, an admin sees Usage and Audit log, a non-member of the allowed group is refused

@@ -20,6 +20,13 @@ All settings are environment variables, read once at startup in `app/config.py`.
 | `FILEMILL_HISTORY_DAYS` | `30` | How long job history is kept for "Your recent jobs" and the admin views; `0` keeps none. Only kept while sign-in is on |
 | `FILEMILL_SCAN` | `auto` | `auto`: scan when deployed or when `FILEMILL_CLAMD` is set. `required`: always scan. `off`: never (local development only) |
 
+## Worker processes
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `FILEMILL_ISOLATION` | `process` | `process`: each job in its own capped worker process with no network ([operations](operations.md#worker-processes)). `thread`: in the server process (local development, tests) |
+| `FILEMILL_JOB_MEMORY_MB` | `3072` | Address-space cap per worker (256–65536). A worker starts at about 850 MB, so this leaves about 2.2 GB for the file |
+
 ## Sign-in
 
 `FILEMILL_AUTH` turns sign-in on ([ADR 0005](decisions/0005-sign-in.md)). With it on, every `/api/` call except health, metrics and the sign-in calls needs a session; the page shows a sign-in card instead of the converter. Bad combinations stop the app at start-up with a message saying what to fix.

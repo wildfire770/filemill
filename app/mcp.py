@@ -25,6 +25,7 @@ DESCRIPTIONS = {
     "clean": "Remove location (GPS), camera and date details from a photo. The picture looks the same.",
     "trim": "Cut away the transparent edges around a picture.",
     "adjust": "Change a photo's brightness `b`, contrast `c`, saturation `s` and warmth `w`, each -50 to 50.",
+    "blur": "Blur, pixelate or black out parts of a picture, such as faces or number plates: `boxes` are fractions 0 to 1 of the picture ({x0, y0, x1, y1}), `style` blur, pixelate or box.",
     "trace": "Turn a logo, signature or simple drawing into an SVG.",
     "pages": "Reorder, rotate or delete PDF pages: `pages` lists the pages to keep in the new order, each {n, rot}.",
     "split": "Split a PDF: every page on its own (`mode` each), some pages pulled out into one PDF (extract, `ranges` like \"1-3, 5\"), or several parts (ranges).",

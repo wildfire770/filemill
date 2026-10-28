@@ -134,7 +134,7 @@ test('Edit shows the tools that fit the files, and each tool skips the others', 
   await page.locator('input[type=file]').setInputFiles([fx('logo_padded.png')]);
   await expect(page.locator('.file')).toHaveCount(2);
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await expect(tiles).toHaveCount(15);
+  await expect(tiles).toHaveCount(16);
   await expect(page.getByRole('group', { name: 'Edit tools' }).locator('.tile-group > .field-label')).toHaveText(['Pictures', 'PDF', 'File names']);
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Resize/ }).click();
   await expect(page.getByText('Resize works on pictures only, so it skips the 1 PDF.')).toBeVisible();
@@ -930,3 +930,32 @@ test('Sign a PDF: a typed signature in a handwriting style', async ({ page }) =>
   await page.getByRole('button', { name: 'Sign and save as new PDF' }).click();
   await expect(page.locator('.job-title')).toHaveText('two_pages_signed.pdf');
 });
+
+// Blur or pixelate (FM-106).
+for (const mode of ['server', 'browser']) {
+  test(`Blur or pixelate: drag over part of a picture, remove a box, then save (${mode})`, async ({ page }) => {
+    if (mode === 'browser') await page.goto('/?mode=browser');
+    await addFiles(page, 'logo_padded.png');
+    await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Blur or pixelate/ }).click();
+    await expect(page.getByRole('button', { name: 'Mark something to hide' })).toBeDisabled();
+    const stage = page.locator('.bl-stage');
+    await stage.scrollIntoViewIfNeeded();
+    const b = (await stage.boundingBox())!;
+    for (const [x0, y0, x1, y1] of [[0.1, 0.1, 0.4, 0.4], [0.6, 0.6, 0.9, 0.9]]) {
+      await page.mouse.move(b.x + b.width * x0, b.y + b.height * y0);
+      await page.mouse.down();
+      await page.mouse.move(b.x + b.width * x1, b.y + b.height * y1, { steps: 5 });
+      await page.mouse.up();
+    }
+    await expect(page.locator('.bl-box')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Hidden area 2. Select to remove it.' }).click();
+    await expect(page.locator('.bl-box')).toHaveCount(1);
+    await page.getByRole('group', { name: 'How to hide it' }).getByRole('button', { name: 'Pixelate' }).click();
+    if (mode === 'server') await shot(page, 'step2-blur');
+    await page.getByRole('button', { name: 'Pixelate 1 picture' }).click();
+    await expect(page.locator('.job-title')).toHaveText('logo_padded_blurred.png');
+    await expect(page.locator('.job-note')).toContainText('1 area pixelated for good.');
+  });
+}

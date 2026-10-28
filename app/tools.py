@@ -15,7 +15,7 @@ from .convert import Result
 from .imaging import FORMATS, HEIC, ICO, Fmt
 from .sniff import Kind
 
-SUFFIX = {"crop": "cropped", "resize": "resized", "compress": "compressed", "clean": "clean", "trim": "trimmed", "adjust": "adjusted", "cutout": "cutout", "trace": "traced"}
+SUFFIX = {"crop": "cropped", "resize": "resized", "compress": "compressed", "clean": "clean", "trim": "trimmed", "adjust": "adjusted", "cutout": "cutout", "trace": "traced", "blur": "blurred"}
 PDF_TOOLS = set(pdftools.PARAMS)
 # Trace to SVG (FM-067): pictures are traced at up to TRACE_PX on the long side (more only adds noise and time),
 # and a result over TRACE_MAX_MB means the picture is a photo, not a logo.
@@ -146,6 +146,47 @@ def adjust(img: Image.Image, p: AdjustParams) -> Image.Image:
     return out
 
 
+class Area(_Strict):
+    """A box on the upright picture, as fractions 0–1."""
+    x0: float = Field(ge=0, le=1)
+    y0: float = Field(ge=0, le=1)
+    x1: float = Field(ge=0, le=1)
+    y1: float = Field(ge=0, le=1)
+
+
+class BlurParams(_Strict):
+    """Blur or pixelate part of a picture (FM-106): faces, number plates, details."""
+    boxes: list[Area] = Field(min_length=1, max_length=50)
+    style: Literal["blur", "pixelate", "box"] = "blur"
+
+
+def blur_areas(img: Image.Image, p: BlurParams) -> Image.Image:
+    """Change the pixels inside each box for good. Strong on purpose: a light blur over text can sometimes be read back.
+    Mirrored in filemill-tools.js."""
+    out = img.convert("RGBA" if imaging.has_alpha(img) else "RGB")
+    W, H = out.size
+    for b in p.boxes:
+        x0, x1 = sorted((round(b.x0 * W), round(b.x1 * W)))
+        y0, y1 = sorted((round(b.y0 * H), round(b.y1 * H)))
+        if x1 - x0 < 1 or y1 - y0 < 1:
+            continue
+        region, side = out.crop((x0, y0, x1, y1)), max(1, min(x1 - x0, y1 - y0))
+        if p.style == "box":
+            region = Image.new(out.mode, region.size, (0, 0, 0, 255) if out.mode == "RGBA" else (0, 0, 0))
+        elif p.style == "pixelate":
+            block = max(6, side // 8, max(W, H) // 120)
+            small = region.resize((max(1, region.width // block), max(1, region.height // block)), Image.Resampling.BILINEAR)
+            region = small.resize(region.size, Image.Resampling.NEAREST)
+        else:
+            # Shrink, blur and grow again: as strong as a huge Gaussian blur, but quick on big photos.
+            radius = max(8, side // 6)
+            k = max(1, radius // 8)
+            small = region.resize((max(1, region.width // k), max(1, region.height // k)), Image.Resampling.BILINEAR)
+            region = small.filter(ImageFilter.GaussianBlur(max(1, radius / k))).resize(region.size, Image.Resampling.BILINEAR)
+        out.paste(region, (x0, y0))
+    return out
+
+
 class CutoutParams(_Strict):
     """Lasso cut-out (FM-051, mock 5a) and magic wand (FM-080). `points` is the closed outline as fractions 0–1 of the
     upright picture (the browser smooths freehand drawing before sending it), so the server can mask at full resolution.
@@ -268,7 +309,7 @@ class NoParams(_Strict):
     pass
 
 
-PARAMS: dict[str, type[BaseModel]] = {"crop": CropParams, "resize": ResizeParams, "compress": CompressParams, "clean": NoParams, "trim": NoParams,
+PARAMS: dict[str, type[BaseModel]] = {"crop": CropParams, "resize": ResizeParams, "compress": CompressParams, "clean": NoParams, "trim": NoParams, "blur": BlurParams,
                                      "adjust": AdjustParams, "cutout": CutoutParams, "trace": TraceParams,
                                      **pdftools.PARAMS}
 
@@ -415,6 +456,15 @@ def run(tool: str, params: BaseModel, src: Path, kind: Kind, base: str, job: Pat
         clean = up.copy()
         clean.info = {k: v for k, v in up.info.items() if k in ("icc_profile", "transparency", "dpi")}
         return finish(clean, quality=95, keep_exif=False, note="Location, camera and date data removed.")
+
+    if tool == "blur":
+        p: BlurParams = params  # type: ignore[assignment]
+        up = imaging.upright(img)
+        out = blur_areas(up, p)
+        out.info = {k: v for k, v in up.info.items() if k in ("icc_profile", "dpi")}
+        n = len(p.boxes)
+        # No EXIF: a photo's EXIF often holds a small preview of the whole picture, which would still show what was hidden.
+        return finish(out, quality=92, keep_exif=False, note=f"{n} area{'s' if n != 1 else ''} {'covered' if p.style == 'box' else 'blurred' if p.style == 'blur' else 'pixelated'} for good. Camera and location details removed too.")
 
     if tool == "adjust":
         p: AdjustParams = params  # type: ignore[assignment]

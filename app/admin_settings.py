@@ -16,13 +16,13 @@ log = logging.getLogger("filemill.settings")
 # Every tool and conversion an admin can turn off, with the name people see (and that messages use).
 TOOLS = {
     "crop": "Crop & rotate", "resize": "Resize", "compress": "Compress", "clean": "Remove location", "trim": "Trim borders",
-    "cutout": "Cut out", "trace": "Trace to SVG", "adjust": "Adjust photo", "rename": "Rename files",
+    "cutout": "Cut out", "trace": "Trace to SVG", "adjust": "Adjust photo", "blur": "Blur or pixelate", "rename": "Rename files",
     "combine": "Images → one PDF", "pages": "PDF pages", "split": "Split PDF", "protect": "Protect PDF", "redact": "Redact PDF", "sign": "Sign a PDF",
     "pdfcompress": "Compress PDF",
 }
 FORMATS = ["png", "jpg", "webp", "pdf", "tiff", "gif", "bmp", "ico"]
 # What AI assistants can be offered (FM-101, app/mcp.py). Cut out and Redact need someone drawing on the page; Rename never uploads.
-AI_TOOLS = ["convert", "combine", "crop", "resize", "compress", "clean", "trim", "adjust", "trace", "pages", "split", "protect", "pdfcompress", "sign"]
+AI_TOOLS = ["convert", "combine", "crop", "resize", "compress", "clean", "trim", "adjust", "blur", "trace", "pages", "split", "protect", "pdfcompress", "sign"]
 
 
 class SettingsError(ValueError):

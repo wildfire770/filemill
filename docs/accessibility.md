@@ -37,6 +37,7 @@ FileMill aims to meet **WCAG 2.2 level AA**. This page says what was checked, ho
 | Where | What | Workaround |
 | --- | --- | --- |
 | Cut out (lasso, magic wand) | Placing outline points and wand clicks needs a mouse, pen or touchscreen | Ask a colleague, or use Remove location / Crop for simpler jobs. A keyboard way to place points is on the list |
+| Blur or pixelate | Drawing a box needs a pointer | None yet; each box drawn is a button that removes it |
 | Sign a PDF | The signature pad needs a pointer | Type or Upload make a signature without one |
 | Redact PDF | Drawing a box by hand needs a pointer (needed on scanned pages) | Find and mark covers typed text; scans need a pointer for now |
 | PDF pages | Dragging cards is pointer-only | Earlier and Later do the same with the keyboard |

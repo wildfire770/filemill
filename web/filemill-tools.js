@@ -10,6 +10,7 @@ export const TOOLS = [
   { id: 'cutout', label: 'Cut out', verb: 'Cut out', sub: 'Lasso around it', suffix: 'cutout', icon: 'M7 22a5 5 0 0 1-2-4M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8-4.5 8-10 8a12 12 0 0 1-5-1M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z' },
   // Server only: tracing needs vtracer.
   { id: 'trace', server: true, label: 'Trace to SVG', lower: 'trace to SVG', verb: 'Trace', sub: 'Logos and signatures', suffix: 'traced', icon: 'M12 19l7-7 3 3-7 7-3-3zM18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5zM2 2l7.586 7.586M11 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4z' },
+  { id: 'blur', label: 'Blur or pixelate', lower: 'blur or pixelate', verb: 'Blur', sub: 'Faces, plates, details', suffix: 'blurred', icon: 'M3 3h7v7H3zM14 14h7v7h-7zM14 3h3v3h-3zM18 7h3v3h-3zM3 14h3v3H3zM7 18h3v3H7z' },
   { id: 'adjust', label: 'Adjust photo', verb: 'Adjust', sub: 'Light and colour', suffix: 'adjusted', icon: 'M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4' },
   // Works on every added file and never uploads anything (mock 6d).
   { id: 'rename', any: true, label: 'Rename files', verb: 'Rename', sub: 'Many at once', suffix: 'renamed', icon: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z' },
@@ -108,7 +109,28 @@ export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, cx: .5, cy: .5, rot:
   protect: { wm: true, text: 'DRAFT', num: true, pos: 'center', pw: false, pass: '' },
   redact: { phone: true, email: true, account: false },
   trace: { colors: 'color', detail: 'balanced' },
-  cutout: { mode: 'free', keep: 'in', feather: 2, background: 'transparent', tolerance: 32 } };
+  cutout: { mode: 'free', keep: 'in', feather: 2, background: 'transparent', tolerance: 32 }, blur: { style: 'blur' } };
+export const BLUR_STYLES = [['blur', 'Blur'], ['pixelate', 'Pixelate'], ['box', 'Black box']];
+// Blur or pixelate part of a picture (FM-106); mirrors blur_areas() in app/tools.py. Strong on purpose.
+function blurAreas(full, W, H, p) {
+  const x = full.getContext('2d');
+  for (const b of p.boxes) {
+    const x0 = Math.round(Math.min(b.x0, b.x1) * W), y0 = Math.round(Math.min(b.y0, b.y1) * H), w = Math.round(Math.max(b.x0, b.x1) * W) - x0, h = Math.round(Math.max(b.y0, b.y1) * H) - y0;
+    if (w < 1 || h < 1) continue;
+    const side = Math.max(1, Math.min(w, h));
+    if (p.style === 'box') { x.fillStyle = '#000'; x.fillRect(x0, y0, w, h); continue; }
+    if (p.style === 'blur' && 'filter' in x) {
+      // Blur a margin around the box too, so its edges don't fade to see-through, then copy back only the box.
+      const r = Math.max(8, Math.floor(side / 6)), m = r * 2, t = canvasOf(w + m * 2, h + m * 2), tx = t.getContext('2d');
+      tx.filter = `blur(${r}px)`; tx.drawImage(full, x0 - m, y0 - m, w + m * 2, h + m * 2, 0, 0, t.width, t.height);
+      x.clearRect(x0, y0, w, h); x.drawImage(t, m, m, w, h, x0, y0, w, h);
+      continue;
+    }
+    const block = Math.max(6, Math.floor(side / 8), Math.floor(Math.max(W, H) / 120)), s = canvasOf(Math.max(1, Math.floor(w / block)), Math.max(1, Math.floor(h / block)));
+    s.getContext('2d').drawImage(full, x0, y0, w, h, 0, 0, s.width, s.height);
+    x.imageSmoothingEnabled = false; x.clearRect(x0, y0, w, h); x.drawImage(s, 0, 0, s.width, s.height, x0, y0, w, h); x.imageSmoothingEnabled = true;
+  }
+}
 // What "Find and mark" can look for (mock 3d). Typed names or words come back as kind 'term'.
 export const REDACT_KINDS = [['phone', 'Phone numbers'], ['email', 'Email addresses'], ['account', 'Account and ID numbers']];
 export const markKey = m => `${m.page}:${m.kind}:${m.rect.join(',')}`;
@@ -299,6 +321,11 @@ async function browserTool(file, tool, params, bmp, W, H, type) {
   if (tool === 'compress') {
     const q = ((params && params.quality) || DEFAULTS.compress.quality) / 100, b = await encode(full, type, q);
     return b.size >= file.size ? keep('Already as small as it gets. You get the original.') : done(b);
+  }
+  if (tool === 'blur') {
+    const p = { ...DEFAULTS.blur, boxes: [], ...params }, n = p.boxes.length;
+    blurAreas(full, W, H, p);
+    return done(await encode(full, type, .92), `${n} area${n === 1 ? '' : 's'} ${p.style === 'box' ? 'covered' : p.style === 'blur' ? 'blurred' : 'pixelated'} for good. Camera and location details removed too.`);
   }
   if (tool === 'adjust') {
     const p = { ...DEFAULTS.adjust, ...params };

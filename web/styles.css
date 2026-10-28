@@ -695,3 +695,11 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 6px; border-radius: 6
 .via { flex: none; display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; background: var(--tint); color: var(--brand); font-size: 12px; font-weight: 700; }
 @keyframes dlgIn { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
 .ai-head > div { display: flex; flex-direction: column; gap: 2px; }
+/* Blur or pixelate (FM-106): boxes drawn on the picture, previewed roughly in the browser. */
+.bl-stage { position: relative; max-width: 100%; margin: 0 auto; border-radius: 10px; overflow: hidden; touch-action: none; user-select: none; cursor: crosshair; background: var(--color-base-300); }
+.bl-stage img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.bl-box { position: absolute; padding: 0; border: 0; border-radius: 2px; outline: 2px dashed rgba(255,255,255,.9); box-shadow: 0 0 0 1px rgba(0,0,0,.45); cursor: pointer; background: transparent; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.bl-stage.is-pixelate .bl-box { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); background-image: linear-gradient(rgba(0,0,0,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,.12) 1px, transparent 1px); background-size: 8px 8px; }
+.bl-stage.is-box .bl-box { background: #000; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.bl-box:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+.bl-box.is-drawing { pointer-events: none; outline-color: var(--color-primary); }

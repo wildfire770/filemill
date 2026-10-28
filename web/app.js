@@ -46,7 +46,7 @@ const Wordmark = ({ size = 30 }) => html`
 const PLANNED = [
   ['Searchable PDF', 'Text recognition for scans', 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6'],
 ];
-const BUSY_VERB = { trace: 'Tracing', cutout: 'Cutting out', rename: 'Renaming', adjust: 'Adjusting', crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming', pages: 'Saving', split: 'Splitting', pdfcompress: 'Compressing', protect: 'Protecting', redact: 'Redacting', sign: 'Signing' };
+const BUSY_VERB = { trace: 'Tracing', cutout: 'Cutting out', rename: 'Renaming', adjust: 'Adjusting', crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming', pages: 'Saving', split: 'Splitting', pdfcompress: 'Compressing', protect: 'Protecting', redact: 'Redacting', sign: 'Signing', blur: 'Blurring' };
 const COMMON = ['png', 'jpg', 'webp', 'pdf'], MORE = ['tiff', 'gif', 'bmp', 'ico'];
 // "More options" on Convert (mock 6e, FM-065). Quality defaults match imaging.save() on the server.
 const Q_DEFAULT = { jpg: 90, webp: 85 }, DPIS = [[72, '72 · screen'], [200, '200 · standard'], [300, '300 · print']], ICO_SIZES = [16, 32, 48, 64, 128, 256];
@@ -63,7 +63,7 @@ class App extends Component {
     red: {}, redKinds: { ...T.DEFAULTS.redact }, redTerms: '', redDraw: null,
     sg: { tab: 'draw', name: '', font: 0, drawFull: null, drawUrl: null, drawEmpty: true, upOrig: null, upUrl: null, upName: '', upErr: '', upHover: false, remember: false, sig: null, stage: 'make' },
     sgDoc: {}, sgSel: null, sgLive: '',
-    cut: {}, cutOpts: { ...T.DEFAULTS.cutout }, cutView: false, trace: { ...T.DEFAULTS.trace },
+    cut: {}, cutOpts: { ...T.DEFAULTS.cutout }, cutView: false, blurBoxes: {}, blurDraw: null, blurStyle: T.DEFAULTS.blur.style, trace: { ...T.DEFAULTS.trace },
     // Sign-in (FM-073) and the activity views (FM-099). `auth` is the server's mode; `user` is null until signed in.
     auth: 'off', user: null, hasHistory: false, signIn: { u: '', p: '', err: '', busy: false }, menu: false,
     view: null, adTab: 'usage', adDays: 7, adProblems: false, adData: null, adErr: '',
@@ -398,6 +398,7 @@ class App extends Component {
     const s = this.state, o = s.org[f.id];
     if (s.tool === 'rename') { const all = s.files.filter(x => x.status !== 'rejected'); return { name: T.renameAll(all.map(x => x.file), s.rename)[all.findIndex(x => x.id === f.id)].name }; }
     if (s.tool === 'pages') return { pages: o && o.pages ? o.pages.map(p => ({ n: p.n, rot: p.rot })) : [] };
+    if (s.tool === 'blur') return { boxes: s.blurBoxes[f.id] || [], style: s.blurStyle };
     if (s.tool === 'cutout') {
       const o = s.cutOpts, c = s.cut[f.id] || {};
       return { points: c.closed ? c.pts : [], wand: c.seeds || [], tolerance: o.tolerance, keep: o.keep, feather: o.feather, background: o.background };
@@ -619,7 +620,7 @@ class App extends Component {
   async runAll() {
     const { act, tool } = this.state, fmt = E.FMTS.find(x => x.id === this.state.fmt);
     if (this.state.busy || (act === 'convert' ? !fmt : !tool)) return;
-    const t = T.TOOLS.find(x => x.id === tool), todo = this.state.files.filter(f => f.status !== 'rejected' && (act !== 'edit' || T.fitsTool(t, f)) && (tool !== 'sign' || act !== 'edit' || this.sgItems(f.id).length > 0));
+    const t = T.TOOLS.find(x => x.id === tool), todo = this.state.files.filter(f => f.status !== 'rejected' && (act !== 'edit' || T.fitsTool(t, f)) && (tool !== 'sign' || act !== 'edit' || this.sgItems(f.id).length > 0) && (tool !== 'blur' || act !== 'edit' || (this.state.blurBoxes[f.id] || []).length > 0));
     this.revoke(this.state.files, { thumbs: false }); this.dropMerged();
     this.runs++; this.setState({ lateWeb: null });
     if (this.combining()) return this.runCombine(todo);
@@ -673,8 +674,9 @@ class App extends Component {
     const protectBad = tool && tool.id === 'protect' && (pwShort || (pr.wm && !pr.text.trim()) || (!pr.wm && !pr.num && !pr.pw));
     const cutDone = tool && tool.id === 'cutout' ? targets.filter(f => st.cut[f.id] && (st.cut[f.id].closed || (st.cut[f.id].seeds || []).length)).length : 0;
     const sgFiles = tool && tool.id === 'sign' && st.sg.sig ? targets.filter(f => this.sgItems(f.id).length).length : 0;
+    const blurFiles = tool && tool.id === 'blur' ? targets.filter(f => (st.blurBoxes[f.id] || []).length).length : 0;
     const redTotal = tool && tool.id === 'redact' ? targets.reduce((a, f) => a + this.redactBoxes(f.id).length, 0) : 0;
-    const chosen = isEdit ? !!tool && m > 0 && !splitNeedsPages && !protectBad && !renameProblem && !(tool.id === 'redact' && !redTotal) && !(tool.id === 'sign' && !sgFiles) && !(tool.id === 'cutout' && cutDone < m) : !!fmt;
+    const chosen = isEdit ? !!tool && m > 0 && !splitNeedsPages && !protectBad && !renameProblem && !(tool.id === 'redact' && !redTotal) && !(tool.id === 'sign' && !sgFiles) && !(tool.id === 'blur' && !blurFiles) && !(tool.id === 'cutout' && cutDone < m) : !!fmt;
     const doneFlags = [n > 0, chosen, finished && done.length > 0];
     const s2 = isEdit ? (tool ? tool.label : 'Choose an edit') : (fmt ? `Format: ${fmt.label}` : 'Choose format');
     const defs = [n ? `${plural} added` : 'Add files', s2, 'Download'];
@@ -887,6 +889,44 @@ class App extends Component {
     }
 
     // Sign a PDF (FM-117, mock "FileMill Sign a PDF"): make a signature, then place it (and initials, a date or a note).
+    // Blur or pixelate part of a picture (FM-106): boxes drawn on the picture, per file, like Redact's.
+    let blurrer = null;
+    if (tool && tool.id === 'blur' && pf) {
+      const boxes = st.blurBoxes[pf.id] || [], done = targets.filter(f => (st.blurBoxes[f.id] || []).length).length;
+      const at = e => { const r = this.blurStage.getBoundingClientRect(); return [Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1), Math.min(Math.max((e.clientY - r.top) / r.height, 0), 1)]; };
+      const setBoxes = list => this.setState(s => ({ blurBoxes: { ...s.blurBoxes, [pf.id]: list } }));
+      const bDown = e => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); const p = at(e); this.blurDraw = [p[0], p[1], p[0], p[1]]; this.setState({ blurDraw: this.blurDraw }); };
+      const bMove = e => { if (this.blurDraw) { const p = at(e); this.blurDraw = [this.blurDraw[0], this.blurDraw[1], p[0], p[1]]; this.setState({ blurDraw: this.blurDraw }); } };
+      const bUp = e => {
+        const d = this.blurDraw; if (!d) return;
+        const p = at(e), b = { x0: Math.min(d[0], p[0]), y0: Math.min(d[1], p[1]), x1: Math.max(d[0], p[0]), y1: Math.max(d[1], p[1]) };
+        this.blurDraw = null; this.setState({ blurDraw: null });
+        if (b.x1 - b.x0 > 0.01 && b.y1 - b.y0 > 0.01 && boxes.length < 50) setBoxes([...(st.blurBoxes[pf.id] || []), Object.fromEntries(Object.entries(b).map(([k, v]) => [k, +v.toFixed(5)]))]);
+      };
+      const pos = b => `left:${b.x0 * 100}%;top:${b.y0 * 100}%;width:${(b.x1 - b.x0) * 100}%;height:${(b.y1 - b.y0) * 100}%`;
+      const dr = st.blurDraw && { x0: Math.min(st.blurDraw[0], st.blurDraw[2]), y0: Math.min(st.blurDraw[1], st.blurDraw[3]), x1: Math.max(st.blurDraw[0], st.blurDraw[2]), y1: Math.max(st.blurDraw[1], st.blurDraw[3]) };
+      blurrer = html`<div class="tool-panel">
+        <div role="group" aria-label="How to hide it" class="seg-grid three">${T.BLUR_STYLES.map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${st.blurStyle === id} onClick=${() => this.setState({ blurStyle: id })}>${label}</button>`)}</div>
+        <div ref=${el => (this.blurStage = el)} class=${`bl-stage is-${st.blurStyle}`} style=${`width:min(100%, ${Math.round(380 * W / H)}px);aspect-ratio:${W} / ${H}`}
+          onPointerDown=${bDown} onPointerMove=${bMove} onPointerUp=${bUp} onPointerCancel=${() => { this.blurDraw = null; this.setState({ blurDraw: null }); }}
+          role="group" aria-label=${`${pf.name}. Drag over a face, number plate or detail to hide it; select a box to remove it.`}>
+          ${pf.thumb && html`<img src=${pf.thumb} alt="" draggable="false" />`}
+          ${boxes.map((b, i) => html`<button key=${`${i}:${b.x0}:${b.y0}`} type="button" class="bl-box" style=${pos(b)} aria-label=${`Hidden area ${i + 1}. Select to remove it.`} title="Select to remove"
+            onPointerDown=${e => e.stopPropagation()} onClick=${() => setBoxes(boxes.filter(x => x !== b))}></button>`)}
+          ${dr && html`<span class="bl-box is-drawing" aria-hidden="true" style=${pos(dr)}></span>`}
+        </div>
+        <div class="crop-foot">
+          <span class="tnum">${boxes.length ? `${boxes.length} area${boxes.length === 1 ? '' : 's'} to ${st.blurStyle === 'box' ? 'cover' : st.blurStyle}${m > 1 ? ` · ${done} of ${m} pictures marked` : ''}` : 'Drag over what to hide'}</span>
+          ${targets.length > 1 && html`<span class="pager">
+            <button type="button" class="sq small" aria-label="Previous file" onClick=${() => this.setState({ prev: (pIdx - 1 + targets.length) % targets.length })}><${Icon} d=${P.chevL} size=${16} sw=${2.25} /></button>
+            <span class="pager-label">${pIdx + 1} of ${targets.length}</span>
+            <button type="button" class="sq small" aria-label="Next file" onClick=${() => this.setState({ prev: (pIdx + 1) % targets.length })}><${Icon} d=${P.chevR} size=${16} sw=${2.25} /></button>
+          </span>`}
+        </div>
+        <div class="info muted">The pixels are changed for good in the new copy, and the photo's camera and location details are removed. Only pictures with something marked are changed.</div>
+      </div>`;
+    }
+
     let signer = null;
     const sf = tool && tool.id === 'sign' ? of : null, sd = sf && st.sgDoc[sf.id], sg = st.sg;
     if (sf) {
@@ -1206,7 +1246,7 @@ class App extends Component {
     </div>`;
     const se = st.stEdit, setSE = o => this.setState(s => ({ stEdit: { ...s.stEdit, ...o }, stMsg: '' }));
     const flip = (k, id) => setSE({ [k]: se[k].includes(id) ? se[k].filter(x => x !== id) : [...se[k], id] });
-    const groups = [['Pictures', ['crop', 'resize', 'compress', 'clean', 'trim', 'cutout', 'trace', 'adjust']], ['PDF', ['combine', 'pages', 'split', 'protect', 'redact', 'pdfcompress', 'sign']], ['File names', ['rename']]];
+    const groups = [['Pictures', ['crop', 'resize', 'compress', 'clean', 'trim', 'cutout', 'trace', 'adjust', 'blur']], ['PDF', ['combine', 'pages', 'split', 'protect', 'redact', 'pdfcompress', 'sign']], ['File names', ['rename']]];
     const settingsForm = isAdmin && st.adTab === 'settings' && ad && se && html`<div class="settings">
       <section class="set-block" aria-labelledby="set-tools">
         <h2 id="set-tools">Tools</h2>
@@ -1417,7 +1457,7 @@ class App extends Component {
     const nav = [['convert', 'Convert', '#top'], ['how', 'How it works', '#how'], ['tools', 'Tools', '#tools'], ['formats', 'Formats', '#formats']];
     const toggleTheme = () => { const t = isDark ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); };
     const next1Label = !n ? 'Add a file to continue' : isEdit && tool ? `Next: ${tool.pdf ? `${tool.want} the PDF` : (tool.lower || tool.label.toLowerCase())}` : 'Next: choose what to do';
-    const runLabel = isEdit ? (!tool ? 'Pick a tool first' : tool.id === 'pages' ? (m > 1 ? `Save ${m} new PDFs` : 'Save as new PDF') : tool.id === 'sign' ? (!st.sg.sig ? 'Make your signature first' : !sgFiles ? 'Place your signature first' : sgFiles === 1 ? 'Sign and save as new PDF' : `Sign ${sgFiles} PDFs`) : tool.id === 'redact' ? (redTotal ? `Redact ${redTotal} area${redTotal === 1 ? '' : 's'}` : 'Mark something to redact') : `${tool.verb} ${mPlural}`) : merging ? `Combine ${plural} into one PDF` : (fmt ? `Convert ${plural} to ${fmt.label}` : 'Pick a format first');
+    const runLabel = isEdit ? (!tool ? 'Pick a tool first' : tool.id === 'pages' ? (m > 1 ? `Save ${m} new PDFs` : 'Save as new PDF') : tool.id === 'blur' ? (blurFiles ? `${({ blur: 'Blur', pixelate: 'Pixelate', box: 'Cover' })[st.blurStyle]} ${blurFiles} picture${blurFiles === 1 ? '' : 's'}` : 'Mark something to hide') : tool.id === 'sign' ? (!st.sg.sig ? 'Make your signature first' : !sgFiles ? 'Place your signature first' : sgFiles === 1 ? 'Sign and save as new PDF' : `Sign ${sgFiles} PDFs`) : tool.id === 'redact' ? (redTotal ? `Redact ${redTotal} area${redTotal === 1 ? '' : 's'}` : 'Mark something to redact') : `${tool.verb} ${mPlural}`) : merging ? `Combine ${plural} into one PDF` : (fmt ? `Convert ${plural} to ${fmt.label}` : 'Pick a format first');
     const busyTitle = st.merged ? `Combining ${st.merged.count} files…` : `${isEdit && tool ? BUSY_VERB[tool.id] : 'Converting'} ${Math.min(settled + 1, jobsList.length)} of ${jobsList.length}…`;
     const doneTitle = st.merged ? 'One PDF ready' : done.length === jobsList.length ? `${done.length} file${done.length > 1 ? 's' : ''} ready` : `${done.length} of ${jobsList.length} ready`;
     const downloadAll = async () => {
@@ -1729,6 +1769,7 @@ ${!activity && !assistantsPage && html`<section id="convert" class="hero" aria-l
             ${tool && tool.id === 'pages' && organizer}
             ${tool && tool.id === 'redact' && redactor}
             ${tool && tool.id === 'sign' && signer}
+            ${tool && tool.id === 'blur' && blurrer}
 
             ${tool && tool.id === 'rename' && html`<div class="tool-panel tight">
               <label class="ctl"><span class="field-label">Name pattern</span>

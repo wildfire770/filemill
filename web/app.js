@@ -46,7 +46,7 @@ const Wordmark = ({ size = 30 }) => html`
 const PLANNED = [
   ['Searchable PDF', 'Text recognition for scans', 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6'],
 ];
-const BUSY_VERB = { trace: 'Tracing', cutout: 'Cutting out', rename: 'Renaming', adjust: 'Adjusting', crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming', pages: 'Saving', split: 'Splitting', pdfcompress: 'Compressing', protect: 'Protecting', redact: 'Redacting' };
+const BUSY_VERB = { trace: 'Tracing', cutout: 'Cutting out', rename: 'Renaming', adjust: 'Adjusting', crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming', pages: 'Saving', split: 'Splitting', pdfcompress: 'Compressing', protect: 'Protecting', redact: 'Redacting', sign: 'Signing' };
 const COMMON = ['png', 'jpg', 'webp', 'pdf'], MORE = ['tiff', 'gif', 'bmp', 'ico'];
 // "More options" on Convert (mock 6e, FM-065). Quality defaults match imaging.save() on the server.
 const Q_DEFAULT = { jpg: 90, webp: 85 }, DPIS = [[72, '72 · screen'], [200, '200 · standard'], [300, '300 · print']], ICO_SIZES = [16, 32, 48, 64, 128, 256];
@@ -61,6 +61,8 @@ class App extends Component {
     adjust: { ...T.DEFAULTS.adjust }, adjPreset: 'none', adjSplit: 50,
     protect: { ...T.DEFAULTS.protect }, split: { ...T.DEFAULTS.split }, level: T.DEFAULTS.pdfcompress.level, bySize: false, targetKb: T.DEFAULTS.shrink.kb, org: {},
     red: {}, redKinds: { ...T.DEFAULTS.redact }, redTerms: '', redDraw: null,
+    sg: { tab: 'draw', name: '', font: 0, drawFull: null, drawUrl: null, drawEmpty: true, upOrig: null, upUrl: null, upName: '', upErr: '', upHover: false, remember: false, sig: null, stage: 'make' },
+    sgDoc: {}, sgSel: null, sgLive: '',
     cut: {}, cutOpts: { ...T.DEFAULTS.cutout }, cutView: false, trace: { ...T.DEFAULTS.trace },
     // Sign-in (FM-073) and the activity views (FM-099). `auth` is the server's mode; `user` is null until signed in.
     auth: 'off', user: null, hasHistory: false, signIn: { u: '', p: '', err: '', busy: false }, menu: false,
@@ -139,6 +141,8 @@ class App extends Component {
   async keepRecent(blob, name) { if (this.recentOn() && !(this.state.act === 'edit' && this.state.tool === 'rename')) await Recent.keep(blob, name, this.state.user && this.state.user.name); }
   async signOutNow() {
     await Promise.all([Recent.clear(), E.postJSON(`${API}/api/auth/logout`).catch(() => {})]);
+    try { Object.keys(localStorage).filter(k => k.startsWith('filemill-signature')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+    this.sgRecalled = false;
     this.gen++; this.revoke(this.state.files); this.dropMerged();
     this.setState({ user: null, view: null, menu: false, files: [], step: 1, merged: null, busy: false });
   }
@@ -369,6 +373,7 @@ class App extends Component {
       const o = s.cutOpts, c = s.cut[f.id] || {};
       return { points: c.closed ? c.pts : [], wand: c.seeds || [], tolerance: o.tolerance, keep: o.keep, feather: o.feather, background: o.background };
     }
+    if (s.tool === 'sign') return T.signParams(this.sgItems(f.id), s.sg.sig && s.sg.sig.url);
     if (s.tool === 'redact') return { boxes: this.redactBoxes(f.id).map(b => ({ page: b.page, x0: b.rect[0], y0: b.rect[1], x1: b.rect[2], y1: b.rect[3] })) };
     return s.tool === 'crop' ? (s.cropEach && s.cropFrames[f.id]) || s.crop : s.tool === 'resize' ? { max: s.max } : s.tool === 'compress' ? (s.bySize ? { target_kb: s.targetKb } : { quality: s.quality })
       : s.tool === 'adjust' ? s.adjust : s.tool === 'trace' ? s.trace : s.tool === 'split' ? s.split : s.tool === 'pdfcompress' ? (s.bySize ? { target_kb: s.targetKb } : { level: s.level })
@@ -381,6 +386,9 @@ class App extends Component {
     if (s.step !== 2 || s.act !== 'edit' || s.mode !== 'server') return;
     const pdfs = s.files.filter(f => f.status !== 'rejected' && T.isPdf(f)), f = pdfs[s.prev % Math.max(pdfs.length, 1)];
     if (s.tool === 'pages' && f && !s.org[f.id]) this.loadPages(f);
+    if (s.tool === 'sign' && f && !s.sgDoc[f.id]) this.loadSign(f);
+    if (s.tool === 'sign' && !this.sgRecalled) this.recallSignature();
+    if (this.sgFocus != null) { const el = document.querySelector(`[data-pl="${this.sgFocus}"]`); if (el) { el.focus({ preventScroll: true }); this.sgFocus = null; } }
     // Redaction reads every PDF (one at a time), so "Find and mark" covers all of them, not just the one on screen.
     if (s.tool === 'redact' && !pdfs.some(x => s.red[x.id] && s.red[x.id].loading)) {
       const next = (f && !s.red[f.id] && f) || pdfs.find(x => !s.red[x.id]);
@@ -412,6 +420,123 @@ class App extends Component {
       catch (e) { this.setRed(f.id, { err: e.message }); }
     }
     this.setState({ redSearching: false, redFound: terms.join(', ') });
+  }
+
+  sgUid = 0;
+  // Sign a PDF (FM-117). Items are { id, type, page, x, y, w, h, text, url } in % of the page as shown.
+  setSg(p) { this.setState(s => ({ sg: { ...s.sg, ...p } })); }
+  setSgDoc(id, p) { this.setState(s => ({ sgDoc: { ...s.sgDoc, [id]: { ...(s.sgDoc[id] || {}), ...p } } })); }
+  sgItems(id) { const d = this.state.sgDoc[id]; return (d && d.items) || []; }
+  // Changes to one PDF's items, made against the latest state (several can be queued before a render).
+  sgEdit(id, fn) { this.setState(s => { const d = s.sgDoc[id] || {}; return { sgDoc: { ...s.sgDoc, [id]: { ...d, items: fn(d.items || []) } } }; }); }
+  sgKey() { return `filemill-signature:${(this.state.user && this.state.user.name) || ''}`; }
+  async loadSign(f) {
+    this.setSgDoc(f.id, { loading: true });
+    try { const { pages } = await E.pdfSignPages(f.file, API); this.setSgDoc(f.id, { loading: false, pages, page: 0, items: [] }); }
+    catch (e) { this.setSgDoc(f.id, { loading: false, err: e.message }); }
+  }
+  // "Remember on this computer": only in this browser, per person, and cleared on sign-out. Never sent anywhere else.
+  recallSignature() {
+    this.sgRecalled = true;
+    let saved = null; try { saved = JSON.parse(localStorage.getItem(this.sgKey()) || 'null'); } catch (e) {}
+    if (saved && saved.url) this.setSg({ sig: { url: saved.url }, name: saved.name || '', font: saved.font || 0, remember: true, stage: 'place' });
+  }
+  signReady() { const g = this.state.sg; return g.tab === 'draw' ? !!g.drawUrl : g.tab === 'type' ? !!g.name.trim() : !!g.upUrl; }
+  async useSignature(f) {
+    const g = this.state.sg, url = g.tab === 'draw' ? g.drawUrl : g.tab === 'upload' ? g.upUrl : await T.textSignature(g.name.trim(), g.font);
+    if (!url) return;
+    try { if (g.remember) localStorage.setItem(this.sgKey(), JSON.stringify({ url, name: g.name, font: g.font })); else localStorage.removeItem(this.sgKey()); } catch (e) {}
+    this.setSg({ sig: { url }, stage: 'place' });
+    if (!this.sgItems(f.id).length) this.signAdd(f, 'signature');
+  }
+  signAdd(f, type) {
+    const d = this.state.sgDoc[f.id] || {}, page = (d.page || 0) + 1, items = d.items || [], [w, h] = T.SIGN_SIZES[type];
+    const same = items.filter(i => i.page === page && i.type === type).length, id = ++this.sgUid;
+    const text = type === 'date' ? T.today() : type === 'text' ? 'Approved' : type === 'initials' ? (T.initialsOf(this.state.sg.name) || 'AB') : '';
+    const it = { id, type, page, w, h, x: (100 - w) / 2, y: Math.max(4, (type === 'signature' ? 70 : 44) - same * 9), text };
+    this.sgEdit(f.id, list => [...list, it]); this.sgFocus = id;
+    this.setState({ sgSel: id, sgLive: `${T.SIGN_LABEL[type]} added to page ${page}` });
+    if (type === 'initials') this.signText(f, it, text);
+  }
+  async signText(f, it, text) {
+    const patch = p => this.sgEdit(f.id, list => list.map(i => i.id === it.id ? { ...i, ...p } : i));
+    patch({ text });
+    if (it.type === 'initials') { const url = text.trim() ? await T.textSignature(text.trim(), this.state.sg.font) : null; if (this.sgItems(f.id).some(i => i.id === it.id && i.text === text)) patch({ url }); }
+  }
+  signRemove(f, it) {
+    this.sgEdit(f.id, list => list.filter(i => i.id !== it.id));
+    this.setState(s => ({ sgSel: s.sgSel === it.id ? null : s.sgSel, sgLive: `${T.SIGN_LABEL[it.type]} removed from page ${it.page}` }));
+  }
+  signPatch(f, id, p) { this.sgEdit(f.id, list => list.map(i => i.id === id ? { ...i, ...p } : i)); }
+  // Dragging lives on `this` as well as in state: pointer events can arrive faster than renders.
+  signGrab(e, f, it, mode) {
+    if (this.state.sg.stage !== 'place' || e.button) return;
+    e.stopPropagation(); e.preventDefault();
+    (mode === 'move' ? e.currentTarget : e.currentTarget.parentElement).focus({ preventScroll: true });
+    const r = this.sgPage.getBoundingClientRect();
+    this.sgPage.setPointerCapture(e.pointerId);
+    this.sgDrag = { f, id: it.id, mode, sx: e.clientX, sy: e.clientY, o: { ...it }, rw: r.width, rh: r.height };
+    this.setState({ sgSel: it.id });
+  }
+  signMove = e => {
+    const d = this.sgDrag; if (!d) return;
+    const dx = (e.clientX - d.sx) / d.rw * 100, dy = (e.clientY - d.sy) / d.rh * 100, o = d.o, cl = (v, a, b) => Math.min(b, Math.max(a, v));
+    this.signPatch(d.f, d.id, d.mode === 'move' ? { x: cl(o.x + dx, 0, 100 - o.w), y: cl(o.y + dy, 0, 100 - o.h) } : { w: cl(o.w + dx, 5, 100 - o.x), h: cl(o.h + dy, 2.5, 100 - o.y) });
+  };
+  signDrop = () => { this.sgDrag = null; };
+  signKey(e, f, it) {
+    if (this.state.sg.stage !== 'place') return;
+    const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, step = e.shiftKey ? 5 : 1, cl = (v, a, b) => Math.min(b, Math.max(a, v));
+    if (dirs[e.key]) {
+      e.preventDefault(); const [dx, dy] = dirs[e.key];
+      const p = e.altKey ? { w: cl(it.w + dx * step, 5, 100 - it.x), h: cl(it.h + dy * step, 2.5, 100 - it.y) } : { x: cl(it.x + dx * step, 0, 100 - it.w), y: cl(it.y + dy * step, 0, 100 - it.h) }, n = { ...it, ...p };
+      this.signPatch(f, it.id, p);
+      this.setState({ sgLive: e.altKey ? `${T.SIGN_LABEL[it.type]} resized` : `${T.SIGN_LABEL[it.type]} moved, ${Math.round(n.x)}% across, ${Math.round(n.y)}% down` });
+    } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); this.signRemove(f, it); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.currentTarget.blur(); this.setState({ sgSel: null }); }
+  }
+  // The signature pad keeps its pixels across renders: the ref is stable, and a re-mounted pad redraws the last drawing.
+  // It's sized once it's on the page (a new panel is built before it's attached, when it has no size yet).
+  padRef = el => {
+    if (!el) { this.padEl = null; this.padCtx = null; return; }
+    if (el === this.padEl) return;
+    this.padEl = el; this.padCtx = null;
+    requestAnimationFrame(() => this.padSetup());
+  };
+  padSetup() {
+    const el = this.padEl; if (!el || this.padCtx) return;
+    const r = el.getBoundingClientRect(); if (!r.width) return;
+    el.width = Math.round(r.width * 2); el.height = Math.round(r.height * 2);
+    const c = el.getContext('2d'); c.scale(2, 2); c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = T.SIGN_INK; c.fillStyle = T.SIGN_INK; c.lineWidth = 2.6;
+    this.padCtx = c;
+    if (this.state.sg.drawFull) { const im = new Image(); im.onload = () => c.drawImage(im, 0, 0, r.width, r.height); im.src = this.state.sg.drawFull; }
+  }
+  padPt(e) { const r = this.padEl.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  padDown = e => {
+    if (!this.padEl || e.button) return; this.padSetup(); if (!this.padCtx) return; this.padEl.setPointerCapture(e.pointerId);
+    this.padAt = this.padPt(e); const c = this.padCtx; c.beginPath(); c.arc(this.padAt.x, this.padAt.y, 1.3, 0, 7); c.fill();
+    if (this.state.sg.drawEmpty) this.setSg({ drawEmpty: false });
+  };
+  padMove = e => {
+    if (!this.padAt) return; const c = this.padCtx, evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of (evs.length ? evs : [e])) { const p = this.padPt(ev); c.beginPath(); c.moveTo(this.padAt.x, this.padAt.y); c.lineTo(p.x, p.y); c.stroke(); this.padAt = p; }
+  };
+  padUp = () => { if (!this.padAt) return; this.padAt = null; this.setSg({ drawFull: this.padEl.toDataURL(), drawUrl: T.trimCanvas(this.padEl), drawEmpty: false }); };
+  clearPad = () => {
+    const el = this.padEl; if (el) { const c = this.padCtx; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, el.width, el.height); c.restore(); }
+    this.setSg({ drawFull: null, drawUrl: null, drawEmpty: true });
+  };
+  signUpload(file) {
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return this.setSg({ upErr: "That file isn't a picture. Choose a PNG or JPG." });
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const out = T.cleanSignature(img);
+      if (!out) { URL.revokeObjectURL(url); this.setSg({ upErr: "FileMill couldn't find a signature in that picture. Try a darker pen on plain white paper." }); }
+      else { if (this.state.sg.upOrig) URL.revokeObjectURL(this.state.sg.upOrig); this.setSg({ upOrig: url, upUrl: out, upName: file.name, upErr: '' }); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); this.setSg({ upErr: "That picture couldn't be opened. Try a PNG or JPG." }); };
+    img.src = url;
   }
   setRed(id, p) { this.setState(s => ({ red: { ...s.red, [id]: { ...(s.red[id] || {}), ...p } } })); }
   redactMarks(id) { const r = this.state.red[id], k = this.state.redKinds; return r && r.marks ? r.marks.filter(m => m.kind === 'term' || k[m.kind]) : []; }
@@ -465,7 +590,7 @@ class App extends Component {
   async runAll() {
     const { act, tool } = this.state, fmt = E.FMTS.find(x => x.id === this.state.fmt);
     if (this.state.busy || (act === 'convert' ? !fmt : !tool)) return;
-    const t = T.TOOLS.find(x => x.id === tool), todo = this.state.files.filter(f => f.status !== 'rejected' && (act !== 'edit' || T.fitsTool(t, f)));
+    const t = T.TOOLS.find(x => x.id === tool), todo = this.state.files.filter(f => f.status !== 'rejected' && (act !== 'edit' || T.fitsTool(t, f)) && (tool !== 'sign' || act !== 'edit' || this.sgItems(f.id).length > 0));
     this.revoke(this.state.files, { thumbs: false }); this.dropMerged();
     this.runs++; this.setState({ lateWeb: null });
     if (this.combining()) return this.runCombine(todo);
@@ -518,8 +643,9 @@ class App extends Component {
     const pr = st.protect, pwShort = pr.pw && pr.pass.length < 8;
     const protectBad = tool && tool.id === 'protect' && (pwShort || (pr.wm && !pr.text.trim()) || (!pr.wm && !pr.num && !pr.pw));
     const cutDone = tool && tool.id === 'cutout' ? targets.filter(f => st.cut[f.id] && (st.cut[f.id].closed || (st.cut[f.id].seeds || []).length)).length : 0;
+    const sgFiles = tool && tool.id === 'sign' && st.sg.sig ? targets.filter(f => this.sgItems(f.id).length).length : 0;
     const redTotal = tool && tool.id === 'redact' ? targets.reduce((a, f) => a + this.redactBoxes(f.id).length, 0) : 0;
-    const chosen = isEdit ? !!tool && m > 0 && !splitNeedsPages && !protectBad && !renameProblem && !(tool.id === 'redact' && !redTotal) && !(tool.id === 'cutout' && cutDone < m) : !!fmt;
+    const chosen = isEdit ? !!tool && m > 0 && !splitNeedsPages && !protectBad && !renameProblem && !(tool.id === 'redact' && !redTotal) && !(tool.id === 'sign' && !sgFiles) && !(tool.id === 'cutout' && cutDone < m) : !!fmt;
     const doneFlags = [n > 0, chosen, finished && done.length > 0];
     const s2 = isEdit ? (tool ? tool.label : 'Choose an edit') : (fmt ? `Format: ${fmt.label}` : 'Choose format');
     const defs = [n ? `${plural} added` : 'Add files', s2, 'Download'];
@@ -731,6 +857,133 @@ class App extends Component {
       </div>`;
     }
 
+    // Sign a PDF (FM-117, mock "FileMill Sign a PDF"): make a signature, then place it (and initials, a date or a note).
+    let signer = null;
+    const sf = tool && tool.id === 'sign' ? of : null, sd = sf && st.sgDoc[sf.id], sg = st.sg;
+    if (sf) {
+      const pages = (sd && sd.pages) || [], pi = sd ? Math.min(sd.page || 0, Math.max(pages.length - 1, 0)) : 0, pg = pages[pi];
+      const items = (sd && sd.items) || [], onPage = items.filter(it => it.page === pi + 1), selIt = items.find(it => it.id === st.sgSel);
+      const placing = sg.stage === 'place' && !!sg.sig, ready = this.signReady();
+      const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, used = new Set(items.map(it => it.page)).size;
+      const toPage = i => { this.setSgDoc(sf.id, { page: Math.min(Math.max(i, 0), pages.length - 1) }); this.setState({ sgSel: null }); };
+      const fit = (txt, a, h) => `min(${h}cqh, ${Math.round(92 / Math.max(txt.length, 2) / a)}cqw)`;
+      const box = it => {
+        const sel = placing && st.sgSel === it.id, url = it.type === 'signature' ? sg.sig && sg.sig.url : it.type === 'initials' ? it.url : null;
+        return html`<div key=${it.id} data-pl=${it.id} class=${`sg-item${sel ? ' is-sel' : ''}${placing ? ' is-live' : ''}`} tabIndex=${placing ? 0 : -1} role="button" aria-pressed=${sel}
+          aria-label=${`${T.SIGN_LABEL[it.type]} on page ${it.page}. Arrow keys move it, Alt and arrow keys resize it, Delete removes it.`}
+          style=${`left:${it.x}%;top:${it.y}%;width:${it.w}%;height:${it.h}%`}
+          onPointerDown=${e => this.signGrab(e, sf, it, 'move')} onKeyDown=${e => this.signKey(e, sf, it)} onFocus=${() => placing && st.sgSel !== it.id && this.setState({ sgSel: it.id })}>
+          ${url ? html`<img src=${url} alt="" draggable="false" />` : html`<span class="sg-text" style=${`font-size:${fit(it.text || ' ', .6, 60)}`}>${it.text}</span>`}
+          ${sel && html`<span class="sg-tag" aria-hidden="true">${T.SIGN_LABEL[it.type]}</span><span class="sg-handle" aria-hidden="true" onPointerDown=${e => this.signGrab(e, sf, it, 'resize')}></span>`}
+        </div>`;
+      };
+      const sigName = sg.name.trim(), font = T.SIGN_FONTS[sg.font];
+      const make = html`<div class="sg-stage">
+        <div class="sg-intro"><h3>Make your signature</h3><p>Draw it, type it, or upload a picture of it.</p></div>
+        <div role="tablist" aria-label="How to make it" class="seg three">
+          <span class="seg-thumb" aria-hidden="true" style=${`transform:translateX(${['draw', 'type', 'upload'].indexOf(sg.tab) * 100}%)`}></span>
+          ${[['draw', 'Draw'], ['type', 'Type'], ['upload', 'Upload']].map(([id, label]) => html`<button key=${id} type="button" role="tab" class="seg-btn" aria-selected=${sg.tab === id} onClick=${() => this.setSg({ tab: id })}>${label}</button>`)}
+        </div>
+        ${sg.tab === 'draw' && html`<div role="tabpanel" aria-label="Draw" class="sg-panel">
+          <div class="sg-pad-wrap"><div class="sg-pad">
+            <span class="sg-line" aria-hidden="true"></span><span class="sg-x" aria-hidden="true">×</span>
+            ${sg.drawEmpty && html`<span class="sg-pad-hint" aria-hidden="true">Sign here with your mouse or trackpad</span>`}
+            <canvas ref=${this.padRef} aria-label="Signature pad" onPointerDown=${this.padDown} onPointerMove=${this.padMove} onPointerUp=${this.padUp} onPointerCancel=${this.padUp}></canvas>
+          </div></div>
+          <div class="sg-row-end"><button type="button" class="chip" disabled=${sg.drawEmpty} onClick=${this.clearPad}>Clear</button></div>
+        </div>`}
+        ${sg.tab === 'type' && html`<div role="tabpanel" aria-label="Type" class="sg-panel">
+          <label class="ctl"><span class="field-label">Your name</span>
+            <input class="text-in" type="text" autocomplete="name" value=${sg.name} onInput=${e => this.setSg({ name: e.target.value })} /></label>
+          <div role="radiogroup" aria-label="Handwriting style" class="sg-fonts">
+            <span class="field-label">Pick a style</span>
+            ${T.SIGN_FONTS.map((f, i) => html`<button key=${i} type="button" role="radio" class="sg-font" aria-checked=${sg.font === i} aria-label=${`Style ${i + 1}`} onClick=${() => this.setSg({ font: i })}>
+              <span style=${`font-family:${f.ff};font-weight:${f.weight};font-size:${f.panel}px`}>${sigName || 'Your name'}</span></button>`)}
+          </div>
+        </div>`}
+        ${sg.tab === 'upload' && html`<div role="tabpanel" aria-label="Upload" class="sg-panel">
+          <input type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" tabIndex="-1" aria-hidden="true" ref=${el => (this.sgUpInput = el)} onChange=${e => { this.signUpload(e.target.files[0]); e.target.value = ''; }} />
+          ${!sg.upUrl ? html`<button type="button" class=${`sg-drop${sg.upHover ? ' is-over' : ''}`} onClick=${() => this.sgUpInput && this.sgUpInput.click()}
+              onDragOver=${e => { e.preventDefault(); e.stopPropagation(); if (!sg.upHover) this.setSg({ upHover: true }); }} onDragLeave=${() => this.setSg({ upHover: false })}
+              onDrop=${e => { e.preventDefault(); e.stopPropagation(); this.setSg({ upHover: false }); this.signUpload(e.dataTransfer.files[0]); }}>
+              <span class="sg-drop-icon"><${Icon} d=${P.upload} size=${22} /></span>
+              <strong>Choose a picture of your signature</strong>
+              <span>Or drop it here. Sign on plain white paper for the cleanest result.</span>
+            </button>`
+          : html`<div class="sg-up">
+              <figure><div class="sg-up-box"><img src=${sg.upOrig} alt="Your picture" /></div><figcaption>Your picture</figcaption></figure>
+              <figure><div class="sg-up-box is-clear"><img src=${sg.upUrl} alt="Your signature with the background removed" /></div><figcaption class="is-ok">✓ Background removed</figcaption></figure>
+            </div>
+            <div class="sg-row-between"><span class="muted">${sg.upName}</span><button type="button" class="chip" onClick=${() => this.sgUpInput && this.sgUpInput.click()}>Choose another</button></div>`}
+          ${sg.upErr && html`<div role="alert" class="warn is-error">${sg.upErr}</div>`}
+        </div>`}
+        <label class="sg-remember">
+          <input type="checkbox" checked=${sg.remember} onChange=${e => this.setSg({ remember: e.target.checked })} />
+          <span><strong>Remember on this computer</strong><span>Anyone who uses this computer could use it too.</span></span>
+        </label>
+        <button type="button" class="btn-go sg-use" disabled=${!ready} onClick=${() => this.useSignature(sf)}>Use this signature</button>
+        <span class="sg-sub">${ready ? 'Next you’ll place it on the page.' : { draw: 'Draw your signature on the pad first.', type: 'Type your name first.', upload: 'Choose a picture first.' }[sg.tab]}</span>
+      </div>`;
+      const place = sg.sig && html`<div class="sg-stage">
+        <div class="sg-intro"><h3>Place it on the page</h3><p>Drag a box to move it. Drag its corner to resize it.</p></div>
+        <div class="ctl"><span class="field-label">Your signature</span>
+          <div class="sg-mine"><div class="sg-mine-box"><img src=${sg.sig.url} alt="Your signature" /></div>
+            <button type="button" class="chip" onClick=${() => this.setSg({ stage: 'make' })}>Change</button></div></div>
+        <div class="ctl"><span class="field-label">Add to page ${pi + 1}</span>
+          <button type="button" class="sg-add" onClick=${() => this.signAdd(sf, 'signature')}><${Icon} d=${T.TOOLS.find(t => t.id === 'sign').icon} size=${18} />Add signature</button>
+          <div class="sg-extras">${[['date', 'Date'], ['initials', 'Initials'], ['text', 'Text']].map(([k, label]) => html`<button key=${k} type="button" class="chip" onClick=${() => this.signAdd(sf, k)}>+ ${label}</button>`)}</div>
+        </div>
+        ${selIt && selIt.type !== 'signature' && html`<label class="ctl"><span class="field-label">${selIt.type === 'initials' ? 'Initials' : 'Text in the box'}</span>
+          <input class="text-in" type="text" maxlength=${selIt.type === 'initials' ? 4 : 120} value=${selIt.text} onInput=${e => this.signText(sf, selIt, e.target.value)} /></label>`}
+        <div class="ctl"><span class="field-label">Placed so far <span class="muted">· ${items.length}</span></span>
+          ${!items.length && html`<p class="muted sg-none">Nothing placed yet.</p>`}
+          <ul class="sg-rows">${[...items].sort((a, b) => a.page - b.page || a.id - b.id).map(it => html`<li key=${it.id} class=${st.sgSel === it.id ? 'is-sel' : ''}>
+            <button type="button" class="sg-row" onClick=${() => { this.sgFocus = it.id; this.setSgDoc(sf.id, { page: it.page - 1 }); this.setState({ sgSel: it.id }); }}>
+              <strong>${T.SIGN_LABEL[it.type]}</strong><span class="muted">Page ${it.page}</span></button>
+            <button type="button" class="sq small" aria-label=${`Remove ${T.SIGN_LABEL[it.type].toLowerCase()} on page ${it.page}`} onClick=${() => this.signRemove(sf, it)}><${Icon} d=${P.x} size=${16} /></button>
+          </li>`)}</ul>
+        </div>
+        <p class="sg-keys">Keyboard: select a box, then <kbd>← ↑ → ↓</kbd> moves it. Hold <kbd>Shift</kbd> to move further, <kbd>Alt</kbd> to resize. <kbd>Delete</kbd> removes it.</p>
+      </div>`;
+      signer = html`<div class="tool-panel">
+        ${sd && sd.err ? html`<div role="alert" class="warn">${sf.name}: ${sd.err}</div>` : html`
+        <div class="rd sg">
+          <div class="rd-view">
+            <div class="sg-head"><strong>${sf.name}</strong><span class="muted tnum">${!sd || sd.loading ? 'Reading the PDF…' : placing ? `${pl(items.length, 'item')} placed on ${pl(used, 'page')}` : `${pl(pages.length, 'page')} · preview`}</span></div>
+            <div ref=${el => (this.sgPage = el)} class=${`rd-page sg-page${placing ? ' is-placing' : ''}`} style=${pg ? `aspect-ratio:${pg.w} / ${pg.h};width:min(100%, 460px, ${(70 * pg.w / pg.h).toFixed(2)}vh)` : ''}
+              onPointerDown=${e => { if (placing && !e.target.closest('[data-pl]')) this.setState({ sgSel: null }); }} onPointerMove=${this.signMove} onPointerUp=${this.signDrop} onPointerCancel=${this.signDrop}
+              role="group" aria-label=${pg ? `Page ${pi + 1} of ${sf.name}` : 'Reading the PDF'}>
+              ${pg && html`<img src=${pg.image} alt="" draggable="false" />`}
+              ${sg.sig && onPage.map(box)}
+            </div>
+            ${pages.length > 1 && html`<div class="crop-foot"><span class="pager">
+              <button type="button" class="sq small" aria-label="Previous page" disabled=${pi === 0} onClick=${() => toPage(pi - 1)}><${Icon} d=${P.chevL} size=${16} sw=${2.25} /></button>
+              <span class="pager-label" aria-live="polite">Page ${pi + 1} of ${pages.length}</span>
+              <button type="button" class="sq small" aria-label="Next page" disabled=${pi === pages.length - 1} onClick=${() => toPage(pi + 1)}><${Icon} d=${P.chevR} size=${16} sw=${2.25} /></button>
+            </span></div>
+            <div role="group" aria-label="Pages" class="sg-thumbs">${pages.map((p, i) => { const its = sg.sig ? items.filter(it => it.page === i + 1) : [];
+              return html`<button key=${i} type="button" class="sg-thumb" aria-current=${i === pi ? 'page' : undefined} aria-label=${`Page ${i + 1}${its.length ? `, ${pl(its.length, 'item')} placed` : ''}`} onClick=${() => toPage(i)}>
+                <img src=${p.image} alt="" style=${`aspect-ratio:${p.w} / ${p.h}`} />${its.map(it => html`<span key=${it.id} aria-hidden="true" class="sg-mark" style=${`left:${it.x}%;top:${it.y}%;width:${it.w}%;height:${it.h}%`}></span>`)}
+                <span class="sg-thumb-n" aria-hidden="true">${i + 1}</span></button>`; })}</div>`}
+            <div class="sr-only" aria-live="polite">${st.sgLive}</div>
+          </div>
+          <div class="rd-side sg-side">
+            <ol aria-label="Signing steps" class="sg-steps">
+              ${[['make', 'Make'], ['place', 'Place']].map(([id, label], i) => html`<li key=${id}><button type="button" aria-current=${sg.stage === id ? 'step' : undefined} disabled=${id === 'place' && !sg.sig}
+                onClick=${() => this.setSg({ stage: id })}><span class="sg-step-n">${i + 1}</span>${label}</button></li>`)}
+            </ol>
+            ${placing ? place : make}
+          </div>
+        </div>`}
+        ${pdfs.length > 1 && html`<div class="crop-foot"><span class="tnum">${sf.name}</span><span class="pager">
+          <button type="button" class="sq small" aria-label="Previous PDF" onClick=${() => this.setState({ prev: (oIdx - 1 + pdfs.length) % pdfs.length, sgSel: null })}><${Icon} d=${P.chevL} size=${16} sw=${2.25} /></button>
+          <span class="pager-label">${oIdx + 1} of ${pdfs.length}</span>
+          <button type="button" class="sq small" aria-label="Next PDF" onClick=${() => this.setState({ prev: (oIdx + 1) % pdfs.length, sgSel: null })}><${Icon} d=${P.chevR} size=${16} sw=${2.25} /></button>
+        </span></div>
+        <div class="info muted">Sign one PDF at a time; the arrows switch between them. Only PDFs with something placed are signed.</div>`}
+      </div>`;
+    }
+
     let redactor = null;
     const rf = tool && tool.id === 'redact' ? of : null, rd = rf && st.red[rf.id];
     if (rf) {
@@ -839,7 +1092,7 @@ class App extends Component {
       </div>`; };
     const se = st.stEdit, setSE = o => this.setState(s => ({ stEdit: { ...s.stEdit, ...o }, stMsg: '' }));
     const flip = (k, id) => setSE({ [k]: se[k].includes(id) ? se[k].filter(x => x !== id) : [...se[k], id] });
-    const groups = [['Pictures', ['crop', 'resize', 'compress', 'clean', 'trim', 'cutout', 'trace', 'adjust']], ['PDF', ['combine', 'pages', 'split', 'protect', 'redact', 'pdfcompress']], ['File names', ['rename']]];
+    const groups = [['Pictures', ['crop', 'resize', 'compress', 'clean', 'trim', 'cutout', 'trace', 'adjust']], ['PDF', ['combine', 'pages', 'split', 'protect', 'redact', 'pdfcompress', 'sign']], ['File names', ['rename']]];
     const settingsForm = isAdmin && st.adTab === 'settings' && ad && se && html`<div class="settings">
       <section class="set-block" aria-labelledby="set-tools">
         <h2 id="set-tools">Tools</h2>
@@ -1019,7 +1272,7 @@ class App extends Component {
     const nav = [['convert', 'Convert', '#top'], ['how', 'How it works', '#how'], ['tools', 'Tools', '#tools'], ['formats', 'Formats', '#formats']];
     const toggleTheme = () => { const t = isDark ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); };
     const next1Label = !n ? 'Add a file to continue' : isEdit && tool ? `Next: ${tool.pdf ? `${tool.want} the PDF` : (tool.lower || tool.label.toLowerCase())}` : 'Next: choose what to do';
-    const runLabel = isEdit ? (!tool ? 'Pick a tool first' : tool.id === 'pages' ? (m > 1 ? `Save ${m} new PDFs` : 'Save as new PDF') : tool.id === 'redact' ? (redTotal ? `Redact ${redTotal} area${redTotal === 1 ? '' : 's'}` : 'Mark something to redact') : `${tool.verb} ${mPlural}`) : merging ? `Combine ${plural} into one PDF` : (fmt ? `Convert ${plural} to ${fmt.label}` : 'Pick a format first');
+    const runLabel = isEdit ? (!tool ? 'Pick a tool first' : tool.id === 'pages' ? (m > 1 ? `Save ${m} new PDFs` : 'Save as new PDF') : tool.id === 'sign' ? (!st.sg.sig ? 'Make your signature first' : !sgFiles ? 'Place your signature first' : sgFiles === 1 ? 'Sign and save as new PDF' : `Sign ${sgFiles} PDFs`) : tool.id === 'redact' ? (redTotal ? `Redact ${redTotal} area${redTotal === 1 ? '' : 's'}` : 'Mark something to redact') : `${tool.verb} ${mPlural}`) : merging ? `Combine ${plural} into one PDF` : (fmt ? `Convert ${plural} to ${fmt.label}` : 'Pick a format first');
     const busyTitle = st.merged ? `Combining ${st.merged.count} files…` : `${isEdit && tool ? BUSY_VERB[tool.id] : 'Converting'} ${Math.min(settled + 1, jobsList.length)} of ${jobsList.length}…`;
     const doneTitle = st.merged ? 'One PDF ready' : done.length === jobsList.length ? `${done.length} file${done.length > 1 ? 's' : ''} ready` : `${done.length} of ${jobsList.length} ready`;
     const downloadAll = async () => {
@@ -1328,6 +1581,7 @@ ${!activity && html`<section id="convert" class="hero" aria-labelledby="conv-h">
             </div>`}
             ${tool && tool.id === 'pages' && organizer}
             ${tool && tool.id === 'redact' && redactor}
+            ${tool && tool.id === 'sign' && signer}
 
             ${tool && tool.id === 'rename' && html`<div class="tool-panel tight">
               <label class="ctl"><span class="field-label">Name pattern</span>

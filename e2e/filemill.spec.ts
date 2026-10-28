@@ -129,12 +129,12 @@ test('Edit shows the tools that fit the files, and each tool skips the others', 
   await addFiles(page, 'two_pages.pdf');
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await expect(tiles).toHaveText(['PDF pages', 'Split PDF', 'Protect PDF', 'Redact PDF', 'Compress PDF', 'Rename files']);
+  await expect(tiles).toHaveText(['PDF pages', 'Split PDF', 'Protect PDF', 'Redact PDF', 'Compress PDF', 'Sign a PDF', 'Rename files']);
   await page.getByRole('button', { name: 'Back' }).click();
   await page.locator('input[type=file]').setInputFiles([fx('logo_padded.png')]);
   await expect(page.locator('.file')).toHaveCount(2);
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await expect(tiles).toHaveCount(14);
+  await expect(tiles).toHaveCount(15);
   await expect(page.getByRole('group', { name: 'Edit tools' }).locator('.tile-group > .field-label')).toHaveText(['Pictures', 'PDF', 'File names']);
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Resize/ }).click();
   await expect(page.getByText('Resize works on pictures only, so it skips the 1 PDF.')).toBeVisible();
@@ -870,4 +870,63 @@ test('Compress PDF: under a size, typed in MB', async ({ page }) => {
   await expect(page.getByRole('button', { name: '500 KB' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Compress 1 PDF' }).click();
   await expect(page.locator('.job-note')).toHaveText('Already under 500 KB. You get the original.');
+});
+
+// Sign a PDF (FM-117, mock "FileMill Sign a PDF").
+async function openSign(page: Page) {
+  await page.getByRole('button', { name: /Sign a PDF/ }).first().click();
+  await addFiles(page, 'two_pages.pdf');
+  await page.getByRole('button', { name: 'Next: sign the PDF' }).click();
+  await expect(page.locator('.sg-page img')).toBeVisible();
+}
+
+test('Sign a PDF: draw a signature, place it with the keyboard, add a date, and save a signed copy', async ({ page }) => {
+  await openSign(page);
+  await expect(page.getByRole('button', { name: 'Make your signature first' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Use this signature' })).toBeDisabled();
+  const pad = page.getByLabel('Signature pad');
+  await pad.scrollIntoViewIfNeeded();
+  const b = (await pad.boundingBox())!;
+  await page.mouse.move(b.x + 40, b.y + 120);
+  await page.mouse.down();
+  for (const [x, y] of [[80, 60], [120, 130], [170, 50], [220, 120], [270, 70]]) await page.mouse.move(b.x + x, b.y + y, { steps: 4 });
+  await page.mouse.up();
+  await page.getByRole('button', { name: 'Use this signature' }).click();
+
+  const sig = page.getByRole('button', { name: /^Signature on page 1/ });
+  await expect(sig).toBeFocused();
+  const before = (await sig.boundingBox())!;
+  await page.keyboard.press('Shift+ArrowUp');
+  await expect.poll(async () => (await sig.boundingBox())!.y).toBeLessThan(before.y - 5);
+  await page.getByRole('button', { name: '+ Date' }).click();
+  await expect(page.getByRole('button', { name: /^Date on page 1/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.locator('.pager-label').first()).toHaveText('Page 2 of 2');
+  await page.getByRole('button', { name: '+ Text' }).click();
+  await page.getByLabel('Text in the box').fill('Received');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.sg-rows li')).toHaveCount(3);
+  await shot(page, 'step2-sign');
+  await page.getByRole('button', { name: 'Remove text on page 2' }).click();
+  await expect(page.locator('.sg-rows li')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Sign and save as new PDF' }).click();
+  await expect(page.locator('.job-title')).toHaveText('two_pages_signed.pdf');
+  await expect(page.locator('.job-note')).toHaveText("Signed: 2 items on 1 page. This adds a picture of your signature. It isn't a certified digital signature.");
+});
+
+test('Sign a PDF: a typed signature in a handwriting style', async ({ page }) => {
+  await openSign(page);
+  await page.getByRole('tab', { name: 'Type' }).click();
+  await expect(page.getByRole('tab', { name: 'Type' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByLabel('Your name').fill('Dana Whitfield');
+  await page.getByRole('radio', { name: 'Style 2' }).click();
+  await expect(page.getByRole('radio', { name: 'Style 2' })).toHaveAttribute('aria-checked', 'true');
+  await shot(page, 'step2-sign-type');
+  await page.getByRole('button', { name: 'Use this signature' }).click();
+  await expect(page.getByRole('img', { name: 'Your signature' })).toBeVisible();
+  await page.getByRole('button', { name: '+ Initials' }).click();
+  await expect(page.getByRole('textbox', { name: 'Initials' })).toHaveValue('DW');
+  await page.getByRole('button', { name: 'Sign and save as new PDF' }).click();
+  await expect(page.locator('.job-title')).toHaveText('two_pages_signed.pdf');
 });

@@ -34,7 +34,7 @@ SECURITY_HEADERS = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "n
                     "Cross-Origin-Opener-Policy": "same-origin"}
 # Reachable without signing in: what the page needs to show the sign-in screen, and Prometheus scraping.
 # Routes that run a job, and so count towards fair use (FM-115).
-JOB_ROUTES = ("/api/convert", "/api/tools/", "/api/combine", "/api/preview", "/api/pdf/thumbs", "/api/pdf/find")
+JOB_ROUTES = ("/api/convert", "/api/tools/", "/api/combine", "/api/preview", "/api/pdf/thumbs", "/api/pdf/find", "/api/pdf/sign-pages")
 OPEN = {"/api/health", "/api/auth/me", "/api/auth/login", "/api/auth/logout", "/api/metrics", "/api/brand.css", "/api/brand/logo"}
 log = logging.getLogger("filemill")
 
@@ -487,6 +487,17 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         job, src, kind = await accept(request, file)
         try:
             body = await run_job(pdftools.thumbs, src, kind)
+        finally:
+            shutil.rmtree(job, ignore_errors=True)
+        return JSONResponse(body, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/pdf/sign-pages")
+    async def pdf_sign_pages(request: Request, file: UploadFile = File(...)):
+        note(request, action="sign-pages")
+        allowed(tool="sign")
+        job, src, kind = await accept(request, file)
+        try:
+            body = await run_job(pdftools.sign_pages, src, kind)
         finally:
             shutil.rmtree(job, ignore_errors=True)
         return JSONResponse(body, headers={"Cache-Control": "no-store"})

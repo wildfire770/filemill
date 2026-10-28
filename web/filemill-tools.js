@@ -19,7 +19,61 @@ export const TOOLS = [
   { id: 'protect', pdf: true, label: 'Protect PDF', verb: 'Protect', sub: 'Watermark, numbers, password', want: 'protect', suffix: 'protected', icon: 'M5 11h14v10H5zM7 11V7a5 5 0 0 1 10 0v4' },
   { id: 'redact', pdf: true, label: 'Redact PDF', verb: 'Redact', sub: 'Remove names and numbers', want: 'redact', suffix: 'redacted', icon: 'M3 5h18v4H3zM3 13h10v4H3zM17 13h4v4h-4z' },
   { id: 'pdfcompress', pdf: true, label: 'Compress PDF', verb: 'Compress', sub: 'Smaller for email', want: 'compress', suffix: 'compressed', icon: 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7' },
+  { id: 'sign', pdf: true, label: 'Sign a PDF', verb: 'Sign', sub: 'Draw, type or upload', want: 'sign', suffix: 'signed', icon: 'M3 17c3-3 4-9 6-9s1 7 3 7 2-4 4-4 1 3 3 3M3 21h18' },
 ];
+
+// Sign a PDF (FM-117, mock "FileMill Sign a PDF"). Signatures and initials become PNGs here, in the handwriting fonts
+// shipped in web/fonts, so the server only places pictures; dates and notes go in as real text.
+export const SIGN_INK = '#1B1F5E';
+export const SIGN_FONTS = [
+  { ff: "'Caveat', cursive", weight: 500, panel: 40 },
+  { ff: "'Dancing Script', cursive", weight: 600, panel: 34 },
+  { ff: "'Homemade Apple', cursive", weight: 400, panel: 24 },
+];
+// Size (width and height, % of the page) and where each kind goes when added.
+export const SIGN_SIZES = { signature: [34, 7.5], initials: [12, 5.5], date: [22, 4.5], text: [28, 4.5] };
+export const SIGN_LABEL = { signature: 'Signature', initials: 'Initials', date: 'Date', text: 'Text' };
+export const initialsOf = name => name.trim().split(/\s+/).map(w => w[0] || '').join('').toUpperCase().slice(0, 3);
+export const today = () => new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+// The drawn or found ink, cropped to its edges with a little room; null if there's none.
+export function trimCanvas(c, pad = 10) {
+  const W = c.width, H = c.height, d = c.getContext('2d').getImageData(0, 0, W, H).data;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(W - 1, x1 + pad); y1 = Math.min(H - 1, y1 + pad);
+  const o = canvasOf(x1 - x0 + 1, y1 - y0 + 1); o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+  return o.toDataURL('image/png');
+}
+// A typed name (or initials) as a picture in one of the handwriting fonts.
+export async function textSignature(text, font) {
+  const f = SIGN_FONTS[font] || SIGN_FONTS[0], size = 120, spec = `${f.weight} ${size}px ${f.ff}`;
+  try { await document.fonts.load(spec, text); } catch (e) { /* falls back to the browser's cursive */ }
+  const m = canvasOf(1, 1).getContext('2d'); m.font = spec;
+  const c = canvasOf(Math.min(m.measureText(text).width + size, 2200), size * 2), x = c.getContext('2d');
+  x.font = spec; x.fillStyle = SIGN_INK; x.textBaseline = 'middle'; x.fillText(text, size / 2, size);
+  return trimCanvas(c, 6);
+}
+// A photo of a signature on paper: light paper becomes see-through, the ink stays (the mock's threshold).
+export function cleanSignature(img) {
+  const k = Math.min(1, 1200 / Math.max(img.width, img.height)), c = canvasOf(img.width * k, img.height * k), x = c.getContext('2d');
+  x.drawImage(img, 0, 0, c.width, c.height);
+  const id = x.getImageData(0, 0, c.width, c.height), d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const l = .299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2];
+    d[i + 3] = Math.min(d[i + 3], l >= 170 ? 0 : l > 115 ? Math.round((170 - l) / 55 * 255) : 255);
+  }
+  x.putImageData(id, 0, 0);
+  return trimCanvas(c);
+}
+// What the server needs: each picture once, and every placed item as fractions of the page.
+export function signParams(items, sigUrl) {
+  const images = [], at = url => { let i = images.indexOf(url); if (i < 0) { images.push(url); i = images.length - 1; } return i; };
+  return { images, items: items.map(it => {
+    const box = { page: it.page, x0: +(it.x / 100).toFixed(5), y0: +(it.y / 100).toFixed(5), x1: +((it.x + it.w) / 100).toFixed(5), y1: +((it.y + it.h) / 100).toFixed(5) };
+    return it.type === 'signature' ? { ...box, image: at(sigUrl) } : it.type === 'initials' ? { ...box, image: at(it.url) } : { ...box, text: it.text };
+  }) };
+}
 export const isPdf = f => f.cat === 'pdf';
 // Which added files a tool works on: PDF tools take PDFs, picture tools everything else, "any" tools all of them.
 export const fitsTool = (t, f) => !!t.any || !!t.pdf === isPdf(f);

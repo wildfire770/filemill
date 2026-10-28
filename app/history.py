@@ -16,7 +16,7 @@ from pathlib import Path
 JOBS = ("convert", "tool", "combine")
 # "What FileMill replaces" on the Usage tab (FM-109): jobs people would otherwise need a PDF editor or a picture
 # editor for. Conversions are counted on their own.
-PDF_TOOLS = ("pages", "split", "protect", "redact", "pdfcompress")
+PDF_TOOLS = ("pages", "split", "protect", "redact", "pdfcompress", "sign")
 PICTURE_TOOLS = ("crop", "resize", "compress", "clean", "trim", "cutout", "trace", "adjust")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (

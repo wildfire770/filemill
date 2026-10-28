@@ -26,6 +26,7 @@ FileMill aims to meet **WCAG 2.2 level AA**. This page says what was checked, ho
 - **Ctrl+K search** to jump to any tool or format; arrows, Enter and Escape.
 - **Crop & rotate:** arrow keys move the frame (Shift for larger steps); shape, size, rotate and flip are buttons.
 - **PDF pages:** select pages, then Rotate, Earlier, Later, Delete and Undo, without dragging.
+- **Sign a PDF:** typing a name makes a signature without drawing. Every placed box is a button: arrow keys move it (Shift for bigger steps), Alt and arrows resize it, Delete removes it, Escape lets go; moves are announced. The placed list has a Remove button for each item.
 - **Redact PDF:** "Find and mark" and "Names or words" mark text without drawing; each mark is a button that can be skipped.
 - **Cut out, Points mode:** Enter closes the outline and Backspace removes the last point; the magic wand's tolerance is a slider.
 - Sign-in, the user menu, Your recent jobs, Usage, Audit log and Branding.
@@ -35,6 +36,7 @@ FileMill aims to meet **WCAG 2.2 level AA**. This page says what was checked, ho
 | Where | What | Workaround |
 | --- | --- | --- |
 | Cut out (lasso, magic wand) | Placing outline points and wand clicks needs a mouse, pen or touchscreen | Ask a colleague, or use Remove location / Crop for simpler jobs. A keyboard way to place points is on the list |
+| Sign a PDF | The signature pad needs a pointer | Type or Upload make a signature without one |
 | Redact PDF | Drawing a box by hand needs a pointer (needed on scanned pages) | Find and mark covers typed text; scans need a pointer for now |
 | PDF pages | Dragging cards is pointer-only | Earlier and Later do the same with the keyboard |
 | Screen readers | Not yet tested with one | Report problems to IT, who can pass them on |

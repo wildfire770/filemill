@@ -168,6 +168,16 @@ export async function fileFromUrl(url) {
   return new File([blob], name, { type });
 }
 
+// Page pictures for Sign a PDF (FM-117): { pages: [{ w, h, image }] }.
+export async function pdfSignPages(file, base) {
+  const fd = new FormData(); fd.append('file', file, file.name);
+  const r = await postForm(base + '/api/pdf/sign-pages', fd);
+  let body = {}; try { body = await r.json(); } catch (e) {}
+  if (r.status === 401) signedOut();
+  if (!r.ok) throw new Error(body.detail || `The server couldn't read this PDF (error ${r.status}).`);
+  return body;
+}
+
 // Page thumbnails for the PDF page organizer: { pages: [{ w, h, thumb }] }.
 export async function pdfThumbs(file, base) {
   const fd = new FormData(); fd.append('file', file, file.name);

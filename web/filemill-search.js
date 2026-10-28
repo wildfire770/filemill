@@ -15,6 +15,7 @@ export const SYNONYMS = {
   pages: ['reorder', 'organise', 'organize', 'rotate pages', 'delete pages', 'remove pages', 'move pages', 'order'],
   split: ['extract', 'pull out', 'separate', 'break up', 'single pages'],
   protect: ['password', 'watermark', 'page numbers', 'lock', 'secure', 'draft', 'confidential'],
+  sign: ['signature', 'e-sign', 'esign', 'initials', 'docusign', 'contract', 'agreement', 'autograph', 'date'],
   redact: ['black out', 'blackout', 'hide', 'censor', 'remove names', 'phone numbers', 'email addresses', 'account numbers', 'privacy'],
   pdfcompress: ['smaller pdf', 'shrink pdf', 'reduce pdf', 'email', 'attachment', 'too big', 'under 2 mb', 'target size', 'size limit', 'upload limit', 'form'],
   png: ['transparent', 'screenshot', 'lossless', 'heic', 'iphone'],

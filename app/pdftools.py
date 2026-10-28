@@ -1,12 +1,15 @@
 """PDF tools: split (FM-055), compress (FM-064), the page organizer (FM-054), protect (FM-057) and redact (FM-056). Contract in docs/api.md.
 Built on PyMuPDF (ADR 0003). Each tool takes one PDF and returns one PDF, or a ZIP when there are several."""
 import base64
+import binascii
+import io
 import re
 import zipfile
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from PIL import Image, UnidentifiedImageError
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from . import errors, imaging
 from .convert import Result
@@ -20,6 +23,10 @@ PAGE_PX = 1000  # redaction preview: big enough to read the text you're marking
 PDF = "application/pdf"
 # Images above `threshold` DPI are resampled to `target` DPI and saved as JPEG at `quality`. Text and vector art are untouched.
 LEVELS = {"small": (110, 96, 60), "balanced": (170, 144, 75), "light": (240, 200, 85)}
+# Sign a PDF (FM-117). The form field holding the params is capped at 1 MB, so pictures are sent once and referred to.
+MAX_SIGN_IMAGES, MAX_SIGN_IMAGE_CHARS, MAX_SIGN_ITEMS, MAX_SIGN_PAGES, MAX_SIGN_PX = 4, 240_000, 40, 60, 2400
+SIGN_PAGE_PX = 900
+SIGN_INK = (27 / 255, 31 / 255, 94 / 255)  # #1B1F5E, the ink colour on the page
 # Tried in this order to get under a target size; the last one is only used for that.
 TARGET_STEPS = [("light", "Best quality"), ("balanced", "Balanced"), ("small", "Smallest"), ("tiny", "the smallest possible")]
 LEVELS["tiny"] = (80, 72, 45)
@@ -88,6 +95,35 @@ class RedactParams(_Strict):
     boxes: list[Box] = Field(default_factory=list, max_length=MAX_MARKS)
 
 
+class SignItem(_Strict):
+    """One thing placed on a page (FM-117), as fractions of the page as it's shown: a picture from `images` (a signature
+    or initials, drawn on the page in the browser) or plain text (a date or a note)."""
+    page: int = Field(ge=1)
+    x0: float = Field(ge=0, le=1)
+    y0: float = Field(ge=0, le=1)
+    x1: float = Field(ge=0, le=1)
+    y1: float = Field(ge=0, le=1)
+    image: int | None = Field(None, ge=0, lt=MAX_SIGN_IMAGES)
+    text: str = Field("", max_length=120)
+
+    @model_validator(mode="after")
+    def _one(self) -> "SignItem":
+        if (self.image is None) == (not self.text.strip()) or self.x1 - self.x0 < 0.01 or self.y1 - self.y0 < 0.005:
+            raise ValueError("an item is a picture or text, with a size")
+        return self
+
+
+class SignParams(_Strict):
+    images: list[str] = Field(default_factory=list, max_length=MAX_SIGN_IMAGES)  # PNG, base64 or a data: URL
+    items: list[SignItem] = Field(min_length=1, max_length=MAX_SIGN_ITEMS)
+
+    @model_validator(mode="after")
+    def _refs(self) -> "SignParams":
+        if any(len(i) > MAX_SIGN_IMAGE_CHARS for i in self.images) or any(it.image is not None and it.image >= len(self.images) for it in self.items):
+            raise ValueError("bad picture")
+        return self
+
+
 class FindParams(_Strict):
     """Words or names to look for (whole phrases, any case), and whether to send page pictures back too."""
     terms: list[str] = Field(default_factory=list, max_length=20)
@@ -102,7 +138,8 @@ class FindParams(_Strict):
         return [t for t in out if len(t) >= 2]
 
 
-PARAMS: dict[str, type[_Strict]] = {"split": SplitParams, "pdfcompress": PdfCompressParams, "pages": PagesParams, "protect": ProtectParams, "redact": RedactParams}
+PARAMS: dict[str, type[_Strict]] = {"split": SplitParams, "pdfcompress": PdfCompressParams, "pages": PagesParams, "protect": ProtectParams, "redact": RedactParams,
+                                     "sign": SignParams}
 
 
 def parse_ranges(text: str, count: int) -> list[tuple[int, int]]:
@@ -405,7 +442,75 @@ def run(tool: str, params: _Strict, src: Path, kind: Kind, base: str, job: Path)
         return protect(params, src, base, job)  # type: ignore[arg-type]
     if tool == "redact":
         return redact(params, src, base, job)  # type: ignore[arg-type]
+    if tool == "sign":
+        return sign(params, src, base, job)  # type: ignore[arg-type]
     raise errors.unknown_tool(tool)
+
+
+def _signature(data: str) -> tuple[bytes, float]:
+    """A placed picture, re-encoded through Pillow so only plain pixels reach the PDF. Returns PNG bytes and width/height."""
+    try:
+        raw = base64.b64decode(data.split(",", 1)[1] if data.startswith("data:") else data, validate=True)
+        with Image.open(io.BytesIO(raw)) as im:
+            if im.format != "PNG" or max(im.size) > MAX_SIGN_PX:
+                raise errors.bad_params("sign")
+            out = io.BytesIO()
+            im.convert("RGBA").save(out, "PNG", optimize=True)
+            return out.getvalue(), im.width / im.height
+    except (binascii.Error, ValueError, UnidentifiedImageError, OSError):
+        raise errors.bad_params("sign")
+
+
+def sign(p: SignParams, src: Path, base: str, job: Path) -> Result:
+    """Put each signature, initials, date or note where it was placed. A visible signature, not a certificate-based one."""
+    fitz = imaging.fitz
+    pics = [_signature(i) for i in p.images]
+    out = job / "output.pdf"
+    with _open(src) as doc:
+        if doc.page_count > MAX_SIGN_PAGES:
+            raise errors.too_many_pages(MAX_SIGN_PAGES, "Sign a PDF")
+        if any(it.page > doc.page_count for it in p.items):
+            raise errors.bad_params("sign")
+        for it in p.items:
+            page = doc[it.page - 1]
+            vis = page.rect
+            x0, y0, x1, y1 = it.x0 * vis.width, it.y0 * vis.height, it.x1 * vis.width, it.y1 * vis.height
+            if it.image is not None:
+                png, aspect = pics[it.image]
+                # As on the page: as big as fits in the box, against its left edge, centred top to bottom.
+                w = min(x1 - x0, (y1 - y0) * aspect)
+                h = w / aspect
+                top = y0 + (y1 - y0 - h) / 2
+                shown = fitz.Rect(x0, top, x0 + w, top + h)
+                page.insert_image((shown * page.derotation_matrix).normalize(), stream=png, rotate=page.rotation, overlay=True)
+            else:
+                text = " ".join(it.text.split())
+                size = min((y1 - y0) * 0.6, (x1 - x0) * 0.94 / max(fitz.get_text_length(text, fontname="helv", fontsize=1), 0.01))
+                _stamp(page, text, fitz.Point(x0 + (x1 - x0) * 0.02, (y0 + y1) / 2 + size * 0.35), size, "helv", SIGN_INK)
+        doc.save(out, garbage=3, deflate=True)
+    pages = len({it.page for it in p.items})
+    n = len(p.items)
+    what = f"{n} item{'s' if n != 1 else ''} on {pages} page{'s' if pages != 1 else ''}"
+    return Result(out, PDF, f"{base}_signed.pdf", f"Signed: {what}. This adds a picture of your signature. It isn't a certified digital signature.")
+
+
+def sign_pages(src: Path, kind: Kind) -> dict:
+    """Page pictures big enough to place a signature on, for Sign a PDF. Nothing is changed or kept."""
+    if kind.family != "pdf":
+        raise errors.pdf_only()
+    imaging.check_engine(kind)
+    fitz = imaging.fitz
+    with _open(src) as doc:
+        if doc.page_count > MAX_SIGN_PAGES:
+            raise errors.too_many_pages(MAX_SIGN_PAGES, "Sign a PDF")
+        pages = []
+        for page in doc:
+            r = page.rect
+            zoom = SIGN_PAGE_PX / max(r.width, r.height)
+            pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+            data = base64.b64encode(pix.tobytes("jpeg", jpg_quality=72)).decode()
+            pages.append({"w": pix.width, "h": pix.height, "image": f"data:image/jpeg;base64,{data}"})
+    return {"pages": pages}
 
 
 def thumbs(src: Path, kind: Kind) -> dict:

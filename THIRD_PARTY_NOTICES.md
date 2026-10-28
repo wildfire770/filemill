@@ -8,6 +8,8 @@ FileMill is licensed under the GNU Affero General Public License v3.0 (see `LICE
 | --- | --- | --- |
 | Preact + htm (`htm/preact/standalone.module.js`, htm 3.1.1) | `web/vendor/htm-preact-standalone.js` | Preact: MIT, © Jason Miller. htm: Apache-2.0, © Google LLC |
 | Sora font (latin subset, via @fontsource/sora 5.1.0) | `web/fonts/` | SIL Open Font License 1.1, © The Sora Project Authors; full text in `web/fonts/OFL.txt` |
+| Caveat 500 and Dancing Script 600 (latin subsets, via @fontsource 5.3.0), for typed signatures | `web/fonts/` | SIL Open Font License 1.1, © The Caveat Project Authors and © The Dancing Script Project Authors; same licence text as `web/fonts/OFL.txt` |
+| Homemade Apple 400 (latin subset, via @fontsource/homemade-apple 5.3.0), for typed signatures | `web/fonts/` | Apache License 2.0, © Font Diner; full text in `web/fonts/LICENSE-Apache-2.0.txt` |
 | Lucide icons (path data inlined in `web/app.js` and `web/filemill-tools.js`) | `web/` | ISC, © Lucide Contributors |
 
 ## Python packages (server)

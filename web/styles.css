@@ -817,3 +817,6 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .sg-thumb img, .ws-file-thumb img, .rd-page img, .thumb img { animation: fm-in var(--dur-2) var(--ease-enter); }
 .cmp.is-loading span { animation: fm-in var(--dur-1) var(--ease-enter) 300ms both; }
 .btn-dl { min-width: 15ch; justify-content: center; }
+/* Copy text (FM-112): the text right on the result, to copy. */
+.job-textout { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.job-textout textarea { width: 100%; box-sizing: border-box; min-height: 120px; max-height: 320px; resize: vertical; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--color-base-100); color: var(--color-base-content); font: 14px/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace; }

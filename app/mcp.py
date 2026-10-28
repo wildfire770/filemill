@@ -31,6 +31,8 @@ DESCRIPTIONS = {
     "split": "Split a PDF: every page on its own (`mode` each), some pages pulled out into one PDF (extract, `ranges` like \"1-3, 5\"), or several parts (ranges).",
     "protect": "Add a diagonal watermark (`watermark`), page numbers (`numbers`: left, center or right) or an opening password (`password`, 8+ characters) to a PDF.",
     "pdfcompress": "Make a PDF smaller for email: `level` small, balanced or light, or `target_kb` to get it under a size.",
+    "ocr": "Make a scanned PDF or a photo of a document searchable: an invisible text layer is added over the scanned pages; they look the same. `lang` is Tesseract language codes, e.g. eng or eng+deu.",
+    "text": "Read the text in a picture or a PDF (scans included) and return it as plain text. `lang` as for ocr; `layout` paragraphs or lines.",
     "sign": "Put a signature picture (PNG in `images`), a date or text on PDF pages at the given places (fractions of the page, 0 to 1). A visible signature, not a certified digital one.",
 }
 FILE = {"type": "object", "description": "A file: its name and its contents, base64-encoded.",

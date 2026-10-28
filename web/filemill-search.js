@@ -16,6 +16,8 @@ export const SYNONYMS = {
   split: ['extract', 'pull out', 'separate', 'break up', 'single pages'],
   protect: ['password', 'watermark', 'page numbers', 'lock', 'secure', 'draft', 'confidential'],
   blur: ['blur', 'pixelate', 'hide face', 'faces', 'number plate', 'licence plate', 'license plate', 'censor photo', 'mosaic', 'anonymise', 'anonymize'],
+  ocr: ['ocr', 'searchable', 'scan', 'scanned', 'text recognition', 'search a pdf', 'select text', 'pdf/a'],
+  text: ['copy text', 'text from image', 'text from picture', 'extract text', 'ocr', 'read text', 'screenshot text', 'photo of a document'],
   sign: ['signature', 'e-sign', 'esign', 'initials', 'docusign', 'contract', 'agreement', 'autograph', 'date'],
   redact: ['black out', 'blackout', 'hide', 'censor', 'remove names', 'phone numbers', 'email addresses', 'account numbers', 'privacy'],
   pdfcompress: ['smaller pdf', 'shrink pdf', 'reduce pdf', 'email', 'attachment', 'too big', 'under 2 mb', 'target size', 'size limit', 'upload limit', 'form'],

@@ -9,7 +9,7 @@ import vtracer
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from . import errors, imaging, pdftools
+from . import errors, imaging, ocr, pdftools
 from .config import Settings
 from .convert import Result
 from .imaging import FORMATS, HEIC, ICO, Fmt
@@ -334,7 +334,7 @@ class NoParams(_Strict):
 
 PARAMS: dict[str, type[BaseModel]] = {"crop": CropParams, "resize": ResizeParams, "compress": CompressParams, "clean": NoParams, "trim": NoParams, "blur": BlurParams,
                                      "adjust": AdjustParams, "cutout": CutoutParams, "trace": TraceParams,
-                                     **pdftools.PARAMS}
+                                     **pdftools.PARAMS, **ocr.PARAMS}
 
 
 def parse_params(tool: str, raw: str | None) -> BaseModel:
@@ -408,6 +408,8 @@ def _original(src: Path, kind: Kind, base: str, tool: str, note: str) -> Result:
 
 
 def run(tool: str, params: BaseModel, src: Path, kind: Kind, base: str, job: Path, settings: Settings) -> Result:
+    if tool in ocr.PARAMS:
+        return ocr.run(tool, params, src, kind, base, job, settings)
     if tool in PDF_TOOLS:
         return pdftools.run(tool, params, src, kind, base, job)  # type: ignore[arg-type]
     if kind.family != "image":

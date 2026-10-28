@@ -121,6 +121,8 @@ IT sets FileMill up with environment variables; the full list is in [configurati
 | `FILEMILL_USER_HEADER` | empty | A sign-in proxy passes the user's name (section 4) |
 | `FILEMILL_AUDIT` / `FILEMILL_METRICS` | `true` | You don't want the audit log or `/api/metrics` |
 
+**Text recognition languages.** The image reads English. For more, build it with the Debian language packages, e.g. `docker build --build-arg OCR_LANGS="tesseract-ocr-eng tesseract-ocr-deu tesseract-ocr-fra" .`; each language is roughly 5–15 MB, and people pick the languages on the page.
+
 ## 4. Sign-in
 
 FileMill has no accounts of its own. Pick one of these ([ADR 0005](decisions/0005-sign-in.md); every setting is in [configuration.md](configuration.md#sign-in)):

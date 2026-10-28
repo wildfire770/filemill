@@ -19,7 +19,7 @@ from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import admin_settings, assistants as assistants_mod, audit, auth, mcp, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import admin_settings, assistants as assistants_mod, audit, auth, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -183,12 +183,14 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
                 "pdf": imaging.HAS_PDF,
                 # Office and media converters aren't built yet (backlog FM-058, FM-060), even if the binaries exist.
                 "office": False,
+                "ocr": ocr.available(),
                 "media": False,
             },
             "limits": {"max_mb": s.max_mb, "max_pixels": settings.max_pixels, "ttl_min": s.ttl_min},
             "retention": {"none": store.values.no_retention, "recent_in_browser": store.values.recent_in_browser},
             "disabled": store.public(),
             "assistants": keys is not None and store.values.assistants,
+            "ocr_langs": list(ocr.languages()),
             "scan": {"enabled": scanner is not None, "ok": await scanner.ping() if scanner else None},
             "auth": settings.auth,
             "brand": brands.brand.public(),
@@ -433,13 +435,13 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             shutil.rmtree(job, ignore_errors=True)
             raise
 
-    async def run_job(fn, *args):
+    async def run_job(fn, *args, timeout: float | None = None):
         """Run a job with the time limit. With FILEMILL_ISOLATION=process (the default), in its own worker process
         with memory and CPU caps and no network (app/worker.py); otherwise in a thread."""
         s = cfg()
         try:
             async with job_slots:
-                return await _run(fn, args, s)
+                return await _run(fn, args, s, timeout or s.job_timeout_s)
         except asyncio.TimeoutError:
             raise errors.timed_out()
         except errors.FileMillError:
@@ -451,10 +453,10 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             log.exception("job failed")
             raise errors.damaged()
 
-    async def _run(fn, args, s):
+    async def _run(fn, args, s, timeout_s):
         if s.isolation == "process":
-            return await asyncio.to_thread(worker.run, fn, args, s, s.job_timeout_s, s.job_memory_mb)
-        return await asyncio.wait_for(run_in_threadpool(fn, *args), s.job_timeout_s)
+            return await asyncio.to_thread(worker.run, fn, args, s, timeout_s, s.job_memory_mb)
+        return await asyncio.wait_for(run_in_threadpool(fn, *args), timeout_s)
 
     def send(request: Request, result: convert_mod.Result, job: Path) -> FileResponse:
         note(request, bytes_out=result.path.stat().st_size)
@@ -465,11 +467,11 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         gone = BackgroundTask(shutil.rmtree, job, ignore_errors=True) if store.values.no_retention else None
         return FileResponse(result.path, media_type=result.media_type, headers=headers, background=gone)
 
-    async def process(request: Request, upload: UploadFile, fn, *extra):
+    async def process(request: Request, upload: UploadFile, fn, *extra, timeout: float | None = None):
         """A single-file job: fn(src, kind, base, job, *extra), an entry point in app/jobs.py."""
         job, src, kind = await accept(request, upload)
         try:
-            result = await run_job(fn, src, kind, safe_base(upload.filename), job, *extra)
+            result = await run_job(fn, src, kind, safe_base(upload.filename), job, *extra, timeout=timeout)
         except errors.FileMillError:
             # Nothing to download, so don't keep the upload until the TTL sweep.
             shutil.rmtree(job, ignore_errors=True)
@@ -697,7 +699,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         p = tools.parse_params(tool, params)
         note(request, target=tool)
         allowed(tool=tool)
-        return await process(request, file, jobs.tool, tool, p, cfg())
+        return await process(request, file, jobs.tool, tool, p, cfg(), timeout=cfg().ocr_timeout_s if tool in ocr.PARAMS else None)
 
     @app.post("/api/combine")
     async def combine(request: Request, files: list[UploadFile] = File(...)):

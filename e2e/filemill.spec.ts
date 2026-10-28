@@ -769,7 +769,7 @@ test('PDF results have no Copy button', async ({ page }) => {
   await page.getByRole('group', { name: 'Common formats' }).getByRole('button', { name: /^PDF/ }).click();
   await page.getByRole('button', { name: 'Convert 1 file to PDF' }).click();
   await expect(page.locator('.job-title')).toHaveText('photo_rotated.pdf');
-  await expect(page.getByRole('button', { name: /^Copy / })).toHaveCount(0);
+  await expect(page.locator('.jobs').getByRole('button', { name: /^Copy / })).toHaveCount(0);
 });
 
 // --- Ctrl+K search (FM-100) -----------------------------------------------------------------------------------
@@ -1102,4 +1102,42 @@ test('Workspace: hand-off, zoom, files, Back keeps the work, and the result insi
   await expect(ws.getByRole('link', { name: 'Save photo_rotated_blurred.jpg' })).toBeVisible();
   await ws.getByRole('button', { name: 'Make changes' }).click();
   await expect(page.getByRole('button', { name: 'Blur 1 picture' })).toBeVisible();
+});
+
+// Text recognition (FM-059, FM-112). This test server has no OCR engine, so the second test stands in for one.
+test('Text recognition stays out of the way until the server has it', async ({ page }) => {
+  await expect(page.locator('#tools .tool-card', { hasText: 'Searchable PDF' })).toContainText('Not set up on this server');
+  await addFiles(page, 'photo_rotated.jpg');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Copy text/ })).toHaveCount(0);
+});
+
+test('Copy text: pick the languages, read a picture, copy the text', async ({ page }) => {
+  await page.route('**/api/health', async route => {
+    const r = await route.fetch(), body = await r.json();
+    await route.fulfill({ response: r, json: { ...body, engines: { ...body.engines, ocr: true }, ocr_langs: ['deu', 'eng', 'fra'] } });
+  });
+  let sent = '';
+  await page.route('**/api/tools/text', async route => {
+    sent = route.request().postDataBuffer()!.toString('latin1');
+    await route.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', body: 'Invoice 4471\nBrightline Supplies\n',
+      headers: { 'Content-Disposition': 'attachment; filename="photo_rotated.txt"', 'X-FileMill-Note': '4 words found. Read with text recognition, so check names and numbers.' } });
+  });
+  await page.goto('/');
+  await addFiles(page, 'photo_rotated.jpg');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Copy text/ }).click();
+  const langs = page.getByRole('group', { name: 'Language of the text' });
+  await expect(langs.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
+  await langs.getByRole('button', { name: 'German' }).click();
+  await shot(page, 'step2-copy-text');
+  await page.getByRole('button', { name: 'Copy text from 1 file' }).click();
+  await expect(page.getByLabel('Text from photo_rotated.jpg')).toHaveValue('Invoice 4471\nBrightline Supplies\n');
+  expect(sent).toContain('{"lang":"eng+deu"}');
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Copy text', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+  await shot(page, 'step3-copy-text');
 });

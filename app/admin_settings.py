@@ -17,12 +17,12 @@ log = logging.getLogger("filemill.settings")
 TOOLS = {
     "crop": "Crop & rotate", "resize": "Resize", "compress": "Compress", "clean": "Remove location", "trim": "Trim borders",
     "cutout": "Cut out", "trace": "Trace to SVG", "adjust": "Adjust photo", "blur": "Blur or pixelate", "rename": "Rename files",
-    "combine": "Images → one PDF", "pages": "PDF pages", "split": "Split PDF", "protect": "Protect PDF", "redact": "Redact PDF", "sign": "Sign a PDF",
+    "combine": "Images → one PDF", "pages": "PDF pages", "split": "Split PDF", "protect": "Protect PDF", "redact": "Redact PDF", "sign": "Sign a PDF", "ocr": "Searchable PDF", "text": "Copy text",
     "pdfcompress": "Compress PDF",
 }
 FORMATS = ["png", "jpg", "webp", "pdf", "tiff", "gif", "bmp", "ico"]
 # What AI assistants can be offered (FM-101, app/mcp.py). Cut out and Redact need someone drawing on the page; Rename never uploads.
-AI_TOOLS = ["convert", "combine", "crop", "resize", "compress", "clean", "trim", "adjust", "blur", "trace", "pages", "split", "protect", "pdfcompress", "sign"]
+AI_TOOLS = ["convert", "combine", "crop", "resize", "compress", "clean", "trim", "adjust", "blur", "trace", "pages", "split", "protect", "pdfcompress", "sign", "ocr", "text"]
 
 
 class SettingsError(ValueError):

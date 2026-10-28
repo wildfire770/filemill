@@ -20,6 +20,9 @@ export const TOOLS = [
   { id: 'protect', pdf: true, label: 'Protect PDF', verb: 'Protect', sub: 'Watermark, numbers, password', want: 'protect', suffix: 'protected', icon: 'M5 11h14v10H5zM7 11V7a5 5 0 0 1 10 0v4' },
   { id: 'redact', pdf: true, label: 'Redact PDF', verb: 'Redact', sub: 'Remove names and numbers', want: 'redact', suffix: 'redacted', icon: 'M3 5h18v4H3zM3 13h10v4H3zM17 13h4v4h-4z' },
   { id: 'pdfcompress', pdf: true, label: 'Compress PDF', verb: 'Compress', sub: 'Smaller for email', want: 'compress', suffix: 'compressed', icon: 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7' },
+  // Text recognition (FM-059, FM-112): PDFs and pictures alike, on the server, when it has the OCR engine.
+  { id: 'ocr', both: true, server: true, engine: 'ocr', label: 'Searchable PDF', lower: 'make searchable', verb: 'Make searchable', sub: 'Text recognition for scans', suffix: 'searchable', icon: 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6' },
+  { id: 'text', both: true, server: true, engine: 'ocr', label: 'Copy text', lower: 'copy the text from', verb: 'Copy text from', sub: 'From a picture or scan', suffix: 'text', icon: 'M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M8 9h8M8 13h8M8 17h5' },
   { id: 'sign', pdf: true, label: 'Sign a PDF', verb: 'Sign', sub: 'Draw, type or upload', want: 'sign', suffix: 'signed', icon: 'M3 17c3-3 4-9 6-9s1 7 3 7 2-4 4-4 1 3 3 3M3 21h18' },
 ];
 
@@ -77,7 +80,7 @@ export function signParams(items, sigUrl) {
 }
 export const isPdf = f => f.cat === 'pdf';
 // Which added files a tool works on: PDF tools take PDFs, picture tools everything else, "any" tools all of them.
-export const fitsTool = (t, f) => !!t.any || !!t.pdf === isPdf(f);
+export const fitsTool = (t, f) => !!t.any || !!t.both || !!t.pdf === isPdf(f);
 // Shrink to a target size (FM-116). Targets are decimal (2 MB = 2,000,000 bytes), like app/imaging.py size_label.
 export const SIZE_PRESETS = [500, 1000, 2000, 5000, 10000];
 export const sizeLabel = n => n < 1000 ? `${n} KB` : `${n / 1000} MB`;
@@ -299,7 +302,8 @@ export const RENAME_PROBLEMS = {
 export async function runTool(file, tool, params, mode, base) {
   if (tool === 'rename') return { blob: file, name: params.name, note: '' }; // a renamed copy; nothing leaves the browser
   if (TOOLS.find(t => t.id === tool).pdf && mode !== 'server') throw new Error("PDF tools need the FileMill server, which isn't connected here.");
-  if (tool === 'trace' && mode !== 'server') throw new Error("Tracing needs the FileMill server, which isn't connected here.");
+  const tl = TOOLS.find(t => t.id === tool);
+  if (tl.server && mode !== 'server') throw new Error(`${tl.label} needs the FileMill server, which isn't connected here.`);
   if (mode === 'server') {
     const fd = new FormData(); fd.append('file', file, file.name); fd.append('params', JSON.stringify(params || {}));
     const { blob, name, note } = await serverPost(`${base}/api/tools/${tool}`, fd), ext = blob.type === 'image/svg+xml' ? 'svg' : Object.keys(MIME).find(k => MIME[k] === blob.type) || srcExt(file);

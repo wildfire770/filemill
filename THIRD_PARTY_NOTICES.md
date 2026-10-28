@@ -34,7 +34,7 @@ Development only (not in the image): pytest (MIT), httpx2 (BSD-3-Clause), Playwr
 
 ## Docker image
 
-The image is based on the official `python:3.12-slim` image (Debian) and adds ImageMagick from Debian's packages (ImageMagick licence, Apache-2.0 style), plus the `uv` binary (MIT or Apache-2.0). Debian packages keep their own copyright files under `/usr/share/doc/*/copyright` inside the image.
+The image is based on the official `python:3.12-slim` image (Debian) and adds ImageMagick from Debian's packages (ImageMagick licence, Apache-2.0 style), Tesseract OCR with its English data (Apache-2.0) and OCRmyPDF (MPL-2.0) with the Ghostscript it uses (AGPL-3.0, the same licence as FileMill), plus the `uv` binary (MIT or Apache-2.0). Debian packages keep their own copyright files under `/usr/share/doc/*/copyright` inside the image.
 
 ## Optional
 

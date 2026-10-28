@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-10-27
 
 #### Added
+- **Searchable PDF** (FM-059): scans and photos of documents get an invisible text layer, so you can search, select and copy the text; the pages look the same.
+- **Copy text** (FM-112): the text of a picture or scan, right on the page to copy, or as a .txt. Pick the languages the server has.
 - **Motion pass** (FM-120): quieter, clearer movement throughout. The card grows into the workspace, steps slide the way you went, files and PDF pages slide into place, found marks appear in reading order, and the theme cross-fades. Nothing bounces or delays a button, and reduced motion turns it all off.
 - **Full-screen workspace** (FM-118) for the hands-on tools (Sign a PDF, Redact, PDF pages, Cut out, Crop & rotate, Blur or pixelate): files on the left, a big canvas with zoom in the middle, options and the main button on the right, and the results right there. Quick tools stay in the three-step card.
 - **Combine selections in Cut out** (FM-084): add, subtract or intersect more outlines, with buttons or Shift / Alt like Photoshop.

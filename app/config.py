@@ -70,6 +70,8 @@ class Settings:
     max_jobs: int = field(default_factory=lambda: _int("FILEMILL_MAX_JOBS", os.cpu_count() or 2))
     scan_timeout_s: float = 30.0
     job_timeout_s: float = 60.0
+    # Text recognition (FM-059, FM-112) reads every scanned page, so it gets longer.
+    ocr_timeout_s: float = field(default_factory=lambda: float(_int("FILEMILL_OCR_TIMEOUT_S", 300)))
     sweep_every_s: float = 300.0
 
     @property

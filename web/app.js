@@ -44,15 +44,13 @@ const Wordmark = ({ size = 30 }) => html`
     <span aria-hidden="true">F</span><span class="dot-i" aria-hidden="true">ı</span><span aria-hidden="true">leM</span><span class="dot-i" aria-hidden="true">ı</span><span aria-hidden="true">ll</span>
   </span>`;
 
-const PLANNED = [
-  ['Searchable PDF', 'Text recognition for scans', 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6'],
-];
+const PLANNED = [];
 // Tools you work on the page or picture with open full screen in the workspace (FM-118, mock "FileMill Workspace").
 const CANVAS = ['sign', 'redact', 'pages', 'cutout', 'crop', 'blur'];
 const WS_LEAD = { sign: 'Make your signature, then place it on the page.', redact: 'Mark what to hide. It is removed from the new copy.',
   pages: 'Select pages to turn, move or delete them. Drag to reorder.', cutout: 'Draw around what you want to keep.',
   crop: 'Drag the frame or its handles. Pick a shape to lock the proportions.', blur: 'Drag over faces, number plates or details to hide them.' };
-const BUSY_VERB = { trace: 'Tracing', cutout: 'Cutting out', rename: 'Renaming', adjust: 'Adjusting', crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming', pages: 'Saving', split: 'Splitting', pdfcompress: 'Compressing', protect: 'Protecting', redact: 'Redacting', sign: 'Signing', blur: 'Blurring' };
+const BUSY_VERB = { trace: 'Tracing', cutout: 'Cutting out', rename: 'Renaming', adjust: 'Adjusting', crop: 'Cropping', resize: 'Resizing', compress: 'Compressing', clean: 'Cleaning', trim: 'Trimming', pages: 'Saving', split: 'Splitting', pdfcompress: 'Compressing', protect: 'Protecting', redact: 'Redacting', sign: 'Signing', blur: 'Blurring', ocr: 'Reading', text: 'Reading' };
 const COMMON = ['png', 'jpg', 'webp', 'pdf'], MORE = ['tiff', 'gif', 'bmp', 'ico'];
 // "More options" on Convert (mock 6e, FM-065). Quality defaults match imaging.save() on the server.
 const Q_DEFAULT = { jpg: 90, webp: 85 }, DPIS = [[72, '72 · screen'], [200, '200 · standard'], [300, '300 · print']], ICO_SIZES = [16, 32, 48, 64, 128, 256];
@@ -64,7 +62,7 @@ class App extends Component {
     combine: false, merged: null, cropEach: false, cropFrames: {},
     moreOpen: false, cvQ: null, cvDpi: null, cvIco: [16, 32, 48, 256],
     rename: { ...T.DEFAULTS.rename },
-    adjust: { ...T.DEFAULTS.adjust }, adjPreset: 'none', adjSplit: 50, tlPrev: null, tlSplit: 50, ws: null, wsZoom: 1,
+    adjust: { ...T.DEFAULTS.adjust }, adjPreset: 'none', adjSplit: 50, tlPrev: null, tlSplit: 50, ws: null, wsZoom: 1, engines: {}, ocrLangsAll: [], ocrLangs: ['eng'],
     protect: { ...T.DEFAULTS.protect }, split: { ...T.DEFAULTS.split }, level: T.DEFAULTS.pdfcompress.level, bySize: false, targetKb: T.DEFAULTS.shrink.kb, org: {},
     red: {}, redKinds: { ...T.DEFAULTS.redact }, redTerms: '', redDraw: null,
     sg: { tab: 'draw', name: '', font: 0, drawFull: null, drawUrl: null, drawEmpty: true, upOrig: null, upUrl: null, upName: '', upErr: '', upHover: false, remember: false, sig: null, stage: 'make' },
@@ -85,6 +83,7 @@ class App extends Component {
     const s = FORCE_BROWSER ? { mode: 'browser', reason: 'demo', engines: {}, deployed: false, editor: null, auth: 'off', brand: null, limits: null } : await E.detectServer(API);
     if (s.brand && s.brand.name) document.title = `FileMill · ${s.brand.name}`;
     E.applyEngines(s.engines);
+    this.setState({ engines: s.engines || {}, ocrLangsAll: s.ocrLangs || [], ocrLangs: (s.ocrLangs || []).includes('eng') ? ['eng'] : (s.ocrLangs || []).slice(0, 1) });
     let me = { user: null, history: false };
     if (s.auth !== 'off') { try { me = await E.getJSON(`${API}/api/auth/me`); } catch (e) {} }
     this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants });
@@ -269,7 +268,7 @@ class App extends Component {
   searchItems() {
     const s = this.state, server = s.mode === 'server', admin = !!(s.user && s.user.admin), signedOut = s.auth !== 'off' && !s.user;
     const items = [
-      ...T.TOOLS.filter(t => !s.off.tools.includes(t.id)).map(t => ({ key: t.id, kind: 'tool', icon: t.icon, label: t.label, sub: t.sub, off: (!!t.pdf || !!t.server) && !server })),
+      ...T.TOOLS.filter(t => !s.off.tools.includes(t.id) && (!t.engine || s.engines[t.engine])).map(t => ({ key: t.id, kind: 'tool', icon: t.icon, label: t.label, sub: t.sub, off: (!!t.pdf || !!t.server) && !server })),
       ...['png', 'jpg', 'webp', 'pdf', 'tiff', 'gif', 'bmp', 'ico'].filter(id => !s.off.formats.includes(id)).map(id => { const f = E.FMTS.find(x => x.id === id);
         return { key: id, kind: 'fmt', icon: P.file, label: `Convert to ${f.label}`, sub: f.hint, off: !server && !E.BROWSER_OK.includes(id) }; }),
       ...(s.off.tools.includes('combine') || s.off.formats.includes('pdf') ? [] : [{ key: 'combine', kind: 'combine', icon: P.file, label: 'Images → one PDF', sub: 'Photos and PDFs as one document', off: !server }]),
@@ -404,6 +403,7 @@ class App extends Component {
     const s = this.state, o = s.org[f.id];
     if (s.tool === 'rename') { const all = s.files.filter(x => x.status !== 'rejected'); return { name: T.renameAll(all.map(x => x.file), s.rename)[all.findIndex(x => x.id === f.id)].name }; }
     if (s.tool === 'pages') return { pages: o && o.pages ? o.pages.map(p => ({ n: p.n, rot: p.rot })) : [] };
+    if (s.tool === 'ocr' || s.tool === 'text') { const l = s.ocrLangs.filter(x => s.ocrLangsAll.includes(x)).join('+') || s.ocrLangsAll[0] || 'eng'; return { lang: l }; }
     if (s.tool === 'blur') return { boxes: s.blurBoxes[f.id] || [], style: s.blurStyle };
     if (s.tool === 'cutout') {
       const o = s.cutOpts, c = s.cut[f.id] || {};
@@ -662,7 +662,8 @@ class App extends Component {
           ? await E.convert(f.file, fmt, this.state.mode, API, this.convertOptions(fmt, f))
           : await T.runTool(f.file, tool, params, this.state.mode, API);
         if (gen !== this.gen) return;
-        this.patch(f.id, { job: 'done', outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '' });
+        const outText = /^text\/plain/.test(blob.type) && blob.size < 2e6 ? await blob.text() : null;
+        this.patch(f.id, { job: 'done', outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '', outText });
         this.keepRecent(blob, name);
       } catch (e) {
         this.patch(f.id, { job: 'err', err2: e.message });
@@ -679,9 +680,9 @@ class App extends Component {
     const ok = st.files.filter(f => f.status !== 'rejected'), analyzed = ok.filter(f => f.kind);
     // Edit shows the tools that fit the added files: picture tools, PDF tools, or both for a mix.
     const offT = st.off.tools, offF = st.off.formats;
-    const shown = TL.filter(t => !offT.includes(t.id) && (!t.server || st.mode === 'server') && (!ok.length || ok.some(f => T.fitsTool(t, f))));
+    const shown = TL.filter(t => !offT.includes(t.id) && (!t.server || st.mode === 'server') && (!t.engine || st.engines[t.engine]) && (!ok.length || ok.some(f => T.fitsTool(t, f))));
     const fmt = FM.find(x => x.id === st.fmt), tool = shown.find(x => x.id === st.tool), isEdit = st.act === 'edit';
-    const tileGroups = [{ name: 'Pictures', tools: shown.filter(t => !t.pdf && !t.any) }, { name: 'PDF', tools: shown.filter(t => t.pdf) }, { name: 'File names', tools: shown.filter(t => t.any) }].filter(g => g.tools.length);
+    const tileGroups = [{ name: 'Pictures', tools: shown.filter(t => !t.pdf && !t.any && !t.both) }, { name: 'PDF', tools: shown.filter(t => t.pdf) }, { name: 'Text from scans', tools: shown.filter(t => t.both) }, { name: 'File names', tools: shown.filter(t => t.any) }].filter(g => g.tools.length);
     const rn = st.rename, renamed = tool && tool.id === 'rename' ? T.renameAll(ok.map(f => f.file), rn) : [];
     const renameProblem = (renamed.find(r => r.problem) || {}).problem || '';
     const targets = isEdit && tool ? ok.filter(f => T.fitsTool(tool, f)) : ok;
@@ -1029,6 +1030,18 @@ class App extends Component {
           <span class="muted">Detail from the middle of ${pf.name}, at full size. Made in this browser, so the saved file can differ a little.</span></div>`}
     </div>`;
 
+    // Text recognition (FM-059, FM-112): the languages the server has, picked here; the result note says to check names and numbers.
+    const LANG_NAMES = { eng: 'English', deu: 'German', fra: 'French', spa: 'Spanish', ita: 'Italian', por: 'Portuguese', nld: 'Dutch', pol: 'Polish', swe: 'Swedish', dan: 'Danish', nor: 'Norwegian', fin: 'Finnish', ces: 'Czech', ron: 'Romanian', tur: 'Turkish', ukr: 'Ukrainian', rus: 'Russian', ara: 'Arabic', chi_sim: 'Chinese (simplified)', jpn: 'Japanese', kor: 'Korean', hin: 'Hindi', vie: 'Vietnamese' };
+    const ocrPanel = tool && (tool.id === 'ocr' || tool.id === 'text') && html`<div class="tool-panel tight">
+      ${st.ocrLangsAll.length > 1 && html`<div class="ctl"><span class="field-label">Language of the text</span>
+        <div role="group" aria-label="Language of the text" class="chips">${st.ocrLangsAll.map(l => html`<button key=${l} type="button" class="chip" aria-pressed=${st.ocrLangs.includes(l)}
+          onClick=${() => this.setState(s => ({ ocrLangs: s.ocrLangs.includes(l) ? (s.ocrLangs.length > 1 ? s.ocrLangs.filter(x => x !== l) : s.ocrLangs) : [...s.ocrLangs, l] }))}>${LANG_NAMES[l] || l}</button>`)}</div>
+        <span class="rd-hint">Pick every language in the document. Fewer is faster and more accurate.</span></div>`}
+      <div class="info muted">${tool.id === 'ocr'
+        ? 'Adds an invisible layer of text over scanned pages, so you can search, select and copy it. The pages look the same; pages that already have text are left as they are. Pictures become a one-page PDF.'
+        : 'Reads the text in pictures and scanned pages. It appears on the next step to copy, and as a .txt file. Text recognition can misread names and numbers, so check them.'}</div>
+    </div>`;
+
     let signer = null;
     const sf = tool && tool.id === 'sign' ? of : null, sd = sf && st.sgDoc[sf.id], sg = st.sg;
     if (sf) {
@@ -1348,7 +1361,7 @@ class App extends Component {
     </div>`;
     const se = st.stEdit, setSE = o => this.setState(s => ({ stEdit: { ...s.stEdit, ...o }, stMsg: '' }));
     const flip = (k, id) => setSE({ [k]: se[k].includes(id) ? se[k].filter(x => x !== id) : [...se[k], id] });
-    const groups = [['Pictures', ['crop', 'resize', 'compress', 'clean', 'trim', 'cutout', 'trace', 'adjust', 'blur']], ['PDF', ['combine', 'pages', 'split', 'protect', 'redact', 'pdfcompress', 'sign']], ['File names', ['rename']]];
+    const groups = [['Pictures', ['crop', 'resize', 'compress', 'clean', 'trim', 'cutout', 'trace', 'adjust', 'blur']], ['PDF', ['combine', 'pages', 'split', 'protect', 'redact', 'pdfcompress', 'sign']], ['Text from scans', ['ocr', 'text']], ['File names', ['rename']]];
     const settingsForm = isAdmin && st.adTab === 'settings' && ad && se && html`<div class="settings">
       <section class="set-block" aria-labelledby="set-tools">
         <h2 id="set-tools">Tools</h2>
@@ -1584,7 +1597,8 @@ class App extends Component {
     // Built tools that need the server are labelled so in browser mode, instead of looking unfinished (review item 9).
     const needsServer = st.mode !== 'server';
     const pdfCard = { label: 'Images → one PDF', sub: needsServer ? 'Needs the server · Photos and PDFs as one document' : 'Photos and PDFs as one document', icon: P.file, planned: needsServer, go: pdfGo };
-    const card = t => { const off = (!!t.pdf || !!t.server) && needsServer; return { label: t.label, sub: off ? `Needs the server · ${t.sub}` : t.sub, icon: t.icon, planned: off, go: toolGo(t.id) }; };
+    const card = t => { const off = (!!t.pdf || !!t.server) && needsServer, unset = !off && t.engine && !st.engines[t.engine];
+      return { label: t.label, sub: off ? `Needs the server · ${t.sub}` : unset ? `Not set up on this server · ${t.sub}` : t.sub, icon: t.icon, planned: off || unset, go: toolGo(t.id) }; };
     const editor = st.mode === 'server' && st.editor;
     let editorHost = ''; try { editorHost = editor ? new URL(editor.url).host : ''; } catch (e) {}
     const toolCards = [...TL.filter(t => !t.pdf && !offT.includes(t.id)).map(card), ...(offT.includes('combine') || offF.includes('pdf') ? [] : [pdfCard]), ...TL.filter(t => t.pdf && !offT.includes(t.id)).map(card), ...PLANNED.map(p => ({ label: p[0], sub: `Planned · ${p[1]}`, icon: p[2], planned: true }))];
@@ -1643,7 +1657,7 @@ class App extends Component {
             ${st.busy && html`<span class="busy"><strong>${busyTitle}</strong>${st.waiting > 0 && html`<span class="muted wait-note">FileMill is busy with your other files; carrying on in ${st.waiting} s…</span>`}<span class="progress"><span style=${`--p:${jobsList.length ? (settled / jobsList.length).toFixed(3) : 0}`}></span></span></span>`}
             ${finished && done.length > 0 && html`
               <span class="check"><${Icon} d=${P.check} size=${30} sw=${3} /></span>
-              <span class="done-text"><strong>${doneTitle}</strong><span class="done-story">${kb(totIn)} → ${kb(totOut)} · <strong class=${dTot > 0.5 ? 'is-bigger' : ''}>${pct(dTot)}</strong></span></span>
+              <span class="done-text"><strong>${doneTitle}</strong>${!done.every(f => f.outText != null) && html`<span class="done-story">${kb(totIn)} → ${kb(totOut)} · <strong class=${dTot > 0.5 ? 'is-bigger' : ''}>${pct(dTot)}</strong></span>`}</span>
               ${done.length === 1 && html`<a class="btn-dl" href=${done[0].outUrl} download=${done[0].outName}><${Icon} d=${P.download} sw=${2.25} />Download</a>`}
               ${done.length > 1 && html`<button type="button" class="btn-dl" onClick=${downloadAll} disabled=${st.saving}><${Icon} d=${P.download} sw=${2.25} />${st.savingSlow ? 'Saving…' : `Download all (${done.length})`}</button>`}
               ${done.length > 1 && st.saved && html`<span class="saved-note">${st.saved}</span>`}`}
@@ -1653,7 +1667,7 @@ class App extends Component {
           </div>
           <ul class="jobs">
             ${jobsList.map((f, i) => { const isDone = f.job === 'done', d = isDone ? (f.outBytes - f.bytes) / f.bytes * 100 : 0;
-              const sub = isDone ? `${kb(f.bytes)} → ${kb(f.outBytes)} · ${pct(d)}` : f.job === 'busy' ? 'Working…' : f.job === 'wait' ? 'Waiting' : `Didn't work. ${f.err2 || ''}`;
+              const sub = isDone ? (f.outText != null ? `Text, ${kb(f.outBytes)}` : `${kb(f.bytes)} → ${kb(f.outBytes)} · ${pct(d)}`) : f.job === 'busy' ? 'Working…' : f.job === 'wait' ? 'Waiting' : `Didn't work. ${f.err2 || ''}`;
               return html`<li key=${f.id} class="job" style=${`animation-delay:${i * 0.06}s`}>
                 <span class="job-thumb">${f.thumb && html`<span aria-hidden="true" style=${`background-image:url(${f.thumb})`}></span>`}</span>
                 <span class="job-text">
@@ -1663,6 +1677,10 @@ class App extends Component {
                 </span>
                 ${isDone && canCopy && /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.outName) && html`<button type="button" class="save" aria-label=${`Copy ${f.outName}`} onClick=${() => this.copyResult(f)}>${st.copied === f.id ? 'Copied' : st.copied === `x${f.id}` ? "Couldn't copy" : 'Copy'}</button>`}
                 ${isDone && html`<a class="save" href=${f.outUrl} download=${f.outName} aria-label=${`Save ${f.outName}`}>Save</a>`}
+                ${isDone && f.outText != null && html`<div class="job-textout">
+                  <textarea readonly rows="7" aria-label=${`Text from ${f.name}`} value=${f.outText}></textarea>
+                  <button type="button" class="chip" onClick=${() => { try { navigator.clipboard.writeText(f.outText); this.setState({ copied: `t${f.id}` }); } catch (e) {} }}>${st.copied === `t${f.id}` ? 'Copied' : 'Copy text'}</button>
+                </div>`}
               </li>`; })}
           </ul>`;
     const wsTool = isEdit && tool && CANVAS.includes(tool.id) ? tool : null;
@@ -1914,6 +1932,7 @@ ${!activity && !assistantsPage && !wsView && html`<section id="convert" class="h
               ${previewBox}
             </div>`}
 
+            ${ocrPanel}
             ${tool && tool.id === 'clean' && html`<div class="note-box"><strong>Removes location, camera and date data.</strong> <span>The picture looks the same. Use before sending photos outside the company.</span></div>`}
 
             ${tool && m < n && html`<div class="info muted">${tool.label} works on ${tool.pdf ? 'PDFs' : 'pictures'} only, so it skips the ${n - m} ${tool.pdf ? 'picture' : 'PDF'}${n - m > 1 ? 's' : ''}.</div>`}

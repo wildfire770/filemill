@@ -1,9 +1,11 @@
 FROM python:3.12-slim
 
 # ImageMagick is the fallback for ICO and unusual TIFFs. HEIC support comes from the pillow-heif
-# wheel, which bundles libheif.
+# wheel, which bundles libheif. Tesseract and OCRmyPDF do text recognition (FM-059, FM-112); add more
+# tesseract-ocr-<lang> packages (e.g. tesseract-ocr-deu, -fra, -spa) for other languages.
+ARG OCR_LANGS="tesseract-ocr-eng"
 RUN apt-get update \
- && apt-get install -y --no-install-recommends imagemagick \
+ && apt-get install -y --no-install-recommends imagemagick tesseract-ocr ${OCR_LANGS} ocrmypdf \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.6 /uv /usr/local/bin/uv

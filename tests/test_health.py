@@ -3,7 +3,9 @@ def test_health_reports_engines(client):
     assert r.status_code == 200
     body = r.json()
     assert body["ok"] is True
-    assert body["engines"] == {"heic": True, "pdf": True, "office": False, "media": False}
+    from app import ocr
+    assert body["engines"] == {"heic": True, "pdf": True, "office": False, "ocr": ocr.available(), "media": False}
+    assert body["ocr_langs"] == list(ocr.languages())
     assert body["deployed"] is False
 
 

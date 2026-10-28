@@ -37,6 +37,7 @@ Over a per-person limit the server answers 429 with `Retry-After`, and the page 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `FILEMILL_ISOLATION` | `process` | `process`: each job in its own capped worker process with no network ([operations](operations.md#worker-processes)). `thread`: in the server process (local development, tests) |
+| `FILEMILL_OCR_TIMEOUT_S` | `300` | Time limit for Searchable PDF and Copy text jobs (FM-059, FM-112), which read every scanned page; other jobs keep the 60 s limit |
 | `FILEMILL_JOB_MEMORY_MB` | `3072` | Address-space cap per worker (256–65536). A worker starts at about 850 MB, so this leaves about 2.2 GB for the file |
 
 ## Sign-in

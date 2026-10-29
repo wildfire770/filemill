@@ -77,9 +77,11 @@ test('with reduced motion both trips show in full straight away', async ({ brows
 
 test('every tool row shows real before → after examples', async ({ page }) => {
   await page.goto('/about/');
-  await expect(page.locator('.l-tool h3')).toHaveText(['Convert', 'Crop and resize', 'Compress', 'Clean and trim', 'PDF tools']);
+  await expect(page.locator('.l-tool h3')).toHaveText(['Convert', 'Edit pictures', 'PDF tools', 'Check', 'Create a password']);
   await expect(page.getByRole('list', { name: 'Examples: Convert' })).toContainText('IMG_4021.HEIC');
   await expect(page.getByRole('list', { name: 'Examples: PDF tools' })).toContainText('Phone numbers blacked out');
+  await expect(page.getByRole('list', { name: 'Examples: Check' })).toContainText('Statement.pdf.exe');
+  await expect(page.getByRole('list', { name: 'Examples: Create a password' })).toBeVisible();
 });
 
 test('the FAQ opens with the keyboard, and the links go somewhere real', async ({ page }) => {

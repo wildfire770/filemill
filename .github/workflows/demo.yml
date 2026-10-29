@@ -1,5 +1,6 @@
 # Publishes the page to GitHub Pages as a zero-cost public demo (backlog FM-096).
-# There is no server on Pages, so /api/health fails and the page runs in browser mode:
+# The product page is at the root and the app at /app/ (FM-119; scripts/build_demo_site.py).
+# There is no server on Pages, so /api/health fails and the app runs in browser mode:
 # files are converted in the visitor's own browser and never uploaded anywhere.
 # Started by hand only (Actions → Publish demo → Run workflow). Needs Pages enabled with
 # "Source: GitHub Actions"; on a private repository that requires a paid GitHub plan.
@@ -26,8 +27,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - run: python3 scripts/build_demo_site.py _site
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4

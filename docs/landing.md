@@ -11,14 +11,14 @@ The page for people deciding whether to run FileMill, mostly IT. Staff use the a
 | `web/about/landing.js` | The live demo, the route animation and the copy button |
 | `e2e/landing.spec.ts` | Browser tests (see [testing.md](testing.md)) |
 
-FastAPI's static mount serves it (`/about` redirects to `/about/`), and the GitHub Pages workflow publishes it with the rest of `web/`. Every link and asset path is relative, so it also works under a Pages subfolder such as `/filemill/about/`.
+FastAPI's static mount serves it (`/about` redirects to `/about/`). On the public demo site (FM-119) it is the front page instead: `scripts/build_demo_site.py` puts it at the root and the app (browser mode) at `/app/`, rewriting `../` to `app/` and the app's About links to `../`; `.github/workflows/demo.yml` runs it, and `tests/test_demo_site.py` checks every link lands. Every link and asset path is relative, so it also works under a Pages subfolder such as `/filemill/about/`.
 
 ## Rules (different from the app's B5 rules)
 
 - **Always FileMill's own Ink brand, in light colours.** Company branding is for the app staff use, not the product's own page.
 - **One moving part:** the two trips in "Where does the file go?" (a free website and your FileMill, side by side) fill their timelines stop by stop, once, when the section comes into view. With reduced motion, or without JavaScript, both show in full. No reveal animations on every section (the mock had them; the review guide and Anti Slop both advise against). It's plain CSS transitions, so no animation library.
 - **The demo is real.** "Try it on a real file" uses the app's own browser converter (`web/filemill-engine.js`), never uploads, and its results are real files.
-- **Every claim must be true of the code.** When a feature ships, update "Not built yet", the FAQ's "What isn't ready yet?", the tool list and the formats line together. Things to keep in step: the formats line (`E.FMTS`, server inputs), sign-in modes (ADR 0005), retention (60 minutes by default), and that the image isn't published yet (`docs/install.md`).
+- **Every claim must be true of the code.** When a feature ships, update "Not built yet", the FAQ's "What isn't ready yet?", the tool list and the formats line together. Things to keep in step: the four areas and the Check questions ("What people use it for" and the Check FAQ; links and files are never called safe), the formats line (`E.FMTS`, server inputs), sign-in modes (ADR 0005), retention (60 minutes by default), and that the image isn't published yet (`docs/install.md`).
 - **Sizes:** desktop only. Headline `clamp(44px, 7.5vw, 112px)`; section titles up to 72 px; sections 80–128 px apart (the mock's 148 px headline and 180 px gaps were too much). Pill buttons, no shadows at rest, no hairline rules (Taste Skill house rules, as applied in the mock).
 - **Copy:** no em dashes, no invented numbers, specific calls to action ("Set it up for your team", "Try the browser demo"), FAQ questions IT really asks (Anti Slop).
 
@@ -33,3 +33,8 @@ FastAPI's static mount serves it (`/about` redirects to `/about/`), and the GitH
 - The FAQ uses native `<details>`, so it works with the keyboard and without JavaScript; "Who sees what" is a real table.
 - Header and footer use the 2e wordmark (lime-dot i's), as in the app.
 - The mock's IBM Plex Mono is replaced by the system monospace font: no extra download for one code block.
+
+## Changes for the redesign (2026-10-29)
+
+- "What people use it for" follows the app's four areas: Convert, Edit pictures (was Crop and resize, Compress, Clean and trim), PDF tools, Check and Create a password.
+- "Who sees what" adds Report to IT and the admin's reports, password rules; the FAQ adds "Does the Check area look things up online?" and drops searchable PDFs from "What isn't ready yet?" (built in batch 6).

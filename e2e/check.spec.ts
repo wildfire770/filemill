@@ -137,3 +137,13 @@ test('check a link or file: never "Safe", a look-alike link is a Don’t, a disg
   await expect(card).toContainText('named like a .pdf but it’s really a .exe program');
   await shot(page, 'link-file-dont');
 });
+
+test('in the browser demo the link check still works; only files need the server', async ({ page }) => {
+  await page.goto('/?mode=browser#check-link');
+  await expect(page.getByRole('heading', { name: 'The link or file' })).toBeVisible();
+  await expect(page.getByText('this browser demo checks links only')).toBeVisible();
+  await page.locator('#ck-text').fill('bit.ly/3xYzAbc');
+  await page.getByRole('button', { name: 'Check the link' }).click();
+  await expect(page.locator('.vd')).toHaveClass(/is-careful/);
+  await expect(page.locator('.vd')).toContainText('shortened');
+});

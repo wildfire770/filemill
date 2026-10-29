@@ -11,3 +11,4 @@ playwright-report/
 
 # Local preview settings (sign-in, branding)
 docker-compose.override.yml
+_site/

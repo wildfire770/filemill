@@ -112,7 +112,7 @@ const EXCL_HINT = "e.g. \" ' \\ |"; // characters some websites refuse in passwo
 const CHECKS = [
   { id: 'scam', t: 'Is this message a scam?', rep: 'a suspicious message', job: 'Paste a text, WhatsApp or Teams message.', icon: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM12 7v3M12 13.5h.01' },
   { id: 'email', t: 'Is this email real?', rep: 'a suspicious email', job: 'Drag the email in from Outlook.', icon: 'M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8m10-13-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7m14 12 2 2 4-4', server: true },
-  { id: 'link', t: 'Check a link or file', rep: 'a suspicious link or file', job: 'Before you click it or open it.', icon: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71', server: true },
+  { id: 'link', t: 'Check a link or file', rep: 'a suspicious link or file', job: 'Before you click it or open it.', icon: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71' },
   { id: 'open', t: 'Why won’t this file open?', rep: 'a file that won’t open', job: 'Drop it here. We’ll find out and fix it if we can.', icon: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM10 10.3c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2M12 17h.01', server: true },
   { id: 'inspect', t: 'Check a document before sending', rep: 'a document check', job: 'Comments, hidden sheets and personal details.', icon: 'M14 2v4a2 2 0 0 0 2 2h4M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3M5 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM9 18l-1.5-1.5', server: true },
   { id: 'computer', t: 'About my computer', job: 'Updates, free space and backups.', icon: 'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 21h8M12 17v4', soon: true },
@@ -495,7 +495,7 @@ class App extends Component {
       ...(s.off.tools.includes('open') || !server ? [] : [{ key: 'open', kind: 'check', icon: P.file, label: 'Why won’t this file open?', sub: 'Find out what’s wrong with a file, and fix it', kw: ['won’t open', 'wont open', 'cannot open', 'can’t open', 'broken', 'damaged', 'corrupt', 'corrupted', 'repair', 'fix a file'] }]),
       ...(s.off.tools.includes('inspect') || !server ? [] : [{ key: 'inspect', kind: 'check', icon: P.file, label: 'Check a document before sending', sub: 'Comments, tracked changes, hidden sheets and personal details', kw: ['document inspector', 'before sending', 'tracked changes', 'comments', 'hidden sheet', 'metadata', 'author', 'personal details', 'gps', 'clean copy', 'remove comments'] }]),
       ...(s.off.tools.includes('email') || !server ? [] : [{ key: 'email', kind: 'check', icon: P.help, label: 'Is this email real?', sub: 'Check who really sent an email', kw: ['phishing', 'email', 'fake email', 'sender', 'spoof', 'headers', 'is this real', 'outlook'] }]),
-      ...(s.off.tools.includes('link') || !server ? [] : [{ key: 'link', kind: 'check', icon: P.help, label: 'Check a link or file', sub: 'Before you click it or open it', kw: ['link', 'url', 'suspicious', 'attachment', 'virus', 'malware', 'is it safe', 'safe to open', 'safe to click', 'macro', 'download'] }]),
+      ...(s.off.tools.includes('link') ? [] : [{ key: 'link', kind: 'check', icon: P.help, label: 'Check a link or file', sub: 'Before you click it or open it', kw: ['link', 'url', 'suspicious', 'attachment', 'virus', 'malware', 'is it safe', 'safe to open', 'safe to click', 'macro', 'download'] }]),
       ...(s.off.tools.includes('password') ? [] : [{ key: 'password', kind: 'create', icon: P.key, label: 'Create a password', sub: 'A strong passphrase or password, made on this computer', kw: ['password', 'passphrase', 'new password', 'generate', 'random', 'login'] }]),
       ...(s.aiOn && s.user ? [{ key: 'assistants', kind: 'assistants', icon: P.external, label: 'AI assistants', sub: 'Connect Claude or Copilot with an access key' }] : []),
       ...(s.hasHistory && s.user ? [{ key: 'jobs', kind: 'jobs', icon: P.clock, label: 'Your recent jobs', sub: 'What you converted and edited' }] : []),
@@ -683,6 +683,7 @@ class App extends Component {
   // Why won't this file open? (IK-135): the server reads it in a worker, after the virus scan.
   async runOpen(file) {
     if (!file) return;
+    if (this.state.mode !== 'server') return this.setState({ ckFile: file, ckV: { tone: 'careful', label: 'Files need the server', reason: 'Checking a file needs the FileMill server. Links are checked right here.', ev: [], next: '', check: this.state.ckTool } });
     this.setState({ ckFile: file, ckBusy: true, ckV: null, ckWhy: false, ckReported: false });
     try {
       const fd = new FormData(); fd.append('file', file);
@@ -2535,12 +2536,12 @@ class App extends Component {
           <input id="ck-text" class="text-in" type="text" spellcheck="false" autocomplete="off" placeholder="Paste it here: right-click the link, Copy link" value=${st.ckText}
             onInput=${ev => this.setState({ ckText: ev.target.value })} onKeyDown=${ev => { if (ev.key === 'Enter') { ev.preventDefault(); this.runLink(); } }} /></label>
         <div class="ck-in-foot"><button type="button" class="btn-go" disabled=${st.ckText.trim().length < 4} onClick=${() => this.runLink()}>Check the link</button></div>
-        <div class=${`cv-drop ck-drop small${st.drag ? ' is-over' : ''}`}>
+        ${st.mode !== 'server' ? html`<p class="muted">Checking files needs the FileMill server; this browser demo checks links only.</p>` : html`<div class=${`cv-drop ck-drop small${st.drag ? ' is-over' : ''}`}>
           <div class="cv-drop-label"><strong class="cv-drop-title">${st.ckFile ? st.ckFile.name : 'Or drop a file here'}</strong>
             <span class="muted">${st.ckFile ? `${E.kb(st.ckFile.size)}${st.ckBusy ? ' · checking…' : ''}` : 'An attachment, a download, anything you’re not sure about.'}</span></div>
           <div class="cv-drop-btns"><button type="button" id="ck-file-btn" class="btn-sec" disabled=${st.ckBusy} onClick=${() => this.ckInput && this.ckInput.click()}>Choose a file</button></div>
           <input id="ck-file" ref=${el => (this.ckInput = el)} type="file" hidden onChange=${ev => { const f = ev.target.files[0]; ev.target.value = ''; this.runOpen(f); }} />
-        </div>
+        </div>`}
         <p class="muted pw-small">Links are checked on this computer and never opened. Files are virus-scanned, then read in a locked-down worker and deleted.</p>
       </section>
       <section class="ck-result" aria-label="Verdict" aria-busy=${st.ckBusy}>${st.ckV ? verdictCard(st.ckV) : html`<div class="ck-wait"><span class="ck-icon"><${Icon} d=${ckTool.icon} size=${22} /></span><span class="muted">${st.ckBusy ? 'Checking…' : 'Your answer appears here.'}</span></div>`}</section>

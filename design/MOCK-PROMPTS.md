@@ -246,3 +246,25 @@ Design the remaining FileMill screens in the same language as the Convert / Edit
    and position, timings from the motion tokens, announced to screen readers.
 Show light and dark for each.
 ```
+
+## Themed passphrases (IK-151, add-on to Create a password)
+
+```
+Add a "Theme" option to the existing "Create a password" screen in FileMill (keep its layout, options panel and
+motion). Audience: office staff who find passphrases hard to remember; IT teaches them to build passphrases from a
+world they love (e.g. a film saga, a sport, a hobby).
+
+1. A third choice beside Passphrase | Password: "Themed passphrase".
+2. Theme picker: a row of built-in theme tiles with a small icon each (Space, Fantasy, Football, Cooking, Music,
+   The sea, Gardens, Film night), plus a "Your own words" tile.
+3. "Your own words": a text box where people type 8 to 30 words they associate with something they love
+   (example placeholder: "jawa, hoth, speeder, saber, cruiser, wookiee, droid, falcon"), shown as removable chips,
+   with a counter ("12 words · enough") and a calm privacy line: "Your words stay on this computer. Never sent or saved."
+4. The result area shows three themed passphrases at once (e.g. "Jawa.hoth.speederbike", "SABER-cruiser-STAR"),
+   each with Copy, and under each a one-line picture to remember it by ("a Jawa on Hoth riding a speeder bike").
+5. Honest strength: when the theme list is small, show a gentle note "Your words are a small list, so we added one
+   random word to keep it strong", and the added word looks slightly different (e.g. underlined) so people see why.
+6. A short tip: "Don't use words from your public profile, your pet's name, or the team you post about."
+States: built-in theme chosen; own words with too few words (button disabled, "Add 5 more words"); own words enough;
+the "we added a word" note; Copied; dark mode. Desktop only, plain words, keyboard friendly.
+```

@@ -6,6 +6,7 @@ here on purpose: they stay in the environment. Contract in docs/api.md."""
 import dataclasses
 import json
 import logging
+import re
 import threading
 from pathlib import Path
 
@@ -17,7 +18,7 @@ log = logging.getLogger("filemill.settings")
 TOOLS = {
     "crop": "Crop & rotate", "resize": "Resize", "compress": "Compress", "clean": "Remove location", "trim": "Trim borders",
     "cutout": "Cut out", "trace": "Trace to SVG", "adjust": "Adjust photo", "blur": "Blur or pixelate", "rename": "Rename files",
-    "combine": "Images → one PDF", "pages": "PDF pages", "split": "Split PDF", "protect": "Protect PDF", "redact": "Redact PDF", "sign": "Sign a PDF", "ocr": "Searchable PDF", "text": "Copy text", "password": "Create a password", "scam": "Is this message a scam?", "open": "Why won’t this file open?", "inspect": "Check a document before sending",
+    "combine": "Images → one PDF", "pages": "PDF pages", "split": "Split PDF", "protect": "Protect PDF", "redact": "Redact PDF", "sign": "Sign a PDF", "ocr": "Searchable PDF", "text": "Copy text", "password": "Create a password", "scam": "Is this message a scam?", "open": "Why won’t this file open?", "inspect": "Check a document before sending", "email": "Is this email real?",
     "pdfcompress": "Compress PDF",
 }
 FORMATS = ["png", "jpg", "webp", "pdf", "tiff", "gif", "bmp", "ico"]
@@ -61,6 +62,8 @@ class Values:
     pw_number: bool = False
     pw_symbol: bool = False
     pw_phrase: bool = True
+    # "Is this email real?": the company's own email domains, so a colleague's name on an outside address stands out.
+    company_domains: tuple[str, ...] = ()
 
 
 def check(raw: dict) -> Values:
@@ -86,6 +89,13 @@ def check(raw: dict) -> Values:
     ai_off = tuple(sorted(set(raw.get("assistant_tools_off") or [])))
     if any(t not in AI_TOOLS for t in ai_off):
         raise SettingsError("That list of tools or formats wasn't valid. Reload the page and try again.")
+    def domains(v) -> tuple[str, ...]:
+        items = v if isinstance(v, list) else re.split(r"[\s,;]+", str(v or ""))
+        out = tuple(dict.fromkeys(d.strip().lower().lstrip("@") for d in items if d.strip()))
+        if len(out) > 20 or any(not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", d) for d in out):
+            raise SettingsError("List the company's email domains like northfield.co.uk, separated by commas.")
+        return out
+
     def price(key: str, what: str) -> float | None:
         v = raw.get(key)
         if v in (None, ""):
@@ -125,6 +135,7 @@ def check(raw: dict) -> Values:
         pw_min=ints("pw_min", 8, 64, "The shortest password allowed"),
         pw_upper=bool(raw.get("pw_upper")), pw_lower=bool(raw.get("pw_lower")), pw_number=bool(raw.get("pw_number")),
         pw_symbol=bool(raw.get("pw_symbol")), pw_phrase=bool(raw.get("pw_phrase", True)),
+        company_domains=domains(raw.get("company_domains")),
     )
 
 

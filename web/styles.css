@@ -1354,3 +1354,5 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .adm-reports li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.45; }
 .adm-reports .adm-res { flex: none; }
 .ck-drop { min-height: 240px; }
+.ck-drop.small { min-height: 150px; padding: 20px; }
+.ck-headers { min-height: 120px; font-family: var(--mono); font-size: 13px; }

@@ -102,3 +102,18 @@ test('check a document before sending: a verdict, and a clean copy when there is
     expect((await dl).suggestedFilename()).toBe('agreement_clean.pdf');
   }
 });
+
+test('is this email real: a fake Microsoft email file is a Don’t; pasted headers with no results are Can’t tell', async ({ page }) => {
+  await page.getByRole('button', { name: /Is this email real\?/ }).click();
+  await expect(page.getByRole('heading', { name: 'The email' })).toBeVisible();
+  const eml = 'Authentication-Results: mx.example.org; spf=pass; dkim=none; dmarc=none\r\nFrom: Microsoft 365 <alert@secure-o365.net>\r\nSubject: Password expires\r\n\r\nHi';
+  await page.locator('#ck-file').setInputFiles({ name: 'Password expires.eml', mimeType: 'message/rfc822', buffer: Buffer.from(eml) });
+  const card = page.locator('.vd');
+  await expect(card).toHaveClass(/is-dont/);
+  await expect(card).toContainText('isn’t Microsoft');
+  await expect(card).toContainText('From: Microsoft 365 <alert@secure-o365.net>');
+  await shot(page, 'email-fake');
+  await page.locator('#ck-text').fill('From: Sam <sam@example.org>\nSubject: lunch\n');
+  await page.getByRole('button', { name: 'Check the headers' }).click();
+  await expect(card).toContainText('Can’t tell');
+});

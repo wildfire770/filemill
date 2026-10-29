@@ -19,7 +19,7 @@ from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import admin_settings, assistants as assistants_mod, audit, auth, checks, inspect_doc, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import admin_settings, assistants as assistants_mod, audit, auth, checks, email_check, inspect_doc, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -462,6 +462,24 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             shutil.rmtree(job, ignore_errors=True)
             raise
         return send(request, result, job)
+
+    @app.post("/api/check/email")
+    async def check_email(request: Request, file: UploadFile | None = File(None), headers: str = Form("")):
+        """Is this email real? (IK-124): a .eml / .msg file, or pasted headers."""
+        note(request, action="check", target="email")
+        allowed(tool="email")
+        if len(headers) > 200_000:
+            raise errors.FileMillError(413, "That's more than email headers. Paste just the headers, or drop the email file.")
+        company = list(store.values.company_domains)
+        if file is None:
+            return await run_job(email_check.check_email, None, headers, "", company)
+        job, src, found = await check_intake(request, file)
+        if found:
+            return found
+        try:
+            return await run_job(email_check.check_email, src, "", file.filename or "email.eml", company)
+        finally:
+            shutil.rmtree(job, ignore_errors=True)
 
     @app.post("/api/check/inspect")
     async def check_inspect(request: Request, file: UploadFile = File(...)):

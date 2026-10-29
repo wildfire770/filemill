@@ -91,6 +91,7 @@ The [backlog](backlog.md) is what we're building; this page is what we *might* b
 | IK-147 | **A product page that tells the story as you scroll** | For the public site (FM-119): the hero demo plays as you scroll (HEIC → PNG, scan → searchable text, contract → signed), sections reveal with CSS scroll-driven animations, and everything is still readable without them. A progressive enhancement only on the marketing page; the app itself stays quiet. | M | idea |
 | IK-148 | **Keyboard shortcuts you can see** | Press ? for an overlay of shortcuts, and show small key hints on buttons (as Linear and Raycast do): N new files, Enter run, 1–3 steps, E edit, C convert, Ctrl+K search. Fast for power users, invisible to everyone else. | S | idea |
 | IK-149 | **Plain verdict cards** | One designed pattern for every check in Check & fix (IK-012, IK-124–141): Safe / Be careful / Don't, a one-line reason, the evidence folded away, and the one next step as a button. Consistent colour and icon so people learn it once. Worth a Claude Design mock before building the checks. | S | idea |
+| IK-150 | **A "Create" area beside Convert and Edit** | Home for tools that make something new rather than change a file: the diagram / org chart maker (IK-114), and later things like a QR code, an email signature or an ID photo (IK-121, IK-130, IK-131). Only worth a tab once there are about three such tools; until then they sit in Edit. Tabs read as verbs: Convert, Edit, Create, and the checks area (name still open, see the 2026-10-28 note). | S | idea |
 
 ## By file type
 

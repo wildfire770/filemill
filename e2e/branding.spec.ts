@@ -7,7 +7,7 @@ test.use({ baseURL: 'http://localhost:8769' });
 
 test('an admin changes the branding on the page and everyone sees it at once', async ({ page }) => {
   test.skip(test.info().project.name !== 'desktop-light', 'saves shared state; run once');
-  await page.goto('/');
+  await page.goto('/?#edit');
   await page.getByLabel('Your name').fill('Sam Admin');
   await page.getByLabel('Trial password').fill('admin-2026');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();

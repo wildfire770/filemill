@@ -101,14 +101,14 @@ async function focusRings(page: Page, stops = 40): Promise<Problem[]> {
 
 test.describe('app', () => {
   test('home page', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?#edit');
     await expect(page.locator('footer')).toContainText('Working on the FileMill server');
     expect(await audit(page)).toEqual([]);
     expect(await focusRings(page)).toEqual([]);
   });
 
   test('convert and edit steps, and results', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?#edit');
     await page.locator('input[type=file]').setInputFiles([fx('photo_rotated.jpg')]);
     await page.getByRole('button', { name: 'Next: choose what to do' }).click();
     expect(await audit(page)).toEqual([]);
@@ -125,7 +125,7 @@ test.describe('app', () => {
   });
 
   test('PDF tools', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?#edit');
     await page.locator('input[type=file]').setInputFiles([fx('agreement.pdf')]);
     await page.getByRole('button', { name: 'Next: choose what to do' }).click();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -146,7 +146,7 @@ test.describe('app', () => {
   });
 
   test('search', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?#edit');
     await page.keyboard.press('Control+k');
     await page.getByRole('combobox').fill('pdf');
     expect(await audit(page)).toEqual([]);
@@ -167,7 +167,7 @@ test.describe('product page', () => {
 test.describe('sign-in and admin', () => {
   test.use({ baseURL: 'http://localhost:8767' });
   test('sign-in, then the admin views', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?#edit');
     expect(await audit(page)).toEqual([]);
     await page.getByLabel('Your name').fill(`A11y ${test.info().project.name}`);
     await page.getByLabel('Trial password').fill('admin-2026');
@@ -189,7 +189,7 @@ test.describe('sign-in and admin', () => {
 test('no Content-Security-Policy violations on the main screens', async ({ page }) => {
   const violations: string[] = [];
   page.on('console', m => { if (/Content.Security.Policy|Refused to/i.test(m.text())) violations.push(m.text()); });
-  await page.goto('/');
+  await page.goto('/?#edit');
   await page.locator('input[type=file]').setInputFiles([fx('photo_rotated.jpg')]);
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -207,7 +207,7 @@ test('reduced motion: nothing keeps moving', async ({ page }) => {
   test.skip(test.info().project.name !== 'desktop-light', 'one run is enough');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const running = () => page.evaluate(async () => { await new Promise(r => setTimeout(r, 50)); return document.getAnimations().filter(a => a.playState === 'running').length; });
-  await page.goto('/');
+  await page.goto('/?#edit');
   await page.locator('input[type=file]').setInputFiles([fx('logo_padded.png'), fx('photo_rotated.jpg')]);
   await expect(page.locator('.file')).toHaveCount(2);
   expect(await running(), 'files added').toBe(0);
@@ -229,7 +229,7 @@ test('motion plays when reduced motion is off: files leave, pages slide', async 
   test.skip(test.info().project.name !== 'desktop-light', 'one run is enough');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const moving = () => page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length);
-  await page.goto('/');
+  await page.goto('/?#edit');
   await page.locator('input[type=file]').setInputFiles([fx('two_pages.pdf'), fx('logo_padded.png')]);
   await expect(page.locator('.file')).toHaveCount(2);
   await page.waitForTimeout(400);

@@ -12,7 +12,7 @@ async function addFiles(page: Page, ...names: string[]) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#edit');
   await expect(page.locator('footer')).toContainText('Working on the FileMill server');
 });
 
@@ -248,7 +248,7 @@ test('drag-and-drop overlay appears', async ({ page }) => {
 
 test('reduced motion shows the demo end state', async ({ browser }) => {
   const page = await browser.newPage({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/?#edit');
   await page.waitForTimeout(100);
   const op = (sel: string) => page.locator(sel).first().evaluate(el => getComputedStyle(el).opacity);
   expect(await op('.demo-name .swap-b')).toBe('1');
@@ -257,7 +257,7 @@ test('reduced motion shows the demo end state', async ({ browser }) => {
 });
 
 test('browser mode works without the server', async ({ page }) => {
-  await page.goto('/?mode=browser');
+  await page.goto('/?mode=browser#edit');
   await expect(page.locator('footer')).toContainText('Browser demo · working in this browser');
   // Built features that need the server say so, rather than looking unfinished (review item 9).
   await expect(page.locator('.cat', { hasText: 'Images & scans' }).locator('.cat-pill')).toHaveText('Works here');
@@ -295,7 +295,7 @@ async function convertThree(page: Page) {
 
 test('Download all without a folder picker gives one ZIP, not one save per file', async ({ page }) => {
   await page.addInitScript(() => { delete (window as any).showDirectoryPicker; });
-  await page.goto('/');
+  await page.goto('/?#edit');
   await convertThree(page);
   const downloads: any[] = []; page.on('download', d => downloads.push(d));
   await page.getByRole('button', { name: 'Download all (3)' }).click();
@@ -320,7 +320,7 @@ test('Download all with a folder picker asks once and never overwrites', async (
       },
     });
   });
-  await page.goto('/');
+  await page.goto('/?#edit');
   await convertThree(page);
   const downloads: any[] = []; page.on('download', d => downloads.push(d));
   await page.getByRole('button', { name: 'Download all (3)' }).click();
@@ -402,7 +402,7 @@ test('an advanced editor link appears when IT sets one', async ({ page }) => {
     const r = await route.fetch(), body = await r.json();
     await route.fulfill({ response: r, json: { ...body, editor: { url: 'https://pdf.corp.example.com/', label: 'Stirling-PDF' } } });
   });
-  await page.goto('/');
+  await page.goto('/?#edit');
   const card = page.getByRole('link', { name: /Stirling-PDF/ });
   await expect(card).toHaveAttribute('href', 'https://pdf.corp.example.com/');
   await expect(card).toHaveAttribute('target', '_blank');
@@ -544,7 +544,7 @@ test('Cut out: the magic wand selects an area of similar colour, and Backspace t
 });
 
 test('Cut out works in browser mode too', async ({ page }) => {
-  await page.goto('/?mode=browser');
+  await page.goto('/?mode=browser#edit');
   await page.getByRole('button', { name: /Cut out/ }).first().click();
   await addFiles(page, 'logo_padded.png');
   await page.getByRole('button', { name: 'Next: cut out' }).click();
@@ -555,7 +555,7 @@ test('Cut out works in browser mode too', async ({ page }) => {
 });
 
 test('The magic wand works in browser mode too', async ({ page }) => {
-  await page.goto('/?mode=browser');
+  await page.goto('/?mode=browser#edit');
   await page.getByRole('button', { name: /Cut out/ }).first().click();
   await addFiles(page, 'logo_padded.png');
   await page.getByRole('button', { name: 'Next: cut out' }).click();
@@ -579,7 +579,7 @@ test('Trace to SVG: black and white, simple detail', async ({ page }) => {
 });
 
 test('Trace to SVG is server only', async ({ page }) => {
-  await page.goto('/?mode=browser');
+  await page.goto('/?mode=browser#edit');
   await expect(page.getByRole('button', { name: /Trace to SVG/ })).toBeDisabled();
   await addFiles(page, 'logo_padded.png');
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
@@ -605,7 +605,7 @@ test('Adjust photo: presets, sliders and a before/after divider', async ({ page 
 });
 
 test('Adjust photo works in browser mode too', async ({ page }) => {
-  await page.goto('/?mode=browser');
+  await page.goto('/?mode=browser#edit');
   await addFiles(page, 'logo_padded.png');
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -640,7 +640,7 @@ test('Rename files: pattern, live preview, clash warning, then renamed copies', 
 });
 
 test('Rename files works without the server', async ({ page }) => {
-  await page.goto('/?mode=browser');
+  await page.goto('/?mode=browser#edit');
   await addFiles(page, 'logo_padded.png');
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -692,18 +692,18 @@ test('only a real FileMill health answer means server mode', async ({ page }) =>
   ] as const) {
     await page.unrouteAll();
     await page.route('**/api/health', route => route.fulfill(fulfil));
-    await page.goto('/');
+    await page.goto('/?#edit'); await page.reload();
     await expect(page.locator('footer'), what).toContainText('Server answered unexpectedly · working in this browser');
   }
   await page.unrouteAll();
   await page.route('**/api/health', route => route.abort());
-  await page.goto('/');
+  await page.goto('/?#edit'); await page.reload();
   await expect(page.locator('footer')).toContainText('Server not connected · working in this browser');
 });
 
 test('a server that never answers gives up after a few seconds', async ({ page }) => {
   await page.route('**/api/health', () => { /* never answers */ });
-  await page.goto('/');
+  await page.goto('/?#edit');
   await expect(page.locator('footer')).toContainText('Server too slow to answer · working in this browser', { timeout: 8000 });
 });
 
@@ -712,10 +712,10 @@ test('retention copy follows the server setting, and browser mode makes no serve
     const r = await route.fetch(), body = await r.json();
     await route.fulfill({ response: r, json: { ...body, limits: { ...body.limits, ttl_min: 90 } } });
   });
-  await page.goto('/');
+  await page.goto('/?#edit');
   await expect(page.locator('.trust')).toContainText('Deleted after 90 minutes');
   await page.unrouteAll();
-  await page.goto('/?mode=browser');
+  await page.goto('/?mode=browser#edit');
   await expect(page.locator('footer')).toContainText('Browser demo · working in this browser');
   await expect(page.locator('.trust')).toContainText('Stays on your computer');
   await expect(page.locator('.trust')).not.toContainText('Deleted after');
@@ -807,7 +807,7 @@ test('search: arrows move, words like "black out" find Redact, Escape closes and
 });
 
 test('search in browser mode marks server-only tools and skips them', async ({ page }) => {
-  await page.goto('/?mode=browser');
+  await page.goto('/?mode=browser#edit');
   await page.keyboard.press('Control+k');
   await page.getByRole('combobox').fill('password');
   const opt = page.getByRole('option', { name: /Protect PDF/ });
@@ -818,7 +818,7 @@ test('search in browser mode marks server-only tools and skips them', async ({ p
   await page.getByRole('combobox').fill('png');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('Add a file to continue')).toBeVisible();
+  await expect(page.getByText('Drop files here')).toBeVisible();
 });
 
 test('when the server says "busy" (fair use), the page waits and carries on by itself (FM-115)', async ({ page }) => {
@@ -850,7 +850,7 @@ async function bigPhoto(page: Page) {
 
 for (const mode of ['server', 'browser']) {
   test(`Compress: get a photo under a size (${mode})`, async ({ page }) => {
-    if (mode === 'browser') await page.goto('/?mode=browser');
+    if (mode === 'browser') await page.goto('/?mode=browser#edit');
     await bigPhoto(page);
     await page.getByRole('button', { name: 'Next: choose what to do' }).click();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -940,7 +940,7 @@ test('Sign a PDF: a typed signature in a handwriting style', async ({ page }) =>
 // Blur or pixelate (FM-106).
 for (const mode of ['server', 'browser']) {
   test(`Blur or pixelate: drag over part of a picture, remove a box, then save (${mode})`, async ({ page }) => {
-    if (mode === 'browser') await page.goto('/?mode=browser');
+    if (mode === 'browser') await page.goto('/?mode=browser#edit');
     await addFiles(page, 'logo_padded.png');
     await page.getByRole('button', { name: 'Next: choose what to do' }).click();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -1032,7 +1032,7 @@ test('Crop: drag a corner or edge, a Free shape, and Alt+arrows to resize', asyn
 // Combining selections in Cut out (FM-084).
 for (const mode of ['server', 'browser']) {
   test(`Cut out: add with Shift and subtract with the buttons (${mode})`, async ({ page }) => {
-    if (mode === 'browser') await page.goto('/?mode=browser');
+    if (mode === 'browser') await page.goto('/?mode=browser#edit');
     await addFiles(page, 'logo_padded.png');
     await page.getByRole('button', { name: 'Next: choose what to do' }).click();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -1124,7 +1124,7 @@ test('Copy text: pick the languages, read a picture, copy the text', async ({ pa
     await route.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', body: 'Invoice 4471\nBrightline Supplies\n',
       headers: { 'Content-Disposition': 'attachment; filename="photo_rotated.txt"', 'X-FileMill-Note': '4 words found. Read with text recognition, so check names and numbers.' } });
   });
-  await page.goto('/');
+  await page.goto('/?#edit');
   await addFiles(page, 'photo_rotated.jpg');
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -1151,7 +1151,7 @@ test('first visit: a welcome card that stays closed once dismissed', async ({ pa
   await welcome.getByRole('button', { name: 'Got it' }).click();
   await expect(welcome).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('heading', { name: /Convert work files/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Convert', level: 1 })).toBeVisible();
   await expect(welcome).toHaveCount(0);
 });
 
@@ -1236,7 +1236,7 @@ test('the admin’s notice shows at the top until someone hides it', async ({ pa
   await bar.getByRole('button', { name: 'Hide this notice' }).click();
   await expect(bar).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('heading', { name: /Convert work files/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Convert', level: 1 })).toBeVisible();
   await expect(page.getByText('being upgraded tonight')).toHaveCount(0);
 });
 
@@ -1261,7 +1261,7 @@ test('an unknown address gets a friendly page', async ({ page }) => {
   expect(r!.status()).toBe(404);
   await expect(page.getByRole('heading', { name: 'There’s nothing at this address' })).toBeVisible();
   await page.getByRole('link', { name: 'Go to FileMill' }).click();
-  await expect(page.getByRole('heading', { name: /Convert work files/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Convert', level: 1 })).toBeVisible();
 });
 
 test('try a sample: a made-up file opens in the tool it shows off', async ({ page }) => {
@@ -1275,9 +1275,9 @@ test('try a sample: a made-up file opens in the tool it shows off', async ({ pag
   await expect(page.getByText('Sign a PDF opens in the editor')).toBeVisible();
   await expect(page.getByRole('article', { name: 'Welcome to FileMill' })).toHaveCount(0);
   await page.goto('/');
-  await page.getByRole('button', { name: 'No file to hand? Try a sample' }).click();
+  await page.getByRole('button', { name: 'Try a sample', exact: true }).click();
   await page.getByRole('dialog', { name: 'Try a sample' }).getByRole('button', { name: /A photo/ }).click();
-  await expect(page.getByRole('button', { name: 'Convert 1 file to JPG' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Turn a photo into JPG' })).toBeVisible();
 });
 
 test('browser mode offers no samples (they need the server)', async ({ page }) => {

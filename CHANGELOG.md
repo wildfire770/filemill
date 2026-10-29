@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-10-29
 
 #### Added
+- **Convert page** (FM-123, from the Claude Design mock): drop files (it says what you're dragging in and what you can do), pick from common jobs, then see your files beside the formats they can become, with the best one marked and anything that can't convert greyed out with the reason. Results come back as cards, with "Do something else with these" to carry them into Edit. "What can I convert?" shows every from/to pair.
 - **App moments** (FM-122, from the Claude Design mock): a new header with the company's mark, Convert and Edit, search and your account; a clearer sign-in; filters and "Do it again" on Your recent jobs; Ctrl+K that understands "under 2 MB" or "pages 3 to 5"; a card when the server can't be reached (it tries again by itself) or a job fails; a friendly page-not-found; a notice admins can show everyone; a first-visit welcome; `?` for keyboard shortcuts; Try a sample; and pop-up notes with Undo (Ctrl+Z) after removing a file, an AI key or saving settings.
 
 ### 2026-10-27

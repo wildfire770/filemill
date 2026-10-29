@@ -1,0 +1,98 @@
+import { test, expect, Page } from '@playwright/test';
+import path from 'node:path';
+
+// The Convert page (FM-123, mock "FileMill Convert"): drop zone and common jobs, then files beside "Turn into".
+const fx = (name: string) => path.join(__dirname, '../tests/fixtures', name);
+const shot = (page: Page, name: string) =>
+  page.screenshot({ path: `screenshots/${test.info().project.name}-convert-${name}.png`, fullPage: true, animations: 'disabled' });
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText('Working on the FileMill server');
+});
+
+test('start: a big drop zone, common jobs and the format table', async ({ page }) => {
+  await expect(page.getByRole('heading', { name: 'Convert', level: 1 })).toBeVisible();
+  await expect(page.getByText('Drop files here')).toBeVisible();
+  const jobs = page.getByRole('region', { name: 'Common jobs' });
+  await expect(jobs.getByRole('button')).toHaveCount(6);
+  await expect(jobs.getByRole('button', { name: /Office files to PDF/ })).toHaveAttribute('aria-disabled', 'true');
+  await shot(page, 'start');
+  await page.getByRole('button', { name: 'What can I convert?' }).click();
+  const dlg = page.getByRole('dialog', { name: 'What can I convert?' });
+  await expect(dlg.getByRole('row', { name: /^HEIC/ })).toContainText('Yes');
+  await expect(dlg.getByRole('row', { name: /^PNG/ })).toContainText('Trace');
+  await page.keyboard.press('Escape');
+  await expect(dlg).toHaveCount(0);
+});
+
+test('dragging files in says what they are and what you can do', async ({ page }) => {
+  await page.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(['x'], 'a.jpg', { type: 'image/jpeg' }));
+    dt.items.add(new File(['x'], 'b.jpg', { type: 'image/jpeg' }));
+    dt.items.add(new File(['x'], 'c.pdf', { type: 'application/pdf' }));
+    window.dispatchEvent(new DragEvent('dragenter', { dataTransfer: dt, bubbles: true }));
+  });
+  await expect(page.locator('.cv-drop')).toContainText('2 photos and a PDF');
+  await expect(page.locator('.cv-sugg')).toContainText('Put them in one PDF');
+  await shot(page, 'dragging');
+});
+
+test('a mixed batch: each format says which files it applies to, then convert and save', async ({ page }) => {
+  await page.locator('input[type=file]').setInputFiles([fx('photo_rotated.jpg'), fx('logo_padded.png'), fx('two_pages.pdf')]);
+  await expect(page.locator('.file')).toHaveCount(3);
+  const turnInto = page.getByRole('radiogroup', { name: 'Turn into' });
+  await expect(turnInto.getByRole('radio', { name: /WEBP/ })).toContainText('2 of 3 files');
+  await turnInto.getByRole('radio', { name: /WEBP/ }).click();
+  await expect(page.locator('.cv-why')).toContainText('two_pages.pdf');
+  await expect(page.locator('.cv-row.is-out .file-name')).toHaveText('two_pages.pdf');
+  await turnInto.getByRole('radio', { name: /^JPG/ }).click();
+  await expect(page.locator('.cv-row.is-out')).toHaveCount(0);
+  await shot(page, 'files');
+  await page.getByRole('button', { name: /^Turn .* into JPG$/ }).click();
+  await expect(page.getByRole('heading', { name: 'Ready' })).toBeVisible();
+  await expect(page.locator('.cv-res')).toHaveCount(3);
+  await expect(page.locator('.cv-done')).toContainText('All done');
+  await expect(page.getByRole('button', { name: 'Save all (3 files)' })).toBeVisible();
+  await shot(page, 'done');
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await expect(page.getByText('Drop files here')).toBeVisible();
+});
+
+test('a common job sets the format; results hand off to Edit', async ({ page }) => {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: /Pictures into a PDF/ }).click();
+  await (await chooser).setFiles([fx('photo_rotated.jpg'), fx('logo_padded.png')]);
+  await expect(page.getByRole('radio', { name: /PDF/ })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: 'More options' }).click();
+  await expect(page.getByRole('radio', { name: 'One PDF', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: /^Turn .* into PDF$/ }).click();
+  await expect(page.locator('.cv-done')).toContainText('2 files in one PDF');
+  await page.getByRole('button', { name: /Make a PDF smaller/ }).click();
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Edit' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.file-name')).toHaveText([/\.pdf$/]);
+});
+
+test('a logo can become an SVG (traced); removing a file can be undone', async ({ page }) => {
+  await page.locator('input[type=file]').setInputFiles([fx('logo_transparent.png'), fx('photo_rotated.jpg')]);
+  await expect(page.getByRole('radio', { name: /PNG/ })).toContainText('Best for these');
+  await page.getByRole('button', { name: 'Remove photo_rotated.jpg' }).click();
+  await expect(page.locator('.file')).toHaveCount(1);
+  await page.locator('body').press('Control+z');
+  await expect(page.locator('.file')).toHaveCount(2);
+  await page.getByRole('radio', { name: /SVG/ }).click();
+  await expect(page.locator('.cv-row', { hasText: 'logo_transparent.png' })).toContainText('→ SVG');
+  await page.getByRole('button', { name: /^Turn .* into SVG$/ }).click();
+  await expect(page.locator('.cv-res .job-title').first()).toHaveText(/\.svg$/);
+});
+
+test('in browser mode, formats that need the server are left out with a reason', async ({ page }) => {
+  await page.goto('/?mode=browser');
+  await page.locator('input[type=file]').setInputFiles([fx('photo_rotated.jpg')]);
+  await expect(page.getByRole('radio', { name: /PDF/ })).toBeDisabled();
+  await expect(page.getByRole('radio', { name: /SVG/ })).toHaveCount(0);
+  await page.getByRole('radio', { name: /^JPG/ }).click();
+  await page.getByRole('button', { name: /^Turn .* into JPG$/ }).click();
+  await expect(page.locator('.cv-done')).toContainText('All done');
+});

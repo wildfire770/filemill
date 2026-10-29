@@ -9,7 +9,7 @@ test.beforeEach(() => { test.skip(test.info().project.name !== 'desktop-light', 
 const fx = (name: string) => path.join(__dirname, '../tests/fixtures', name);
 
 async function signIn(page: Page, name: string, password: string) {
-  await page.goto('/');
+  await page.goto('/#edit');
   await page.getByLabel('Your name').fill(name);
   await page.getByLabel('Trial password').fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();

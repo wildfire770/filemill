@@ -936,3 +936,120 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .smp-text strong { font-size: 14px; }
 .smp-try { font-weight: 700; color: var(--brand); }
 .drop-sample { font-size: 14px; color: var(--color-base-content); } /* not the brand colour: a company colour may be too light on the drop zone */
+
+/* Convert (mock "FileMill Convert"): a head on the band, then cards that sit up into it. */
+.area-head { background: var(--band); color: var(--onBand); }
+.area-head-in { padding: 20px 20px 96px; display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
+.area-head h1 { margin: 0 0 8px; font-size: 40px; line-height: 1.05; font-weight: 800; letter-spacing: -.02em; }
+.area-head p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--onBandMuted); max-width: 56ch; }
+.area-link { min-height: 40px; padding: 0 4px; border: 0; background: transparent; color: var(--onBand); font: inherit; font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.area-main { margin-top: -64px; padding: 0 20px 64px; display: flex; flex-direction: column; gap: 36px; position: relative; }
+.cv-signin { max-width: 560px; }
+.cv-drop-card { padding: 16px; border-radius: 16px; background: var(--color-base-100); box-shadow: var(--shadow); }
+.cv-drop { min-height: 300px; padding: 32px; border-radius: 12px; border: 2px dashed var(--line); background: var(--color-base-100); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; transition: background-color var(--dur-1) var(--ease-enter), border-color var(--dur-1) var(--ease-enter); }
+.cv-drop.is-over { border-style: solid; border-color: var(--color-primary); background: var(--tint); }
+.cv-drop-label { display: flex; flex-direction: column; align-items: center; gap: 10px; animation: rowIn var(--dur-1) var(--ease-enter) both; --rise: 4px; }
+.cv-drop-icon { width: 56px; height: 56px; border-radius: 14px; background: var(--tint); color: var(--color-primary); display: grid; place-items: center; }
+.cv-drop-title { font-size: 28px; font-weight: 800; letter-spacing: -.01em; }
+.cv-drop-btns { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: center; }
+.cv-drop-btns .btn-go { min-height: 48px; padding: 0 22px; font-size: 16px; }
+.cv-drop-btns .link-btn { font-size: 15px; font-weight: 700; color: var(--color-base-content); text-decoration: underline; text-underline-offset: 3px; }
+.cv-drop-hint { font-size: 13px; }
+.cv-sugg { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.cv-chip { min-height: 40px; padding: 0 14px; border-radius: 12px; background: var(--color-base-100); box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; animation: rowIn var(--dur-2) var(--ease-enter) both; }
+.cv-chip .muted { font-size: 12px; font-weight: 600; }
+.cv-jobs h2 { margin: 0 0 16px; font-size: 22px; font-weight: 800; }
+.cv-job-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.cv-job { text-align: left; padding: 18px; border-radius: 12px; border: 0; background: var(--color-base-100); box-shadow: var(--shadow); color: var(--color-base-content); font: inherit; display: flex; flex-direction: column; gap: 10px; cursor: pointer; transition: background-color var(--dur-1) var(--ease-enter); }
+.cv-job:hover { background: var(--tint); }
+.cv-job.is-off { opacity: .6; cursor: not-allowed; box-shadow: inset 0 0 0 1px var(--line); }
+.cv-job.is-off:hover { background: var(--color-base-100); }
+.cv-job strong { font-size: 17px; }
+.cv-job .muted { font-size: 14px; line-height: 1.45; }
+.cv-job-io { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; }
+.cv-job-io span { padding: 4px 8px; border-radius: 6px; background: var(--color-base-300); }
+.cv-job-io span.to { background: var(--tint); color: var(--color-primary); }
+.cv-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 24px; align-items: start; }
+.cv-panel { padding: 20px; border-radius: 16px; background: var(--color-base-100); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.cv-panel h2 { margin: 0; font-size: 20px; font-weight: 800; }
+.cv-panel-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cv-panel-top .muted { font-size: 14px; }
+.cv-list-btns { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.btn-sec.small { min-height: 40px; padding: 0 14px; font-size: 14px; }
+.cv-files { margin: 0; }
+.cv-row { border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
+.cv-row.is-out { background: var(--color-base-200); }
+.cv-row.is-out .file-name { color: var(--muted); }
+.cv-row.is-out .thumb { opacity: .45; }
+.cv-row .thumb { position: relative; overflow: hidden; }
+.cv-ext { position: absolute; left: 4px; bottom: 4px; padding: 1px 5px; border-radius: 4px; background: rgba(21,19,46,.72); color: #fff; font-size: 9px; font-weight: 800; line-height: 1.4; }
+.cv-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.cv-type { padding: 2px 7px; border-radius: 6px; background: var(--color-base-300); font-size: 11px; font-weight: 800; color: var(--muted); }
+.cv-out { color: var(--color-base-content); font-weight: 700; }
+.cv-prog { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 700; }
+.cv-prog .progress { flex: 1; max-width: 240px; }
+.cv-fmts { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.cv-fmt { position: relative; min-height: 88px; padding: 12px 10px; border-radius: 12px; border: 0; background: var(--color-base-100); box-shadow: inset 0 0 0 1px var(--line); color: var(--color-base-content); font: inherit; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 4px; cursor: pointer; transition: background-color var(--dur-1) var(--ease-enter), box-shadow var(--dur-1) var(--ease-enter); }
+.cv-fmt:hover:not(:disabled) { background: var(--color-base-200); }
+.cv-fmt.is-on { background: var(--tint); box-shadow: inset 0 0 0 2px var(--color-primary); }
+.cv-fmt:disabled { opacity: .5; cursor: not-allowed; }
+.cv-fmt strong { font-size: 22px; font-weight: 800; letter-spacing: -.01em; }
+.cv-fmt .muted { font-size: 12px; text-align: left; }
+.cv-best { position: absolute; top: 8px; left: 10px; font-size: 11px; font-weight: 800; color: var(--color-success); }
+.cv-why { padding: 14px 16px; border-radius: 12px; background: var(--tint); display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45; }
+.cv-why strong { font-size: 15px; }
+.cv-warn { color: var(--color-warning-content); font-weight: 600; }
+.cv-more-btn { align-self: flex-start; min-height: 40px; padding: 0 8px 0 0; border: 0; background: transparent; color: var(--color-base-content); font: inherit; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.cv-more-btn .i { transition: transform var(--dur-2) var(--ease-move); }
+.cv-more-btn[aria-expanded="true"] .i { transform: rotate(180deg); }
+.cv-more { display: flex; flex-direction: column; gap: 14px; padding: 4px 0 4px 22px; }
+.cv-more > * { animation: rowIn var(--dur-2) var(--ease-enter) both; --rise: 4px; }
+.cv-seg-wrap { display: flex; flex-direction: column; gap: 6px; }
+.cv-seg-label { font-size: 13px; font-weight: 700; }
+.cv-seg { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--color-base-300); flex-wrap: wrap; }
+.cv-seg button { flex: 1; min-height: 36px; padding: 0 12px; border-radius: 9px; border: 0; background: transparent; color: var(--color-base-content); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.cv-seg button.is-on { background: var(--color-base-100); box-shadow: var(--shadow); }
+.cv-go-row { display: flex; gap: 10px; align-items: center; }
+.cv-go { flex: 1; min-height: 52px; justify-content: center; font-size: 16px; }
+.cv-working { flex: 1; min-height: 52px; border-radius: 12px; background: var(--color-base-300); display: flex; align-items: center; padding: 0 18px; font-size: 15px; font-weight: 700; }
+.cv-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 12px; }
+.cv-res { padding: 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 10px; min-width: 0; animation: rowIn var(--dur-2) var(--ease-enter) both; }
+.cv-res-pic { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--color-base-200); display: grid; place-items: center; color: var(--muted); }
+.cv-res-pic img, .cv-res-pic > span[aria-hidden] { width: 100%; height: 100%; object-fit: cover; background-size: cover; background-position: center; }
+.cv-res-ext { position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 6px; background: var(--okTint); color: var(--color-success); font-size: 12px; font-weight: 800; }
+.cv-res .job-title { font-size: 14px; overflow-wrap: anywhere; }
+.cv-story { font-size: 13px; }
+.cv-res-note { font-size: 12px; line-height: 1.4; }
+.cv-res-btns { display: flex; gap: 6px; margin-top: auto; }
+.cv-res-btns > * { flex: 1; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.cv-res-fail { grid-column: 1 / -1; padding: 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.cv-fail-box { flex: 1; min-width: 260px; padding: 14px; border-radius: 10px; background: var(--color-warning); display: flex; gap: 12px; align-items: flex-start; }
+.cv-fail-box > .i { flex: none; color: var(--color-warning-content); }
+.cv-fail-box > span { display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45; }
+.cv-fail-box strong { font-size: 17px; font-weight: 800; color: var(--color-warning-content); }
+.cv-fail-box .muted { font-size: 12px; }
+.cv-done { display: flex; flex-direction: column; gap: 16px; animation: rowIn var(--dur-2) var(--ease-enter) both; }
+.cv-done-box { padding: 16px; border-radius: 12px; background: var(--okTint); display: flex; gap: 12px; align-items: flex-start; }
+.cv-done-box > .i { flex: none; color: var(--color-success); }
+.cv-done-box > span { display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
+.cv-done-box strong { font-size: 20px; font-weight: 800; color: var(--color-success); }
+.cv-done-box.is-fail { background: var(--errTint); }
+.cv-done-box.is-fail > .i, .cv-done-box.is-fail strong { color: var(--color-error); }
+.cv-save { min-height: 52px; justify-content: center; font-size: 16px; text-decoration: none; }
+.cv-keep { font-size: 13px; line-height: 1.45; }
+.cv-hand { display: flex; flex-direction: column; gap: 8px; }
+.cv-hand-chip { display: inline-flex; align-items: center; gap: 6px; }
+.cv-done > .link-btn { align-self: flex-start; }
+.mx-dlg { width: min(880px, calc(100vw - 32px)); max-height: 84vh; overflow: auto; }
+.mx { border-collapse: collapse; width: 100%; font-size: 14px; }
+.mx th, .mx td { padding: 6px; text-align: center; }
+.mx thead th { font-size: 15px; font-weight: 800; padding: 10px 12px; }
+.mx .mx-corner { text-align: left; font-size: 12px; color: var(--muted); }
+.mx tbody tr { border-top: 1px solid var(--line); }
+.mx tbody th { text-align: left; padding: 10px 12px; font-weight: 700; }
+.mx tbody th .muted { display: block; font-size: 12px; font-weight: 400; }
+.mx td span { display: inline-flex; min-width: 64px; min-height: 32px; padding: 0 8px; border-radius: 8px; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
+.mx-yes { background: var(--okTint); color: var(--color-success); }
+.mx-no { color: var(--muted); }
+.mx-off { background: var(--color-base-300); color: var(--muted); }
+.mx-trace { background: var(--tint); color: var(--color-primary); }

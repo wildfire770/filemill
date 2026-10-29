@@ -16,7 +16,7 @@ async function signIn(page: Page, name: string, password = 'pilot-2026') {
 const who = (base: string) => `${base} ${test.info().project.name}`;
 
 test('the sign-in card replaces the converter until you sign in', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?#edit');
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await expect(page.getByText('This is a trial.')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Steps' })).toHaveCount(0);
@@ -30,7 +30,7 @@ test('the sign-in card replaces the converter until you sign in', async ({ page 
 });
 
 test('your recent jobs, then sign out', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?#edit');
   await signIn(page, who('Al Khan'));
   await page.locator('input[type=file]').setInputFiles([fx('photo_rotated.jpg')]);
   await page.getByRole('button', { name: 'Next: choose what to do' }).click();
@@ -49,7 +49,7 @@ test('your recent jobs, then sign out', async ({ page }) => {
   await page.getByLabel('When').selectOption('Today');
   await expect(table.getByRole('row')).toHaveCount(2);
   await page.getByRole('button', { name: 'Do it again: Convert to PNG' }).click();
-  await expect(page.getByRole('list', { name: 'Steps' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Convert', level: 1 })).toBeVisible();
   await page.locator('.who').click();
   await page.locator('.who-menu').getByRole('button', { name: 'Your recent jobs' }).click();
   await page.getByRole('button', { name: 'Back to FileMill' }).click();
@@ -59,7 +59,7 @@ test('your recent jobs, then sign out', async ({ page }) => {
 });
 
 test('admins see Usage and the Audit log', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?#edit');
   await signIn(page, who('Sam Admin'), 'admin-2026');
   await page.locator('.who').click();
   await page.locator('.who-menu').getByRole('button', { name: 'Usage and audit log' }).click();
@@ -78,7 +78,7 @@ test('admins see Usage and the Audit log', async ({ page }) => {
 });
 
 test('a session that ends sends you back to sign in', async ({ page, context }) => {
-  await page.goto('/');
+  await page.goto('/?#edit');
   await signIn(page, who('Lee'));
   await expect(page.getByRole('list', { name: 'Steps' })).toBeVisible();
   await context.clearCookies();
@@ -88,7 +88,7 @@ test('a session that ends sends you back to sign in', async ({ page, context }) 
 });
 
 test('company branding: name, logo and a readable main colour', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?#edit');
   await expect(page).toHaveTitle('FileMill · Acme Equipment');
   await expect(page.locator('.brand-text')).toContainText('Acme Equipment');
   await expect(page.locator('.hdr .brand-logo')).toBeVisible();
@@ -106,13 +106,13 @@ test('company branding: name, logo and a readable main colour', async ({ page })
 test('on a 1366×768 laptop the sign-in fields are on the first screen', async ({ page }) => {
   test.skip(test.info().project.name !== 'desktop-light', 'one theme is enough for layout');
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/');
+  await page.goto('/?#edit');
   await expect(page.getByLabel('Your name')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeInViewport({ ratio: 1 });
 });
 
 test('the user menu closes with Escape and returns focus to its button', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?#edit');
   await signIn(page, who('Menu'));
   const chip = page.locator('.who');
   await chip.click();

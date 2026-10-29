@@ -66,6 +66,18 @@ const SAMPLES = [
   { id: 'letter', t: 'A scanned letter', f: 'Letter from council.pdf', meta: 'Letter from council.pdf · 1 page', ext: 'PDF', type: 'application/pdf' },
   { id: 'contract', t: 'A contract', f: 'Tenancy agreement.pdf', meta: 'Tenancy agreement.pdf · 6 pages', ext: 'PDF', type: 'application/pdf' },
 ];
+// Convert (mock "FileMill Convert"): the five big choices, then the rest under More options.
+const CV = ['jpg', 'png', 'webp', 'pdf', 'svg'], CV_MORE = ['tiff', 'gif', 'bmp', 'ico'];
+const CV_WHY = { jpg: 'JPG: smallest for photos, opens everywhere.', png: 'PNG: keeps edges and text sharp. Bigger files.',
+  webp: 'WEBP: very small, but some older programs can’t open it.', pdf: 'PDF: everything in one file to email or print.',
+  svg: 'SVG: traces a logo so it stays sharp at any size.', tiff: 'TIFF: for printers and archives. Big files.',
+  gif: 'GIF: simple graphics, 256 colours.', bmp: 'BMP: for old programs that need it.', ico: 'ICO: icons for Windows and websites.' };
+const CV_SUB = { jpg: 'Photos', png: 'Sharp edges', webp: 'Smallest', pdf: 'One document', svg: 'Logos' };
+const CV_QUALITY = [['Smaller file', 70], ['Balanced', 85], ['Best quality', 95]];
+const plainList = parts => parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] || 'some files';
+// "3 photos and a PDF": what's in a batch, in words.
+const describeFiles = n => plainList([[n.photo, 'a photo', 'photos'], [n.pic, 'a picture', 'pictures'], [n.pdf, 'a PDF', 'PDFs'], [n.other, 'a file', 'files']]
+  .filter(([c]) => c).map(([c, one, many]) => c === 1 ? one : `${c} ${many}`));
 const typingIn = t => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 // Tools you work on the page or picture with open full screen in the workspace (FM-118, mock "FileMill Workspace").
 const CANVAS = ['sign', 'redact', 'pages', 'cutout', 'crop', 'blur'];
@@ -79,7 +91,7 @@ const Q_DEFAULT = { jpg: 90, webp: 85 }, DPIS = [[72, '72 · screen'], [200, '20
 
 class App extends Component {
   state = {
-    mode: 'checking', deployed: false, files: [], fmt: null, step: 1, busy: false, theme: null, drag: false, dragN: 0, active: 'convert',
+    mode: 'checking', deployed: false, files: [], fmt: null, step: 1, busy: false, theme: null, drag: false, dragN: 0, active: location.hash === '#edit' ? 'edit' : 'convert',
     act: 'convert', tool: null, crop: { ...T.DEFAULTS.crop }, max: T.DEFAULTS.resize.max, quality: T.DEFAULTS.compress.quality, prev: 0, cDrag: null,
     combine: false, merged: null, cropEach: false, cropFrames: {},
     moreOpen: false, cvQ: null, cvDpi: null, cvIco: [16, 32, 48, 256],
@@ -125,7 +137,11 @@ class App extends Component {
   hasFiles = e => !this.innerDrag && (this.types(e).includes('Files') || this.types(e).includes('text/uri-list'));
   onEnter = e => {
     if (!this.hasFiles(e)) return; e.preventDefault(); this.dc++;
-    if (!this.state.drag) this.setState({ drag: true, dragN: this.types(e).includes('Files') ? (e.dataTransfer.items || []).length : 1 });
+    if (!this.state.drag) {
+      const items = [...((e.dataTransfer && e.dataTransfer.items) || [])].filter(i => i.kind === 'file'), dragKinds = {};
+      items.forEach(i => { const k = /pdf/.test(i.type) ? 'pdf' : /^image\//.test(i.type) ? 'photo' : 'other'; dragKinds[k] = (dragKinds[k] || 0) + 1; });
+      this.setState({ drag: true, dragKinds: items.length ? dragKinds : { other: 1 }, dragN: this.types(e).includes('Files') ? (e.dataTransfer.items || []).length : 1 });
+    }
   };
   onOver = e => { if (this.hasFiles(e)) e.preventDefault(); };
   onLeave = () => { if (--this.dc <= 0) { this.dc = 0; this.setState({ drag: false }); } };
@@ -330,11 +346,14 @@ class App extends Component {
   }
   undoNote() { const u = this.undoFn; this.undoFn = null; this.undoGone = null; if (u) { u(); this.note('Undone'); } }
   // Header areas: Convert is the three-step card, Edit the tool grid.
+  // The areas are pages of their own: Convert (mock "FileMill Convert") and Edit (the three-step card, until the Edit
+  // mock is built). The address keeps the area, so a reload or a link lands in the same place.
   goArea(id, scroll = true) {
-    this.setState({ view: null, menu: false, active: id });
-    if (!scroll) return;
-    if (id === 'convert') toTop();
-    else setTimeout(() => { const el = document.getElementById('tools'); if (el) el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth' }); }, 0);
+    if (this.state.busy && id !== this.state.active) return;
+    const was = this.state.active;
+    this.setState({ view: null, menu: false, active: id, ...(id !== was ? { act: id === 'convert' ? 'convert' : 'edit', tool: null, ws: null, step: this.state.files.length ? 1 : 1 } : {}) });
+    try { history.replaceState(null, '', id === 'edit' ? '#edit' : location.pathname + location.search); } catch (e) {}
+    if (scroll) toTop();
   }
   toggleTheme() {
     const t = (this.state.theme || (prefersDark() ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark';
@@ -357,8 +376,8 @@ class App extends Component {
       const file = new File([await r.blob()], x.f, { type: x.type, lastModified: Date.now() });
       this.startOver();
       const { label, ...go } = x.go;
-      this.setState({ ...go, view: null, active: 'convert' });
-      toTop();
+      this.goArea(go.act === 'edit' ? 'edit' : 'convert');
+      this.setState({ ...go, view: null });
       await this.addFiles([file]);
       this.setState({ step: 2 });
     } catch (e) { this.note('Couldn’t load the sample. Try again.'); }
@@ -450,8 +469,10 @@ class App extends Component {
   runSearch(item) {
     if (!item || item.off || item.kind === 'help') return;   // help answers are read where they are
     const n = this.state.files.filter(f => f.status !== 'rejected').length, go = n ? 2 : 1;
-    this.setState({ searchOpen: false, active: 'convert' });
+    this.setState({ searchOpen: false });
     if (item.kind === 'job') { const r = item.job; item = r.action === 'tool' ? { kind: 'tool', key: r.target } : r.action === 'combine' ? { kind: 'combine' } : { kind: 'fmt', key: r.target }; }
+    const area = ['tool', 'fmt', 'combine'].includes(item.kind) ? (item.kind === 'tool' ? 'edit' : 'convert') : null;
+    if (area) { this.goArea(area, false); if (area === 'convert') this.setState({ step: 1 }); }
     if (item.kind === 'tool') { this.setState({ act: 'edit', tool: item.key.replace(/-to$/, ''), step: go, view: null, ...(item.set || {}) }); if (item.chip) this.note(`${item.label} · ${item.chip}`); }
     else if (item.kind === 'fmt') this.setState({ act: 'convert', fmt: item.key, combine: false, step: go, view: null });
     else if (item.kind === 'combine') this.setState({ act: 'convert', fmt: 'pdf', combine: true, step: go, view: null });
@@ -465,7 +486,7 @@ class App extends Component {
     else if (item.kind === 'theme') { const t = (this.state.theme || (prefersDark() ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); }
     toTop();
   }
-  onScroll = () => { let a = 'convert'; for (const id of ['tools']) { const el = document.getElementById(id); if (el && el.getClientRects().length /* hidden while the workspace is open */ && el.getBoundingClientRect().top < 160) a = id; } if (a === 'tools') a = 'edit'; if (a !== this.state.active) this.setState({ active: a }); };
+  onScroll = () => { if (this.state.active === 'convert') return; let a = 'edit'; for (const id of ['tools']) { const el = document.getElementById(id); if (el && el.getClientRects().length /* hidden while the workspace is open */ && el.getBoundingClientRect().top < 160) a = id; } if (a === 'tools') a = 'edit'; if (a !== this.state.active) this.setState({ active: a }); };
   onScheme = () => { if (!this.state.theme) this.forceUpdate(); };
   // Ctrl+V / Cmd+V adds copied files and screenshots (FM-076). Typing fields keep their normal paste.
   onPaste = e => {
@@ -514,6 +535,48 @@ class App extends Component {
     const drop = u => u && u.startsWith('blob:') && URL.revokeObjectURL(u); // server previews are data: URLs
     for (const f of files) { if (thumbs) drop(f.thumb); drop(f.outUrl); }
   }
+
+  // Convert: what one file becomes in a format, or why it's left out (mock "FileMill Convert").
+  cvOut(f, id, many) {
+    const s = this.state, server = s.mode === 'server', up = id.toUpperCase();
+    if (f.status === 'rejected') return { na: true, why: '' };
+    if (id === 'svg') {
+      if (s.off.tools.includes('trace')) return { na: true, why: ' · switched off on this server' };
+      if (T.isPdf(f)) return { na: true, why: ' · can’t make SVG from a PDF' };
+      return { t: f.kind === 'photo' ? ' → SVG (best on logos)' : ' → SVG (traced)' };
+    }
+    if (T.isPdf(f)) {
+      if (id === 'pdf') return many && s.combine ? { t: ' → goes into the PDF' } : { na: true, soft: true, why: ' · already a PDF' };
+      if (!['jpg', 'png', 'tiff'].includes(id)) return { na: true, why: ` · can’t make ${up} from a PDF` };
+      if (!server) return { na: true, why: ' · needs the server' };
+      return { t: f.pages > 1 ? ` → ${f.pages} ${up}s, one per page` : ` → ${up}` };
+    }
+    if (!server && !E.BROWSER_OK.includes(id)) return { na: true, why: ' · needs the server' };
+    if (id === 'pdf') return { t: many && s.combine ? ' → goes into the PDF' : ' → PDF' };
+    return { t: ` → ${up}` };
+  }
+  cvBest(files) {
+    const ok = files.filter(f => f.status !== 'rejected');
+    if (!ok.length) return 'jpg';
+    if (ok.some(f => f.alpha)) return 'png';
+    if (ok.every(T.isPdf)) return 'jpg';
+    return ok.every(f => T.isPdf(f) || f.kind === 'photo' || /^hei[cf]$/i.test(f.ext || '')) ? 'jpg' : 'png';
+  }
+  cancelRun() { this.gen++; this.setState(s => ({ busy: false, step: 1, merged: null, files: s.files.map(f => ({ ...f, job: null, outUrl: null })) })); }
+  // "Do something else with these": the results become the files for the next job.
+  async handOff(go) {
+    const done = this.state.files.filter(f => f.job === 'done' && f.outUrl), merged = this.state.merged;
+    const src = merged && merged.outUrl ? [merged] : done;
+    const files = await Promise.all(src.map(async f => new File([await (await fetch(f.outUrl)).blob()], f.outName, { lastModified: Date.now() })));
+    this.startOver();
+    const { active, ...rest } = go;
+    this.goArea(active);
+    this.setState({ ...rest, view: null, step: 1 });
+    await this.addFiles(files);
+    if (go.act === 'edit') this.setState({ step: 2 });
+  }
+  // Common jobs: set the format, then ask for files.
+  cvJob(j) { this.setState({ act: 'convert', fmt: j.fmt, combine: !!j.combine }); setTimeout(() => this.input && this.input.click(), 0); }
   // Removing a file can be undone (IK-145) until its note goes; only then are its previews let go.
   removeFile(f, done) {
     const at = this.state.files.findIndex(x => x.id === f.id), gen = this.gen;
@@ -810,9 +873,11 @@ class App extends Component {
   }
 
   async runAll() {
-    const { act, tool } = this.state, fmt = E.FMTS.find(x => x.id === this.state.fmt);
-    if (this.state.busy || (act === 'convert' ? !fmt : !tool)) return;
-    const t = T.TOOLS.find(x => x.id === tool), todo = this.state.files.filter(f => f.status !== 'rejected' && (act !== 'edit' || T.fitsTool(t, f)) && (tool !== 'sign' || act !== 'edit' || this.sgItems(f.id).length > 0) && (tool !== 'blur' || act !== 'edit' || (this.state.blurBoxes[f.id] || []).length > 0));
+    const { act, tool } = this.state, fmt = E.FMTS.find(x => x.id === this.state.fmt), svg = act === 'convert' && this.state.fmt === 'svg';
+    if (this.state.busy || (act === 'convert' ? !fmt && !svg : !tool)) return;
+    const t = T.TOOLS.find(x => x.id === tool);
+    let todo = this.state.files.filter(f => f.status !== 'rejected' && (act !== 'edit' || T.fitsTool(t, f)) && (tool !== 'sign' || act !== 'edit' || this.sgItems(f.id).length > 0) && (tool !== 'blur' || act !== 'edit' || (this.state.blurBoxes[f.id] || []).length > 0));
+    if (act === 'convert') { const many = this.state.files.filter(f => f.status !== 'rejected').length > 1; todo = todo.filter(f => !this.cvOut(f, this.state.fmt, many).na); if (!todo.length) return; }
     this.revoke(this.state.files, { thumbs: false }); this.dropMerged();
     this.runs++; this.setState({ lateWeb: null });
     if (this.combining()) return this.runCombine(todo);
@@ -824,8 +889,8 @@ class App extends Component {
       const t0 = performance.now();
       try {
         const params = act === 'edit' ? this.toolParams(f) : null;
-        const { blob, name, note } = act === 'convert'
-          ? await E.convert(f.file, fmt, this.state.mode, API, this.convertOptions(fmt, f))
+        const { blob, name, note } = svg ? await T.runTool(f.file, 'trace', this.state.trace, this.state.mode, API)
+          : act === 'convert' ? await E.convert(f.file, fmt, this.state.mode, API, this.convertOptions(fmt, f))
           : await T.runTool(f.file, tool, params, this.state.mode, API);
         if (gen !== this.gen) return;
         const outText = /^text\/plain/.test(blob.type) && blob.size < 2e6 ? await blob.text() : null;
@@ -1690,9 +1755,9 @@ class App extends Component {
     const dayStart = new Date(new Date().toDateString()).getTime(), weekStart = dayStart - 6 * 864e5;
     const jf = st.jobF || { tool: 'All tools', when: 'Any time' }, jfOn = jf.tool !== 'All tools' || jf.when !== 'Any time';
     const mineRows = mineAll.filter(r => (jf.tool === 'All tools' || jobLabel(r) === jf.tool) && (jf.when === 'Any time' || new Date(r.ts).getTime() >= (jf.when === 'Today' ? dayStart : weekStart)));
-    const again = r => r.action === 'convert' ? () => { this.setState({ view: null, act: 'convert', fmt: r.target, combine: false, step: 1 }); toTop(); }
-      : r.action === 'tool' && T.TOOLS.some(t => t.id === r.target) && !st.off.tools.includes(r.target) ? () => { this.setState({ view: null, act: 'edit', tool: r.target, step: 1 }); toTop(); }
-      : r.action === 'combine' ? () => { this.setState({ view: null, act: 'convert', fmt: 'pdf', combine: true, step: 1 }); toTop(); } : null;
+    const again = r => r.action === 'convert' ? () => { this.goArea('convert'); this.setState({ fmt: r.target, combine: false, step: 1 }); }
+      : r.action === 'tool' && T.TOOLS.some(t => t.id === r.target) && !st.off.tools.includes(r.target) ? () => { this.goArea('edit'); this.setState({ act: 'edit', tool: r.target, step: 1 }); }
+      : r.action === 'combine' ? () => { this.goArea('convert'); this.setState({ fmt: 'pdf', combine: true, step: 1 }); } : null;
     const jobFilters = mineTab && ad && html`<div class="job-filters">
       <label class="jf">Tool <select class="text-in" value=${jf.tool} onChange=${e => this.setState({ jobF: { ...jf, tool: e.target.value } })}>
         ${['All tools', ...new Set(mineAll.map(jobLabel))].map(o => html`<option key=${o} value=${o}>${o}</option>`)}</select></label>
@@ -1940,18 +2005,174 @@ class App extends Component {
           <span class="muted">${m > 1 ? `Saves new copies. Your ${m} originals stay as they are.` : `Saves a new file. ${wsCur ? wsCur.name : 'The original'} stays as it is.`}</span>`}</div>
       </div>
     </section>`;
+    const welcomeCard = st.welcome && !st.files.length && !needSignIn && html`<article class="welcome" aria-labelledby="wel-h">
+      <button type="button" class="welcome-x" aria-label="Close welcome" onClick=${() => this.dismissWelcome()}><${Icon} d=${P.x} size=${18} sw=${2.5} /></button>
+      <div><h2 id="wel-h">Welcome to FileMill</h2><span class="muted">Hello. What do you need to do today?</span></div>
+      <ol class="welcome-steps">
+        <li><span class="welcome-n">1</span><strong>Pick a tool</strong><span class="muted">Or press ${isMac ? '⌘K' : 'Ctrl K'} and say what you need.</span></li>
+        <li><span class="welcome-n">2</span><strong>Add your file</strong><span class="muted">Drop it in, or choose it from your computer.</span></li>
+        <li><span class="welcome-n">3</span><strong>Save the result</strong><span class="muted">${noKeep ? 'Nothing is kept on the server.' : st.mode === 'server' ? `It’s deleted from FileMill after ${ttlText}.` : 'Nothing leaves this computer.'}</span></li>
+      </ol>
+      <div class="welcome-btns">${sampleList.length > 0 && html`<button type="button" class="btn-go" onClick=${() => this.setState({ help: 'samples' })}>Try a sample</button>`}
+        <button type="button" class=${sampleList.length ? 'btn-sec' : 'btn-go'} onClick=${() => this.dismissWelcome()}>Got it</button>
+        <span class="muted welcome-keys">Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
+    </article>`;
+
+    // ---- Convert (mock "FileMill Convert") --------------------------------------------------------------------------
+    const cvMany = ok.length > 1, cvId = CV.includes(st.fmt) || CV_MORE.includes(st.fmt) ? st.fmt : this.cvBest(ok);
+    const cvOuts = st.files.map(f => ({ f, o: this.cvOut(f, cvId, cvMany) })), cvLive = cvOuts.filter(x => !x.o.na).map(x => x.f);
+    const kinds = list => { const c = {}; list.forEach(f => { const k = T.isPdf(f) ? 'pdf' : f.kind === 'photo' || /^hei[cf]$/i.test(f.ext || '') ? 'photo' : f.status === 'rejected' ? 'other' : 'pic'; c[k] = (c[k] || 0) + 1; }); return c; };
+    const cvDesc = describeFiles(kinds(cvLive)), cvBest = this.cvBest(ok);
+    const cvView = st.merged || jobsList.length ? (finished ? 'done' : 'working') : st.files.length ? 'files' : 'start';
+    const naNames = cvOuts.filter(x => x.o.na && !x.o.soft && x.f.status !== 'rejected').map(x => x.f.name), softNames = cvOuts.filter(x => x.o.soft).map(x => x.f.name);
+    const cvApplies = (cvLive.length ? `Applies to ${cvDesc}.` : `None of these files can become ${cvId.toUpperCase()}.`)
+      + (softNames.length ? ` ${plainList(softNames)} stay${softNames.length === 1 ? 's' : ''} as ${softNames.length === 1 ? 'it is' : 'they are'}.` : '')
+      + (naNames.length ? ` ${naNames.length === 1 ? `${naNames[0]} is` : `${naNames.length} files are`} left out.` : '');
+    const cvFmts = [...CV, ...(CV_MORE.includes(cvId) ? [cvId] : [])].filter(id => !(id === 'svg' ? offT.includes('trace') || st.mode !== 'server' : offF.includes(id))).map(id => {
+      const c = ok.filter(f => !this.cvOut(f, id, cvMany).na).length;
+      return { id, label: id.toUpperCase(), on: id === cvId, dis: !c, best: id === cvBest && !!c, sub: !c ? (id === 'svg' ? 'Logos only' : 'Not for these') : c === ok.length ? (c === 1 ? CV_SUB[id] || '1 file' : `All ${c} files`) : `${c} of ${ok.length} files` };
+    });
+    const pickCv = id => this.setState({ fmt: id, combine: id === 'pdf' ? (st.combine || !st.fmt) : st.combine, cvQ: null });
+    const cvGo = () => { if (st.fmt !== cvId) this.setState({ fmt: cvId }, () => this.runAll()); else this.runAll(); };
+    const drop = st.drag && cvView === 'start';
+    const dragDesc = describeFiles(st.dragKinds || {});
+    const dragSugg = (() => { const c = st.dragKinds || {}, pics = (c.photo || 0) + (c.pic || 0), out = [];
+      if (pics) out.push(['Turn into JPG', 'Convert']); if (pics + (c.pdf || 0) > 1) out.push(['Put them in one PDF', 'Convert']);
+      if (pics) out.push(['Shrink for email', 'Edit']); if (c.pdf && !pics) out.push(['PDF pages to pictures', 'Convert']); return out.slice(0, 3); })();
+    const cvJobs = [
+      { from: 'HEIC', to: 'JPG', t: 'iPhone photos to JPG', sub: 'So they open on any computer.', fmt: 'jpg', server: true },
+      { from: 'Pictures', to: 'PDF', t: 'Pictures into a PDF', sub: 'One file to email or print.', fmt: 'pdf', combine: true, server: true },
+      { from: 'PDF', to: 'Pictures', t: 'PDF pages to pictures', sub: 'One JPG or PNG per page.', fmt: 'jpg', server: true },
+      { from: 'WEBP · PNG', to: 'JPG', t: 'Web images to JPG', sub: 'For forms that only take JPG.', fmt: 'jpg' },
+      { from: 'Word · Excel', to: 'PDF', t: 'Office files to PDF', sub: 'Not set up on this server. Ask IT if you need it.', off: true },
+      { from: 'Logo', to: 'SVG', t: 'Logo to SVG (Trace)', sub: 'Redraws a logo so it stays sharp at any size.', fmt: 'svg', server: true, tool: 'trace' },
+    ].map(j => ({ ...j, off: j.off || (j.server && st.mode !== 'server') || (j.tool ? offT.includes(j.tool) : offF.includes(j.fmt)), sub: !j.off && j.server && st.mode !== 'server' ? `Needs the server · ${j.sub}` : j.sub }));
+    const cvQs = Q_DEFAULT[cvId] ? CV_QUALITY : null, cvQv = st.cvQ || Q_DEFAULT[cvId];
+    const isImg = name => /\.(png|jpe?g|webp|gif|bmp)$/i.test(name || '');
+    const failedN = jobsList.filter(f => f.job === 'err').length;
+    const doneDesc = describeFiles(kinds(done.flatMap(f => f.id === 'merged' ? [] : [f])));
+    const handoffs = done.length ? (done.every(f => /\.pdf$/i.test(f.outName)) ? [['Make a PDF smaller', { act: 'edit', tool: 'pdfcompress', active: 'edit' }], ['Sign a PDF', { act: 'edit', tool: 'sign', active: 'edit' }]]
+      : [['Shrink for email', { act: 'edit', tool: 'compress', active: 'edit' }], ...(done.length > 1 ? [['Combine into one PDF', { act: 'convert', fmt: 'pdf', combine: true, active: 'convert' }]] : [])]).filter(([, g]) => !g.tool || !offT.includes(g.tool)) : [];
+    const mx = [['HEIC', 'iPhone photos', 'heic'], ['JPG', 'Photos', 'jpg'], ['PNG', 'Screenshots, logos', 'png'], ['WEBP', 'Images from websites', 'webp'], ['PDF', 'One picture per page', 'pdf'], ['Word, Excel', 'Office files', 'office']];
+    const mxCell = (from, to) => {
+      if (from === 'office') return to === 'pdf' ? ['Off', 'off'] : ['—', 'no'];
+      if (from === to) return ['Same', 'no'];
+      const f = from === 'pdf' ? { name: 'x.pdf', ext: 'pdf', kind: null } : { name: `x.${from}`, ext: from, kind: from === 'png' ? 'graphic' : 'photo' };
+      if (to === 'svg' && from === 'heic') return ['—', 'no'];
+      const o = this.cvOut(f, to, false);
+      return o.na ? [o.why.includes('server') || o.why.includes('switched off') ? 'Off' : '—', o.why.includes('server') || o.why.includes('switched off') ? 'off' : 'no'] : to === 'svg' ? ['Trace', 'trace'] : ['Yes', 'yes'];
+    };
+    const convertPage = html`<div class="area-page">
+  <div class="area-head"><div class="wrap area-head-in">
+    <div><h1 id="cv-h">Convert</h1><p>Turn a file into another type. Drop one file or a whole folder’s worth.</p></div>
+    <button type="button" class="area-link" onClick=${() => this.setState({ help: 'matrix' })}>What can I convert?</button>
+  </div></div>
+  <div class="wrap area-main">
+    ${signInCard ? html`<div class="card cv-signin">${signInCard}</div>` : cvView === 'start' ? html`
+    <section class="cv-drop-card" aria-label="Add files">
+      <div class=${`cv-drop${drop ? ' is-over' : ''}`}>
+        ${drop ? html`<div class="cv-drop-label"><strong class="cv-drop-title">${dragDesc[0].toUpperCase() + dragDesc.slice(1)}</strong><span>Let go to add ${(st.dragN || 0) === 1 ? 'it' : 'them'}. Then you can:</span></div>
+          <div class="cv-sugg">${dragSugg.map(([t, w]) => html`<span key=${t} class="cv-chip">${t}<span class="muted">${w}</span></span>`)}</div>`
+        : html`<div class="cv-drop-label"><span class="cv-drop-icon"><${Icon} d=${P.upload} size=${28} /></span><strong class="cv-drop-title">Drop files here</strong><span class="muted">Photos, PDFs, scans and logos. As many as you like.</span></div>
+          <div class="cv-drop-btns"><button type="button" class="btn-go" onClick=${() => this.input && this.input.click()}>Choose files</button>
+            ${sampleList.length > 0 && html`<button type="button" class="link-btn" onClick=${() => this.setState({ help: 'samples' })}>Try a sample</button>`}</div>
+          <span class="muted cv-drop-hint">Or press ${isMac ? '⌘O' : 'Ctrl+O'}, or paste with ${isMac ? '⌘V' : 'Ctrl+V'}.</span>`}
+      </div>
+    </section>
+    ${welcomeCard}
+    <section class="cv-jobs" aria-labelledby="cvj-h"><h2 id="cvj-h">Common jobs</h2>
+      <div class="cv-job-grid">${cvJobs.map(j => html`<button key=${j.t} type="button" class=${`cv-job${j.off ? ' is-off' : ''}`} aria-disabled=${j.off ? 'true' : undefined} onClick=${() => !j.off && this.cvJob(j)}>
+        <span class="cv-job-io"><span>${j.from}</span><${Icon} d=${P.arrow} size=${16} sw=${2.5} /><span class="to">${j.to}</span></span>
+        <strong>${j.t}</strong><span class="muted">${j.sub}</span></button>`)}</div>
+    </section>` : html`
+    <div class="cv-two">
+      <section class="cv-panel" aria-labelledby="cvf-h">
+        <div class="cv-panel-top"><h2 id="cvf-h">${cvView === 'done' ? 'Ready' : cvView === 'working' ? 'Converting' : 'Your files'}</h2>
+          <span class="muted">${cvView === 'done' ? `${done.length} file${done.length === 1 ? '' : 's'}${failedN ? `, ${failedN} need${failedN === 1 ? 's' : ''} you` : ''}` : `${plural} · ${kb(ok.reduce((a, f) => a + f.bytes, 0))}`}</span>
+          ${cvView === 'files' && html`<span class="cv-list-btns"><button type="button" class="btn-sec small" onClick=${() => this.input && this.input.click()}>Add more</button>
+            <button type="button" class="link-btn" onClick=${() => this.startOver()}>Clear all</button></span>`}</div>
+        ${cvView !== 'done' ? html`<ul class="files cv-files" aria-live="polite">
+          ${cvOuts.map(({ f, o }) => { const grey = (o.na && !o.soft) || f.status === 'rejected', busyF = cvView === 'working' && f.job;
+            return html`<li key=${f.id} data-k=${f.id} class=${`file cv-row${grey ? ' is-out' : ''}${f.status === 'rejected' ? ' is-rejected' : ''}`}>
+            <span class="thumb">${f.thumb ? html`<span aria-hidden="true" style=${`background-image:url(${f.thumb})`}></span>` : html`<${Icon} d=${P.file} size=${20} />`}<span class="cv-ext" aria-hidden="true">${(f.ext || '').toUpperCase()}</span></span>
+            <span class="file-text">
+              <span class="cv-name"><span class="file-name">${f.name}</span>${f.status !== 'rejected' && html`<span class="cv-type">${T.isPdf(f) ? `PDF${f.pages > 1 ? ` · ${f.pages} pages` : ''}` : (f.ext || '').toUpperCase()}</span>`}</span>
+              ${f.status === 'rejected' ? html`<span class="file-err">${f.err}</span>`
+                : html`<span class="file-meta">${kb(f.bytes)}${f.reading ? ' · reading…' : ''}<span class=${o.na ? '' : 'cv-out'}>${cvView === 'working' && !f.job ? ' · stays as it is' : o.na ? o.why : o.t}</span></span>`}
+              ${busyF && html`<span class="cv-prog"><span class="progress"><span style=${`--p:${f.job === 'done' || f.job === 'err' ? 1 : f.job === 'busy' ? .5 : 0}`}></span></span><span class="muted">${f.job === 'done' ? 'Done' : f.job === 'err' ? 'Didn’t work' : f.job === 'busy' ? 'Working…' : 'Waiting'}</span></span>`}
+            </span>
+            ${cvView === 'files' && html`<button type="button" class="rm" aria-label=${`Remove ${f.name}`} onClick=${e => { const row = e.currentTarget.closest('.file'); M.leave(row, row && row.parentElement, '.file', () => new Promise(r => this.removeFile(f, r))); }}><${Icon} d=${P.x} /></button>`}
+          </li>`; })}
+        </ul>` : html`<div class="cv-results">
+          ${(st.merged ? [st.merged] : jobsList).map(f => f.job === 'done' ? html`<article key=${f.id} class="cv-res">
+              <span class="cv-res-pic">${isImg(f.outName) ? html`<img src=${f.outUrl} alt="" />` : f.thumb ? html`<span aria-hidden="true" style=${`background-image:url(${f.thumb})`}></span>` : html`<${Icon} d=${P.file} size=${28} />`}<span class="cv-res-ext">${(f.outName.split('.').pop() || '').toUpperCase()}</span></span>
+              <strong class="job-title">${f.outName}</strong>
+              <span class="cv-story tnum">${kb(f.bytes)} → ${kb(f.outBytes)}${f.outBytes < f.bytes ? `, ${pct((f.outBytes - f.bytes) / f.bytes * 100)}` : ''}</span>
+              ${f.note && html`<span class="muted cv-res-note">${f.note}</span>`}
+              <span class="cv-res-btns"><a class="btn-sec small" href=${f.outUrl} download=${f.outName} aria-label=${`Save ${f.outName}`}>Save</a>
+                ${canCopy && isImg(f.outName) && html`<button type="button" class="btn-sec small" aria-label=${`Copy ${f.outName}`} onClick=${() => this.copyResult(f)}>${st.copied === f.id ? 'Copied' : st.copied === `x${f.id}` ? "Couldn't copy" : 'Copy'}</button>`}</span>
+            </article>` : f.job === 'err' ? html`<article key=${f.id} class="cv-res-fail" role="alert">
+              <div class="cv-fail-box"><${Icon} d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" size=${26} sw=${2.25} />
+                <span><strong>Didn’t work</strong><span>${f.err2}</span><span class="muted">${f.name} · your original hasn’t changed</span></span></div>
+              <button type="button" class="btn-go" onClick=${() => this.runAll()}>Try again</button>
+            </article>` : null)}
+        </div>`}
+      </section>
+      <section class="cv-panel" aria-labelledby="cvp-h">
+        ${cvView !== 'done' ? html`
+          <h2 id="cvp-h">Turn into</h2>
+          <div role="radiogroup" aria-label="Turn into" class="cv-fmts">${cvFmts.map(f => html`<button key=${f.id} type="button" role="radio" aria-checked=${f.on} disabled=${f.dis || cvView === 'working'} class=${`cv-fmt${f.on ? ' is-on' : ''}`} onClick=${() => pickCv(f.id)}>
+            ${f.best && html`<span class="cv-best">Best for these</span>`}<strong>${f.label}</strong><span class="muted">${f.sub}</span></button>`)}</div>
+          <div class="cv-why"><strong>${CV_WHY[cvId]}</strong><span>${cvApplies}</span>${warn && cvId !== 'svg' && html`<span class="cv-warn">${warn}</span>`}</div>
+          <button type="button" class="cv-more-btn" aria-expanded=${!!st.moreOpen} onClick=${() => this.setState({ moreOpen: !st.moreOpen })}><${Icon} d=${P.down} size=${16} sw=${2.5} />More options</button>
+          ${st.moreOpen && html`<div class="cv-more">
+            ${cvQs && html`<div role="radiogroup" aria-label="Quality" class="cv-seg-wrap"><span class="cv-seg-label">Quality</span><div class="cv-seg">${cvQs.map(([t, q]) => html`<button key=${t} type="button" role="radio" aria-checked=${cvQv === q} class=${cvQv === q ? 'is-on' : ''} onClick=${() => this.setState({ cvQ: q })}>${t}</button>`)}</div></div>`}
+            ${cvId === 'pdf' && cvMany && html`<div role="radiogroup" aria-label="PDF files" class="cv-seg-wrap"><span class="cv-seg-label">PDF files</span><div class="cv-seg">${[[true, 'One PDF'], [false, 'One PDF per file']].map(([v, t]) => html`<button key=${t} type="button" role="radio" aria-checked=${!!st.combine === v} class=${!!st.combine === v ? 'is-on' : ''} onClick=${() => this.setState({ combine: v })}>${t}</button>`)}</div></div>`}
+            ${showDpi && cvId !== 'pdf' && cvId !== 'svg' && html`<div role="radiogroup" aria-label="PDF pages as pictures" class="cv-seg-wrap"><span class="cv-seg-label">PDF pages as pictures</span><div class="cv-seg">${DPIS.map(([d, t]) => html`<button key=${d} type="button" role="radio" aria-checked=${(st.cvDpi || 200) === d} class=${(st.cvDpi || 200) === d ? 'is-on' : ''} onClick=${() => this.setState({ cvDpi: d })}>${t}</button>`)}</div></div>`}
+            ${cvId === 'ico' && html`<div class="cv-seg-wrap"><span class="cv-seg-label">Icon sizes</span><div class="chips">${ICO_SIZES.map(z => html`<button key=${z} type="button" class="chip" aria-pressed=${st.cvIco.includes(z)} onClick=${() => this.setState(s => ({ cvIco: s.cvIco.includes(z) ? (s.cvIco.length > 1 ? s.cvIco.filter(x => x !== z) : s.cvIco) : [...s.cvIco, z].sort((a, b) => a - b) }))}>${z}</button>`)}</div></div>`}
+            ${CV_MORE.some(id => !offF.includes(id)) && html`<div class="cv-seg-wrap"><span class="cv-seg-label">Other formats</span><div class="chips">${CV_MORE.filter(id => !offF.includes(id)).map(id => { const c = ok.filter(f => !this.cvOut(f, id, cvMany).na).length;
+              return html`<button key=${id} type="button" class="chip" aria-pressed=${cvId === id} disabled=${!c} onClick=${() => pickCv(id)}>${id.toUpperCase()}</button>`; })}</div></div>`}
+          </div>`}
+          <div class="cv-go-row">${cvView === 'working'
+            ? html`<span class="cv-working tnum" aria-live="polite">${busyTitle}</span><button type="button" class="link-btn" onClick=${() => this.cancelRun()}>Cancel</button>`
+            : html`<button type="button" class="btn-go cv-go" disabled=${!cvLive.length || st.busy} onClick=${cvGo}>${cvLive.length ? `Turn ${cvDesc} into ${cvId.toUpperCase()}` : 'Nothing to convert'}</button>`}</div>`
+        : html`<div class="cv-done">
+          <div class=${`cv-done-box${done.length ? '' : ' is-fail'}`}>${done.length ? html`<${Icon} d="m8.5 12 2.5 2.5 4.5-5" size=${28} sw=${2.25}><circle cx="12" cy="12" r="10" /></${Icon}>` : html`<${Icon} d=${P.x} size=${28} sw=${2.25} />`}
+            <span><strong id="cvp-h">${!done.length ? 'Nothing was saved' : failedN ? `${done.length} ready, ${failedN} need${failedN === 1 ? 's' : ''} you` : 'All done'}</strong>
+              ${done.length > 0 && html`<span class="tnum">${st.merged ? `${st.merged.count} files in one PDF` : doneDesc[0].toUpperCase() + doneDesc.slice(1)}: ${kb(totIn)} → ${kb(totOut)}${dTot < -0.5 ? `, ${pct(dTot)}` : ''}</span>`}</span></div>
+          ${done.length === 1 && html`<a class="btn-go cv-save" href=${done[0].outUrl} download=${done[0].outName}><${Icon} d=${P.download} sw=${2.25} />Save</a>`}
+          ${done.length > 1 && html`<button type="button" class="btn-go cv-save" onClick=${downloadAll} disabled=${st.saving}><${Icon} d=${P.download} sw=${2.25} />${st.savingSlow ? 'Saving…' : `Save all (${done.length} files)`}</button>`}
+          ${st.saved && html`<span class="saved-note">${st.saved}</span>`}
+          <span class="muted cv-keep">${keepNote}</span>
+          ${handoffs.length > 0 && html`<div class="cv-hand"><span class="cv-seg-label">Do something else with these</span>
+            <div class="chips">${handoffs.map(([t, g]) => html`<button key=${t} type="button" class="chip cv-hand-chip" onClick=${() => this.handOff(g)}>${t}<${Icon} d=${P.arrow} size=${14} sw=${2.5} /></button>`)}</div></div>`}
+          <button type="button" class="link-btn" onClick=${() => this.startOver()}>Start again</button>
+        </div>`}
+      </section>
+    </div>`}
+  </div>
+</div>`;
+    const matrixDlg = st.help === 'matrix' && html`<div class="search-backdrop" onPointerDown=${e => { if (e.target === e.currentTarget) this.setState({ help: null }); }}>
+  <div class="keys-dlg mx-dlg" role="dialog" aria-modal="true" aria-labelledby="mx-h" tabindex="-1" ref=${el => { if (el && !el.contains(document.activeElement)) el.focus(); }}
+    onKeyDown=${e => { if (e.key === 'Escape') { e.stopPropagation(); this.setState({ help: null }); } }}>
+    <div class="keys-top"><h2 id="mx-h">What can I convert?</h2><button type="button" class="keys-x" aria-label="Close" onClick=${() => this.setState({ help: null })}><kbd>Esc</kbd></button></div>
+    <table class="mx"><thead><tr><th scope="col" class="mx-corner">From ↓ To →</th>${CV.map(c => html`<th key=${c} scope="col">${c.toUpperCase()}</th>`)}</tr></thead>
+      <tbody>${mx.map(([from, hint, id]) => html`<tr key=${id}><th scope="row">${from}<span class="muted">${hint}</span></th>${CV.map(to => { const [t, k] = mxCell(id, to); return html`<td key=${to}><span class=${`mx-${k}`}>${t}</span></td>`; })}</tr>`)}</tbody></table>
+    <p class="muted smp-lead">“Off” means it isn’t set up here${st.mode !== 'server' ? ' (this page is working without the FileMill server)' : ''}. “Trace” redraws a logo as shapes, so it works best on simple logos. TIFF, GIF, BMP and ICO are under More options.</p>
+  </div>
+</div>`;
     if (this.stepWas !== st.step) { this.stepDir = st.step < (this.stepWas || 1) ? 'back' : 'fwd'; this.stepWas = st.step; }
     return html`
 <a class="skip" href="#main">Skip to the content</a>
 <header class="hdr">
   <div class="wrap hdr-row">
-    <a href="#top" class="home" aria-label=${brand.name ? `FileMill for ${brand.name}, home` : 'FileMill home'} onClick=${() => this.goArea('convert')}>
+    <a href="./" class="home" aria-label=${brand.name ? `FileMill for ${brand.name}, home` : 'FileMill home'} onClick=${() => this.goArea('convert')}>
       ${brand.name
         ? html`${brand.logo ? html`<img class="brand-logo" src=${`${API}/api/brand/logo?v=${brand.rev || 0}`} alt="" />` : html`<span class="brand-sq" aria-hidden="true">${brand.name.trim()[0].toUpperCase()}</span>`}
           <span class="brand-text"><strong>${brand.name}</strong><span>${brand.strip || 'Files, with FileMill'}</span></span>`
         : html`${brand.logo && html`<img class="brand-logo" src=${`${API}/api/brand/logo?v=${brand.rev || 0}`} alt="" />`}<${Wordmark} size=${30} />`}</a>
     <nav aria-label="Main" class="nav">
-      ${AREAS.map(([id, label], i) => html`<a key=${id} href=${`#${id === 'convert' ? 'top' : 'tools'}`} aria-current=${st.active === id ? 'page' : undefined} aria-keyshortcuts=${`Alt+${i + 1}`}
+      ${AREAS.map(([id, label], i) => html`<a key=${id} href=${id === 'edit' ? '#edit' : './'} aria-current=${st.active === id ? 'page' : undefined} aria-keyshortcuts=${`Alt+${i + 1}`}
         onClick=${e => { e.preventDefault(); this.goArea(id); }}>${label}${id === 'edit' && needsServer && st.mode !== 'checking' && html`<span class="nav-dot" title="Some tools need the server" aria-label="Some tools need the server"></span>`}</a>`)}
     </nav>
     <span class="nav-end">
@@ -1999,20 +2220,9 @@ ${st.lost && html`<div class="wrap lost-wrap"><article role="alert" class="lost-
 <main id="main" tabindex="-1" class=${wsView ? 'is-ws' : ''}>
 ${activity || assistantsPage || wsView}
 ${keyDialog}
-${!activity && !assistantsPage && !wsView && html`<section id="convert" class="hero" aria-labelledby="conv-h">
+${!activity && !assistantsPage && !wsView && st.active === 'convert' && convertPage}
+${!activity && !assistantsPage && !wsView && st.active === 'edit' && html`<section id="convert" class="hero" aria-labelledby="conv-h">
   <div id="top" class="wrap hero-in">
-    ${st.welcome && !st.files.length && !needSignIn && html`<article class="welcome" aria-labelledby="wel-h">
-      <button type="button" class="welcome-x" aria-label="Close welcome" onClick=${() => this.dismissWelcome()}><${Icon} d=${P.x} size=${18} sw=${2.5} /></button>
-      <div><h2 id="wel-h">Welcome to FileMill</h2><span class="muted">Hello. What do you need to do today?</span></div>
-      <ol class="welcome-steps">
-        <li><span class="welcome-n">1</span><strong>Pick a tool</strong><span class="muted">Or press ${isMac ? '⌘K' : 'Ctrl K'} and say what you need.</span></li>
-        <li><span class="welcome-n">2</span><strong>Add your file</strong><span class="muted">Drop it in, or choose it from your computer.</span></li>
-        <li><span class="welcome-n">3</span><strong>Save the result</strong><span class="muted">${noKeep ? 'Nothing is kept on the server.' : st.mode === 'server' ? `It’s deleted from FileMill after ${ttlText}.` : 'Nothing leaves this computer.'}</span></li>
-      </ol>
-      <div class="welcome-btns">${sampleList.length > 0 && html`<button type="button" class="btn-go" onClick=${() => this.setState({ help: 'samples' })}>Try a sample</button>`}
-        <button type="button" class=${sampleList.length ? 'btn-sec' : 'btn-go'} onClick=${() => this.dismissWelcome()}>Got it</button>
-        <span class="muted welcome-keys">Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
-    </article>`}
 
     <div class="hero-copy">
       <div class="hero-head">
@@ -2049,7 +2259,6 @@ ${!activity && !assistantsPage && !wsView && html`<section id="convert" class="h
             <button type="button" class="btn-pick" onClick=${() => this.input && this.input.click()}>${st.files.length ? 'Add more files' : 'Choose files'}</button>
             ${!st.files.length && html`<span class="drop-hint">HEIC (iPhone), PNG, JPG, WEBP, GIF, BMP, TIFF${st.mode === 'server' ? ', ICO or PDF' : ' or ICO'}. You can also paste with Ctrl+V.</span>`}
             ${!st.files.length && sampleList.length > 0 && html`<button type="button" class="link-btn drop-sample" onClick=${() => this.setState({ help: 'samples' })}>No file to hand? Try a sample</button>`}
-            <input ref=${el => (this.input = el)} type="file" multiple hidden onChange=${e => { this.addFiles([...e.target.files]); e.target.value = ''; }} />
           </div>
           <ul class="files" aria-live="polite">
             ${st.files.map(f => html`<li key=${f.id} data-k=${f.id} class=${`file${f.status === 'rejected' ? ' is-rejected' : ''}`}>
@@ -2312,7 +2521,7 @@ ${!activity && !assistantsPage && !wsView && html`<section id="convert" class="h
   </div>
 </section>`}
 
-<section class="wrap trust" aria-label="How your files are handled">
+${!activity && !assistantsPage && !wsView && st.active === 'edit' && html`<section class="wrap trust" aria-label="How your files are handled">
   <div class="trust-in">
     <div class="fact"><span class="fact-icon"><${Icon} d=${P.clock} size=${20}><circle cx="12" cy="12" r="10" /></${Icon}></span><span class="fact-text"><strong>${noKeep ? 'Nothing kept' : st.mode === 'server' ? `Deleted after ${ttlText}` : 'Stays on your computer'}</strong><span>${noKeep ? 'Files are deleted the moment your result comes back.' : st.mode === 'server' ? 'Results are removed from the server automatically.' : 'In this browser demo nothing is uploaded.'}</span></span></div>
     <div class="fact"><span class="fact-icon"><${Icon} d=${P.file} size=${20} /></span><span class="fact-text"><strong>Originals untouched</strong><span>You get a new copy; the source never changes.</span></span></div>
@@ -2354,7 +2563,7 @@ ${!activity && !assistantsPage && !wsView && html`<section id="convert" class="h
         ${need && html`<span class="cat-need">${need}</span>`}
       </div>`; })}
   </div>
-</section>
+</section>`}
 </main>
 
 <footer class="wrap foot">
@@ -2362,7 +2571,9 @@ ${!activity && !assistantsPage && !wsView && html`<section id="convert" class="h
   <span class="foot-end"><a href="about/">About FileMill</a><span>${modeText}</span></span>
 </footer>
 
+<input ref=${el => (this.input = el)} type="file" multiple hidden onChange=${e => { this.addFiles([...e.target.files]); e.target.value = ''; }} />
 ${searchBox}
+${matrixDlg}
 ${st.help === 'samples' && html`<div class="search-backdrop" onPointerDown=${e => { if (e.target === e.currentTarget) this.setState({ help: null }); }}>
   <div class="keys-dlg" role="dialog" aria-modal="true" aria-labelledby="smp-h" tabindex="-1" ref=${el => { if (el && !el.contains(document.activeElement)) el.focus(); }}
     onKeyDown=${e => { if (e.key === 'Escape') { e.stopPropagation(); this.setState({ help: null }); } }}>
@@ -2385,7 +2596,7 @@ ${st.note && html`<div class=${`note-pop${st.noteVis ? ' is-on' : ''}`} aria-hid
   <${Icon} d=${P.check} size=${18} sw=${2.5} /><span>${st.note.text}</span>
   ${st.note.undo ? html`<span class="note-sep"></span><button type="button" tabindex="-1" onClick=${() => this.undoNote()}>Undo</button>` : html`<span class="note-pad"></span>`}
 </div>`}
-${st.drag && html`<div class="overlay" aria-hidden="true">
+${st.drag && !(st.active === 'convert' && !st.files.length && !st.view && !needSignIn) && html`<div class="overlay" aria-hidden="true">
   <span class="overlay-edge"></span>
   <span class="fan"><span class="f1"></span><span class="f3"></span><span class="f2"><${Icon} d=${P.upload} size=${30} /></span></span>
   <span class="overlay-title">${st.dragN > 1 ? `Drop to add ${st.dragN} files` : 'Drop to add file'}</span>

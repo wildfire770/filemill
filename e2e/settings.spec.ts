@@ -145,7 +145,7 @@ test('AI assistants: off until an admin turns them on; people make a key, an ass
   await signIn(page, 'Sam Admin', 'admin-2026');
   await expect(page.locator('.who')).toBeVisible();
   await page.locator('.who').click();
-  await expect(page.locator('.who-menu').getByRole('button', { name: 'AI assistants' })).toHaveCount(0);
+  await expect(page.locator('.who-menu').getByRole('button', { name: 'Connect an AI assistant' })).toHaveCount(0);
   await page.locator('.who-menu').getByRole('button', { name: 'Settings' }).click();
   const main = page.getByRole('switch', { name: 'Let people connect AI assistants' });
   await expect(main).toHaveAttribute('aria-checked', 'false');
@@ -158,7 +158,7 @@ test('AI assistants: off until an admin turns them on; people make a key, an ass
 
   const { ctx, page: staff } = await staffPage(browser);
   await staff.locator('.who').click();
-  await staff.locator('.who-menu').getByRole('button', { name: 'AI assistants' }).click();
+  await staff.locator('.who-menu').getByRole('button', { name: 'Connect an AI assistant' }).click();
   await expect(staff.getByRole('heading', { name: 'AI assistants', level: 1 })).toBeVisible();
   await expect(staff.getByText('No keys yet')).toBeVisible();
   await staff.getByRole('button', { name: 'Create a key' }).click();

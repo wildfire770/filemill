@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="design_doc_mode" content="canvas">
+<style>
+@font-face { font-family: 'Sora'; font-weight: 400; font-display: swap; src: url(web/fonts/sora-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 600; font-display: swap; src: url(web/fonts/sora-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 700; font-display: swap; src: url(web/fonts/sora-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 800; font-display: swap; src: url(web/fonts/sora-latin-800-normal.woff2) format('woff2'); }
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --accent: #C6F24E; --band: #221E5C; --onBand: #FFFFFF; --onBandMuted: #CFCCF2; --bandTint: rgba(255,255,255,.09);
+  --color-base-100: #FFFFFF; --color-base-200: #F6F6FB; --color-base-300: #ECECF6; --line: #DCDBEC;
+  --color-base-content: #15132E; --muted: #575573; --brand: #4B3FD6; --color-primary-content: #FFFFFF; --tint: #E6E3FB;
+  --color-success: #1F6B48; --okTint: #E5F2EA; --color-warning: #FFF3D6; --color-warning-content: #6B4A00; --color-error: #A12622; --errTint: #FBE9E7;
+  --shadow: 0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18);
+  --dur-1: 120ms; --dur-2: 200ms; --dur-3: 300ms;
+  --ease-enter: cubic-bezier(.3,.7,.2,1); --ease-exit: cubic-bezier(.4,0,1,1); --ease-move: cubic-bezier(.45,0,.2,1);
+  --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+[data-theme="dark"] {
+  color-scheme: dark; --band: #14123A; --onBand: #ECEBFA; --onBandMuted: #ABA8D6; --bandTint: rgba(255,255,255,.05);
+  --color-base-100: #16142E; --color-base-200: #0D0C1F; --color-base-300: #1F1C3D; --line: #2E2A55;
+  --color-base-content: #ECEBFA; --muted: #A3A0C8; --brand: #A49CFF; --color-primary-content: #120F33; --tint: #26225A;
+  --color-success: #7AD3A4; --okTint: #14302A; --color-warning: #2C2513; --color-warning-content: #F4CB6B; --color-error: #FF9A90; --errTint: #3A1E1C;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.5);
+}
+@media (prefers-reduced-motion: reduce) { :root { --dur-1: 0ms; --dur-2: 0ms; --dur-3: 0ms; } }
+html, body { margin: 0; background: #E9E8F3; font-family: 'Sora', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+*, *::before, *::after { box-sizing: border-box; }
+button, input, select { font-family: inherit; }
+a { color: var(--brand); text-underline-offset: 3px; }
+a:hover { color: var(--color-base-content); }
+button, kbd, a { white-space: nowrap; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+</style>
+</helmet>
+<div style="width:2040px; padding:48px; display:flex; flex-direction:column; gap:64px; color:#15132E; font-family:'Sora',system-ui,sans-serif;">
+  <div role="status" aria-live="polite" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);">{{ srText }}</div>
+
+  <header style="display:flex; flex-direction:column; gap:8px; max-width:1100px;">
+    <span style="font-size:13px; font-weight:700; color:#575573;">FileMill · Northfield Housing</span>
+    <h1 style="margin:0; font-size:44px; font-weight:800; letter-spacing:-.02em;">App shell, account and moments</h1>
+    <p style="margin:0; font-size:16px; line-height:1.5; color:#575573; text-wrap:pretty;">The screens around the tools. Each one is shown in light and dark, side by side. Copy a key, revoke one, or type in search to see the pop-up notes.</p>
+  </header>
+
+  <!-- 1 APP SHELL -->
+  <section id="s1" data-screen-label="01 App shell" style="display:flex; flex-direction:column; gap:20px;">
+    <div style="display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;"><span style="font-size:15px; font-weight:800; color:#4B3FD6;">1</span><h2 style="margin:0; flex:none; font-size:28px; font-weight:800;">App shell</h2><span style="font-size:15px; color:#575573;">Same header on every page. Only the right-hand side changes with who you are.</span></div>
+    <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px;">
+      <sc-for list="{{ themes }}" as="t" hint-placeholder-count="2">
+        <div data-theme="{{ t.id }}" style="padding:24px; border-radius:20px; background:var(--color-base-200); color:var(--color-base-content); display:flex; flex-direction:column; gap:20px;">
+          <span style="align-self:flex-start; padding:4px 10px; border-radius:999px; background:var(--color-base-300); font-size:12px; font-weight:700;">{{ t.label }}</span>
+          <sc-for list="{{ shellStates }}" as="s" hint-placeholder-count="4">
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <span style="font-size:13px; font-weight:700; color:var(--muted);">{{ s.label }}</span>
+              <div style="border-radius:14px; overflow:hidden; box-shadow:var(--shadow); background:var(--color-base-100);">
+                <div style="background:var(--band); color:var(--onBand); padding:14px 16px; display:flex; align-items:center; gap:12px;">
+                  <span style="flex:none; white-space:nowrap; display:flex; align-items:center; gap:10px;"><span style="width:34px; height:34px; border-radius:10px; background:var(--accent); color:#15132E; display:grid; place-items:center; font-size:16px; font-weight:800;">N</span><span style="display:flex; flex-direction:column; line-height:1.15;"><strong style="font-size:15px; font-weight:800;">Northfield Housing</strong><span style="font-size:11px; font-weight:600; color:var(--onBandMuted);">Files, with FileMill</span></span></span>
+                  <nav aria-label="Main" style="flex:none; display:flex; gap:2px; font-size:14px; font-weight:700;">
+                    <a href="FileMill%20Convert.dc.html" aria-current="page" style="padding:9px 12px; border-radius:10px; background:var(--bandTint); color:var(--onBand); text-decoration:none;">Convert</a>
+                    <a href="FileMill%20Edit.dc.html" style="padding:9px 12px; border-radius:10px; color:var(--onBandMuted); text-decoration:none; display:flex; align-items:center; gap:6px;">Edit<sc-if value="{{ s.browser }}"><span aria-label="Some tools need the server" style="width:7px; height:7px; border-radius:50%; background:var(--color-warning-content);"></span></sc-if></a>
+                    <a href="FileMill%20Check%20and%20Fix.dc.html" style="padding:9px 12px; border-radius:10px; color:var(--onBandMuted); text-decoration:none; display:flex; align-items:center; gap:6px;">Check<sc-if value="{{ s.browser }}"><span aria-label="Some tools need the server" style="width:7px; height:7px; border-radius:50%; background:var(--color-warning-content);"></span></sc-if></a>
+                    <a href="FileMill%20Create.dc.html" style="padding:9px 12px; border-radius:10px; color:var(--onBandMuted); text-decoration:none;">Create</a>
+                  </nav>
+                  <div style="margin-left:auto; flex:none; display:flex; align-items:center; gap:8px;">
+                    <button type="button" style="min-height:40px; padding:0 8px 0 12px; border-radius:10px; border:0; background:var(--bandTint); color:var(--onBandMuted); font-size:14px; display:flex; align-items:center; gap:10px; cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Search<kbd style="padding:2px 6px; border-radius:6px; background:var(--bandTint); font-family:var(--mono); font-size:12px; color:var(--onBand);">Ctrl K</kbd></button>
+                    <button type="button" aria-label="{{ t.toggleLabel }}" style="width:40px; height:40px; border-radius:10px; border:0; background:var(--bandTint); color:var(--onBand); display:grid; place-items:center; cursor:pointer;">
+                      <sc-if value="{{ t.light }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg></sc-if>
+                      <sc-if value="{{ t.dark }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></sc-if>
+                    </button>
+                    <sc-if value="{{ s.out }}"><a href="#s2" style="min-height:40px; padding:0 16px; border-radius:10px; background:var(--accent); color:#15132E; font-size:14px; font-weight:800; text-decoration:none; display:flex; align-items:center;">Sign in</a></sc-if>
+                    <sc-if value="{{ s.inn }}"><button type="button" aria-haspopup="menu" style="min-height:40px; padding:0 10px 0 4px; border-radius:10px; border:0; background:var(--bandTint); color:var(--onBand); font-size:14px; font-weight:700; display:flex; align-items:center; gap:8px; cursor:pointer;"><span style="width:32px; height:32px; border-radius:8px; background:#CFCCF2; color:#15132E; display:grid; place-items:center; font-size:13px; font-weight:800;">{{ s.ini }}</span>{{ s.who }}<sc-if value="{{ s.admin }}"><span style="white-space:nowrap; padding:2px 7px; border-radius:6px; background:var(--accent); color:#15132E; font-size:11px; font-weight:800;">Admin</span></sc-if><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></sc-if>
+                  </div>
+                </div>
+                <sc-if value="{{ s.browser }}">
+                  <div role="status" style="padding:12px 20px; background:var(--color-warning); color:var(--color-warning-content); display:flex; align-items:center; gap:12px; font-size:14px; line-height:1.4;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 11 5M5 12.9a10 10 0 0 1 3.6-2.2M19 12.9a10 10 0 0 0-1.4-1.1M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M2 2l20 20"></path></svg>
+                    <span style="flex:1;"><b>Working in your browser only.</b> Files stay on this computer. Tools marked “Needs the server” are paused.</span>
+                    <button type="button" style="min-height:36px; padding:0 12px; border-radius:8px; border:0; background:var(--color-base-100); color:var(--color-base-content); font-size:13px; font-weight:700; cursor:pointer;">Try the server again</button>
+                  </div>
+                  <div style="padding:16px 20px 20px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px;">
+                    <sc-for list="{{ browserTools }}" as="b">
+                      <div aria-disabled="{{ b.dis }}" style="padding:12px 14px; border-radius:12px; background:var(--color-base-200); display:flex; flex-direction:column; gap:4px; opacity:{{ b.op }};">
+                        <strong style="font-size:14px; font-weight:700;">{{ b.t }}</strong>
+                        <span style="font-size:12px; color:var(--muted);">{{ b.sub }}</span>
+                        <sc-if value="{{ b.needs }}"><span style="align-self:flex-start; white-space:nowrap; margin-top:4px; padding:2px 8px; border-radius:6px; background:var(--color-warning); color:var(--color-warning-content); font-size:11px; font-weight:700;">Needs the server</span></sc-if>
+                      </div>
+                    </sc-for>
+                  </div>
+                </sc-if>
+              </div>
+            </div>
+          </sc-for>
+
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <span style="font-size:13px; font-weight:700; color:var(--muted);">Narrow window or 200% zoom · 640 px. Tabs move to their own row; nothing hides behind a menu.</span>
+            <div style="width:640px; max-width:100%; border-radius:14px; overflow:hidden; box-shadow:var(--shadow); background:var(--color-base-100);">
+              <div style="background:var(--band); color:var(--onBand); padding:12px 14px; display:flex; flex-direction:column; gap:10px;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span style="width:34px; height:34px; border-radius:10px; background:var(--accent); color:#15132E; display:grid; place-items:center; font-size:16px; font-weight:800;">N</span>
+                  <strong style="font-size:15px; font-weight:800; flex:1; min-width:0;">Northfield Housing</strong>
+                  <button type="button" aria-label="Search, Ctrl K" style="width:44px; height:44px; border-radius:10px; border:0; background:var(--bandTint); color:var(--onBand); display:grid; place-items:center;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></button>
+                  <button type="button" aria-label="{{ t.toggleLabel }}" style="width:44px; height:44px; border-radius:10px; border:0; background:var(--bandTint); color:var(--onBand); display:grid; place-items:center;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg></button>
+                  <button type="button" aria-label="Account: Sam Patel" aria-haspopup="menu" style="width:44px; height:44px; border-radius:10px; border:0; background:#CFCCF2; color:#15132E; font-size:13px; font-weight:800;">SP</button>
+                </div>
+                <nav aria-label="Main" style="display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; font-size:14px; font-weight:700;">
+                  <a href="#" aria-current="page" style="min-height:44px; border-radius:10px; background:var(--bandTint); color:var(--onBand); text-decoration:none; display:grid; place-items:center;">Convert</a>
+                  <a href="#" style="min-height:44px; border-radius:10px; color:var(--onBandMuted); text-decoration:none; display:grid; place-items:center;">Edit</a>
+                  <a href="#" style="min-height:44px; border-radius:10px; color:var(--onBandMuted); text-decoration:none; display:grid; place-items:center;">Check</a>
+                  <a href="#" style="min-height:44px; border-radius:10px; color:var(--onBandMuted); text-decoration:none; display:grid; place-items:center;">Create</a>
+                </nav>
+              </div>
+              <div style="padding:16px 14px; display:flex; flex-direction:column; gap:6px;"><strong style="font-size:22px; font-weight:800;">Convert</strong><span style="font-size:14px; color:var(--muted);">Turn a file into another type.</span></div>
+            </div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <!-- 2 SIGN-IN -->
+  <section id="s2" data-screen-label="02 Sign-in" style="display:flex; flex-direction:column; gap:20px;">
+    <div style="display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;"><span style="font-size:15px; font-weight:800; color:#4B3FD6;">2</span><h2 style="margin:0; flex:none; font-size:28px; font-weight:800;">Sign-in</h2><span style="font-size:15px; color:#575573;">Company directory sign-in. Errors say what to do next.</span></div>
+    <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px;">
+      <sc-for list="{{ themes }}" as="t" hint-placeholder-count="2">
+        <div data-theme="{{ t.id }}" style="padding:24px; border-radius:20px; background:var(--band); color:var(--color-base-content); display:flex; flex-direction:column; gap:20px;">
+          <span style="align-self:flex-start; padding:4px 10px; border-radius:999px; background:var(--bandTint); color:var(--onBand); font-size:12px; font-weight:700;">{{ t.label }}</span>
+          <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; align-items:start;">
+            <sc-for list="{{ signins }}" as="g" hint-placeholder-count="2">
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <span style="font-size:13px; font-weight:700; color:var(--onBandMuted);">{{ g.label }}</span>
+                <form onSubmit="{{ noSubmit }}" style="padding:28px; border-radius:18px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:18px;">
+                  <div style="display:flex; align-items:center; gap:12px;">
+                    <span style="width:48px; height:48px; border-radius:12px; background:var(--accent); color:#15132E; display:grid; place-items:center; font-size:22px; font-weight:800;">N</span>
+                    <span style="display:flex; flex-direction:column; gap:2px;"><strong style="font-size:20px; font-weight:800;">Sign in</strong><span style="font-size:13px; color:var(--muted);">Northfield Housing · FileMill</span></span>
+                  </div>
+                  <sc-if value="{{ g.timeout }}"><div role="status" style="padding:12px 14px; border-radius:10px; background:var(--tint); font-size:14px; line-height:1.45;"><b>You were signed out after 8 hours.</b> This keeps your files safe on shared computers. Sign in to carry on.</div></sc-if>
+                  <sc-if value="{{ g.error }}"><div role="alert" style="padding:12px 14px; border-radius:10px; background:var(--errTint); color:var(--color-base-content); font-size:14px; line-height:1.45; display:flex; gap:10px;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--color-error)" stroke-width="2.25" stroke-linecap="round" aria-hidden="true" style="flex:none;"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4M12 16h.01"></path></svg><span>That password didn’t work. Use the same one as your computer.</span></div></sc-if>
+                  <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Username
+                    <input value="{{ g.user }}" autocomplete="username" readonly="" style="min-height:48px; padding:0 14px; border-radius:10px; border:1px solid var(--line); background:var(--color-base-100); color:var(--color-base-content); font-size:15px; font-weight:400;"></input>
+                    <span style="font-size:12px; font-weight:400; color:var(--muted);">The name you use to log on to your computer.</span>
+                  </label>
+                  <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Password
+                    <span style="display:flex; gap:8px;">
+                      <input type="password" value="{{ g.pw }}" autocomplete="current-password" aria-invalid="{{ g.invalid }}" aria-describedby="caps" onKeyUp="{{ onCaps }}" onKeyDown="{{ onCaps }}" style="flex:1; min-width:0; min-height:48px; padding:0 14px; border-radius:10px; border:{{ g.pwBorder }}; background:var(--color-base-100); color:var(--color-base-content); font-size:15px;"></input>
+                      <button type="button" style="min-height:48px; padding:0 14px; border-radius:10px; border:1px solid var(--line); background:var(--color-base-100); color:var(--color-base-content); font-size:13px; font-weight:700; cursor:pointer;">Show</button>
+                    </span>
+                    <sc-if value="{{ g.caps }}"><span id="caps" style="display:flex; align-items:center; gap:6px; font-size:13px; font-weight:600; color:var(--color-warning-content);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4-8 8h4v4h8v-4h4z"></path><path d="M8 20h8"></path></svg>Caps Lock is on.</span></sc-if>
+                  </label>
+                  <button type="submit" style="min-height:48px; border-radius:10px; border:0; background:var(--brand); color:var(--color-primary-content); font-size:15px; font-weight:800; cursor:pointer;">Sign in</button>
+                  <p style="margin:0; font-size:13px; line-height:1.5; color:var(--muted);">Forgotten your password? Change it the way you would for your computer, then come back.</p>
+                </form>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <!-- 3 ACCOUNT -->
+  <section id="s3" data-screen-label="03 Account" style="display:flex; flex-direction:column; gap:20px;">
+    <div style="display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;"><span style="font-size:15px; font-weight:800; color:#4B3FD6;">3</span><h2 style="margin:0; flex:none; font-size:28px; font-weight:800;">Account menu and pages</h2><span style="font-size:15px; color:#575573;">Results are kept for 60 minutes, set by the admin.</span></div>
+    <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px;">
+      <sc-for list="{{ themes }}" as="t" hint-placeholder-count="2">
+        <div data-theme="{{ t.id }}" style="padding:24px; border-radius:20px; background:var(--color-base-200); color:var(--color-base-content); display:flex; flex-direction:column; gap:24px;">
+          <span style="align-self:flex-start; padding:4px 10px; border-radius:999px; background:var(--color-base-300); font-size:12px; font-weight:700;">{{ t.label }}</span>
+
+          <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; align-items:start;">
+            <sc-for list="{{ menus }}" as="m" hint-placeholder-count="2">
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <span style="font-size:13px; font-weight:700; color:var(--muted);">{{ m.label }}</span>
+                <div role="menu" aria-label="Account" style="padding:6px; border-radius:12px; background:var(--color-base-100); box-shadow:0 24px 48px -24px rgba(0,0,0,.45), 0 0 0 1px var(--line); display:flex; flex-direction:column;">
+                  <span style="padding:10px 12px 8px; display:flex; flex-direction:column; gap:2px;"><strong style="font-size:14px;">Sam Patel</strong><span style="font-size:12px; color:var(--muted);">spatel · Lettings</span></span>
+                  <a role="menuitem" href="#jobs" style="min-height:44px; padding:0 12px; border-radius:8px; background:var(--tint); color:var(--color-base-content); text-decoration:none; font-size:14px; font-weight:700; display:flex; align-items:center;">Your recent jobs</a>
+                  <sc-if value="{{ m.ai }}"><a role="menuitem" href="#keys" style="min-height:44px; padding:0 12px; border-radius:8px; color:var(--color-base-content); text-decoration:none; font-size:14px; font-weight:600; display:flex; align-items:center;" style-hover="background:var(--color-base-300);">Connect an AI assistant</a></sc-if>
+                  <span style="height:1px; margin:6px 4px; background:var(--line);"></span>
+                  <a role="menuitem" href="#s2" style="min-height:44px; padding:0 12px; border-radius:8px; color:var(--color-base-content); text-decoration:none; font-size:14px; font-weight:600; display:flex; align-items:center;" style-hover="background:var(--color-base-300);">Sign out</a>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+
+          <div id="jobs" style="display:flex; flex-direction:column; gap:8px;">
+            <span style="font-size:13px; font-weight:700; color:var(--muted);">Your recent jobs</span>
+            <div style="padding:24px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:16px;">
+              <div style="display:flex; align-items:baseline; gap:12px; flex-wrap:wrap;"><h3 style="margin:0; font-size:22px; font-weight:800;">Your recent jobs</h3><span style="font-size:14px; color:var(--muted);">Only you can see these. Results can be saved again for 60 minutes.</span></div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700;">Tool <select onChange="{{ onToolFilter }}" value="{{ toolFilter }}" style="min-height:40px; padding:0 10px; border-radius:10px; border:1px solid var(--line); background:var(--color-base-100); color:var(--color-base-content); font-size:14px;"><sc-for list="{{ toolOpts }}" as="o"><option value="{{ o }}">{{ o }}</option></sc-for></select></label>
+                <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700;">When <select onChange="{{ onWhenFilter }}" value="{{ whenFilter }}" style="min-height:40px; padding:0 10px; border-radius:10px; border:1px solid var(--line); background:var(--color-base-100); color:var(--color-base-content); font-size:14px;"><option value="Any time">Any time</option><option value="Today">Today</option><option value="This week">This week</option></select></label>
+                <sc-if value="{{ filtered }}"><button type="button" onClick="{{ clearFilters }}" style="min-height:40px; padding:0 12px; border-radius:10px; border:0; background:transparent; color:var(--brand); font-size:14px; font-weight:700; cursor:pointer; text-decoration:underline; text-underline-offset:3px;">Clear filters</button></sc-if>
+                <span style="margin-left:auto; font-size:13px; color:var(--muted);">{{ jobCount }}</span>
+              </div>
+              <ul style="list-style:none; margin:0; padding:0; display:flex; flex-direction:column;">
+                <sc-for list="{{ jobRows }}" as="j" hint-placeholder-count="4">
+                  <li style="display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 120px 200px; gap:14px; align-items:center; padding:12px 0; border-top:1px solid var(--line); font-size:14px;">
+                    <span style="display:flex; flex-direction:column; gap:2px; min-width:0;"><strong style="font-weight:700; overflow:hidden; text-overflow:ellipsis;">{{ j.f }}</strong><span style="font-size:12px; color:var(--muted);">{{ j.res }}</span></span>
+                    <span>{{ j.tool }}</span>
+                    <span style="color:var(--muted); font-size:13px;">{{ j.when }}</span>
+                    <sc-if value="{{ j.live }}"><span style="display:flex; flex-direction:column; align-items:flex-end; gap:2px;"><button type="button" onClick="{{ j.save }}" style="min-height:36px; padding:0 12px; border-radius:8px; border:0; background:var(--brand); color:var(--color-primary-content); font-size:13px; font-weight:700; cursor:pointer;">Save again</button><span style="font-size:12px; color:var(--muted);">{{ j.exp }}</span></span></sc-if>
+                    <sc-if value="{{ j.gone }}"><span style="display:flex; flex-direction:column; align-items:flex-end; gap:2px;"><a href="#" style="font-size:13px; font-weight:700;">Do it again</a><span style="font-size:12px; color:var(--muted);">Result deleted</span></span></sc-if>
+                  </li>
+                </sc-for>
+              </ul>
+              <sc-if value="{{ noJobs }}"><div style="padding:20px; border-radius:12px; background:var(--color-base-200); font-size:14px; display:flex; gap:12px; align-items:center;">No jobs match these filters.<button type="button" onClick="{{ clearFilters }}" style="min-height:36px; padding:0 12px; border-radius:8px; border:0; background:var(--brand); color:var(--color-primary-content); font-size:13px; font-weight:700; cursor:pointer;">Clear filters</button></div></sc-if>
+            </div>
+          </div>
+
+          <sc-if value="{{ aiOn }}" hint-placeholder-val="{{ true }}">
+            <div id="keys" style="display:flex; flex-direction:column; gap:8px;">
+              <span style="font-size:13px; font-weight:700; color:var(--muted);">Connect an AI assistant · hidden when the admin has assistants off</span>
+              <div style="padding:24px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:20px;">
+                <div style="display:flex; flex-direction:column; gap:6px;"><h3 style="margin:0; font-size:22px; font-weight:800;">Connect an AI assistant</h3><p style="margin:0; font-size:14px; line-height:1.5; color:var(--muted); max-width:62ch;">Let Claude or Copilot use FileMill tools for you. It acts as you, so its jobs show in Your recent jobs and the admin can see them.</p></div>
+                <sc-if value="{{ keyShown }}">
+                  <div role="status" style="padding:16px; border-radius:12px; background:var(--okTint); display:flex; flex-direction:column; gap:10px;">
+                    <strong style="font-size:14px; color:var(--color-success);">Your new key for “Claude on my laptop”</strong>
+                    <div style="display:flex; gap:8px;">
+                      <code style="flex:1; min-width:0; min-height:44px; padding:0 14px; border-radius:10px; background:var(--color-base-100); font-family:var(--mono); font-size:14px; display:flex; align-items:center; overflow:hidden; white-space:nowrap;">fm_live_7Hq2·Kx9P·tR4m·Vb81·Zc0w</code>
+                      <button type="button" onClick="{{ copyKey }}" style="min-height:44px; padding:0 16px; border-radius:10px; border:0; background:var(--brand); color:var(--color-primary-content); font-size:14px; font-weight:700; cursor:pointer;">Copy</button>
+                    </div>
+                    <span style="font-size:13px; line-height:1.45;">You’ll only see this once. Copy it now and paste it into your assistant. If you lose it, make a new one.</span>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ keyHidden }}"><button type="button" onClick="{{ makeKey }}" style="align-self:flex-start; min-height:44px; padding:0 16px; border-radius:10px; border:0; background:var(--brand); color:var(--color-primary-content); font-size:14px; font-weight:700; cursor:pointer;">Make a key</button></sc-if>
+                <div style="display:flex; flex-direction:column;">
+                  <span style="font-size:13px; font-weight:700; padding-bottom:8px;">Your keys</span>
+                  <sc-for list="{{ keyRows }}" as="k" hint-placeholder-count="2">
+                    <div style="display:flex; align-items:center; gap:12px; padding:12px 0; border-top:1px solid var(--line);">
+                      <span style="flex:1; display:flex; flex-direction:column; gap:2px;"><strong style="font-size:14px;">{{ k.name }}</strong><span style="font-size:12px; color:var(--muted);">{{ k.sub }}</span></span>
+                      <button type="button" onClick="{{ k.revoke }}" style="min-height:36px; padding:0 12px; border-radius:8px; border:1px solid var(--line); background:var(--color-base-100); color:var(--color-error); font-size:13px; font-weight:700; cursor:pointer;">Revoke</button>
+                    </div>
+                  </sc-for>
+                  <sc-if value="{{ noKeys }}"><span style="padding:12px 0; border-top:1px solid var(--line); font-size:14px; color:var(--muted);">No keys yet.</span></sc-if>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:12px;">
+                  <div role="tablist" aria-label="How to connect" style="display:flex; gap:4px; padding:4px; border-radius:12px; background:var(--color-base-300); align-self:flex-start;">
+                    <sc-for list="{{ howTabs }}" as="h"><button type="button" role="tab" aria-selected="{{ h.sel }}" onClick="{{ h.go }}" style="min-height:36px; padding:0 14px; border-radius:9px; border:0; background:{{ h.bg }}; color:var(--color-base-content); font-size:14px; font-weight:700; cursor:pointer; box-shadow:{{ h.sh }};">{{ h.t }}</button></sc-for>
+                  </div>
+                  <ol style="margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:8px;">
+                    <sc-for list="{{ howSteps }}" as="st"><li style="display:flex; gap:12px; font-size:14px; line-height:1.5;"><span style="flex:none; width:24px; height:24px; border-radius:50%; background:var(--tint); display:grid; place-items:center; font-size:12px; font-weight:800;">{{ st.n }}</span><span>{{ st.t }}</span></li></sc-for>
+                  </ol>
+                </div>
+              </div>
+            </div>
+          </sc-if>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <!-- 4 SEARCH -->
+  <section id="s4" data-screen-label="04 Search" style="display:flex; flex-direction:column; gap:20px;">
+    <div style="display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;"><span style="font-size:15px; font-weight:800; color:#4B3FD6;">4</span><h2 style="margin:0; flex:none; font-size:28px; font-weight:800;">Ctrl+K search</h2><span style="font-size:15px; color:#575573; white-space:nowrap;">Type the job in plain words. Try:</span>
+      <sc-for list="{{ examples }}" as="e"><button type="button" onClick="{{ e.go }}" style="min-height:36px; padding:0 12px; border-radius:999px; border:1px solid #DCDBEC; background:#FFFFFF; color:#15132E; font-size:13px; font-weight:700; cursor:pointer;">{{ e.t }}</button></sc-for>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px;">
+      <sc-for list="{{ themes }}" as="t" hint-placeholder-count="2">
+        <div data-theme="{{ t.id }}" style="padding:32px; border-radius:20px; background:rgba(13,12,31,.55); color:var(--color-base-content); display:flex; flex-direction:column; gap:16px; align-items:center;">
+          <span style="align-self:flex-start; padding:4px 10px; border-radius:999px; background:var(--color-base-300); font-size:12px; font-weight:700;">{{ t.label }}</span>
+          <div role="dialog" aria-modal="true" aria-label="Search" style="width:100%; max-width:680px; border-radius:16px; background:var(--color-base-100); box-shadow:0 32px 64px -24px rgba(0,0,0,.5), 0 0 0 1px var(--line); overflow:hidden;">
+            <div style="display:flex; align-items:center; gap:12px; padding:0 16px; border-bottom:1px solid var(--line);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+              <input role="combobox" aria-expanded="true" aria-controls="{{ t.listId }}" aria-activedescendant="{{ actId }}" aria-label="Search tools, jobs and help" value="{{ q }}" onChange="{{ onQ }}" onKeyDown="{{ onQKey }}" placeholder="What do you need to do?" style="flex:1; min-height:60px; border:0; outline:none; background:transparent; color:var(--color-base-content); font-size:18px;"></input>
+              <kbd style="padding:3px 7px; border-radius:6px; background:var(--color-base-300); font-family:var(--mono); font-size:12px;">Esc</kbd>
+            </div>
+            <div id="{{ t.listId }}" role="listbox" aria-label="Results" style="padding:8px; display:flex; flex-direction:column; gap:2px; max-height:460px; overflow:auto;">
+              <sc-for list="{{ groups }}" as="gr" hint-placeholder-count="3">
+                <div role="group" aria-label="{{ gr.h }}" style="display:flex; flex-direction:column; gap:2px; padding-bottom:6px;">
+                  <span style="padding:8px 12px 4px; font-size:12px; font-weight:700; color:var(--muted);">{{ gr.h }}</span>
+                  <sc-for list="{{ gr.items }}" as="it">
+                    <div id="{{ it.id }}" role="option" aria-selected="{{ it.sel }}" onClick="{{ it.pick }}" onMouseMove="{{ it.hover }}" style="min-height:52px; padding:8px 12px; border-radius:10px; background:{{ it.bg }}; display:flex; align-items:center; gap:12px; cursor:pointer;">
+                      <span style="flex:none; width:32px; height:32px; border-radius:8px; background:var(--color-base-300); color:var(--brand); display:grid; place-items:center; font-size:12px; font-weight:800;">{{ it.ic }}</span>
+                      <span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:2px;"><span style="font-size:15px; font-weight:700;">{{ it.t }}</span><span style="font-size:13px; color:var(--muted); line-height:1.4;">{{ it.sub }}</span></span>
+                      <sc-if value="{{ it.chip }}"><span style="flex:none; white-space:nowrap; padding:4px 10px; border-radius:999px; background:var(--tint); color:var(--color-base-content); font-size:13px; font-weight:700;">{{ it.chip }}</span></sc-if>
+                      <sc-if value="{{ it.sel }}"><kbd aria-hidden="true" style="flex:none; padding:2px 6px; border-radius:6px; background:var(--color-base-100); font-family:var(--mono); font-size:12px;">Enter</kbd></sc-if>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-for>
+              <sc-if value="{{ noResults }}"><div style="padding:20px 12px; font-size:14px; line-height:1.5;">Nothing matched “{{ q }}”. Try the file type, like “pdf”, or what you want, like “smaller”.</div></sc-if>
+            </div>
+            <div style="display:flex; gap:16px; align-items:center; padding:10px 16px; border-top:1px solid var(--line); background:var(--color-base-200); font-size:12px; color:var(--muted);">
+              <span style="display:flex; gap:6px; align-items:center;"><kbd style="padding:1px 6px; border-radius:5px; background:var(--color-base-300); font-family:var(--mono);">↑ ↓</kbd>Move</span>
+              <span style="display:flex; gap:6px; align-items:center;"><kbd style="padding:1px 6px; border-radius:5px; background:var(--color-base-300); font-family:var(--mono);">Enter</kbd>Open with the setting filled in</span>
+              <span style="margin-left:auto; color:var(--color-base-content); font-weight:600;">{{ picked }}</span>
+            </div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <!-- 5 STATUS -->
+  <section id="s5" data-screen-label="05 Status moments" style="display:flex; flex-direction:column; gap:20px;">
+    <div style="display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;"><span style="font-size:15px; font-weight:800; color:#4B3FD6;">5</span><h2 style="margin:0; flex:none; font-size:28px; font-weight:800;">Status moments</h2><span style="font-size:15px; color:#575573;">Say what happened, what’s safe, and one next step.</span></div>
+    <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px;">
+      <sc-for list="{{ themes }}" as="t" hint-placeholder-count="2">
+        <div data-theme="{{ t.id }}" style="padding:24px; border-radius:20px; background:var(--color-base-200); color:var(--color-base-content); display:flex; flex-direction:column; gap:20px;">
+          <span style="align-self:flex-start; padding:4px 10px; border-radius:999px; background:var(--color-base-300); font-size:12px; font-weight:700;">{{ t.label }}</span>
+          <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; align-items:start;">
+
+            <div style="display:flex; flex-direction:column; gap:8px;"><span style="font-size:13px; font-weight:700; color:var(--muted);">Server unreachable</span>
+              <article role="alert" style="padding:12px 12px 16px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:14px;">
+                <div style="padding:14px; border-radius:10px; background:var(--color-warning); display:flex; gap:12px;">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--color-warning-content)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 11 5M5 12.9a10 10 0 0 1 3.6-2.2M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M2 2l20 20"></path></svg>
+                  <span style="display:flex; flex-direction:column; gap:4px;"><strong style="font-size:18px; font-weight:800; color:var(--color-warning-content);">Can’t reach FileMill</strong><span style="font-size:14px; line-height:1.45;">Your files are safe on this computer. Tools that work in your browser still work.</span></span>
+                </div>
+                <span style="padding:0 6px; font-size:13px; color:var(--muted);">Trying again by itself in 20 seconds.</span>
+                <div style="padding:0 6px; display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="button" style="min-height:44px; padding:0 16px; border-radius:10px; border:0; background:var(--brand); color:var(--color-primary-content); font-size:14px; font-weight:700; cursor:pointer;">Try again now</button>
+                  <button type="button" style="min-height:44px; padding:0 16px; border-radius:10px; border:1px solid var(--line); background:var(--color-base-100); color:var(--color-base-content); font-size:14px; font-weight:700; cursor:pointer;">Keep working in browser mode</button>
+                </div>
+              </article>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:8px;"><span style="font-size:13px; font-weight:700; color:var(--muted);">A job failed</span>
+              <article role="alert" style="padding:12px 12px 16px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:14px;">
+                <div style="padding:14px; border-radius:10px; background:var(--errTint); display:flex; gap:12px;">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--color-error)" stroke-width="2.25" stroke-linecap="round" aria-hidden="true" style="flex:none;"><circle cx="12" cy="12" r="10"></circle><path d="m15 9-6 6M9 9l6 6"></path></svg>
+                  <span style="display:flex; flex-direction:column; gap:4px;"><span style="font-size:13px; font-weight:700;">Make a PDF smaller · Lease 14 Elm Rd.pdf</span><strong style="font-size:18px; font-weight:800; color:var(--color-error);">Didn’t work</strong><span style="font-size:14px; line-height:1.45;">The PDF has a password, so FileMill can’t open it.</span></span>
+                </div>
+                <ul style="list-style:none; margin:0; padding:0 6px; display:flex; flex-direction:column; gap:6px; font-size:13px;">
+                  <li style="display:flex; gap:8px; align-items:baseline;"><span aria-hidden="true" style="width:8px; height:8px; flex:none; border-radius:50%; background:var(--color-success);"></span>Your original file hasn’t changed.</li>
+                  <li style="display:flex; gap:8px; align-items:baseline;"><span aria-hidden="true" style="width:8px; height:8px; flex:none; border-radius:50%; background:var(--color-success);"></span>Nothing was saved or kept.</li>
+                </ul>
+                <div style="padding:0 6px; display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="button" style="min-height:44px; padding:0 16px; border-radius:10px; border:0; background:var(--brand); color:var(--color-primary-content); font-size:14px; font-weight:700; cursor:pointer;">Type the password and try again</button>
+                  <button type="button" style="min-height:44px; padding:0 14px; border-radius:10px; border:0; background:transparent; color:var(--brand); font-size:14px; font-weight:700; cursor:pointer;">Choose another file</button>
+                </div>
+              </article>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:8px;"><span style="font-size:13px; font-weight:700; color:var(--muted);">Page not found</span>
+              <article style="padding:32px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:14px;">
+                <span style="font-size:13px; font-weight:700; color:var(--muted);">404</span>
+                <h3 style="margin:0; font-size:26px; font-weight:800; letter-spacing:-.01em;">There’s nothing at this address</h3>
+                <p style="margin:0; font-size:15px; line-height:1.5; color:var(--muted);">The link may be cut short, or the page has moved.</p>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <a href="FileMill%20Convert.dc.html" style="min-height:44px; padding:0 16px; border-radius:10px; background:var(--brand); color:var(--color-primary-content); font-size:14px; font-weight:700; text-decoration:none; display:flex; align-items:center;">Go to Convert</a>
+                  <button type="button" style="min-height:44px; padding:0 12px 0 16px; border-radius:10px; border:1px solid var(--line); background:var(--color-base-100); color:var(--color-base-content); font-size:14px; font-weight:700; display:flex; align-items:center; gap:10px; cursor:pointer;">Find a tool<kbd style="padding:2px 6px; border-radius:6px; background:var(--color-base-300); font-family:var(--mono); font-size:12px; font-weight:400;">Ctrl K</kbd></button>
+                </div>
+              </article>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:8px;"><span style="font-size:13px; font-weight:700; color:var(--muted);">Upgrade notice from the admin, then during the upgrade</span>
+              <div style="border-radius:14px; overflow:hidden; box-shadow:var(--shadow); background:var(--color-base-100);">
+                <div style="height:14px; background:var(--band);"></div>
+                <div role="status" style="padding:14px 16px; background:var(--tint); display:flex; gap:12px; align-items:flex-start; font-size:14px; line-height:1.45;">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="2.25" stroke-linecap="round" aria-hidden="true" style="flex:none; margin-top:1px;"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>
+                  <span style="flex:1;"><b>FileMill is being upgraded tonight, 18:00 to 18:30.</b> Save anything you need before then. <span style="color:var(--muted);">From Alex Morgan, IT</span></span>
+                  <button type="button" aria-label="Hide this notice" style="width:32px; height:32px; border-radius:8px; border:0; background:transparent; color:var(--color-base-content); display:grid; place-items:center; cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+                </div>
+                <div style="padding:24px 16px; display:flex; flex-direction:column; gap:8px; border-top:1px dashed var(--line);">
+                  <strong style="font-size:18px; font-weight:800;">FileMill is being upgraded</strong>
+                  <span style="font-size:14px; line-height:1.5; color:var(--muted);">Back by 18:30. This page will reload by itself. Browser tools still work: <a href="#">HEIC → JPG</a>, <a href="#">Create a password</a>.</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <!-- 6 HELP -->
+  <section id="s6" data-screen-label="06 Help moments" style="display:flex; flex-direction:column; gap:20px;">
+    <div style="display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;"><span style="font-size:15px; font-weight:800; color:#4B3FD6;">6</span><h2 style="margin:0; flex:none; font-size:28px; font-weight:800;">Help moments</h2><span style="font-size:15px; color:#575573;">Press ? anywhere for shortcuts. The welcome shows once.</span></div>
+    <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px;">
+      <sc-for list="{{ themes }}" as="t" hint-placeholder-count="2">
+        <div data-theme="{{ t.id }}" style="padding:24px; border-radius:20px; background:var(--color-base-200); color:var(--color-base-content); display:flex; flex-direction:column; gap:24px;">
+          <span style="align-self:flex-start; padding:4px 10px; border-radius:999px; background:var(--color-base-300); font-size:12px; font-weight:700;">{{ t.label }}</span>
+
+          <div style="display:flex; flex-direction:column; gap:8px;"><span style="font-size:13px; font-weight:700; color:var(--muted);">First visit · one card on the Convert page</span>
+            <article aria-labelledby="{{ t.welcomeId }}" style="padding:24px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:18px; position:relative;">
+              <button type="button" aria-label="Close welcome" style="position:absolute; top:12px; right:12px; width:40px; height:40px; border-radius:10px; border:0; background:transparent; color:var(--color-base-content); display:grid; place-items:center; cursor:pointer;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+              <div style="display:flex; flex-direction:column; gap:4px;"><h3 id="{{ t.welcomeId }}" style="margin:0; font-size:22px; font-weight:800;">Welcome to FileMill</h3><span style="font-size:14px; color:var(--muted);">Hello. What do you need to do today?</span></div>
+              <ol style="margin:0; padding:0; list-style:none; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px;">
+                <li style="padding:14px; border-radius:12px; background:var(--color-base-200); display:flex; flex-direction:column; gap:6px;"><span style="width:28px; height:28px; border-radius:50%; background:var(--accent); color:#15132E; display:grid; place-items:center; font-size:13px; font-weight:800;">1</span><strong style="font-size:15px;">Pick a tool</strong><span style="font-size:13px; line-height:1.45; color:var(--muted);">Or press Ctrl K and say what you need.</span></li>
+                <li style="padding:14px; border-radius:12px; background:var(--color-base-200); display:flex; flex-direction:column; gap:6px;"><span style="width:28px; height:28px; border-radius:50%; background:var(--accent); color:#15132E; display:grid; place-items:center; font-size:13px; font-weight:800;">2</span><strong style="font-size:15px;">Add your file</strong><span style="font-size:13px; line-height:1.45; color:var(--muted);">Drop it in, or choose it from your computer.</span></li>
+                <li style="padding:14px; border-radius:12px; background:var(--color-base-200); display:flex; flex-direction:column; gap:6px;"><span style="width:28px; height:28px; border-radius:50%; background:var(--accent); color:#15132E; display:grid; place-items:center; font-size:13px; font-weight:800;">3</span><strong style="font-size:15px;">Save the result</strong><span style="font-size:13px; line-height:1.45; color:var(--muted);">It’s deleted from FileMill after 60 minutes.</span></li>
+              </ol>
+              <div style="display:flex; gap:8px;">
+                <button type="button" style="min-height:44px; padding:0 16px; border-radius:10px; border:0; background:var(--brand); color:var(--color-primary-content); font-size:14px; font-weight:700; cursor:pointer;">Try a sample</button>
+                <button type="button" style="min-height:44px; padding:0 16px; border-radius:10px; border:1px solid var(--line); background:var(--color-base-100); color:var(--color-base-content); font-size:14px; font-weight:700; cursor:pointer;">Got it</button>
+              </div>
+            </article>
+          </div>
+
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; align-items:start;">
+            <div style="display:flex; flex-direction:column; gap:8px;"><span style="font-size:13px; font-weight:700; color:var(--muted);">? · shortcuts</span>
+              <div role="dialog" aria-label="Keyboard shortcuts" style="padding:20px; border-radius:16px; background:var(--color-base-100); box-shadow:0 32px 64px -24px rgba(0,0,0,.5), 0 0 0 1px var(--line); display:flex; flex-direction:column; gap:12px;">
+                <div style="display:flex; align-items:center;"><h3 style="margin:0; flex:1; font-size:18px; font-weight:800;">Keyboard shortcuts</h3><kbd style="padding:2px 6px; border-radius:6px; background:var(--color-base-300); font-family:var(--mono); font-size:12px;">Esc</kbd></div>
+                <dl style="margin:0; display:flex; flex-direction:column;">
+                  <sc-for list="{{ shortcuts }}" as="k" hint-placeholder-count="8">
+                    <div style="display:flex; align-items:center; gap:12px; padding:8px 0; border-top:1px solid var(--line); font-size:14px;"><dt style="flex:1;">{{ k.t }}</dt><dd style="margin:0;"><kbd style="padding:3px 8px; border-radius:6px; background:var(--color-base-300); font-family:var(--mono); font-size:12px;">{{ k.k }}</kbd></dd></div>
+                  </sc-for>
+                </dl>
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;"><span style="font-size:13px; font-weight:700; color:var(--muted);">Try a sample</span>
+              <div role="dialog" aria-label="Try a sample" style="padding:20px; border-radius:16px; background:var(--color-base-100); box-shadow:0 32px 64px -24px rgba(0,0,0,.5), 0 0 0 1px var(--line); display:flex; flex-direction:column; gap:14px;">
+                <div style="display:flex; flex-direction:column; gap:4px;"><h3 style="margin:0; font-size:18px; font-weight:800;">Try a sample</h3><span style="font-size:13px; line-height:1.45; color:var(--muted);">Made-up files, safe to play with. Nothing is shared.</span></div>
+                <sc-for list="{{ samples }}" as="sm" hint-placeholder-count="3">
+                  <button type="button" style="padding:10px; border-radius:12px; border:1px solid var(--line); background:var(--color-base-100); color:var(--color-base-content); display:flex; gap:12px; align-items:center; text-align:left; cursor:pointer;" style-hover="background:var(--color-base-200);">
+                    <span style="flex:none; width:56px; height:56px; border-radius:8px; background:repeating-linear-gradient(135deg, var(--color-base-300) 0 6px, var(--color-base-200) 6px 12px); display:grid; place-items:center; font-family:var(--mono); font-size:11px; font-weight:700; color:var(--muted);">{{ sm.ext }}</span>
+                    <span style="flex:1; display:flex; flex-direction:column; gap:2px;"><strong style="font-size:14px;">{{ sm.t }}</strong><span style="font-size:12px; color:var(--muted);">{{ sm.f }}</span><span style="font-size:12px; font-weight:700; color:var(--brand);">{{ sm.try }}</span></span>
+                  </button>
+                </sc-for>
+              </div>
+            </div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <!-- 7 NOTES -->
+  <section id="s7" data-screen-label="07 Pop-up notes" style="display:flex; flex-direction:column; gap:20px;">
+    <div style="display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;"><span style="font-size:15px; font-weight:800; color:#4B3FD6;">7</span><h2 style="margin:0; flex:none; font-size:28px; font-weight:800;">Notes that pop up and fade</h2><span style="font-size:15px; color:#575573;">One style, one place: bottom centre, 24 px up. One at a time.</span></div>
+    <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px;">
+      <sc-for list="{{ themes }}" as="t" hint-placeholder-count="2">
+        <div data-theme="{{ t.id }}" style="padding:24px; border-radius:20px; background:var(--color-base-200); color:var(--color-base-content); display:flex; flex-direction:column; gap:20px;">
+          <span style="align-self:flex-start; padding:4px 10px; border-radius:999px; background:var(--color-base-300); font-size:12px; font-weight:700;">{{ t.label }}</span>
+          <div style="display:flex; flex-wrap:wrap; gap:12px;">
+            <sc-for list="{{ toastSamples }}" as="ts" hint-placeholder-count="4">
+              <div style="min-height:48px; padding:0 8px 0 16px; border-radius:12px; background:var(--color-base-content); color:var(--color-base-100); box-shadow:0 16px 32px -12px rgba(0,0,0,.45); display:flex; align-items:center; gap:12px; font-size:14px; font-weight:700;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>
+                <span>{{ ts.t }}</span>
+                <sc-if value="{{ ts.undo }}"><span style="width:1px; height:20px; background:currentColor; opacity:.3;"></span><button type="button" style="min-height:36px; padding:0 10px; border-radius:8px; border:0; background:transparent; color:inherit; font-size:14px; font-weight:800; text-decoration:underline; text-underline-offset:3px; cursor:pointer;">Undo</button></sc-if>
+                <sc-if value="{{ ts.plain }}"><span style="width:8px;"></span></sc-if>
+              </div>
+            </sc-for>
+          </div>
+          <div aria-label="Live demo" style="position:relative; height:240px; border-radius:14px; background:var(--color-base-100); box-shadow:var(--shadow); overflow:hidden; display:flex; flex-direction:column;">
+            <div style="height:14px; background:var(--band);"></div>
+            <div style="padding:20px; display:flex; flex-wrap:wrap; gap:8px; align-items:flex-start;">
+              <sc-for list="{{ toastBtns }}" as="tb"><button type="button" onClick="{{ tb.go }}" style="min-height:40px; padding:0 14px; border-radius:10px; border:1px solid var(--line); background:var(--color-base-100); color:var(--color-base-content); font-size:14px; font-weight:700; cursor:pointer;">{{ tb.t }}</button></sc-for>
+            </div>
+            <sc-if value="{{ toastOn }}">
+              <div aria-hidden="true" onMouseEnter="{{ pauseToast }}" onMouseLeave="{{ resumeToast }}" style="position:absolute; left:50%; bottom:24px; min-height:48px; padding:0 8px 0 16px; border-radius:12px; background:var(--color-base-content); color:var(--color-base-100); box-shadow:0 16px 32px -12px rgba(0,0,0,.45); display:flex; align-items:center; gap:12px; font-size:14px; font-weight:700; white-space:nowrap; opacity:{{ tOp }}; transform:{{ tTf }}; transition:{{ tTr }};">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>
+                <span>{{ toastText }}</span>
+                <sc-if value="{{ toastUndo }}"><span style="width:1px; height:20px; background:currentColor; opacity:.3;"></span><button type="button" tabindex="-1" onClick="{{ undoToast }}" style="min-height:36px; padding:0 10px; border-radius:8px; border:0; background:transparent; color:inherit; font-size:14px; font-weight:800; text-decoration:underline; text-underline-offset:3px; cursor:pointer;">Undo</button></sc-if>
+                <sc-if value="{{ toastPlain }}"><span style="width:8px;"></span></sc-if>
+              </div>
+            </sc-if>
+          </div>
+          <div style="display:flex; flex-direction:column;">
+            <sc-for list="{{ toastSpec }}" as="sp" hint-placeholder-count="6">
+              <div style="display:grid; grid-template-columns:minmax(0,1fr) 150px; gap:12px; padding:9px 0; border-top:1px solid var(--line); font-size:14px; line-height:1.45;"><span>{{ sp.t }}</span><code style="font-family:var(--mono); font-size:12.5px; color:var(--muted);">{{ sp.v }}</code></div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;assistantsOn&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: true, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Admin settings&quot;}, &quot;holdSeconds&quot;: {&quot;editor&quot;: &quot;range&quot;, &quot;default&quot;: 4, &quot;min&quot;: 3, &quot;max&quot;: 8, &quot;step&quot;: 1, &quot;unit&quot;: &quot;s&quot;, &quot;tsType&quot;: &quot;number&quot;, &quot;section&quot;: &quot;Pop-up notes&quot;}}">
+const TOOLS = [
+  { t: 'Make a PDF smaller', a: 'Edit', s: 'compress smaller reduce shrink pdf email size mb' },
+  { t: 'Shrink pictures', a: 'Edit', s: 'compress smaller reduce shrink photo image picture jpg size mb' },
+  { t: 'Split a PDF', a: 'Edit', s: 'split pages take out extract' },
+  { t: 'Combine PDFs', a: 'Edit', s: 'merge join one' },
+  { t: 'Sign a PDF', a: 'Edit', s: 'signature sign' },
+  { t: 'Copy text', a: 'Edit', s: 'ocr words scan text letter' },
+  { t: 'HEIC → JPG', a: 'Convert', s: 'heic iphone photo jpg' },
+  { t: 'HEIC → PDF', a: 'Convert', s: 'heic iphone pdf' },
+  { t: 'Create a password', a: 'Create', s: 'password passphrase' }
+];
+const JOBS = [
+  { id: 1, f: 'Tenancy agreement.pdf', tool: 'Make a PDF smaller', when: 'Today, 09:42', day: 'Today', res: '4.8 MB → 1.6 MB', live: true, exp: 'until 10:42', kw: 'shrink smaller pdf mb under' },
+  { id: 2, f: 'IMG_2291.heic', tool: 'HEIC → JPG', when: 'Today, 09:15', day: 'Today', res: '1 photo', live: true, exp: 'until 10:15', kw: 'heic photo jpg' },
+  { id: 3, f: 'Board pack Oct.pdf', tool: 'Split a PDF', when: 'Yesterday, 16:03', day: 'This week', res: 'Pages 3–5', kw: 'pages split' },
+  { id: 4, f: 'Site photos (12 files)', tool: 'Shrink pictures', when: 'Yesterday, 11:20', day: 'This week', res: '38 MB → 6 MB', kw: 'shrink smaller photo' },
+  { id: 5, f: 'Letter from council.pdf', tool: 'Copy text', when: 'Mon, 14:08', day: 'This week', res: '2 pages of text', kw: 'scan text letter' }
+];
+const HELP = [
+  { t: 'What is a HEIC file?', sub: 'Photos from iPhones. Many Windows apps can’t open them, so turn them into JPG.', s: 'heic iphone' },
+  { t: 'How small can a PDF get?', sub: 'Text shrinks a lot, scans less. You see the new size before you save.', s: 'shrink smaller under mb pdf size' },
+  { t: 'Which page is page 3?', sub: 'Page 1 is the first page in the file, even if the printed number is different.', s: 'pages page' },
+  { t: 'Why did my result disappear?', sub: 'Results are deleted 60 minutes after they’re made.', s: 'gone expired deleted save again' }
+];
+const HOW = {
+  claude: ['Copy your key above.', 'In Claude, open Settings, then Connectors, and choose Add custom connector.', 'Name it FileMill, paste the address files.northfield.local/mcp and your key, then Save.', 'Ask Claude something like “make this PDF smaller than 2 MB”.'],
+  copilot: ['Copy your key above.', 'In Copilot, open Settings, then Plugins, and choose Add a plugin.', 'Paste the address files.northfield.local/mcp and your key, then Save.', 'Ask Copilot something like “turn these HEIC photos into JPG”.']
+};
+
+class Component extends DCLogic {
+  state = { q: 'shrink under 2 MB', act: 0, picked: '', toolF: 'Make a PDF smaller', whenF: 'Any time', keyShown: true, how: 'claude', caps: false,
+    keys: [{ id: 'k1', name: 'Claude on my laptop', sub: 'Made today · not used yet' }, { id: 'k2', name: 'Copilot in Outlook', sub: 'Made 12 Sep · last used 2 days ago' }],
+    toast: null, tVis: false, sr: '' };
+  timers = [];
+  componentWillUnmount() { this.clear(); }
+  clear() { this.timers.forEach(clearTimeout); this.timers = []; }
+  hold(t) { return ((this.props.holdSeconds ?? 4) + (t.undo ? 2 : 0)) * 1000; }
+  show = (text, undo) => {
+    this.clear();
+    const toast = { text, undo, n: Date.now() };
+    this.setState({ toast, tVis: false, sr: '' });
+    requestAnimationFrame(() => requestAnimationFrame(() => this.setState({ tVis: true, sr: text + (undo ? '. Press Ctrl Z to undo.' : '') })));
+    this.schedule(toast);
+  };
+  schedule(t) { this.timers.push(setTimeout(() => this.hide(), this.hold(t))); }
+  hide = () => { this.clear(); this.setState({ tVis: false }); this.timers.push(setTimeout(() => this.setState({ toast: null }), 140)); };
+  results() {
+    const s = this.state.q.toLowerCase().trim();
+    if (!s) return { tools: TOOLS.slice(0, 3).map(t => ({ ...t, chip: '' })), jobs: JOBS.slice(0, 2), help: [] };
+    const tools = [];
+    const size = s.match(/(?:under|below|less than|smaller than|<)\s*(\d+(?:\.\d+)?)\s*(mb|kb)/);
+    const sizeChip = size ? `Under ${size[1]} ${size[2].toUpperCase()}` : '';
+    const pg = s.match(/pages?\s*(\d+)\s*(?:to|-|–|through|and)\s*(\d+)/) || s.match(/pages?\s*(\d+)/);
+    const pgChip = pg ? (pg[2] ? `Pages ${pg[1]}–${pg[2]}` : `Page ${pg[1]}`) : '';
+    if (/shrink|smaller|compress|reduce/.test(s) || size) {
+      tools.push({ ...TOOLS[0], chip: sizeChip || 'Small enough to email' });
+      tools.push({ ...TOOLS[1], chip: sizeChip ? `${sizeChip} each` : 'Medium' });
+    }
+    if (pg) {
+      tools.push({ ...TOOLS[2], chip: `Keep ${pgChip.toLowerCase()}` });
+      tools.push({ ...TOOLS[5], chip: `From ${pgChip.toLowerCase()}` });
+    }
+    if (/heic|iphone/.test(s)) { tools.push({ ...TOOLS[6], chip: 'Same quality' }); tools.push({ ...TOOLS[7], chip: 'One photo per page' }); }
+    if (!tools.length) {
+      const words = s.split(/\s+/);
+      TOOLS.filter(t => words.every(w => (t.t + ' ' + t.s).toLowerCase().includes(w))).forEach(t => tools.push({ ...t, chip: '' }));
+    }
+    const words = s.split(/\s+/).filter(w => w.length > 2 && !/^\d/.test(w));
+    const hit = x => words.some(w => x.toLowerCase().includes(w));
+    return { tools: tools.slice(0, 4), jobs: JOBS.filter(j => hit(j.kw + ' ' + j.tool + ' ' + j.f)).slice(0, 2), help: HELP.filter(h => hit(h.s + ' ' + h.t)).slice(0, 2) };
+  }
+  renderVals() {
+    const st = this.state, aiOn = this.props.assistantsOn ?? true;
+    const themes = [{ id: 'light', label: 'Light', light: true, dark: false, toggleLabel: 'Switch to dark', listId: 'res-l', welcomeId: 'wel-l' },
+      { id: 'dark', label: 'Dark', light: false, dark: true, toggleLabel: 'Switch to light', listId: 'res-d', welcomeId: 'wel-d' }];
+
+    const r = this.results();
+    const flat = [];
+    const mk = (kind, list) => list.map(x => {
+      const i = flat.length;
+      const item = kind === 'tool' ? { t: x.t, sub: x.a, chip: x.chip, ic: x.a[0] }
+        : kind === 'job' ? { t: x.f, sub: `${x.tool} · ${x.when}${x.live ? ' · can save again ' + x.exp : ''}`, chip: '', ic: '↺' }
+        : { t: x.t, sub: x.sub, chip: '', ic: '?' };
+      const pick = () => this.setState({ act: i, picked: kind === 'tool' ? `Opens ${x.t}${x.chip ? ' · ' + x.chip : ''}` : kind === 'job' ? `Opens ${x.f}` : 'Opens the help answer' });
+      flat.push(pick);
+      const sel = st.act === i;
+      return { ...item, id: 'opt-' + i, sel, bg: sel ? 'var(--tint)' : 'transparent', pick, hover: () => st.act !== i && this.setState({ act: i }) };
+    });
+    const groups = [{ h: 'Tools', items: mk('tool', r.tools) }, { h: 'Your recent jobs', items: mk('job', r.jobs) }, { h: 'Help', items: mk('help', r.help) }].filter(g => g.items.length);
+    const act = Math.min(st.act, Math.max(flat.length - 1, 0));
+
+    const jobs = JOBS.filter(j => (st.toolF === 'All tools' || j.tool === st.toolF) && (st.whenF === 'Any time' || (st.whenF === 'Today' ? j.day === 'Today' : true)));
+    const filtered = st.toolF !== 'All tools' || st.whenF !== 'Any time';
+
+    const t = st.toast;
+    return {
+      themes, srText: st.sr,
+      shellStates: [
+        { label: 'Signed out', out: true, inn: false },
+        { label: 'Signed in', out: false, inn: true, who: 'Sam', ini: 'SP' },
+        { label: 'Admin', out: false, inn: true, who: 'Alex', ini: 'AM', admin: true },
+        { label: 'Browser-only mode · no server', out: false, inn: true, who: 'Sam', ini: 'SP', browser: true }
+      ],
+      browserTools: [
+        { t: 'HEIC → JPG', sub: 'Convert', needs: false }, { t: 'Shrink pictures', sub: 'Edit', needs: false }, { t: 'Create a password', sub: 'Create', needs: false },
+        { t: 'Make a PDF smaller', sub: 'Edit', needs: true }, { t: 'Copy text', sub: 'Edit', needs: true }, { t: 'Word → PDF', sub: 'Convert', needs: true }
+      ].map(b => ({ ...b, dis: b.needs ? 'true' : 'false', op: b.needs ? .72 : 1 })),
+      signins: [
+        { label: 'After 8 hours', timeout: true, error: false, user: 'spatel', pw: '', invalid: 'false', pwBorder: '1px solid var(--line)', caps: st.caps },
+        { label: 'Wrong password, Caps Lock on', timeout: false, error: true, user: 'spatel', pw: 'hunter22', invalid: 'true', pwBorder: '2px solid var(--color-error)', caps: true }
+      ],
+      noSubmit: e => e.preventDefault(),
+      onCaps: e => { const c = e.getModifierState && e.getModifierState('CapsLock'); if (c !== st.caps) this.setState({ caps: c }); },
+      menus: [{ label: 'Account menu', ai: aiOn }, { label: 'Admin has assistants off', ai: false }],
+      toolOpts: ['All tools', ...new Set(JOBS.map(j => j.tool))], toolFilter: st.toolF, whenFilter: st.whenF,
+      onToolFilter: e => this.setState({ toolF: e.target.value }), onWhenFilter: e => this.setState({ whenF: e.target.value }),
+      filtered, clearFilters: () => this.setState({ toolF: 'All tools', whenF: 'Any time' }),
+      jobCount: `${jobs.length} of ${JOBS.length} jobs`, noJobs: !jobs.length,
+      jobRows: jobs.map(j => ({ ...j, live: !!j.live, gone: !j.live, save: () => this.show('Saved to Downloads') })),
+      aiOn, keyShown: st.keyShown, keyHidden: !st.keyShown,
+      copyKey: () => { try { navigator.clipboard && navigator.clipboard.writeText('fm_live_7Hq2Kx9PtR4mVb81Zc0w'); } catch (e) {} this.show('Copied'); },
+      makeKey: () => this.setState({ keyShown: true }),
+      keyRows: st.keys.map(k => ({ ...k, revoke: () => {
+        const prev = st.keys;
+        this.setState({ keys: prev.filter(x => x.id !== k.id), keyShown: k.id === 'k1' ? false : st.keyShown });
+        this.undoFn = () => this.setState({ keys: prev });
+        this.show('Key removed', true);
+      } })),
+      noKeys: !st.keys.length,
+      howTabs: [['claude', 'Claude'], ['copilot', 'Copilot']].map(([id, t]) => ({ t, sel: st.how === id ? 'true' : 'false', bg: st.how === id ? 'var(--color-base-100)' : 'transparent', sh: st.how === id ? 'var(--shadow)' : 'none', go: () => this.setState({ how: id }) })),
+      howSteps: HOW[st.how].map((t, i) => ({ n: i + 1, t })),
+      examples: ['shrink under 2 MB', 'pages 3 to 5', 'heic'].map(t => ({ t, go: () => this.setState({ q: t, act: 0, picked: '' }) })),
+      q: st.q, onQ: e => this.setState({ q: e.target.value, act: 0, picked: '' }),
+      onQKey: e => {
+        if (e.key === 'ArrowDown') { e.preventDefault(); this.setState({ act: (act + 1) % Math.max(flat.length, 1) }); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); this.setState({ act: (act - 1 + flat.length) % Math.max(flat.length, 1) }); }
+        else if (e.key === 'Enter' && flat[act]) { e.preventDefault(); flat[act](); }
+        else if (e.key === 'Escape') this.setState({ q: '', act: 0, picked: '' });
+      },
+      groups, noResults: !flat.length, actId: flat.length ? 'opt-' + act : undefined, picked: st.picked,
+      shortcuts: [{ t: 'Search tools, jobs and help', k: 'Ctrl+K' }, { t: 'Show these shortcuts', k: '?' }, { t: 'Open a file', k: 'Ctrl+O' }, { t: 'Save the result', k: 'Ctrl+S' }, { t: 'Undo', k: 'Ctrl+Z' }, { t: 'Go to Convert · Edit · Check · Create', k: 'Alt+1–4' }, { t: 'Switch light or dark', k: 'Alt+T' }, { t: 'Close a window', k: 'Esc' }],
+      samples: [
+        { t: 'A photo', f: 'Garden fence.heic · 3.2 MB', try: 'Try HEIC → JPG', ext: 'HEIC' },
+        { t: 'A scanned letter', f: 'Letter from council.pdf · 1 page', try: 'Try Copy text', ext: 'PDF' },
+        { t: 'A contract', f: 'Tenancy agreement.pdf · 6 pages', try: 'Try Sign a PDF', ext: 'PDF' }
+      ],
+      toastSamples: [{ t: 'Copied' }, { t: 'Saved to Downloads' }, { t: 'Key removed', undo: true }, { t: 'Settings saved', undo: true }].map(x => ({ ...x, undo: !!x.undo, plain: !x.undo })),
+      toastBtns: [
+        { t: 'Copy', go: () => this.show('Copied') }, { t: 'Save', go: () => this.show('Saved to Downloads') },
+        { t: 'Remove a file', go: () => { this.undoFn = null; this.show('Removed', true); } }, { t: 'Save settings', go: () => { this.undoFn = null; this.show('Settings saved', true); } }
+      ],
+      toastOn: !!t, toastText: t ? t.text : '', toastUndo: !!(t && t.undo), toastPlain: !(t && t.undo),
+      tOp: st.tVis ? 1 : 0, tTf: st.tVis ? 'translate(-50%,0)' : 'translate(-50%,8px)',
+      tTr: st.tVis ? 'opacity var(--dur-2) var(--ease-enter), transform var(--dur-2) var(--ease-enter)' : 'opacity var(--dur-1) var(--ease-exit), transform var(--dur-1) var(--ease-exit)',
+      pauseToast: () => this.clear(), resumeToast: () => t && this.schedule(t),
+      undoToast: () => { if (this.undoFn) this.undoFn(); this.undoFn = null; this.show('Undone'); },
+      toastSpec: [
+        { t: 'Appears: fades in and rises 8 px', v: '--dur-2 --ease-enter' },
+        { t: 'Stays on screen', v: `${this.props.holdSeconds ?? 4} s · ${(this.props.holdSeconds ?? 4) + 2} s with Undo` },
+        { t: 'Pointer over it or focus inside it pauses the timer', v: 'paused' },
+        { t: 'Leaves: fades out and drops 8 px', v: '--dur-1 --ease-exit' },
+        { t: 'A new note replaces the old one straight away', v: 'one at a time' },
+        { t: 'Read out by screen readers from one polite status region. Undo is also Ctrl+Z, so nobody has to chase the button', v: 'role="status"' },
+        { t: 'Reduced motion: no rise, the fade is instant', v: 'durations → 0 ms' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

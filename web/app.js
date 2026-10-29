@@ -34,6 +34,7 @@ const P = {
   up: 'm18 15-6-6-6 6',
   down: 'm6 9 6 6 6-6',
   search: 'm21 21-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z',
+  wifiOff: 'M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 11 5M5 12.9a10 10 0 0 1 3.6-2.2M19 12.9a10 10 0 0 0-1.4-1.1M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M2 2l20 20',
 };
 const Icon = ({ d, size = 18, sw = 2, children }) => html`
   <svg class="i" width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=${sw} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${children}${d && html`<path d=${d} />`}</svg>`;
@@ -45,6 +46,12 @@ const Wordmark = ({ size = 30 }) => html`
   </span>`;
 
 const PLANNED = [];
+// The header's areas (mock "FileMill App Moments"). Check and Create join when they have tools (IK-150, FM-121).
+const AREAS = [['convert', 'Convert'], ['edit', 'Edit']];
+const SHORTCUTS = mac => [['Search tools, jobs and help', mac ? '⌘K' : 'Ctrl+K'], ['Show these shortcuts', '?'], ['Open a file', mac ? '⌘O' : 'Ctrl+O'],
+  ['Save the results', mac ? '⌘S' : 'Ctrl+S'], ['Undo', mac ? '⌘Z' : 'Ctrl+Z'], [`Go to ${AREAS.map(a => a[1]).join(' · ')}`, `Alt+1–${AREAS.length}`],
+  ['Switch light or dark', 'Alt+T'], ['Close a window', 'Esc']];
+const typingIn = t => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 // Tools you work on the page or picture with open full screen in the workspace (FM-118, mock "FileMill Workspace").
 const CANVAS = ['sign', 'redact', 'pages', 'cutout', 'crop', 'blur'];
 const WS_LEAD = { sign: 'Make your signature, then place it on the page.', redact: 'Mark what to hide. It is removed from the new copy.',
@@ -75,6 +82,8 @@ class App extends Component {
     brEdit: null, brCheck: null, brBusy: false, brMsg: '',
     // What IT switched off (FM-104) and how results are kept (FM-113, FM-107), from /api/health; the Settings tab form.
     off: { tools: [], formats: [] }, retention: { none: false, recent: true }, recent: [], stEdit: null, stBusy: false, stMsg: '',
+    // App moments: the pop-up note (one at a time), the shortcuts overlay, the first-visit welcome.
+    note: null, noteVis: false, srNote: '', help: null, welcome: false, retrying: false,
   };
   uid = 0; dc = 0; input = null; stage = null;
   // Files added before detection finishes wait for it, so PDFs and the preview fallback get the right mode.
@@ -261,9 +270,57 @@ class App extends Component {
   // The user menu closes on a click anywhere else, and on Escape wherever focus is.
   onOutside = e => { if (this.state.menu && !(e.target.closest && e.target.closest('.who-wrap'))) this.setState({ menu: false }); };
   onKey = e => {
-    if (e.key === 'Escape' && this.state.menu) { this.setState({ menu: false }); if (this.whoBtn) this.whoBtn.focus(); }
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); this.openSearch(); }
+    const st = this.state, mod = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey, k = (e.key || '').toLowerCase(), typing = typingIn(e.target);
+    if (e.key === 'Escape' && st.menu) { this.setState({ menu: false }); if (this.whoBtn) this.whoBtn.focus(); }
+    if (e.key === 'Escape' && st.help) this.setState({ help: null });
+    if (mod && k === 'k') { e.preventDefault(); this.openSearch(); }
+    if (st.searchOpen || st.help) return;
+    if (mod && k === 'z' && !typing && this.undoFn) { e.preventDefault(); this.undoNote(); }
+    else if (mod && k === 'o' && !st.busy && !st.view) { e.preventDefault(); this.goArea(st.active, false); this.setState({ step: 1 }); setTimeout(() => this.input && this.input.click(), 0); }
+    else if (mod && k === 's' && this.saveAllNow) { e.preventDefault(); this.saveAllNow(); }
+    else if (e.key === '?' && !typing && !mod) { e.preventDefault(); this.setState({ help: 'keys', menu: false }); }
+    else if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[1-9]$/.test(e.code) && AREAS[+e.code.slice(5) - 1]) { e.preventDefault(); this.goArea(AREAS[+e.code.slice(5) - 1][0]); }
+    else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyT') { e.preventDefault(); this.toggleTheme(); }
   };
+  // Pop-up notes (mock "FileMill App Moments" §7): bottom centre, one at a time, 4 s (6 s with Undo), paused while the
+  // pointer is over it. Read out once from one polite status region; Undo is also Ctrl+Z.
+  note(text, undo = null) {
+    const was = this.undoGone; this.undoGone = null; if (was) was();   // a new note settles the last one's held-back action
+    this.clearNote(); this.undoFn = undo;
+    const n = { text, undo: !!undo, id: ++this.noteN };
+    this.setState({ note: n, noteVis: false, srNote: '' });
+    requestAnimationFrame(() => requestAnimationFrame(() => this.state.note === n && this.setState({ noteVis: true, srNote: text + (undo ? '. Press Ctrl Z to undo.' : '') })));
+    this.resumeNote();
+  }
+  noteN = 0; noteTimers = [];
+  clearNote() { this.noteTimers.forEach(clearTimeout); this.noteTimers = []; }
+  pauseNote() { this.clearNote(); }
+  resumeNote() { const n = this.state.note; this.clearNote(); this.noteTimers.push(setTimeout(() => this.hideNote(), ((n ? n.undo : !!this.undoFn) ? 6000 : 4000))); }
+  hideNote() {
+    this.clearNote(); const done = this.undoGone; this.undoFn = null; this.undoGone = null;
+    this.setState({ noteVis: false }); this.noteTimers.push(setTimeout(() => this.setState({ note: null }), 140));
+    if (done) done();   // an action held back for Undo (e.g. removing a key) happens now
+  }
+  undoNote() { const u = this.undoFn; this.undoFn = null; this.undoGone = null; if (u) { u(); this.note('Undone'); } }
+  // Header areas: Convert is the three-step card, Edit the tool grid.
+  goArea(id, scroll = true) {
+    this.setState({ view: null, menu: false, active: id });
+    if (!scroll) return;
+    if (id === 'convert') toTop();
+    else setTimeout(() => { const el = document.getElementById('tools'); if (el) el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth' }); }, 0);
+  }
+  toggleTheme() {
+    const t = (this.state.theme || (prefersDark() ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('filemill-theme', t); } catch (e) {}
+    M.swap(() => new Promise(r => this.setState({ theme: t }, r)), 'theme');
+  }
+  dismissWelcome() { try { localStorage.setItem('filemill-welcomed', '1'); } catch (e) {} this.setState({ welcome: false }); }
+  async retryServer() {
+    this.setState({ retrying: true });
+    const s = await E.detectServer(API);
+    if (s.mode === 'server') location.reload();
+    else { this.setState({ retrying: false }); this.note("Still can’t reach the FileMill server"); }
+  }
   // Ctrl+K search (FM-100): everything you can jump to, built from the same TOOLS and FMTS lists as the page.
   searchItems() {
     const s = this.state, server = s.mode === 'server', admin = !!(s.user && s.user.admin), signedOut = s.auth !== 'off' && !s.user;
@@ -308,7 +365,7 @@ class App extends Component {
     else if (item.kind === 'theme') { const t = (this.state.theme || (prefersDark() ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); }
     toTop();
   }
-  onScroll = () => { let a = 'convert'; for (const id of ['how', 'tools', 'formats']) { const el = document.getElementById(id); if (el && el.getClientRects().length /* hidden while the workspace is open */ && el.getBoundingClientRect().top < 160) a = id; } if (a !== this.state.active) this.setState({ active: a }); };
+  onScroll = () => { let a = 'convert'; for (const id of ['tools']) { const el = document.getElementById(id); if (el && el.getClientRects().length /* hidden while the workspace is open */ && el.getBoundingClientRect().top < 160) a = id; } if (a === 'tools') a = 'edit'; if (a !== this.state.active) this.setState({ active: a }); };
   onScheme = () => { if (!this.state.theme) this.forceUpdate(); };
   // Ctrl+V / Cmd+V adds copied files and screenshots (FM-076). Typing fields keep their normal paste.
   onPaste = e => {
@@ -335,6 +392,7 @@ class App extends Component {
     this.mq = window.matchMedia && matchMedia('(prefers-color-scheme: dark)');
     if (this.mq) this.mq.addEventListener('change', this.onScheme);
     try { const t = localStorage.getItem('filemill-theme'); if (t === 'light' || t === 'dark') this.setState({ theme: t }); } catch (e) {}
+    try { if (!localStorage.getItem('filemill-welcomed')) this.setState({ welcome: true }); } catch (e) {}
     await this.detecting;
   }
   componentWillUnmount() {
@@ -345,6 +403,7 @@ class App extends Component {
     window.removeEventListener('paste', this.onPaste);
     window.removeEventListener('filemill-signed-out', this.onSignedOut);
     window.removeEventListener('filemill-waiting', this.onWaiting);
+    this.clearNote();
     document.removeEventListener('pointerdown', this.onOutside);
     document.removeEventListener('keydown', this.onKey);
     if (this.mq) this.mq.removeEventListener('change', this.onScheme);
@@ -354,6 +413,13 @@ class App extends Component {
   revoke(files, { thumbs = true } = {}) {
     const drop = u => u && u.startsWith('blob:') && URL.revokeObjectURL(u); // server previews are data: URLs
     for (const f of files) { if (thumbs) drop(f.thumb); drop(f.outUrl); }
+  }
+  // Removing a file can be undone (IK-145) until its note goes; only then are its previews let go.
+  removeFile(f, done) {
+    const at = this.state.files.findIndex(x => x.id === f.id), gen = this.gen;
+    this.setState(s => ({ files: s.files.filter(x => x.id !== f.id), prev: 0 }), done);
+    this.note(`Removed ${f.name}`, () => this.gen === gen && this.setState(s => ({ files: [...s.files.slice(0, at), f, ...s.files.slice(at)] })));
+    this.undoGone = () => { if (!this.state.files.some(x => x.id === f.id)) this.revoke([f]); };
   }
   dropMerged() { if (this.state.merged) this.revoke([this.state.merged], { thumbs: false }); }
   startOver() { this.gen++; this.revoke(this.state.files); this.dropMerged(); this.setState({ step: 1, files: [], fmt: null, prev: 0, merged: null, lateWeb: null }); }
@@ -1476,8 +1542,8 @@ class App extends Component {
           <span role="group" aria-label="Suggested colours" class="swatches">${['#4B3FD6', '#0E6E6B', '#C2410C', '#2F6B47', '#E8B931'].map(h => html`<button key=${h} type="button" class="swatch" style=${`background:${h}`} aria-label=${h} aria-pressed=${be.color === h} onClick=${() => setBE({ color: h })}></button>`)}</span>
           ${!hexOk && html`<span class="rd-hint c-err">Type a colour like #0E6E6B.</span>`}
         </div>
-        <label class="ctl"><span class="field-label">Strip text (top left of every page)</span>
-          <input class="text-in" type="text" maxlength="60" placeholder=${be.name ? `${be.name} · file tools` : 'Internal file tools'} value=${be.strip} onInput=${e => setBE({ strip: e.target.value })} /></label>
+        <label class="ctl"><span class="field-label">Short line under the name</span>
+          <input class="text-in" type="text" maxlength="60" placeholder="Files, with FileMill" value=${be.strip} onInput=${e => setBE({ strip: e.target.value })} /></label>
         <div class="ctl"><span class="field-label">Logo</span>
           <span class="brand-logo-row">
             ${ad.logo ? html`<img class="brand-logo big" src=${`${API}/api/brand/logo?v=${(ad.brand && ad.brand.rev) || 0}`} alt="Current logo" />` : html`<span class="muted">No logo</span>`}
@@ -1489,7 +1555,7 @@ class App extends Component {
       </div>
       <div class="brand-side">
         <div class="brand-preview" aria-label="Preview">
-          <div class="bp-band" style=${pv ? `background:${pv['--band']}` : ''}><strong>${be.name || 'FileMill'}</strong><span>${be.strip || (be.name ? `${be.name} · file tools` : 'Internal file tools')}</span></div>
+          <div class="bp-band" style=${pv ? `background:${pv['--band']}` : ''}><strong>${be.name || 'FileMill'}</strong><span>${be.strip || 'Files, with FileMill'}</span></div>
           <div class="bp-body">
             <span class="bp-btn" style=${pv ? `background:${pv['--color-primary']};color:${pv['--color-primary-content']}` : ''}>Convert files</span>
             <span class="bp-link" style=${pv ? `color:${pv['--brand']}` : ''}>See all formats</span>
@@ -1569,8 +1635,7 @@ class App extends Component {
       </div>`;
     }
 
-    const nav = [['convert', 'Convert', '#top'], ['how', 'How it works', '#how'], ['tools', 'Tools', '#tools'], ['formats', 'Formats', '#formats']];
-    const toggleTheme = () => { const t = isDark ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} M.swap(() => new Promise(r => this.setState({ theme: t }, r)), 'theme'); };
+    const toggleTheme = () => this.toggleTheme();
     const next1Label = !n ? 'Add a file to continue' : isEdit && tool ? `Next: ${tool.pdf ? `${tool.want} the PDF` : (tool.lower || tool.label.toLowerCase())}` : 'Next: choose what to do';
     const runLabel = isEdit ? (!tool ? 'Pick a tool first' : tool.id === 'pages' ? (m > 1 ? `Save ${m} new PDFs` : 'Save as new PDF') : tool.id === 'blur' ? (blurFiles ? `${({ blur: 'Blur', pixelate: 'Pixelate', box: 'Cover' })[st.blurStyle]} ${blurFiles} picture${blurFiles === 1 ? '' : 's'}` : 'Mark something to hide') : tool.id === 'sign' ? (!st.sg.sig ? 'Make your signature first' : !sgFiles ? 'Place your signature first' : sgFiles === 1 ? 'Sign and save as new PDF' : `Sign ${sgFiles} PDFs`) : tool.id === 'redact' ? (redTotal ? `Redact ${redTotal} area${redTotal === 1 ? '' : 's'}` : 'Mark something to redact') : `${tool.verb} ${mPlural}`) : merging ? `Combine ${plural} into one PDF` : (fmt ? `Convert ${plural} to ${fmt.label}` : 'Pick a format first');
     const busyTitle = st.merged ? `Combining ${st.merged.count} files…` : `${isEdit && tool ? BUSY_VERB[tool.id] : 'Converting'} ${Math.min(settled + 1, jobsList.length)} of ${jobsList.length}…`;
@@ -1584,6 +1649,7 @@ class App extends Component {
       } catch (e) { this.setState({ saved: `Couldn't save: ${e.message}` }); }
       finally { clearTimeout(this.slowSave); this.setState({ saving: false, savingSlow: false }); }
     };
+    this.saveAllNow = st.step === 3 && done.length && !st.saving ? (done.length > 1 ? downloadAll : () => { const a = document.createElement('a'); a.href = done[0].outUrl; a.download = done[0].outName; a.click(); }) : null;
     const ttl = st.limits ? st.limits.ttl_min : 60;
     const ttlText = ttl % 60 === 0 ? `${ttl / 60} hour${ttl === 60 ? '' : 's'}` : `${ttl} minutes`;
     const canCopy = !!(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write);
@@ -1738,33 +1804,44 @@ class App extends Component {
     return html`
 <a class="skip" href="#main">Skip to the content</a>
 <header class="hdr">
-  <div class="strip"><div class="wrap"><span>${brand.strip || (brand.name ? `${brand.name} · file tools` : 'Internal file tools')}</span><span class="strip-note">${deployed ? 'Runs on company servers' : 'Prototype · use non-sensitive files only'}</span></div></div>
   <div class="wrap hdr-row">
-    <a href="#top" class="home" aria-label=${brand.name ? `FileMill for ${brand.name}, home` : 'FileMill home'}>
-      ${brand.logo && html`<img class="brand-logo" src=${`${API}/api/brand/logo?v=${brand.rev || 0}`} alt="" />`}${brand.logo && html`<span class="brand-sep" aria-hidden="true"></span>`}<${Wordmark} size=${30} /></a>
+    <a href="#top" class="home" aria-label=${brand.name ? `FileMill for ${brand.name}, home` : 'FileMill home'} onClick=${() => this.goArea('convert')}>
+      ${brand.name
+        ? html`${brand.logo ? html`<img class="brand-logo" src=${`${API}/api/brand/logo?v=${brand.rev || 0}`} alt="" />` : html`<span class="brand-sq" aria-hidden="true">${brand.name.trim()[0].toUpperCase()}</span>`}
+          <span class="brand-text"><strong>${brand.name}</strong><span>${brand.strip || 'Files, with FileMill'}</span></span>`
+        : html`${brand.logo && html`<img class="brand-logo" src=${`${API}/api/brand/logo?v=${brand.rev || 0}`} alt="" />`}<${Wordmark} size=${30} />`}</a>
     <nav aria-label="Main" class="nav">
-      ${nav.map(([id, label, href]) => html`<a key=${id} href=${href} aria-current=${st.active === id ? 'true' : undefined}>${label}<span class="ul" aria-hidden="true"></span></a>`)}
-      <span class="nav-end">
-        <button type="button" class="search-btn" onClick=${() => this.openSearch()} aria-keyshortcuts=${isMac ? 'Meta+K' : 'Control+K'} aria-label="Search tools and formats">
-          <${Icon} d=${P.search} size=${18} /><span>Search</span><kbd>${isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
-        ${st.user && html`<span class="who-wrap">
-          <button type="button" class="who" aria-expanded=${st.menu} aria-controls="who-menu" ref=${el => (this.whoBtn = el)} onClick=${() => this.setState({ menu: !st.menu })}>
-            <span class="avatar" aria-hidden="true">${initials}</span><span class="who-text"><strong>${st.user.display}</strong><span>${st.user.via === 'trial' ? 'Trial sign-in' : 'Signed in with company login'}</span></span></button>
-          ${st.menu && html`<span class="who-menu" id="who-menu" onKeyDown=${e => { if (e.key === 'Escape') { this.setState({ menu: false }); this.whoBtn && this.whoBtn.focus(); } }}>
-            ${st.aiOn && html`<button type="button" onClick=${() => this.openAssistants()}>AI assistants</button>`}
-            ${isAdmin && html`<button type="button" onClick=${() => this.openActivity('settings')}>Settings</button><button type="button" onClick=${() => this.openActivity('branding')}>Branding</button>`}
-            ${st.hasHistory && (isAdmin
-              ? html`<button type="button" onClick=${() => this.openActivity('usage')}>Usage and audit log</button><button type="button" onClick=${() => this.openActivity('mine')}>Your recent jobs</button>`
-              : html`<button type="button" onClick=${() => this.openActivity('mine')}>Your recent jobs</button>`)}
-            <button type="button" onClick=${() => this.signOutNow()}>Sign out</button>
-          </span>`}
-        </span>`}
-        <button type="button" class="icon-btn" onClick=${toggleTheme} aria-pressed=${isDark} aria-label="Dark theme">
-          ${isDark ? html`<${Icon} d=${P.sun}><circle cx="12" cy="12" r="4" /></${Icon}>` : html`<${Icon} d=${P.moon} />`}
-        </button>
-      </span>
+      ${AREAS.map(([id, label], i) => html`<a key=${id} href=${`#${id === 'convert' ? 'top' : 'tools'}`} aria-current=${st.active === id ? 'page' : undefined} aria-keyshortcuts=${`Alt+${i + 1}`}
+        onClick=${e => { e.preventDefault(); this.goArea(id); }}>${label}${id === 'edit' && needsServer && st.mode !== 'checking' && html`<span class="nav-dot" title="Some tools need the server" aria-label="Some tools need the server"></span>`}</a>`)}
     </nav>
+    <span class="nav-end">
+      <button type="button" class="search-btn" onClick=${() => this.openSearch()} aria-keyshortcuts=${isMac ? 'Meta+K' : 'Control+K'} aria-label="Search tools and formats">
+        <${Icon} d=${P.search} size=${16} sw=${2.25} /><span>Search</span><kbd>${isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
+      <button type="button" class="icon-btn" onClick=${toggleTheme} aria-pressed=${isDark} aria-label="Dark theme" aria-keyshortcuts="Alt+T">
+        ${isDark ? html`<${Icon} d=${P.sun}><circle cx="12" cy="12" r="4" /></${Icon}>` : html`<${Icon} d=${P.moon} />`}
+      </button>
+      ${needSignIn && html`<a class="signin-link" href="#signin" onClick=${e => { e.preventDefault(); const u = document.querySelector('#signin input'); if (u) u.focus(); }}>Sign in</a>`}
+      ${st.user && html`<span class="who-wrap">
+        <button type="button" class="who" aria-expanded=${st.menu} aria-controls="who-menu" aria-haspopup="true" ref=${el => (this.whoBtn = el)} onClick=${() => this.setState({ menu: !st.menu })}>
+          <span class="avatar" aria-hidden="true">${initials}</span><span class="who-text">${st.user.display.split(/\s+/)[0]}</span>${isAdmin && html`<span class="admin-badge">Admin</span>`}<${Icon} d=${P.down} size=${14} sw=${2.5} /></button>
+        ${st.menu && html`<span class="who-menu" id="who-menu" onKeyDown=${e => { if (e.key === 'Escape') { this.setState({ menu: false }); this.whoBtn && this.whoBtn.focus(); } }}>
+          <span class="who-head"><strong>${st.user.display}</strong><span>${st.user.via === 'trial' ? 'Trial sign-in' : `${st.user.name} · signed in with company login`}</span></span>
+          ${st.hasHistory && html`<button type="button" onClick=${() => this.openActivity('mine')}>Your recent jobs</button>`}
+          ${st.aiOn && html`<button type="button" onClick=${() => this.openAssistants()}>Connect an AI assistant</button>`}
+          ${isAdmin && html`<span class="who-sep" aria-hidden="true"></span>
+            ${st.hasHistory && html`<button type="button" onClick=${() => this.openActivity('usage')}>Usage and audit log</button>`}
+            <button type="button" onClick=${() => this.openActivity('settings')}>Settings</button><button type="button" onClick=${() => this.openActivity('branding')}>Branding</button>`}
+          <span class="who-sep" aria-hidden="true"></span>
+          <button type="button" onClick=${() => this.signOutNow()}>Sign out</button>
+        </span>`}
+      </span>`}
+    </span>
   </div>
+  ${st.mode === 'browser' && html`<div role="status" class="mode-bar">
+    <div class="wrap mode-bar-in"><${Icon} d=${P.wifiOff} size=${20} sw=${2.25} />
+      <span><b>Working in your browser only.</b> Files stay on this computer. Tools marked “Needs the server” are paused.</span>
+      ${st.modeReason !== 'demo' && html`<button type="button" class="mode-retry" disabled=${st.retrying} onClick=${() => this.retryServer()}>${st.retrying ? 'Trying…' : 'Try the server again'}</button>`}</div>
+  </div>`}
 </header>
 
 <main id="main" tabindex="-1" class=${wsView ? 'is-ws' : ''}>
@@ -1772,6 +1849,18 @@ ${activity || assistantsPage || wsView}
 ${keyDialog}
 ${!activity && !assistantsPage && !wsView && html`<section id="convert" class="hero" aria-labelledby="conv-h">
   <div id="top" class="wrap hero-in">
+    ${st.welcome && !st.files.length && !needSignIn && html`<article class="welcome" aria-labelledby="wel-h">
+      <button type="button" class="welcome-x" aria-label="Close welcome" onClick=${() => this.dismissWelcome()}><${Icon} d=${P.x} size=${18} sw=${2.5} /></button>
+      <div><h2 id="wel-h">Welcome to FileMill</h2><span class="muted">Hello. What do you need to do today?</span></div>
+      <ol class="welcome-steps">
+        <li><span class="welcome-n">1</span><strong>Pick a tool</strong><span class="muted">Or press ${isMac ? '⌘K' : 'Ctrl K'} and say what you need.</span></li>
+        <li><span class="welcome-n">2</span><strong>Add your file</strong><span class="muted">Drop it in, or choose it from your computer.</span></li>
+        <li><span class="welcome-n">3</span><strong>Save the result</strong><span class="muted">${noKeep ? 'Nothing is kept on the server.' : st.mode === 'server' ? `It’s deleted from FileMill after ${ttlText}.` : 'Nothing leaves this computer.'}</span></li>
+      </ol>
+      <div class="welcome-btns"><button type="button" class="btn-go" onClick=${() => this.dismissWelcome()}>Got it</button>
+        <button type="button" class="btn-sec" onClick=${() => this.setState({ help: 'keys' })}>Keyboard shortcuts</button></div>
+    </article>`}
+
     <div class="hero-copy">
       <div class="hero-head">
         <h1 id="conv-h">Convert work files in three steps.</h1>
@@ -1817,7 +1906,7 @@ ${!activity && !assistantsPage && !wsView && html`<section id="convert" class="h
                   ? html`<span class="file-meta">${(f.ext || '').toUpperCase()}${f.w ? ` · ${f.w}×${f.h}` : ''}${f.pages > 1 ? ` · ${f.pages} pages` : ''} · ${kb(f.bytes)}${f.kind ? ` · ${f.alpha ? 'transparent' : f.kind}` : ''}${f.reading ? ' · reading…' : ''}</span>`
                   : html`<span class="file-err">${f.err}</span>`}
               </span>
-              <button type="button" class="rm" aria-label=${`Remove ${f.name}`} onClick=${e => { const row = e.currentTarget.closest('.file'); M.leave(row, row && row.parentElement, '.file', () => new Promise(r => { this.revoke([f]); this.setState(s => ({ files: s.files.filter(x => x.id !== f.id), prev: 0 }), r); })); }}><${Icon} d=${P.x} /></button>
+              <button type="button" class="rm" aria-label=${`Remove ${f.name}`} onClick=${e => { const row = e.currentTarget.closest('.file'); M.leave(row, row && row.parentElement, '.file', () => new Promise(r => this.removeFile(f, r))); }}><${Icon} d=${P.x} /></button>
             </li>`)}
           </ul>
           ${st.recent.length > 0 && html`<details class="recent">
@@ -2120,6 +2209,18 @@ ${!activity && !assistantsPage && !wsView && html`<section id="convert" class="h
 </footer>
 
 ${searchBox}
+${st.help === 'keys' && html`<div class="search-backdrop" onPointerDown=${e => { if (e.target === e.currentTarget) this.setState({ help: null }); }}>
+  <div class="keys-dlg" role="dialog" aria-modal="true" aria-labelledby="keys-h" tabindex="-1" ref=${el => { if (el && !el.contains(document.activeElement)) el.focus(); }}
+    onKeyDown=${e => { if (e.key === 'Escape') { e.stopPropagation(); this.setState({ help: null }); } }}>
+    <div class="keys-top"><h2 id="keys-h">Keyboard shortcuts</h2><button type="button" class="keys-x" aria-label="Close" onClick=${() => this.setState({ help: null })}><kbd>Esc</kbd></button></div>
+    <dl class="keys-list">${SHORTCUTS(isMac).map(([t, k]) => html`<div key=${t}><dt>${t}</dt><dd><kbd>${k}</kbd></dd></div>`)}</dl>
+  </div>
+</div>`}
+<div class="sr-only" role="status" aria-live="polite">${st.srNote}</div>
+${st.note && html`<div class=${`note-pop${st.noteVis ? ' is-on' : ''}`} aria-hidden="true" onMouseEnter=${() => this.pauseNote()} onMouseLeave=${() => this.resumeNote()}>
+  <${Icon} d=${P.check} size=${18} sw=${2.5} /><span>${st.note.text}</span>
+  ${st.note.undo ? html`<span class="note-sep"></span><button type="button" tabindex="-1" onClick=${() => this.undoNote()}>Undo</button>` : html`<span class="note-pad"></span>`}
+</div>`}
 ${st.drag && html`<div class="overlay" aria-hidden="true">
   <span class="overlay-edge"></span>
   <span class="fan"><span class="f1"></span><span class="f3"></span><span class="f2"><${Icon} d=${P.upload} size=${30} /></span></span>

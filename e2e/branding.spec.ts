@@ -23,15 +23,17 @@ test('an admin changes the branding on the page and everyone sees it at once', a
   await page.getByRole('button', { name: 'Save branding' }).click();
   await expect(page.getByText('Saved. Everyone sees the new branding now.')).toBeVisible();
   await expect(page).toHaveTitle('FileMill · Acme Equipment');
-  await expect(page.locator('.strip')).toContainText('Acme Equipment · file tools');
+  await expect(page.locator('.brand-text')).toContainText('Acme Equipment');
   await expect(page.locator('.hdr .brand-logo')).toBeVisible();
   await page.screenshot({ path: 'screenshots/desktop-light-admin-branding.png', fullPage: true, animations: 'disabled' });
   // A fresh visitor gets the new colours from the first paint.
   const other = await page.context().browser()!.newPage();
   await other.goto('http://localhost:8769/');
   await expect(other.getByRole('heading', { name: 'Sign in to FileMill' })).toBeVisible();
-  await expect(other.locator('.nav a[aria-current] .ul')).toHaveCSS('background-color', 'rgb(232, 185, 49)');
-  await expect(other.locator('.strip')).toContainText('Acme Equipment · file tools');
+  await other.getByLabel('Your name').fill('x');
+  await other.getByLabel('Trial password').fill('y');
+  await expect(other.getByRole('button', { name: 'Sign in', exact: true })).toHaveCSS('background-color', 'rgb(232, 185, 49)');
+  await expect(other.locator('.brand-text')).toContainText('Acme Equipment');
   await other.close();
   await page.getByRole('button', { name: 'Reset to defaults' }).click();
   await expect(page.getByText('Back to the defaults IT set.')).toBeVisible();

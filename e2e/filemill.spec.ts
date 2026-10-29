@@ -1141,3 +1141,53 @@ test('Copy text: pick the languages, read a picture, copy the text', async ({ pa
   await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
   await shot(page, 'step3-copy-text');
 });
+
+// App moments (mock "FileMill App Moments"): the welcome, shortcuts, Undo notes and the header's areas.
+test('first visit: a welcome card that stays closed once dismissed', async ({ page }) => {
+  await page.goto('/');
+  const welcome = page.getByRole('article', { name: 'Welcome to FileMill' });
+  await expect(welcome).toBeVisible();
+  await shot(page, 'welcome');
+  await welcome.getByRole('button', { name: 'Got it' }).click();
+  await expect(welcome).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: /Convert work files/ })).toBeVisible();
+  await expect(welcome).toHaveCount(0);
+});
+
+test('? shows the keyboard shortcuts; Esc closes them', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('body').press('?');
+  const dlg = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(dlg).toBeVisible();
+  await expect(dlg).toContainText('Search tools, jobs and help');
+  await shot(page, 'shortcuts');
+  await page.keyboard.press('Escape');
+  await expect(dlg).toHaveCount(0);
+  await page.keyboard.press('Alt+2');
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Edit' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('removing a file can be undone from the note, or with Ctrl+Z', async ({ page }) => {
+  await addFiles(page, 'logo_padded.png', 'photo_rotated.jpg');
+  await page.getByRole('button', { name: 'Remove logo_padded.png' }).click();
+  await expect(page.locator('.file-name')).toHaveText(['photo_rotated.jpg']);
+  await expect(page.getByRole('status').filter({ hasText: 'Removed logo_padded.png' })).toHaveCount(1);
+  await expect(page.locator('.note-pop')).toContainText('Removed logo_padded.png');
+  await shot(page, 'note-undo');
+  await page.locator('.note-pop button').click() // the note is hidden from screen readers; they get Ctrl+Z;
+  await expect(page.locator('.file-name')).toHaveText(['logo_padded.png', 'photo_rotated.jpg']);
+  await page.getByRole('button', { name: 'Remove photo_rotated.jpg' }).click();
+  await expect(page.locator('.file-name')).toHaveText(['logo_padded.png']);
+  await page.locator('body').press('Control+z');
+  await expect(page.locator('.file-name')).toHaveText(['logo_padded.png', 'photo_rotated.jpg']);
+});
+
+test('at 640 px wide the areas get their own row', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 800 });
+  await page.goto('/');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  const home = await page.locator('.home').boundingBox(), box = await nav.boundingBox();
+  expect(box!.y).toBeGreaterThan(home!.y + home!.height - 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

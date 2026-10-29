@@ -25,7 +25,8 @@ test('the sign-in card replaces the converter until you sign in', async ({ page 
   await expect(page.getByRole('alert')).toHaveText("That trial password isn't right.");
   await signIn(page, who('Jo'));
   await expect(page.getByRole('list', { name: 'Steps' })).toBeVisible();
-  await expect(page.locator('.who')).toContainText('Trial sign-in');
+  await page.locator('.who').click();
+  await expect(page.locator('.who-menu')).toContainText('Trial sign-in');
 });
 
 test('your recent jobs, then sign out', async ({ page }) => {
@@ -82,7 +83,7 @@ test('a session that ends sends you back to sign in', async ({ page, context }) 
 test('company branding: name, logo and a readable main colour', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle('FileMill · Acme Equipment');
-  await expect(page.locator('.strip')).toContainText('Acme Equipment · file tools');
+  await expect(page.locator('.brand-text')).toContainText('Acme Equipment');
   await expect(page.locator('.brand-logo')).toBeVisible();
   await expect(page.getByRole('link', { name: 'FileMill for Acme Equipment, home' })).toBeVisible();
   await page.getByLabel('Your name').fill('x');

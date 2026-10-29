@@ -67,3 +67,20 @@ test('Report to IT is logged for admins to see (signed in)', async ({ browser })
   await expect(admin.locator('.adm-reports')).toContainText('Rita Report');
   await expect(admin.locator('.adm-table')).toContainText('reported a suspicious message to IT');
 });
+
+test('why won’t this file open: a PDF with the wrong ending, fixed with one click', async ({ page }) => {
+  const fs = await import('node:fs'), path = await import('node:path');
+  const pdf = fs.readFileSync(path.join(__dirname, '../tests/fixtures/two_pages.pdf'));
+  await page.getByRole('button', { name: /Why won’t this file open\?/ }).click();
+  await expect(page.getByText('Drop the file here')).toBeVisible();
+  await page.locator('#ck-file').setInputFiles({ name: 'Report.docx', mimeType: 'application/octet-stream', buffer: pdf });
+  const card = page.locator('.vd');
+  await expect(card).toContainText('It’s a PDF with the wrong ending');
+  await shot(page, 'open-wrong-ending');
+  const dl = page.waitForEvent('download');
+  await card.getByRole('button', { name: 'Save it as a .pdf' }).click();
+  expect((await dl).suggestedFilename()).toBe('Report.pdf');
+  await page.locator('#ck-file').setInputFiles({ name: 'Minutes.docx', mimeType: 'application/octet-stream', buffer: Buffer.alloc(0) });
+  await expect(card).toHaveClass(/is-dont/);
+  await expect(card).toContainText('The file is empty.');
+});

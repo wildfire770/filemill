@@ -247,3 +247,9 @@ The page shows the server's `detail` after "Didn't work." in the file's row.
 ### Admin page extras (FM-125)
 
 `GET /api/admin/usage?days=7|30` also returns `per_day` (`[{day: "YYYY-MM-DD", n}]`), `people_top` (`[{user, n}]`, top 10) and `hours_utc` (24 counts, by UTC hour). `GET /api/admin/settings` also returns `changed`: `{user, ts}` of the last settings save, or `null`.
+
+### Check area (docs/plans/check-area.md)
+
+- `POST /api/check/open` (multipart `file`): "Why won't this file open?" Virus-scanned, then read in a worker; unknown, empty and broken files are checked, not refused. Returns a verdict `{tone: safe|careful|dont, label, reason, ev: [..3], next, fix}`; `fix` is `repair_pdf`, `rename:<ext>`, `convert:<format>` or null. Malware returns a `dont` verdict.
+- `POST /api/check/open/fix` (multipart `file`, `fix`): the repaired PDF (`{base}_repaired.pdf`) or the same file with the right ending.
+- `POST /api/check/report` (JSON `{check, label, reason, evidence}`, signed in): Report to IT. Admins read them at `GET /api/admin/reports`.

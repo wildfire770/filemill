@@ -19,7 +19,7 @@ from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import admin_settings, assistants as assistants_mod, audit, auth, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import admin_settings, assistants as assistants_mod, audit, auth, checks, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -413,6 +413,55 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         note(request, action="report", target=check_id)
         h.add_report(request.state.user.name, check_id, label, reason, evidence)
         return {"ok": True}
+
+    async def check_intake(request: Request, upload: UploadFile):
+        """Intake for a check: save and virus-scan, but don't refuse a file for being unknown, empty or broken:
+        that's what the check is for. Malware comes back as a verdict, not an error."""
+        job = storage.new_job_dir(settings)
+        try:
+            src = await storage.save_upload(upload, job, cfg())
+            request.state.audit["files"] += 1
+            request.state.audit["bytes_in"] += src.stat().st_size
+            if src.stat().st_size:
+                try:
+                    await scan.check(scanner, src, request.state.rid)
+                except errors.FileMillError as e:
+                    if e.status != 422:
+                        raise
+                    shutil.rmtree(job, ignore_errors=True)
+                    return None, None, checks.verdict("dont", "Don’t open it", "The virus scanner found malware in it. FileMill has deleted its copy.",
+                                                      ["ClamAV recognised it as malware", "Opening it could harm your computer", "Delete it, and tell IT where it came from"], "Report to IT")
+            return job, src, None
+        except errors.FileMillError:
+            shutil.rmtree(job, ignore_errors=True)
+            raise
+
+    @app.post("/api/check/open")
+    async def check_open(request: Request, file: UploadFile = File(...)):
+        """Why won't this file open? (IK-135)"""
+        note(request, action="check", target="open")
+        allowed(tool="open")
+        job, src, found = await check_intake(request, file)
+        if found:
+            return found
+        try:
+            return await run_job(checks.open_check, src, file.filename or "file")
+        finally:
+            shutil.rmtree(job, ignore_errors=True)
+
+    @app.post("/api/check/open/fix")
+    async def check_open_fix(request: Request, file: UploadFile = File(...), fix: str = Form(...)):
+        note(request, action="tool", target="open")
+        allowed(tool="open")
+        job, src, found = await check_intake(request, file)
+        if found:
+            raise errors.malware()
+        try:
+            result = await run_job(checks.open_fix, src, file.filename or "file", fix, job)
+        except errors.FileMillError:
+            shutil.rmtree(job, ignore_errors=True)
+            raise
+        return send(request, result, job)
 
     @app.get("/api/admin/reports")
     async def admin_reports(request: Request):

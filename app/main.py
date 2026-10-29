@@ -19,7 +19,7 @@ from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import admin_settings, assistants as assistants_mod, audit, auth, checks, email_check, inspect_doc, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import admin_settings, assistants as assistants_mod, audit, auth, checks, email_check, file_check, inspect_doc, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -446,6 +446,19 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             return found
         try:
             return await run_job(checks.open_check, src, file.filename or "file")
+        finally:
+            shutil.rmtree(job, ignore_errors=True)
+
+    @app.post("/api/check/link")
+    async def check_link_file(request: Request, file: UploadFile = File(...)):
+        """Check a link or file (IK-012): the file half. Links are checked in the browser."""
+        note(request, action="check", target="link")
+        allowed(tool="link")
+        job, src, found = await check_intake(request, file)
+        if found:
+            return found
+        try:
+            return await run_job(file_check.file_check, src, file.filename or "file", scanner is not None)
         finally:
             shutil.rmtree(job, ignore_errors=True)
 

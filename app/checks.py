@@ -29,10 +29,10 @@ def verdict(tone: str, label: str, reason: str, ev: list[str], next_: str, fix: 
 
 
 def _real_type(head: bytes) -> str | None:
-    if head.startswith(b"%PDF") or b"%PDF-" in head[:1024]:
-        return "pdf"
     if head.startswith(b"PK\x03\x04") or head.startswith(b"PK\x05\x06"):
         return "zip"
+    if head.startswith(b"%PDF") or b"%PDF-" in head[:1024]:
+        return "pdf"
     if head.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
         return "ole"
     if head.startswith(b"MZ"):

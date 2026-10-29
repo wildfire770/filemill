@@ -117,3 +117,23 @@ test('is this email real: a fake Microsoft email file is a Don’t; pasted heade
   await page.getByRole('button', { name: 'Check the headers' }).click();
   await expect(card).toContainText('Can’t tell');
 });
+
+test('check a link or file: never "Safe", a look-alike link is a Don’t, a disguised program is a Don’t', async ({ page }) => {
+  await page.getByRole('button', { name: /Check a link or file/ }).click();
+  await expect(page.getByRole('heading', { name: 'The link or file' })).toBeVisible();
+  const card = page.locator('.vd');
+  await page.locator('#ck-text').fill('https://www.bbc.co.uk/news');
+  await page.getByRole('button', { name: 'Check the link' }).click();
+  await expect(card).toHaveClass(/is-none/);
+  await expect(card).toContainText('No known problems found');
+  await expect(card).toContainText('This doesn’t prove it’s safe.');
+  await expect(card).not.toContainText(/\bSafe\b/);
+  await shot(page, 'link-none');
+  await page.locator('#ck-text').fill('https://microsoft-login.secure-verify.top/office365');
+  await page.keyboard.press('Enter');
+  await expect(card).toHaveClass(/is-dont/);
+  await expect(card).toContainText('Don’t click it');
+  await page.locator('#ck-file').setInputFiles({ name: 'Statement.pdf.exe', mimeType: 'application/octet-stream', buffer: Buffer.concat([Buffer.from('MZ'), Buffer.alloc(200)]) });
+  await expect(card).toContainText('named like a .pdf but it’s really a .exe program');
+  await shot(page, 'link-file-dont');
+});

@@ -254,5 +254,6 @@ The page shows the server's `detail` after "Didn't work." in the file's row.
 - `POST /api/check/open/fix` (multipart `file`, `fix`): the repaired PDF (`{base}_repaired.pdf`) or the same file with the right ending.
 - `POST /api/check/inspect` (multipart `file`): "Check a document before sending" for .docx/.xlsx/.pptx, PDF and photos. A verdict as above; `fix` is `clean` when FileMill can make a clean copy.
 - `POST /api/check/inspect/clean` (multipart `file`): the clean copy (`{base}_clean.{ext}`).
+- `POST /api/check/link` (multipart `file`): the file half of "Check a link or file" (links are checked in the browser). Tone `none` ("No known problems found") is the best answer; it is never `safe`.
 - `POST /api/check/email` (multipart `file` .eml/.msg, or form `headers` up to 200 KB): "Is this email real?". A verdict as above plus `subject` (`From: name <address>`). Uses the admin setting `company_domains` (a list; saved from a comma-separated string). 400 when pasted text isn't headers; 415 for .msg without `extract-msg`.
 - `POST /api/check/report` (JSON `{check, label, reason, evidence}`, signed in): Report to IT. Admins read them at `GET /api/admin/reports`.

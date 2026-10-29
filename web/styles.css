@@ -1356,3 +1356,4 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .ck-drop { min-height: 240px; }
 .ck-drop.small { min-height: 150px; padding: 20px; }
 .ck-headers { min-height: 120px; font-family: var(--mono); font-size: 13px; }
+.vd.is-none .vd-top { background: var(--color-base-200); } .vd.is-none .vd-top > .i, .vd.is-none .vd-top strong { color: var(--color-base-content); }

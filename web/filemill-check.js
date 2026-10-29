@@ -80,3 +80,25 @@ export function scamCheck(text) {
   if (score >= 1) return { tone: 'careful', label: 'Be careful', reason: `${ev[0]}. On its own that’s common, but check who sent it.`, ev, next: 'Check another message', subject };
   return { tone: 'safe', label: 'No warning signs found', reason: links.length ? 'It doesn’t ask for money, passwords or codes, and its links look ordinary. If anything feels off, ask IT.' : 'It doesn’t ask for money, passwords or codes, and has no links. If anything feels off, ask IT.', ev: ['No requests for money, passwords or codes', links.length ? 'Links go where they say' : 'No links', 'No pressure to act fast'], next: 'Check another message', subject };
 }
+
+// ---- Check a link or file (IK-012): the link half -------------------------------------------------------------------
+// Only the address is read; FileMill never opens the page. Per docs/proposals/suspicious-check.md the best answer is
+// "No known problems found", never "Safe": nothing short of opening the page could prove that.
+export function linkCheck(text) {
+  const t = (text || '').trim();
+  const l = findLinks(t)[0];
+  if (!l) return null;
+  const base = baseDomain(l.host), subject = l.raw.length > 80 ? `${l.raw.slice(0, 77)}…` : l.raw;
+  const goes = `It goes to ${base}`;
+  const bad = [], warn = [];
+  const p = linkProblem(l);
+  if (p) (p[0] >= 3 ? bad : warn).push(p[1]);
+  if (/^https?:\/\/[^/?#]*@/i.test(l.raw)) bad.push(`The part before the @ is there to fool you: it really goes to ${l.host}`);
+  if (/^http:\/\//i.test(l.raw)) warn.push('It isn’t secure (http, not https), so anything you type could be read');
+  if (l.host.split('.').length > 5) warn.push(`The address has a lot of parts (${l.host}), a way to hide the real one at the end`);
+  if (/\b(login|signin|sign-in|verify|password|account|secure|update)\b/i.test(l.raw) && warn.length) warn.push('It looks like a sign-in or account page');
+  if (bad.length) return { tone: 'dont', label: 'Don’t click it', reason: `${bad[0]}.`, ev: [...bad, ...warn, goes].slice(0, 3), next: 'Report to IT', subject };
+  if (warn.length) return { tone: 'careful', label: 'Be careful', reason: `${warn[0]}.`, ev: [...warn, goes].slice(0, 3), next: 'Go to the website yourself instead of clicking', subject };
+  return { tone: 'none', label: 'No known problems found', reason: `${goes}, and nothing about the address looks wrong. This doesn’t prove it’s safe.`,
+    ev: [goes, 'Not a look-alike, shortened or bare number address', 'FileMill didn’t open the page: check it’s who you expect'], next: '', subject };
+}

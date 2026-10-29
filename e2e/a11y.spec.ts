@@ -99,6 +99,17 @@ async function focusRings(page: Page, stops = 40): Promise<Problem[]> {
   return [...new Set(out)];
 }
 
+// Edit (FM-124): back to the tool grid from a tool page or the workspace, then open a tool.
+async function toTool(page: Page, name: string) {
+  await page.waitForFunction(() => !document.documentElement.dataset.vt);
+  const back = page.getByRole('button', { name: 'Back to FileMill' }).first();
+  if (await back.isVisible()) { await back.click(); await page.waitForFunction(() => !document.documentElement.dataset.vt); }
+  const all = page.getByRole('button', { name: 'All Edit tools' });
+  if (await all.isVisible()) await all.click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: new RegExp(`^${name.replace(/[&]/g, '\\$&')}`) }).click();
+  await page.waitForFunction(() => !document.documentElement.dataset.vt);
+}
+
 test.describe('app', () => {
   test('home page', async ({ page }) => {
     await page.goto('/?#edit');
@@ -110,16 +121,14 @@ test.describe('app', () => {
   test('convert and edit steps, and results', async ({ page }) => {
     await page.goto('/?#edit');
     await page.locator('input[type=file]').setInputFiles([fx('photo_rotated.jpg')]);
-    await page.getByRole('button', { name: 'Next: choose what to do' }).click();
     expect(await audit(page)).toEqual([]);
-    await page.getByRole('button', { name: 'Edit', exact: true }).click();
     for (const tool of ['Crop & rotate', 'Cut out', 'Adjust photo', 'Rename files']) {
-      await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: new RegExp(`^${tool.replace(/[&]/g, '\\$&')}`) }).click();
+      await toTool(page, tool);
       expect(await audit(page), tool).toEqual([]);
     }
-    await page.getByRole('button', { name: 'Convert format' }).click();
-    await page.getByRole('button', { name: /^PNG/ }).click();
-    await page.getByRole('button', { name: 'Convert 1 file to PNG' }).click();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
+    await page.getByRole('radio', { name: /^PNG/ }).click();
+    await page.getByRole('button', { name: /^Turn .* into PNG$/ }).click();
     await expect(page.locator('.job-title')).toHaveText('photo_rotated.png');
     expect(await audit(page)).toEqual([]);
   });
@@ -127,16 +136,13 @@ test.describe('app', () => {
   test('PDF tools', async ({ page }) => {
     await page.goto('/?#edit');
     await page.locator('input[type=file]').setInputFiles([fx('agreement.pdf')]);
-    await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-    await page.getByRole('button', { name: 'Edit', exact: true }).click();
     for (const tool of ['PDF pages', 'Split PDF', 'Protect PDF', 'Redact PDF', 'Compress PDF', 'Sign a PDF']) {
-      await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: new RegExp(`^${tool}`) }).click();
+      await toTool(page, tool);
       expect(await audit(page), tool).toEqual([]);
     }
     // Hands-on tools open in the workspace (FM-118).
     for (const tool of ['Redact PDF', 'PDF pages']) {
-      await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: new RegExp(`^${tool}`) }).click();
-      await page.getByRole('button', { name: 'Open the editor' }).click();
+      await toTool(page, tool);
       await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
       await expect(page.getByRole('region', { name: `${tool} editor` })).toBeVisible();
       await expect(page.locator(tool === 'Redact PDF' ? '.rd-page img' : '.pg img').first()).toBeVisible();
@@ -191,10 +197,8 @@ test('no Content-Security-Policy violations on the main screens', async ({ page 
   page.on('console', m => { if (/Content.Security.Policy|Refused to/i.test(m.text())) violations.push(m.text()); });
   await page.goto('/?#edit');
   await page.locator('input[type=file]').setInputFiles([fx('photo_rotated.jpg')]);
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^Adjust photo/ }).click();
-  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^Cut out/ }).click();
+  await toTool(page, 'Adjust photo');
+  await toTool(page, 'Cut out');
   await page.goto('/about/');
   await page.getByRole('button', { name: 'logo.png' }).click();
   await page.getByRole('button', { name: /^Convert to/ }).click();
@@ -207,17 +211,15 @@ test('reduced motion: nothing keeps moving', async ({ page }) => {
   test.skip(test.info().project.name !== 'desktop-light', 'one run is enough');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const running = () => page.evaluate(async () => { await new Promise(r => setTimeout(r, 50)); return document.getAnimations().filter(a => a.playState === 'running').length; });
-  await page.goto('/?#edit');
+  await page.goto('/?');
   await page.locator('input[type=file]').setInputFiles([fx('logo_padded.png'), fx('photo_rotated.jpg')]);
   await expect(page.locator('.file')).toHaveCount(2);
   expect(await running(), 'files added').toBe(0);
   await page.getByRole('button', { name: 'Remove logo_padded.png' }).click();
   await expect(page.locator('.file')).toHaveCount(1);
   expect(await running(), 'a file removed').toBe(0);
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Edit' }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
-  await page.getByRole('button', { name: 'Open the editor' }).click();
   await expect(page.getByRole('heading', { name: 'Crop & rotate', level: 1 })).toBeVisible();
   expect(await running(), 'workspace opened').toBe(0);
   await page.getByRole('button', { name: 'Crop 1 file' }).click();
@@ -229,16 +231,14 @@ test('motion plays when reduced motion is off: files leave, pages slide', async 
   test.skip(test.info().project.name !== 'desktop-light', 'one run is enough');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const moving = () => page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length);
-  await page.goto('/?#edit');
+  await page.goto('/?');
   await page.locator('input[type=file]').setInputFiles([fx('two_pages.pdf'), fx('logo_padded.png')]);
   await expect(page.locator('.file')).toHaveCount(2);
   await page.waitForTimeout(400);
   await page.getByRole('button', { name: 'Remove logo_padded.png' }).click();
   expect(await moving(), 'a file leaving').toBeGreaterThan(0);
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Edit' }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^PDF pages/ }).click();
-  await page.getByRole('button', { name: 'Open the editor' }).click();
   await page.waitForFunction(() => !document.documentElement.dataset.vt);
   await page.locator('.pg').first().click();
   await page.waitForTimeout(300);

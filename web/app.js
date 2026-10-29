@@ -78,6 +78,22 @@ const plainList = parts => parts.length > 1 ? `${parts.slice(0, -1).join(', ')} 
 // "3 photos and a PDF": what's in a batch, in words.
 const describeFiles = n => plainList([[n.photo, 'a photo', 'photos'], [n.pic, 'a picture', 'pictures'], [n.pdf, 'a PDF', 'PDFs'], [n.other, 'a file', 'files']]
   .filter(([c]) => c).map(([c, one, many]) => c === 1 ? one : `${c} ${many}`));
+// Edit (mock "FileMill Edit"): tools grouped by what people have, each with the job it does in plain words.
+const ED_GROUPS = [
+  ['Pictures', 'Photos, screenshots and images', ['compress', 'resize', 'crop', 'cutout', 'blur', 'adjust', 'clean', 'trim', 'trace']],
+  ['PDFs', 'Letters, forms and contracts', ['pdfcompress', 'split', 'protect', 'sign', 'redact', 'pages']],
+  ['Scans', 'Paper you photographed or scanned', ['ocr', 'text']],
+  ['Lots of files', 'Do the same thing to many at once', ['combine', 'rename']],
+];
+const ED_JOB = { compress: 'Get under 2 MB for email.', resize: 'Make them a set size, like 1920 px.', crop: 'Trim the edges or straighten a photo.',
+  cutout: 'Keep a person or product, lose the rest.', blur: 'Hide faces, names or number plates.', adjust: 'Brighter, warmer, or black and white.',
+  clean: 'Strip GPS and camera details before sending.', trim: 'Cut away empty, see-through edges.', trace: 'Redraw a logo so it stays sharp at any size.',
+  pdfcompress: 'Small enough to email.', split: 'Take pages out into new files.', protect: 'Add a password, a watermark or page numbers.',
+  sign: 'Add your signature and the date.', redact: 'Remove names and numbers for good.', pages: 'Turn, move or delete pages.',
+  ocr: 'So you can find and copy its words.', text: 'Get the words out of a photo or scan.', combine: 'Join pictures and PDFs into one file.',
+  rename: 'Give a batch tidy names, like “Invoice 001”.' };
+const ED_OPTS = { compress: 'How small?', pdfcompress: 'How small?', resize: 'How big?', split: 'Which pages?', protect: 'What to add', adjust: 'Light and colour',
+  ocr: 'Text recognition', text: 'Text recognition', rename: 'New names', trace: 'How to trace' };
 const typingIn = t => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 // Tools you work on the page or picture with open full screen in the workspace (FM-118, mock "FileMill Workspace").
 const CANVAS = ['sign', 'redact', 'pages', 'cutout', 'crop', 'blur'];
@@ -92,7 +108,7 @@ const Q_DEFAULT = { jpg: 90, webp: 85 }, DPIS = [[72, '72 · screen'], [200, '20
 class App extends Component {
   state = {
     mode: 'checking', deployed: false, files: [], fmt: null, step: 1, busy: false, theme: null, drag: false, dragN: 0, active: location.hash === '#edit' ? 'edit' : 'convert',
-    act: 'convert', tool: null, crop: { ...T.DEFAULTS.crop }, max: T.DEFAULTS.resize.max, quality: T.DEFAULTS.compress.quality, prev: 0, cDrag: null,
+    act: location.hash === '#edit' ? 'edit' : 'convert', tool: null, crop: { ...T.DEFAULTS.crop }, max: T.DEFAULTS.resize.max, quality: T.DEFAULTS.compress.quality, prev: 0, cDrag: null,
     combine: false, merged: null, cropEach: false, cropFrames: {},
     moreOpen: false, cvQ: null, cvDpi: null, cvIco: [16, 32, 48, 256],
     rename: { ...T.DEFAULTS.rename },
@@ -351,7 +367,7 @@ class App extends Component {
   goArea(id, scroll = true) {
     if (this.state.busy && id !== this.state.active) return;
     const was = this.state.active;
-    this.setState({ view: null, menu: false, active: id, ...(id !== was ? { act: id === 'convert' ? 'convert' : 'edit', tool: null, ws: null, step: this.state.files.length ? 1 : 1 } : {}) });
+    this.setState({ view: null, menu: false, active: id, edAll: false, ...(id !== was ? { act: id === 'convert' ? 'convert' : 'edit', tool: null, ws: null, step: 1 } : {}) });
     try { history.replaceState(null, '', id === 'edit' ? '#edit' : location.pathname + location.search); } catch (e) {}
     if (scroll) toTop();
   }
@@ -597,6 +613,9 @@ class App extends Component {
     // being read then lands after it, never in the middle (the list order is also the combine order).
     const batch = list.map(file => ({ file, k: E.kindOfFile(file), id: ++this.uid }));
     this.setState(s => ({ files: [...s.files, ...batch.map(({ file, k, id }) => ({ id, file, name: file.name, ext: k.ext, cat: k.cat, bytes: file.size, status: k.ok ? 'ready' : 'rejected', err: k.reason, thumb: k.ok ? URL.createObjectURL(file) : '' }))] }));
+    // A hands-on tool picked first opens full screen as soon as its files arrive (mock "FileMill Edit": "Opens full screen").
+    const s0 = this.state;
+    if (s0.active === 'edit' && s0.act === 'edit' && CANVAS.includes(s0.tool) && !s0.ws && batch.some(b => b.k.ok)) this.setState({ ws: s0.tool, step: 2, wsZoom: 1 });
     for (const { file, k, id } of batch) {
       if (!k.ok) continue;
       try { this.patch(id, await E.analyze(file)); }
@@ -2051,8 +2070,11 @@ class App extends Component {
     const isImg = name => /\.(png|jpe?g|webp|gif|bmp)$/i.test(name || '');
     const failedN = jobsList.filter(f => f.job === 'err').length;
     const doneDesc = describeFiles(kinds(done.flatMap(f => f.id === 'merged' ? [] : [f])));
-    const handoffs = done.length ? (done.every(f => /\.pdf$/i.test(f.outName)) ? [['Make a PDF smaller', { act: 'edit', tool: 'pdfcompress', active: 'edit' }], ['Sign a PDF', { act: 'edit', tool: 'sign', active: 'edit' }]]
-      : [['Shrink for email', { act: 'edit', tool: 'compress', active: 'edit' }], ...(done.length > 1 ? [['Combine into one PDF', { act: 'convert', fmt: 'pdf', combine: true, active: 'convert' }]] : [])]).filter(([, g]) => !g.tool || !offT.includes(g.tool)) : [];
+    const hEdit = (t, id) => [t, { act: 'edit', tool: id, active: 'edit' }], hPdf = ['Put them in one PDF', { act: 'convert', fmt: 'pdf', combine: true, active: 'convert' }];
+    const outs = done.filter(f => f.outName && !/\.(txt|zip|svg)$/i.test(f.outName)), outPdf = outs.length && outs.every(f => /\.pdf$/i.test(f.outName));
+    const handoffs = !outs.length ? [] : (outPdf ? [hEdit('Make a PDF smaller', 'pdfcompress'), hEdit('Sign a PDF', 'sign'), hEdit('Protect a PDF', 'protect')]
+      : [hEdit('Shrink for email', 'compress'), hEdit('Blur faces', 'blur'), ...(outs.length > 1 ? [hPdf] : [])])
+      .filter(([, g]) => !g.tool || (g.tool !== st.tool || st.act !== 'edit') && !offT.includes(g.tool) && (st.mode === 'server' || !(TL.find(t => t.id === g.tool) || {}).server)).slice(0, 3);
     const mx = [['HEIC', 'iPhone photos', 'heic'], ['JPG', 'Photos', 'jpg'], ['PNG', 'Screenshots, logos', 'png'], ['WEBP', 'Images from websites', 'webp'], ['PDF', 'One picture per page', 'pdf'], ['Word, Excel', 'Office files', 'office']];
     const mxCell = (from, to) => {
       if (from === 'office') return to === 'pdf' ? ['Off', 'off'] : ['—', 'no'];
@@ -2062,6 +2084,30 @@ class App extends Component {
       const o = this.cvOut(f, to, false);
       return o.na ? [o.why.includes('server') || o.why.includes('switched off') ? 'Off' : '—', o.why.includes('server') || o.why.includes('switched off') ? 'off' : 'no'] : to === 'svg' ? ['Trace', 'trace'] : ['Yes', 'yes'];
     };
+    // Recent results in this browser (FM-107), under the drop zone on both pages.
+    const recentBox = st.recent.length > 0 && html`<details class="recent">
+            <summary>Recent results in this browser <span class="muted">(${st.recent.length}, last hour)</span></summary>
+            <ul class="recent-list">
+              ${st.recent.map(r => html`<li key=${r.id}>
+                <span class="recent-name">${r.name}</span><span class="muted tnum">${kb(r.size)} · ${new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                <button type="button" class="save" aria-label=${`Save ${r.name} again`} onClick=${() => { const u = URL.createObjectURL(r.blob), a = document.createElement('a'); a.href = u; a.download = r.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }}>Save</button>
+              </li>`)}
+            </ul>
+            <button type="button" class="link-btn" onClick=${async () => { await Recent.clear(); this.loadRecent(); }}>Clear this list</button>
+            <p class="muted recent-note">Kept only in this browser, for an hour. Cleared when you sign out.</p>
+          </details>`;
+    const doneBox = html`<div class="cv-done">
+          <div class=${`cv-done-box${done.length ? '' : ' is-fail'}`}>${done.length ? html`<${Icon} d="m8.5 12 2.5 2.5 4.5-5" size=${28} sw=${2.25}><circle cx="12" cy="12" r="10" /></${Icon}>` : html`<${Icon} d=${P.x} size=${28} sw=${2.25} />`}
+            <span><strong id="cvp-h">${!done.length ? 'Nothing was saved' : failedN ? `${done.length} ready, ${failedN} need${failedN === 1 ? 's' : ''} you` : 'All done'}</strong>
+              ${done.length > 0 && html`<span class="tnum">${st.merged ? `${st.merged.count} files in one PDF` : doneDesc[0].toUpperCase() + doneDesc.slice(1)}: ${kb(totIn)} → ${kb(totOut)}${dTot < -0.5 ? `, ${pct(dTot)}` : ''}</span>`}</span></div>
+          ${done.length === 1 && html`<a class="btn-go cv-save" href=${done[0].outUrl} download=${done[0].outName}><${Icon} d=${P.download} sw=${2.25} />Save</a>`}
+          ${done.length > 1 && html`<button type="button" class="btn-go cv-save" onClick=${downloadAll} disabled=${st.saving}><${Icon} d=${P.download} sw=${2.25} />${st.savingSlow ? 'Saving…' : `Save all (${done.length} files)`}</button>`}
+          ${st.saved && html`<span class="saved-note">${st.saved}</span>`}
+          <span class="muted cv-keep">${keepNote}</span>
+          ${handoffs.length > 0 && html`<div class="cv-hand"><span class="cv-seg-label">Do something else with these</span>
+            <div class="chips">${handoffs.map(([t, g]) => html`<button key=${t} type="button" class="chip cv-hand-chip" onClick=${() => this.handOff(g)}>${t}<${Icon} d=${P.arrow} size=${14} sw=${2.5} /></button>`)}</div></div>`}
+          <button type="button" class="link-btn" onClick=${() => this.startOver()}>Start again</button>
+        </div>`;
     const convertPage = html`<div class="area-page">
   <div class="area-head"><div class="wrap area-head-in">
     <div><h1 id="cv-h">Convert</h1><p>Turn a file into another type. Drop one file or a whole folder’s worth.</p></div>
@@ -2079,6 +2125,7 @@ class App extends Component {
           <span class="muted cv-drop-hint">Or press ${isMac ? '⌘O' : 'Ctrl+O'}, or paste with ${isMac ? '⌘V' : 'Ctrl+V'}.</span>`}
       </div>
     </section>
+    ${recentBox && html`<div class="cv-recent">${recentBox}</div>`}
     ${welcomeCard}
     <section class="cv-jobs" aria-labelledby="cvj-h"><h2 id="cvj-h">Common jobs</h2>
       <div class="cv-job-grid">${cvJobs.map(j => html`<button key=${j.t} type="button" class=${`cv-job${j.off ? ' is-off' : ''}`} aria-disabled=${j.off ? 'true' : undefined} onClick=${() => !j.off && this.cvJob(j)}>
@@ -2098,9 +2145,12 @@ class App extends Component {
             <span class="file-text">
               <span class="cv-name"><span class="file-name">${f.name}</span>${f.status !== 'rejected' && html`<span class="cv-type">${T.isPdf(f) ? `PDF${f.pages > 1 ? ` · ${f.pages} pages` : ''}` : (f.ext || '').toUpperCase()}</span>`}</span>
               ${f.status === 'rejected' ? html`<span class="file-err">${f.err}</span>`
-                : html`<span class="file-meta">${kb(f.bytes)}${f.reading ? ' · reading…' : ''}<span class=${o.na ? '' : 'cv-out'}>${cvView === 'working' && !f.job ? ' · stays as it is' : o.na ? o.why : o.t}</span></span>`}
+                : html`<span class="file-meta">${f.w ? `${f.w}×${f.h} · ` : ''}${kb(f.bytes)}${f.reading ? ' · reading…' : ''}<span class=${o.na ? '' : 'cv-out'}>${cvView === 'working' && !f.job ? ' · stays as it is' : o.na ? o.why : o.t}</span></span>`}
               ${busyF && html`<span class="cv-prog"><span class="progress"><span style=${`--p:${f.job === 'done' || f.job === 'err' ? 1 : f.job === 'busy' ? .5 : 0}`}></span></span><span class="muted">${f.job === 'done' ? 'Done' : f.job === 'err' ? 'Didn’t work' : f.job === 'busy' ? 'Working…' : 'Waiting'}</span></span>`}
             </span>
+            ${cvView === 'files' && cvId === 'pdf' && cvMany && st.combine && f.status !== 'rejected' && html`<span class="cv-order">
+              <button type="button" class="sq small" aria-label=${`Move ${f.name} up`} disabled=${ok[0] === f} onClick=${() => this.move(f.id, -1)}><${Icon} d=${P.up} size=${16} sw=${2.25} /></button>
+              <button type="button" class="sq small" aria-label=${`Move ${f.name} down`} disabled=${ok[ok.length - 1] === f} onClick=${() => this.move(f.id, 1)}><${Icon} d=${P.down} size=${16} sw=${2.25} /></button></span>`}
             ${cvView === 'files' && html`<button type="button" class="rm" aria-label=${`Remove ${f.name}`} onClick=${e => { const row = e.currentTarget.closest('.file'); M.leave(row, row && row.parentElement, '.file', () => new Promise(r => this.removeFile(f, r))); }}><${Icon} d=${P.x} /></button>`}
           </li>`; })}
         </ul>` : html`<div class="cv-results">
@@ -2117,37 +2167,27 @@ class App extends Component {
               <button type="button" class="btn-go" onClick=${() => this.runAll()}>Try again</button>
             </article>` : null)}
         </div>`}
+        ${st.lateWeb && html`<p class="keep-note" role="status">“${st.lateWeb}” arrived after these files started, so it wasn't added. Drop it in again.</p>`}
       </section>
       <section class="cv-panel" aria-labelledby="cvp-h">
         ${cvView !== 'done' ? html`
           <h2 id="cvp-h">Turn into</h2>
           <div role="radiogroup" aria-label="Turn into" class="cv-fmts">${cvFmts.map(f => html`<button key=${f.id} type="button" role="radio" aria-checked=${f.on} disabled=${f.dis || cvView === 'working'} class=${`cv-fmt${f.on ? ' is-on' : ''}`} onClick=${() => pickCv(f.id)}>
-            ${f.best && html`<span class="cv-best">Best for these</span>`}<strong>${f.label}</strong><span class="muted">${f.sub}</span></button>`)}</div>
-          <div class="cv-why"><strong>${CV_WHY[cvId]}</strong><span>${cvApplies}</span>${warn && cvId !== 'svg' && html`<span class="cv-warn">${warn}</span>`}</div>
+            <strong>${f.label}</strong><span class="muted">${f.sub}</span>${f.best && html`<span class="cv-best">Best for these</span>`}</button>`)}</div>
+          <div class="cv-why"><strong>${CV_WHY[cvId]}</strong><span>${cvApplies}</span>${warn && cvId !== 'svg' && html`<span class="cv-warn" role="status">${warn}</span>`}</div>
           <button type="button" class="cv-more-btn" aria-expanded=${!!st.moreOpen} onClick=${() => this.setState({ moreOpen: !st.moreOpen })}><${Icon} d=${P.down} size=${16} sw=${2.5} />More options</button>
           ${st.moreOpen && html`<div class="cv-more">
             ${cvQs && html`<div role="radiogroup" aria-label="Quality" class="cv-seg-wrap"><span class="cv-seg-label">Quality</span><div class="cv-seg">${cvQs.map(([t, q]) => html`<button key=${t} type="button" role="radio" aria-checked=${cvQv === q} class=${cvQv === q ? 'is-on' : ''} onClick=${() => this.setState({ cvQ: q })}>${t}</button>`)}</div></div>`}
             ${cvId === 'pdf' && cvMany && html`<div role="radiogroup" aria-label="PDF files" class="cv-seg-wrap"><span class="cv-seg-label">PDF files</span><div class="cv-seg">${[[true, 'One PDF'], [false, 'One PDF per file']].map(([v, t]) => html`<button key=${t} type="button" role="radio" aria-checked=${!!st.combine === v} class=${!!st.combine === v ? 'is-on' : ''} onClick=${() => this.setState({ combine: v })}>${t}</button>`)}</div></div>`}
             ${showDpi && cvId !== 'pdf' && cvId !== 'svg' && html`<div role="radiogroup" aria-label="PDF pages as pictures" class="cv-seg-wrap"><span class="cv-seg-label">PDF pages as pictures</span><div class="cv-seg">${DPIS.map(([d, t]) => html`<button key=${d} type="button" role="radio" aria-checked=${(st.cvDpi || 200) === d} class=${(st.cvDpi || 200) === d ? 'is-on' : ''} onClick=${() => this.setState({ cvDpi: d })}>${t}</button>`)}</div></div>`}
-            ${cvId === 'ico' && html`<div class="cv-seg-wrap"><span class="cv-seg-label">Icon sizes</span><div class="chips">${ICO_SIZES.map(z => html`<button key=${z} type="button" class="chip" aria-pressed=${st.cvIco.includes(z)} onClick=${() => this.setState(s => ({ cvIco: s.cvIco.includes(z) ? (s.cvIco.length > 1 ? s.cvIco.filter(x => x !== z) : s.cvIco) : [...s.cvIco, z].sort((a, b) => a - b) }))}>${z}</button>`)}</div></div>`}
-            ${CV_MORE.some(id => !offF.includes(id)) && html`<div class="cv-seg-wrap"><span class="cv-seg-label">Other formats</span><div class="chips">${CV_MORE.filter(id => !offF.includes(id)).map(id => { const c = ok.filter(f => !this.cvOut(f, id, cvMany).na).length;
+            ${cvId === 'ico' && html`<div class="cv-seg-wrap"><span class="cv-seg-label">Icon sizes</span><div class="chips" role="group" aria-label="Icon sizes in the file">${ICO_SIZES.map(z => html`<button key=${z} type="button" class="chip" aria-pressed=${st.cvIco.includes(z)} onClick=${() => this.setState(s => ({ cvIco: s.cvIco.includes(z) ? (s.cvIco.length > 1 ? s.cvIco.filter(x => x !== z) : s.cvIco) : [...s.cvIco, z].sort((a, b) => a - b) }))}>${z}</button>`)}</div></div>`}
+            ${CV_MORE.some(id => !offF.includes(id)) && html`<div class="cv-seg-wrap"><span class="cv-seg-label">Other formats</span><div class="chips" role="group" aria-label="Other formats">${CV_MORE.filter(id => !offF.includes(id)).map(id => { const c = ok.filter(f => !this.cvOut(f, id, cvMany).na).length;
               return html`<button key=${id} type="button" class="chip" aria-pressed=${cvId === id} disabled=${!c} onClick=${() => pickCv(id)}>${id.toUpperCase()}</button>`; })}</div></div>`}
           </div>`}
           <div class="cv-go-row">${cvView === 'working'
             ? html`<span class="cv-working tnum" aria-live="polite">${busyTitle}</span><button type="button" class="link-btn" onClick=${() => this.cancelRun()}>Cancel</button>`
             : html`<button type="button" class="btn-go cv-go" disabled=${!cvLive.length || st.busy} onClick=${cvGo}>${cvLive.length ? `Turn ${cvDesc} into ${cvId.toUpperCase()}` : 'Nothing to convert'}</button>`}</div>`
-        : html`<div class="cv-done">
-          <div class=${`cv-done-box${done.length ? '' : ' is-fail'}`}>${done.length ? html`<${Icon} d="m8.5 12 2.5 2.5 4.5-5" size=${28} sw=${2.25}><circle cx="12" cy="12" r="10" /></${Icon}>` : html`<${Icon} d=${P.x} size=${28} sw=${2.25} />`}
-            <span><strong id="cvp-h">${!done.length ? 'Nothing was saved' : failedN ? `${done.length} ready, ${failedN} need${failedN === 1 ? 's' : ''} you` : 'All done'}</strong>
-              ${done.length > 0 && html`<span class="tnum">${st.merged ? `${st.merged.count} files in one PDF` : doneDesc[0].toUpperCase() + doneDesc.slice(1)}: ${kb(totIn)} → ${kb(totOut)}${dTot < -0.5 ? `, ${pct(dTot)}` : ''}</span>`}</span></div>
-          ${done.length === 1 && html`<a class="btn-go cv-save" href=${done[0].outUrl} download=${done[0].outName}><${Icon} d=${P.download} sw=${2.25} />Save</a>`}
-          ${done.length > 1 && html`<button type="button" class="btn-go cv-save" onClick=${downloadAll} disabled=${st.saving}><${Icon} d=${P.download} sw=${2.25} />${st.savingSlow ? 'Saving…' : `Save all (${done.length} files)`}</button>`}
-          ${st.saved && html`<span class="saved-note">${st.saved}</span>`}
-          <span class="muted cv-keep">${keepNote}</span>
-          ${handoffs.length > 0 && html`<div class="cv-hand"><span class="cv-seg-label">Do something else with these</span>
-            <div class="chips">${handoffs.map(([t, g]) => html`<button key=${t} type="button" class="chip cv-hand-chip" onClick=${() => this.handOff(g)}>${t}<${Icon} d=${P.arrow} size=${14} sw=${2.5} /></button>`)}</div></div>`}
-          <button type="button" class="link-btn" onClick=${() => this.startOver()}>Start again</button>
-        </div>`}
+        : doneBox}
       </section>
     </div>`}
   </div>
@@ -2161,204 +2201,8 @@ class App extends Component {
     <p class="muted smp-lead">“Off” means it isn’t set up here${st.mode !== 'server' ? ' (this page is working without the FileMill server)' : ''}. “Trace” redraws a logo as shapes, so it works best on simple logos. TIFF, GIF, BMP and ICO are under More options.</p>
   </div>
 </div>`;
-    if (this.stepWas !== st.step) { this.stepDir = st.step < (this.stepWas || 1) ? 'back' : 'fwd'; this.stepWas = st.step; }
-    return html`
-<a class="skip" href="#main">Skip to the content</a>
-<header class="hdr">
-  <div class="wrap hdr-row">
-    <a href="./" class="home" aria-label=${brand.name ? `FileMill for ${brand.name}, home` : 'FileMill home'} onClick=${() => this.goArea('convert')}>
-      ${brand.name
-        ? html`${brand.logo ? html`<img class="brand-logo" src=${`${API}/api/brand/logo?v=${brand.rev || 0}`} alt="" />` : html`<span class="brand-sq" aria-hidden="true">${brand.name.trim()[0].toUpperCase()}</span>`}
-          <span class="brand-text"><strong>${brand.name}</strong><span>${brand.strip || 'Files, with FileMill'}</span></span>`
-        : html`${brand.logo && html`<img class="brand-logo" src=${`${API}/api/brand/logo?v=${brand.rev || 0}`} alt="" />`}<${Wordmark} size=${30} />`}</a>
-    <nav aria-label="Main" class="nav">
-      ${AREAS.map(([id, label], i) => html`<a key=${id} href=${id === 'edit' ? '#edit' : './'} aria-current=${st.active === id ? 'page' : undefined} aria-keyshortcuts=${`Alt+${i + 1}`}
-        onClick=${e => { e.preventDefault(); this.goArea(id); }}>${label}${id === 'edit' && needsServer && st.mode !== 'checking' && html`<span class="nav-dot" title="Some tools need the server" aria-label="Some tools need the server"></span>`}</a>`)}
-    </nav>
-    <span class="nav-end">
-      <button type="button" class="search-btn" onClick=${() => this.openSearch()} aria-keyshortcuts=${isMac ? 'Meta+K' : 'Control+K'} aria-label="Search tools and formats">
-        <${Icon} d=${P.search} size=${16} sw=${2.25} /><span>Search</span><kbd>${isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
-      <button type="button" class="icon-btn" onClick=${toggleTheme} aria-pressed=${isDark} aria-label="Dark theme" aria-keyshortcuts="Alt+T">
-        ${isDark ? html`<${Icon} d=${P.sun}><circle cx="12" cy="12" r="4" /></${Icon}>` : html`<${Icon} d=${P.moon} />`}
-      </button>
-      ${needSignIn && html`<a class="signin-link" href="#signin" onClick=${e => { e.preventDefault(); const u = document.querySelector('#signin input'); if (u) u.focus(); }}>Sign in</a>`}
-      ${st.user && html`<span class="who-wrap">
-        <button type="button" class="who" aria-expanded=${st.menu} aria-controls="who-menu" aria-haspopup="true" ref=${el => (this.whoBtn = el)} onClick=${() => this.setState({ menu: !st.menu })}>
-          <span class="avatar" aria-hidden="true">${initials}</span><span class="who-text">${st.user.display.split(/\s+/)[0]}</span>${isAdmin && html`<span class="admin-badge">Admin</span>`}<${Icon} d=${P.down} size=${14} sw=${2.5} /></button>
-        ${st.menu && html`<span class="who-menu" id="who-menu" onKeyDown=${e => { if (e.key === 'Escape') { this.setState({ menu: false }); this.whoBtn && this.whoBtn.focus(); } }}>
-          <span class="who-head"><strong>${st.user.display}</strong><span>${st.user.via === 'trial' ? 'Trial sign-in' : `${st.user.name} · signed in with company login`}</span></span>
-          ${st.hasHistory && html`<button type="button" onClick=${() => this.openActivity('mine')}>Your recent jobs</button>`}
-          ${st.aiOn && html`<button type="button" onClick=${() => this.openAssistants()}>Connect an AI assistant</button>`}
-          ${isAdmin && html`<span class="who-sep" aria-hidden="true"></span>
-            ${st.hasHistory && html`<button type="button" onClick=${() => this.openActivity('usage')}>Usage and audit log</button>`}
-            <button type="button" onClick=${() => this.openActivity('settings')}>Settings</button><button type="button" onClick=${() => this.openActivity('branding')}>Branding</button>`}
-          <span class="who-sep" aria-hidden="true"></span>
-          <button type="button" onClick=${() => this.signOutNow()}>Sign out</button>
-        </span>`}
-      </span>`}
-    </span>
-  </div>
-  ${st.mode === 'browser' && html`<div role="status" class="mode-bar">
-    <div class="wrap mode-bar-in"><${Icon} d=${P.wifiOff} size=${20} sw=${2.25} />
-      <span><b>Working in your browser only.</b> Files stay on this computer. Tools marked “Needs the server” are paused.</span>
-      ${st.modeReason !== 'demo' && html`<button type="button" class="mode-retry" disabled=${st.retrying} onClick=${() => this.retryServer()}>${st.retrying ? 'Trying…' : 'Try the server again'}</button>`}</div>
-  </div>`}
-  ${st.notice && st.noticeHidden !== st.notice && st.mode === 'server' && html`<div role="status" class="notice-bar">
-    <div class="wrap notice-in"><${Icon} d=${P.clock} size=${20} sw=${2.25}><circle cx="12" cy="12" r="10" /></${Icon}>
-      <span><b>${st.notice}</b> <span class="muted">From IT</span></span>
-      <button type="button" class="notice-x" aria-label="Hide this notice" onClick=${() => this.hideNotice()}><${Icon} d=${P.x} size=${16} sw=${2.5} /></button></div>
-  </div>`}
-</header>
-${st.lost && html`<div class="wrap lost-wrap"><article role="alert" class="lost-card">
-  <div class="lost-top"><${Icon} d=${P.wifiOff} size=${26} sw=${2.25} />
-    <span><strong>Can’t reach FileMill</strong><span>Your files are safe on this computer. Tools that work in your browser still work.</span></span></div>
-  <span class="muted lost-when">${st.retrying ? 'Trying again…' : `Trying again by itself in ${st.lostIn} second${st.lostIn === 1 ? '' : 's'}.`}</span>
-  <div class="lost-btns"><button type="button" class="btn-go" disabled=${st.retrying} onClick=${() => this.retryServer()}>Try again now</button>
-    <button type="button" class="btn-sec" onClick=${() => this.stayInBrowser()}>Keep working in browser mode</button></div>
-</article></div>`}
 
-<main id="main" tabindex="-1" class=${wsView ? 'is-ws' : ''}>
-${activity || assistantsPage || wsView}
-${keyDialog}
-${!activity && !assistantsPage && !wsView && st.active === 'convert' && convertPage}
-${!activity && !assistantsPage && !wsView && st.active === 'edit' && html`<section id="convert" class="hero" aria-labelledby="conv-h">
-  <div id="top" class="wrap hero-in">
-
-    <div class="hero-copy">
-      <div class="hero-head">
-        <h1 id="conv-h">Convert work files in three steps.</h1>
-        <p class="hero-sub">An internal file converter with simple picture and PDF tools. No outside converter sites.</p>
-      </div>
-      <figure id="how" class="demo" aria-label="Example: an iPhone photo converted to PNG">
-        <div class="demo-card" aria-hidden="true">
-          <span class="demo-pic"><img src="img/hero.svg" alt="" /></span>
-          <span class="demo-meta">
-            <span class="demo-name">IMG_4821.<span class="swap"><span class="swap-a">HEIC</span><span class="swap-b c-ok">PNG</span></span></span>
-            <span class="demo-state"><span class="swap-a c-err">Can't open on this PC</span><span class="swap-b c-ok">Opens anywhere</span></span>
-            <span class="demo-bar"><span class="fill"></span><span class="ok swap-b"></span></span>
-          </span>
-        </div>
-        <figcaption>An iPhone photo becomes a PNG that opens on any work PC.</figcaption>
-      </figure>
-    </div>
-
-    ${signInCard ? html`<div class="card">${signInCard}</div>` : html`<div class="card">
-      <ol aria-label="Steps" class="steps">
-        ${steps.map(s => html`<li key=${s.num} aria-current=${s.cur ? 'step' : undefined}>
-          <button type="button" class=${`step${s.cur ? ' is-on' : ''}${s.past ? ' is-past' : ''}`} onClick=${() => !s.locked && this.setState({ step: s.num })} disabled=${s.locked} aria-label=${s.aria}>
-            <span class="bar"><span></span></span>
-            <span class="step-text"><span class="step-num">${s.label}</span><span class="step-title">${s.title}</span></span>
-          </button></li>`)}
-      </ol>
-      <div class="card-body" data-dir=${this.stepDir}>
-        ${st.step === 1 && html`<div class="panel">
-          ${isEdit && tool && html`<div class="pretool"><span>${tool.pdf ? html`Add the PDFs you want to <strong>${tool.want}</strong>.` : html`Add the files you want to <strong>${(tool.lower || tool.label.toLowerCase())}</strong>.`}</span><button type="button" class="link-btn" onClick=${() => this.setState({ act: 'convert', tool: null })}>Just convert</button></div>`}
-          <div class=${`drop${st.files.length ? ' has-files' : ''}`} onDragOver=${e => e.preventDefault()}>
-            ${!st.files.length && html`<span class="drop-icon"><${Icon} d=${P.upload} size=${26} /></span>`}
-            <span class="drop-title">${st.files.length ? 'Drop more files anywhere' : 'Drag files anywhere on this page'}</span>
-            <button type="button" class="btn-pick" onClick=${() => this.input && this.input.click()}>${st.files.length ? 'Add more files' : 'Choose files'}</button>
-            ${!st.files.length && html`<span class="drop-hint">HEIC (iPhone), PNG, JPG, WEBP, GIF, BMP, TIFF${st.mode === 'server' ? ', ICO or PDF' : ' or ICO'}. You can also paste with Ctrl+V.</span>`}
-            ${!st.files.length && sampleList.length > 0 && html`<button type="button" class="link-btn drop-sample" onClick=${() => this.setState({ help: 'samples' })}>No file to hand? Try a sample</button>`}
-          </div>
-          <ul class="files" aria-live="polite">
-            ${st.files.map(f => html`<li key=${f.id} data-k=${f.id} class=${`file${f.status === 'rejected' ? ' is-rejected' : ''}`}>
-              <span class="thumb">${f.thumb ? html`<span aria-hidden="true" style=${`background-image:url(${f.thumb})`}></span>` : html`<${Icon} d=${P.file} size=${20} />`}</span>
-              <span class="file-text">
-                <span class="file-name">${f.name}</span>
-                ${f.status !== 'rejected'
-                  ? html`<span class="file-meta">${(f.ext || '').toUpperCase()}${f.w ? ` · ${f.w}×${f.h}` : ''}${f.pages > 1 ? ` · ${f.pages} pages` : ''} · ${kb(f.bytes)}${f.kind ? ` · ${f.alpha ? 'transparent' : f.kind}` : ''}${f.reading ? ' · reading…' : ''}</span>`
-                  : html`<span class="file-err">${f.err}</span>`}
-              </span>
-              <button type="button" class="rm" aria-label=${`Remove ${f.name}`} onClick=${e => { const row = e.currentTarget.closest('.file'); M.leave(row, row && row.parentElement, '.file', () => new Promise(r => this.removeFile(f, r))); }}><${Icon} d=${P.x} /></button>
-            </li>`)}
-          </ul>
-          ${st.recent.length > 0 && html`<details class="recent">
-            <summary>Recent results in this browser <span class="muted">(${st.recent.length}, last hour)</span></summary>
-            <ul class="recent-list">
-              ${st.recent.map(r => html`<li key=${r.id}>
-                <span class="recent-name">${r.name}</span><span class="muted tnum">${kb(r.size)} · ${new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                <button type="button" class="save" aria-label=${`Save ${r.name} again`} onClick=${() => { const u = URL.createObjectURL(r.blob), a = document.createElement('a'); a.href = u; a.download = r.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }}>Save</button>
-              </li>`)}
-            </ul>
-            <button type="button" class="link-btn" onClick=${async () => { await Recent.clear(); this.loadRecent(); }}>Clear this list</button>
-            <p class="muted recent-note">Kept only in this browser, for an hour. Cleared when you sign out.</p>
-          </details>`}
-          <div class="row-end">
-            <span class="total-line">${n ? `${plural} · ${kb(ok.reduce((a, f) => a + f.bytes, 0))}` : ''}</span>
-            <button type="button" class="btn-go" disabled=${!n} onClick=${() => this.setState({ step: 2, fmt: st.fmt || (recF ? recF.id : null), ws: isEdit && tool && CANVAS.includes(tool.id) ? tool.id : null, wsZoom: 1 })}>${next1Label}<${Icon} d=${P.arrow} sw=${2.25} /></button>
-          </div>
-        </div>`}
-
-        ${st.step === 2 && html`<div class="panel">
-          <div role="group" aria-label="Convert or edit" class="seg">
-            <span class="seg-thumb" aria-hidden="true" style=${`transform:translateX(${isEdit ? '100%' : '0%'})`}></span>
-            ${[['convert', 'Convert format'], ['edit', 'Edit']].map(([id, label]) => html`<button key=${id} type="button" class="seg-btn" aria-pressed=${st.act === id} onClick=${() => this.setState({ act: id })}>${label}</button>`)}
-          </div>
-
-          ${!isEdit && html`<div class="sub-panel">
-            <p class="lead">What should ${n > 1 ? `these ${n} files` : 'this file'} become?</p>
-            ${common.length > 0 && html`<div role="group" aria-label="Common formats" class="seg four" style=${`--n:${common.length}`}>
-              <span class="seg-thumb" aria-hidden="true" style=${`transform:translateX(${Math.max(ci, 0) * 100}%);opacity:${ci >= 0 ? 1 : 0}`}></span>
-              ${common.map(id => { const f = FM.find(x => x.id === id); return html`<button key=${id} type="button" class="fmt-btn" aria-pressed=${st.fmt === id} onClick=${() => this.setState({ fmt: id })}>
-                <span class="fmt-label">${f.label}</span><span class="fmt-sub">${recF && recF.id === id ? 'Suggested' : ''}</span></button>`; })}
-            </div>`}
-            ${more.length > 0 && html`<div role="group" aria-label="More formats" class="more">
-              <span class="more-label">More:</span>
-              ${more.map(id => { const f = FM.find(x => x.id === id); return html`<button key=${id} type="button" class="pill" aria-pressed=${st.fmt === id} onClick=${() => this.setState({ fmt: id })}>${recF && recF.id === id ? `${f.label} · Suggested` : f.label}</button>`; })}
-            </div>`}
-            ${tipF && html`<div class=${`tip${recTip ? ' is-rec' : ''}`}>
-              <span class="tip-text"><strong>${recTip ? `${tipF.label} · suggested` : tipF.label}</strong><span>${recTip ? rec.why : tipF.hint + '.'}</span></span>
-              ${recF && fmt && fmt.id !== recF.id && html`<button type="button" class="use-rec" onClick=${() => this.setState({ fmt: recF.id })}>Use ${recF.label}</button>`}
-            </div>`}
-            ${moreOpts && html`<div class="more-opts">
-              <button type="button" class="link-btn" aria-expanded=${!!st.moreOpen} onClick=${() => this.setState({ moreOpen: !st.moreOpen })}>${st.moreOpen ? 'Fewer options' : 'More options'}</button>
-              ${st.moreOpen && html`<div class="tool-panel tight">
-                ${showQ && html`<label class="ctl">
-                  <span class="q-head"><span>Quality · ${qVal}</span><span>${qVal >= 90 ? 'Sharpest' : qVal >= 70 ? 'Balanced' : 'Smallest'}</span></span>
-                  <input class="range" type="range" min="40" max="100" step="5" value=${qVal} onInput=${e => this.setState({ cvQ: +e.target.value })} />
-                </label>`}
-                ${showDpi && html`<div class="ctl">
-                  <span class="field-label">Resolution for PDF pages</span>
-                  <div role="group" aria-label="Resolution for PDF pages" class="chips">
-                    ${DPIS.map(([v, label]) => html`<button key=${v} type="button" class="chip" aria-pressed=${(st.cvDpi || 200) === v} onClick=${() => this.setState({ cvDpi: v })}>${label}</button>`)}
-                  </div>
-                </div>`}
-                ${showIco && html`<div class="ctl">
-                  <span class="field-label">Icon sizes in the file</span>
-                  <div role="group" aria-label="Icon sizes in the file" class="chips">
-                    ${ICO_SIZES.map(v => { const on = st.cvIco.includes(v); return html`<button key=${v} type="button" class="chip" aria-pressed=${on}
-                      onClick=${() => this.setState(s => ({ cvIco: on ? (s.cvIco.length > 1 ? s.cvIco.filter(x => x !== v) : s.cvIco) : [...s.cvIco, v].sort((a, b) => a - b) }))}>${v}</button>`; })}
-                  </div>
-                </div>`}
-              </div>`}
-            </div>`}
-            ${st.fmt === 'pdf' && n > 1 && !offT.includes('combine') && html`<div class="tool-panel tight">
-              <div role="group" aria-label="How many PDFs" class="chips">
-                ${[[false, 'One PDF per file'], [true, 'All in one PDF']].map(([v, label]) => html`<button key=${label} type="button" class="chip" aria-pressed=${!!st.combine === v} onClick=${() => this.setState({ combine: v })}>${label}</button>`)}
-              </div>
-              ${st.combine && html`<ol class="order" aria-label="Page order">
-                ${ok.map((f, i) => html`<li key=${f.id}>
-                  <span class="order-n tnum">${i + 1}</span><span class="order-name">${f.name}${f.pages > 1 ? ` · ${f.pages} pages` : ''}</span>
-                  <button type="button" class="sq small" aria-label=${`Move ${f.name} up`} disabled=${i === 0} onClick=${() => this.move(f.id, -1)}><${Icon} d=${P.up} size=${16} sw=${2.25} /></button>
-                  <button type="button" class="sq small" aria-label=${`Move ${f.name} down`} disabled=${i === n - 1} onClick=${() => this.move(f.id, 1)}><${Icon} d=${P.down} size=${16} sw=${2.25} /></button>
-                </li>`)}
-              </ol>`}
-            </div>`}
-            ${warn && html`<div role="alert" class="warn"><strong>Heads up:</strong> ${warn}</div>`}
-          </div>`}
-
-          ${isEdit && html`<div class="sub-panel">
-            <div role="group" aria-label="Edit tools" class="tile-groups">
-              ${tileGroups.map(g => html`<div key=${g.name} class="tile-group">
-                ${tileGroups.length > 1 && html`<span class="field-label">${g.name}</span>`}
-                <div class="tiles" style=${`--cols:${g.tools.length === 4 ? 4 : Math.min(g.tools.length, 3)}`}>
-                  ${g.tools.map(t => html`<button key=${t.id} type="button" class="tile" aria-pressed=${st.tool === t.id} onClick=${() => this.setState({ tool: t.id, ws: null })}>
-                    <span class="tile-icon"><${Icon} d=${t.icon} /></span><strong>${t.label}</strong><span class="tile-sub">${t.sub}</span></button>`)}
-                </div>
-              </div>`)}
-            </div>
-            ${!tool && html`<p class="hint">Pick a tool. Each one saves a new copy; your originals stay as they are.</p>`}
-            ${tool && CANVAS.includes(tool.id) && handoff}
+    const toolOptions = html`            ${tool && CANVAS.includes(tool.id) && handoff}
 
             ${tool && tool.id === 'resize' && html`<div class="tool-panel tight">
               <span class="field-label">Longest side</span>
@@ -2498,72 +2342,145 @@ ${!activity && !assistantsPage && !wsView && st.active === 'edit' && html`<secti
               <div class="info muted prot-note">FileMill never stores the password, so a lost password means the PDF can't be opened.</div>
             </div>`}
 
-            ${tool && tool.id === 'trim' && html`<div class=${`note-box${trimCount ? '' : ' is-warn'}`}><strong>${trimCount ? `${trimCount} of ${m} file${m > 1 ? 's have' : ' has'} transparency.` : 'No transparency found in these files.'}</strong> <span>Cuts away fully transparent edges, e.g. around logos. Files without transparency come back unchanged.</span></div>`}
-          </div>`}
-
-          <div class="step2-foot">
-            <button type="button" class="btn-back" onClick=${go(1)}>Back</button>
-            ${!(isEdit && tool && CANVAS.includes(tool.id)) && html`<button type="button" class="btn-go" disabled=${!chosen} onClick=${() => this.runAll()}>${runLabel}</button>`}
-          </div>
-        </div>`}
-
-        ${st.step === 3 && html`<div class="panel">
-          ${results}
-          <div class="step3-foot">
-            <button type="button" class="btn-sec" disabled=${st.busy} onClick=${go(2)}>Back to options</button>
-            <button type="button" class="btn-sec" disabled=${st.busy} onClick=${() => this.startOver()}>Start with new files</button>
-          </div>
-          ${st.lateWeb && html`<p class="keep-note" role="status">“${st.lateWeb}” arrived after these files started, so it wasn't added. Drop it in again.</p>`}
-          <p class="keep-note">${keepNote}</p>
-        </div>`}
-      </div>
+            ${tool && tool.id === 'trim' && html`<div class=${`note-box${trimCount ? '' : ' is-warn'}`}><strong>${trimCount ? `${trimCount} of ${m} file${m > 1 ? 's have' : ' has'} transparency.` : 'No transparency found in these files.'}</strong> <span>Cuts away fully transparent edges, e.g. around logos. Files without transparency come back unchanged.</span></div>`}`;
+    // ---- Edit (mock "FileMill Edit") --------------------------------------------------------------------------------
+    const avail = t => !offT.includes(t.id) && (!t.server || st.mode === 'server') && (!t.engine || st.engines[t.engine]);
+    const edTool = st.tool ? TL.find(t => t.id === st.tool && avail(t)) : null, isCanvas = !!edTool && CANVAS.includes(edTool.id);
+    const combineOk = st.mode === 'server' && !offF.includes('pdf') && !offT.includes('combine');
+    const edFiltered0 = ok.length > 0 && !st.edAll;
+    const edTile = (id, best) => {
+      if (id === 'combine') return combineOk || (st.mode !== 'server' && !edFiltered0) ? !combineOk ? { id, label: 'Images → one PDF', icon: P.file, job: `Needs the server · ${ED_JOB.combine}`, off: true } : { id, label: 'Images → one PDF', icon: P.file, job: ED_JOB.combine, best, go: () => { this.goArea('convert'); this.setState({ fmt: 'pdf', combine: true }); } } : null;
+      const t = TL.find(x => x.id === id), needs = t && (t.pdf || t.server) && st.mode !== 'server' && !offT.includes(id) && (!t.engine || st.engines[t.engine]);
+      if (needs && !edFiltered0) return { id, label: t.label, icon: t.icon, job: `Needs the server · ${ED_JOB[id] || t.sub}`, off: true };
+      if (t && t.engine && !st.engines[t.engine] && st.mode === 'server' && !offT.includes(id) && !edFiltered0) return { id, label: t.label, icon: t.icon, job: `Not set up on this server · ${ED_JOB[id] || t.sub}`, off: true };
+      return t && avail(t) ? { id, label: t.label, icon: t.icon, job: ED_JOB[id] || t.sub, best, full: CANVAS.includes(id), go: () => { const open = CANVAS.includes(id) && ok.some(f => T.fitsTool(t, f)); this.setState({ tool: id, ws: open ? id : null, wsZoom: 1, step: ok.length ? 2 : 1 }); toTop(); } } : null;
+    };
+    const fits = ok.length ? ED_GROUPS.flatMap(g => g[2]).filter(id => id !== 'combine' ? TL.some(t => t.id === id && avail(t) && ok.some(f => T.fitsTool(t, f))) : combineOk && ok.length > 1) : [];
+    const bestId = ok.length ? (ok.every(T.isPdf) ? 'pdfcompress' : ok.some(T.isPdf) ? (combineOk ? 'combine' : fits[0]) : 'compress') : null;
+    const edFiltered = ok.length > 0 && !st.edAll;
+    const edGroups = edFiltered
+      ? [{ t: `Fits your ${ok.every(T.isPdf) ? (ok.length === 1 ? 'PDF' : 'PDFs') : ok.some(T.isPdf) ? 'files' : ok.length === 1 ? 'picture' : 'pictures'}`, sub: `${fits.length} tool${fits.length === 1 ? '' : 's'}`,
+          tiles: [...fits.filter(id => id === bestId), ...fits.filter(id => id !== bestId)].map(id => edTile(id, id === bestId)).filter(Boolean) }]
+      : ED_GROUPS.map(([t, sub, ids]) => ({ t, sub, tiles: ids.map(id => edTile(id, false)).filter(Boolean) })).filter(g => g.tiles.length);
+    const edEmpty = edTool && (edTool.both ? 'Drop a scan here' : edTool.pdf ? 'Drop a PDF here' : edTool.any ? 'Drop the files here' : 'Drop pictures here');
+    const edView = !edTool ? 'grid' : !st.files.length ? 'empty' : st.merged || jobsList.length ? (finished ? 'done' : 'working') : 'files';
+    const fitWhy = f => edTool.pdf ? ' · not a PDF' : edTool.any || edTool.both ? '' : ' · not a picture';
+    const editPage = html`<div class="area-page">
+  <div class="area-head"><div class="wrap area-head-in"><div>
+    ${edTool && html`<button type="button" class="area-back" disabled=${st.busy} onClick=${() => { this.setState({ tool: null, ws: null }); if (finished) this.startOver(); toTop(); }}><${Icon} d="m12 19-7-7 7-7M19 12H5" size=${16} sw=${2.25} />All Edit tools</button>`}
+    <h1 id="ed-h">${edTool ? edTool.label : 'Edit'}</h1>
+    <p>${edTool ? ED_JOB[edTool.id] || edTool.sub : 'Change a file without changing its type. Pick what you have, or drop files to see what fits.'}</p></div></div></div>
+  <div class="wrap area-main">
+    ${signInCard ? html`<div class="card cv-signin">${signInCard}</div>` : edView === 'grid' ? html`
+      ${edFiltered && html`<div class="ed-filter">
+        <span class="ed-thumbs" aria-hidden="true">${ok.slice(0, 3).map(f => html`<span key=${f.id} style=${f.thumb ? `background-image:url(${f.thumb})` : ''}></span>`)}</span>
+        <span class="ed-filter-text"><strong>Tools for your ${describeFiles(kinds(ok))}</strong><span class="muted">${kb(ok.reduce((a, f) => a + f.bytes, 0))} together. Best match first.</span></span>
+        <button type="button" class="btn-sec small" onClick=${() => this.setState({ edAll: true })}>Show all tools</button>
+        <button type="button" class="link-btn" onClick=${() => this.startOver()}>Clear files</button></div>`}
+      ${!edFiltered && recentBox && html`<div class="cv-recent">${recentBox}</div>`}
+      <div role="group" aria-label="Edit tools" class="ed-groups">${edGroups.map(g => html`<section key=${g.t} class="ed-group" aria-label=${g.t}>
+        <div class="ed-group-top"><h2>${g.t}</h2><span class="muted">${g.sub}</span></div>
+        <div class="ed-tiles">${g.tiles.map(t => html`<button key=${t.id} type="button" class=${`ed-tile${t.best ? ' is-best' : ''}${t.off ? ' is-off' : ''}`} disabled=${t.off} onClick=${t.go}>
+          <span class="ed-tile-icon"><${Icon} d=${t.icon} size=${22} /></span>
+          <span class="ed-tile-text"><strong>${t.label}</strong>${t.best && html`<span class="ed-best">Best match</span>`}<span class="muted">${t.job}</span>
+            ${t.full && html`<span class="ed-full"><${Icon} d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" size=${12} sw=${2.5} />Opens full screen</span>`}</span></button>`)}</div>
+      </section>`)}</div>
+      ${editor && !edFiltered && html`<a class="ed-editor" href=${editor.url} target="_blank" rel="noopener"><${Icon} d=${P.external} size=${18} /><span><strong>${editor.label}</strong> <span class="muted">For power users · opens ${editorHost} in a new tab</span></span></a>`}`
+    : edView === 'empty' ? html`<section class="cv-drop-card" aria-label="Add files"><div class=${`cv-drop${st.drag ? ' is-over' : ''}`}>
+        <div class="cv-drop-label"><span class="cv-drop-icon"><${Icon} d=${P.upload} size=${28} /></span><strong class="cv-drop-title">${edEmpty}</strong><span class="muted">${edTool.pdf ? 'PDFs only.' : edTool.both ? 'Photos of paper, scans or PDFs.' : edTool.any ? 'Pictures and PDFs, as many as you like.' : 'Photos, screenshots and images.'}</span></div>
+        <div class="cv-drop-btns"><button type="button" class="btn-go" onClick=${() => this.input && this.input.click()}>Choose files</button>
+          ${sampleList.some(x => x.go.tool === edTool.id) && html`<button type="button" class="link-btn" onClick=${() => this.trySample(sampleList.find(x => x.go.tool === edTool.id))}>Try a sample</button>`}</div></div></section>`
+    : html`<div class="cv-two">
+      <section class="cv-panel" aria-labelledby="edf-h">
+        <div class="cv-panel-top"><h2 id="edf-h">${edView === 'done' ? 'Ready' : edView === 'working' ? 'Working' : 'Your files'}</h2>
+          <span class="muted">${edView === 'files' ? `${plural} · ${kb(ok.reduce((a, f) => a + f.bytes, 0))}` : ''}</span>
+          ${edView === 'files' && !isCanvas && html`<span class="cv-list-btns"><button type="button" class="btn-sec small" onClick=${() => this.input && this.input.click()}>Add more</button>
+            <button type="button" class="link-btn" onClick=${() => this.startOver()}>Clear all</button></span>`}</div>
+        ${edView === 'files' ? html`<ul class="files cv-files" aria-live="polite">
+          ${st.files.map(f => { const out = f.status !== 'rejected' && !T.fitsTool(edTool, f);
+            return html`<li key=${f.id} data-k=${f.id} class=${`file cv-row${out ? ' is-out' : ''}${f.status === 'rejected' ? ' is-rejected' : ''}`}>
+            <span class="thumb">${f.thumb ? html`<span aria-hidden="true" style=${`background-image:url(${f.thumb})`}></span>` : html`<${Icon} d=${P.file} size=${20} />`}</span>
+            <span class="file-text"><span class="cv-name"><span class="file-name">${f.name}</span>${f.status !== 'rejected' && html`<span class="cv-type">${T.isPdf(f) ? `PDF${f.pages > 1 ? ` · ${f.pages} pages` : ''}` : (f.ext || '').toUpperCase()}</span>`}</span>
+              ${f.status === 'rejected' ? html`<span class="file-err">${f.err}</span>` : html`<span class="file-meta">${f.w ? `${f.w}×${f.h} · ` : ''}${kb(f.bytes)}${f.reading ? ' · reading…' : ''}${out ? `${fitWhy(f)}, so it’s left out` : ''}</span>`}</span>
+            <button type="button" class="rm" aria-label=${`Remove ${f.name}`} onClick=${e => { const row = e.currentTarget.closest('.file'); M.leave(row, row && row.parentElement, '.file', () => new Promise(r => this.removeFile(f, r))); }}><${Icon} d=${P.x} /></button>
+          </li>`; })}</ul>` : results}
+        ${edView === 'done' && failCard}
+        ${st.lateWeb && html`<p class="keep-note" role="status">“${st.lateWeb}” arrived after these files started, so it wasn't added. Drop it in again.</p>`}
+      </section>
+      <section class="cv-panel" aria-label=${edView === 'done' ? 'Done' : 'Options'}>
+        ${edView === 'done' ? doneBox
+          : !tool ? html`<h2 id="edp-h">${edTool.label}</h2><div class="cv-why"><strong>${edTool.label} works on ${edTool.pdf ? 'PDFs' : 'pictures'}.</strong><span>None of these files fits. Add ${edTool.pdf ? 'a PDF' : 'a picture'}, or pick another tool.</span></div>`
+          : isCanvas ? handoff
+          : html`<h2 id="edp-h">${ED_OPTS[tool.id] || 'Options'}</h2>
+            <div class="ed-opts">${toolOptions}</div>
+            <div class="cv-go-row">${edView === 'working'
+              ? html`<span class="cv-working tnum" aria-live="polite">${busyTitle}</span><button type="button" class="link-btn" onClick=${() => this.cancelRun()}>Cancel</button>`
+              : html`<button type="button" class="btn-go cv-go" disabled=${!chosen || st.busy} onClick=${() => this.runAll()}>${runLabel}</button>`}</div>`}
+      </section>
     </div>`}
   </div>
-</section>`}
+</div>`;
+    if (this.stepWas !== st.step) { this.stepDir = st.step < (this.stepWas || 1) ? 'back' : 'fwd'; this.stepWas = st.step; }
+    return html`
+<a class="skip" href="#main">Skip to the content</a>
+<header class="hdr">
+  <div class="wrap hdr-row">
+    <a href="./" class="home" aria-label=${brand.name ? `FileMill for ${brand.name}, home` : 'FileMill home'} onClick=${() => this.goArea('convert')}>
+      ${brand.name
+        ? html`${brand.logo ? html`<img class="brand-logo" src=${`${API}/api/brand/logo?v=${brand.rev || 0}`} alt="" />` : html`<span class="brand-sq" aria-hidden="true">${brand.name.trim()[0].toUpperCase()}</span>`}
+          <span class="brand-text"><strong>${brand.name}</strong><span>${brand.strip || 'Files, with FileMill'}</span></span>`
+        : html`${brand.logo && html`<img class="brand-logo" src=${`${API}/api/brand/logo?v=${brand.rev || 0}`} alt="" />`}<${Wordmark} size=${30} />`}</a>
+    <nav aria-label="Main" class="nav">
+      ${AREAS.map(([id, label], i) => html`<a key=${id} href=${id === 'edit' ? '#edit' : './'} aria-current=${st.active === id ? 'page' : undefined} aria-keyshortcuts=${`Alt+${i + 1}`}
+        onClick=${e => { e.preventDefault(); this.goArea(id); }}>${label}${id === 'edit' && needsServer && st.mode !== 'checking' && html`<span class="nav-dot" title="Some tools need the server" aria-label="Some tools need the server"></span>`}</a>`)}
+    </nav>
+    <span class="nav-end">
+      <button type="button" class="search-btn" onClick=${() => this.openSearch()} aria-keyshortcuts=${isMac ? 'Meta+K' : 'Control+K'} aria-label="Search tools and formats">
+        <${Icon} d=${P.search} size=${16} sw=${2.25} /><span>Search</span><kbd>${isMac ? '⌘K' : 'Ctrl K'}</kbd></button>
+      <button type="button" class="icon-btn" onClick=${toggleTheme} aria-pressed=${isDark} aria-label="Dark theme" aria-keyshortcuts="Alt+T">
+        ${isDark ? html`<${Icon} d=${P.sun}><circle cx="12" cy="12" r="4" /></${Icon}>` : html`<${Icon} d=${P.moon} />`}
+      </button>
+      ${needSignIn && html`<a class="signin-link" href="#signin" onClick=${e => { e.preventDefault(); const u = document.querySelector('#signin input'); if (u) u.focus(); }}>Sign in</a>`}
+      ${st.user && html`<span class="who-wrap">
+        <button type="button" class="who" aria-expanded=${st.menu} aria-controls="who-menu" aria-haspopup="true" ref=${el => (this.whoBtn = el)} onClick=${() => this.setState({ menu: !st.menu })}>
+          <span class="avatar" aria-hidden="true">${initials}</span><span class="who-text">${st.user.display.split(/\s+/)[0]}</span>${isAdmin && html`<span class="admin-badge">Admin</span>`}<${Icon} d=${P.down} size=${14} sw=${2.5} /></button>
+        ${st.menu && html`<span class="who-menu" id="who-menu" onKeyDown=${e => { if (e.key === 'Escape') { this.setState({ menu: false }); this.whoBtn && this.whoBtn.focus(); } }}>
+          <span class="who-head"><strong>${st.user.display}</strong><span>${st.user.via === 'trial' ? 'Trial sign-in' : `${st.user.name} · signed in with company login`}</span></span>
+          ${st.hasHistory && html`<button type="button" onClick=${() => this.openActivity('mine')}>Your recent jobs</button>`}
+          ${st.aiOn && html`<button type="button" onClick=${() => this.openAssistants()}>Connect an AI assistant</button>`}
+          ${isAdmin && html`<span class="who-sep" aria-hidden="true"></span>
+            ${st.hasHistory && html`<button type="button" onClick=${() => this.openActivity('usage')}>Usage and audit log</button>`}
+            <button type="button" onClick=${() => this.openActivity('settings')}>Settings</button><button type="button" onClick=${() => this.openActivity('branding')}>Branding</button>`}
+          <span class="who-sep" aria-hidden="true"></span>
+          <button type="button" onClick=${() => this.signOutNow()}>Sign out</button>
+        </span>`}
+      </span>`}
+    </span>
+  </div>
+  ${st.mode === 'browser' && html`<div role="status" class="mode-bar">
+    <div class="wrap mode-bar-in"><${Icon} d=${P.wifiOff} size=${20} sw=${2.25} />
+      <span><b>Working in your browser only.</b> Files stay on this computer. Tools marked “Needs the server” are paused.</span>
+      ${st.modeReason !== 'demo' && html`<button type="button" class="mode-retry" disabled=${st.retrying} onClick=${() => this.retryServer()}>${st.retrying ? 'Trying…' : 'Try the server again'}</button>`}</div>
+  </div>`}
+  ${st.notice && st.noticeHidden !== st.notice && st.mode === 'server' && html`<div role="status" class="notice-bar">
+    <div class="wrap notice-in"><${Icon} d=${P.clock} size=${20} sw=${2.25}><circle cx="12" cy="12" r="10" /></${Icon}>
+      <span><b>${st.notice}</b> <span class="muted">From IT</span></span>
+      <button type="button" class="notice-x" aria-label="Hide this notice" onClick=${() => this.hideNotice()}><${Icon} d=${P.x} size=${16} sw=${2.5} /></button></div>
+  </div>`}
+</header>
+${st.lost && html`<div class="wrap lost-wrap"><article role="alert" class="lost-card">
+  <div class="lost-top"><${Icon} d=${P.wifiOff} size=${26} sw=${2.25} />
+    <span><strong>Can’t reach FileMill</strong><span>Your files are safe on this computer. Tools that work in your browser still work.</span></span></div>
+  <span class="muted lost-when">${st.retrying ? 'Trying again…' : `Trying again by itself in ${st.lostIn} second${st.lostIn === 1 ? '' : 's'}.`}</span>
+  <div class="lost-btns"><button type="button" class="btn-go" disabled=${st.retrying} onClick=${() => this.retryServer()}>Try again now</button>
+    <button type="button" class="btn-sec" onClick=${() => this.stayInBrowser()}>Keep working in browser mode</button></div>
+</article></div>`}
 
-${!activity && !assistantsPage && !wsView && st.active === 'edit' && html`<section class="wrap trust" aria-label="How your files are handled">
-  <div class="trust-in">
-    <div class="fact"><span class="fact-icon"><${Icon} d=${P.clock} size=${20}><circle cx="12" cy="12" r="10" /></${Icon}></span><span class="fact-text"><strong>${noKeep ? 'Nothing kept' : st.mode === 'server' ? `Deleted after ${ttlText}` : 'Stays on your computer'}</strong><span>${noKeep ? 'Files are deleted the moment your result comes back.' : st.mode === 'server' ? 'Results are removed from the server automatically.' : 'In this browser demo nothing is uploaded.'}</span></span></div>
-    <div class="fact"><span class="fact-icon"><${Icon} d=${P.file} size=${20} /></span><span class="fact-text"><strong>Originals untouched</strong><span>You get a new copy; the source never changes.</span></span></div>
-    <div class="fact"><span class="fact-icon"><${Icon} size=${20}><rect width="20" height="8" x="2" y="2" rx="2" /><rect width="20" height="8" x="2" y="14" rx="2" /></${Icon}></span><span class="fact-text"><strong>${deployed ? 'Company servers' : 'Prototype'}</strong><span>${deployed ? 'Files stay on company servers. No outside converter sites.' : 'Not on company servers yet. Use non-sensitive files.'}</span></span></div>
-  </div>
-</section>
-
-<section id="tools" class="wrap section" aria-labelledby="tools-h">
-  <div class="section-head">
-    <h2 id="tools-h">Edit tools</h2>
-    <p>Pick a tool to start the converter with it selected. Planned tools switch on as the server gets them.</p>
-  </div>
-  <div class="tool-grid">
-    ${toolCards.map(c => html`<button key=${c.label} type="button" class="tool-card" disabled=${c.planned} onClick=${c.go}>
-      <span class="tool-card-icon"><${Icon} d=${c.icon} size=${20} /></span>
-      <span class="tool-card-text"><strong>${c.label}</strong><span>${c.sub}</span></span>
-    </button>`)}
-    ${editor && html`<a class="tool-card" href=${editor.url} target="_blank" rel="noopener">
-      <span class="tool-card-icon"><${Icon} d=${P.external} size=${20} /></span>
-      <span class="tool-card-text"><strong>${editor.label}</strong><span>For power users · opens ${editorHost} in a new tab</span></span>
-    </a>`}
-  </div>
-</section>
-
-<section id="formats" class="wrap section last" aria-labelledby="fmt-h">
-  <div class="section-head">
-    <h2 id="fmt-h">What it converts</h2>
-    <p>Categories switch on as the server gets the engine for them. Anything unsupported is turned away with a clear message.</p>
-  </div>
-  <div class="cats">
-    ${E.CATALOG.map(c => {
-      const browser = st.mode === 'browser', state = c.live ? (browser ? 'here' : 'live') : c.built ? (browser ? 'server' : 'setup') : 'planned';
-      const pill = { here: 'Works here', live: 'Available', server: 'Needs the server', setup: 'Not set up on this server', planned: 'Not yet' }[state];
-      const need = { here: 'In this browser: PNG, JPG, WEBP, GIF and BMP in; PNG, JPG, WEBP and BMP out. HEIC, TIFF, ICO and the rest need the FileMill server.',
-        server: 'Built into FileMill; this page is running without its server.', setup: `Needs ${c.engine} on the server, which IT hasn't set up.`, planned: `Planned: needs ${c.engine} on the server.` }[state];
-      return html`<div key=${c.id} class=${`cat is-${state}`}>
-        <span class="cat-head"><strong>${c.name}</strong><span class="cat-pill">${pill}</span></span>
-        <span class="cat-io">${c.ins.join(' · ')} <b>→</b> ${c.outs.join(' · ')}</span>
-        ${need && html`<span class="cat-need">${need}</span>`}
-      </div>`; })}
-  </div>
-</section>`}
+<main id="main" tabindex="-1" class=${wsView ? 'is-ws' : ''} data-files=${st.files.length}>
+${activity || assistantsPage || wsView}
+${keyDialog}
+${!activity && !assistantsPage && !wsView && st.active === 'convert' && convertPage}
+${!activity && !assistantsPage && !wsView && st.active === 'edit' && editPage}
 </main>
 
 <footer class="wrap foot">

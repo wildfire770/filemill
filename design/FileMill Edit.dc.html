@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face { font-family: 'Sora'; font-weight: 400; font-display: swap; src: url(web/fonts/sora-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 600; font-display: swap; src: url(web/fonts/sora-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 700; font-display: swap; src: url(web/fonts/sora-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 800; font-display: swap; src: url(web/fonts/sora-latin-800-normal.woff2) format('woff2'); }
+:root {
+  --accent: #C6F24E; --band: #221E5C; --onBand: #FFFFFF; --onBandMuted: #CFCCF2; --bandTint: rgba(255,255,255,.09);
+  --color-base-100: #FFFFFF; --color-base-200: #F6F6FB; --color-base-300: #ECECF6; --line: #DCDBEC;
+  --color-base-content: #15132E; --muted: #575573; --brand: #4B3FD6; --color-primary-content: #FFFFFF; --tint: #E6E3FB;
+  --color-success: #1F6B48; --okTint: #E5F2EA; --color-warning: #FFF3D6; --color-warning-content: #6B4A00; --color-error: #A12622; --errTint: #FBE9E7;
+  --shadow: 0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18);
+  --dur-1: 120ms; --dur-2: 200ms; --dur-3: 300ms;
+  --ease-enter: cubic-bezier(.3,.7,.2,1); --ease-exit: cubic-bezier(.4,0,1,1); --ease-move: cubic-bezier(.45,0,.2,1);
+}
+[data-theme="dark"] {
+  color-scheme: dark; --band: #14123A; --onBand: #ECEBFA; --onBandMuted: #ABA8D6; --bandTint: rgba(255,255,255,.05);
+  --color-base-100: #16142E; --color-base-200: #0D0C1F; --color-base-300: #1F1C3D; --line: #2E2A55;
+  --color-base-content: #ECEBFA; --muted: #A3A0C8; --brand: #A49CFF; --color-primary-content: #120F33; --tint: #26225A;
+  --color-success: #7AD3A4; --okTint: #14302A; --color-warning: #2C2513; --color-warning-content: #F4CB6B; --color-error: #FF9A90; --errTint: #3A1E1C;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.5);
+}
+@media (prefers-reduced-motion: reduce) { :root { --dur-1: 0ms; --dur-2: 0ms; --dur-3: 0ms; } }
+html, body { margin: 0; background: #F6F6FB; font-family: 'Sora', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+*, *::before, *::after { box-sizing: border-box; }
+button, input { font-family: inherit; }
+a { color: var(--brand); text-underline-offset: 3px; }
+a:hover { color: var(--color-base-content); }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+</style>
+</helmet>
+<div ref="{{ rootRef }}" data-theme="{{ theme }}" onDragEnter="{{ pageDragEnter }}" onDragOver="{{ pageDragOver }}" onDrop="{{ pageDrop }}" style="min-height:100vh; background:var(--color-base-200); color:var(--color-base-content); font-family:'Sora',system-ui,sans-serif; padding-bottom:120px;">
+
+  <div data-m="page" aria-hidden="{{ wsHidden }}">
+  <header style="background:var(--band); color:var(--onBand); padding:16px 40px 96px;">
+    <div style="max-width:1360px; margin:0 auto; display:flex; flex-direction:column; gap:36px;">
+      <div style="display:flex; align-items:center; gap:24px; flex-wrap:wrap;">
+        <a href="#" aria-label="{{ brandHome }}" style="display:flex; align-items:center; gap:12px; color:var(--onBand); text-decoration:none;">
+          <span style="width:36px; height:36px; border-radius:10px; background:var(--accent); color:#15132E; display:grid; place-items:center; font-size:17px; font-weight:800;">{{ brandInitial }}</span>
+          <span style="display:flex; flex-direction:column; line-height:1.15;"><strong style="font-size:16px; font-weight:800;">{{ brandName }}</strong><span style="font-size:11px; font-weight:600; color:var(--onBandMuted);">Files, with FileMill</span></span>
+        </a>
+        <nav aria-label="Main" style="display:flex; gap:4px; font-size:15px; font-weight:700;">
+          <a href="FileMill%20Convert.dc.html" style="padding:10px 14px; border-radius:10px; color:var(--onBandMuted); text-decoration:none;" style-hover="color:var(--onBand); background:var(--bandTint);">Convert</a>
+          <a href="#" aria-current="page" style="padding:10px 14px; border-radius:10px; background:var(--bandTint); color:var(--onBand); text-decoration:none; box-shadow:inset 0 -3px 0 var(--accent);">Edit</a>
+          <a href="FileMill%20Check%20and%20Fix.dc.html" style="padding:10px 14px; border-radius:10px; color:var(--onBandMuted); text-decoration:none;" style-hover="color:var(--onBand); background:var(--bandTint);">Check</a>
+          <a href="FileMill%20Create.dc.html" style="padding:10px 14px; border-radius:10px; color:var(--onBandMuted); text-decoration:none;" style-hover="color:var(--onBand); background:var(--bandTint);">Create</a>
+        </nav>
+        <div style="margin-left:auto; display:flex; align-items:center; gap:8px;">
+          <button type="button" ref="{{ searchBtnRef }}" onClick="{{ openSearch }}" style="min-height:40px; min-width:240px; padding:0 8px 0 12px; border-radius:10px; border:0; background:var(--bandTint); color:var(--onBandMuted); font-size:14px; display:flex; align-items:center; gap:10px; cursor:pointer;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+            <span style="flex:1; text-align:left;">Find a tool</span>
+            <kbd style="padding:2px 6px; border-radius:6px; background:var(--bandTint); font-family:ui-monospace,Consolas,monospace; font-size:12px; color:var(--onBand);">Ctrl K</kbd>
+          </button>
+          <button type="button" onClick="{{ toggleTheme }}" aria-label="{{ themeLabel }}" title="{{ themeLabel }}" style="width:40px; height:40px; border-radius:10px; border:0; background:var(--bandTint); color:var(--onBand); display:grid; place-items:center; cursor:pointer;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
+          </button>
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <sc-if value="{{ inTool }}">
+          <button type="button" onClick="{{ backToGrid }}" style="align-self:flex-start; min-height:36px; padding:0 10px 0 6px; margin-left:-6px; border-radius:10px; border:0; background:transparent; color:var(--onBandMuted); font-size:14px; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer;" style-hover="background:var(--bandTint); color:var(--onBand);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5"></path></svg>All Edit tools</button>
+        </sc-if>
+        <h1 ref="{{ h1Ref }}" tabindex="-1" style="margin:0; font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.02em; outline:none;">{{ h1 }}</h1>
+        <p style="margin:0; font-size:16px; line-height:1.5; color:var(--onBandMuted); max-width:60ch;">{{ lede }}</p>
+      </div>
+    </div>
+  </header>
+
+  <main style="max-width:1360px; margin:-64px auto 0; padding:0 40px; display:flex; flex-direction:column; gap:32px;">
+
+    <!-- GRID -->
+    <sc-if value="{{ isGrid }}" hint-placeholder-val="{{ true }}">
+      <sc-if value="{{ filtered }}">
+        <div data-m="filter-bar" style="padding:16px 20px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+          <span style="display:flex; gap:6px;"><span style="width:40px; height:40px; border-radius:8px; background:#CFCCF2;"></span><span style="width:40px; height:40px; border-radius:8px; background:#BFE3CF;"></span><span style="width:40px; height:40px; border-radius:8px; background:#F3DDA6;"></span></span>
+          <span style="flex:1; min-width:220px; display:flex; flex-direction:column; gap:2px;"><strong style="font-size:17px;">Tools for your 3 photos</strong><span style="font-size:14px; color:var(--muted);">9.3 MB together. Best match first.</span></span>
+          <button type="button" onClick="{{ showAll }}" style="min-height:40px; padding:0 14px; border-radius:10px; border:0; background:var(--color-base-300); color:var(--color-base-content); font-size:14px; font-weight:700; cursor:pointer;">Show all tools</button>
+        </div>
+      </sc-if>
+      <sc-for list="{{ groups }}" as="g" hint-placeholder-count="4">
+        <section aria-labelledby="{{ g.hid }}" style="padding:20px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:14px;">
+          <div style="display:flex; align-items:baseline; gap:12px; flex-wrap:wrap;">
+            <h2 id="{{ g.hid }}" style="margin:0; font-size:20px; font-weight:800;">{{ g.t }}</h2>
+            <span style="font-size:14px; color:var(--muted);">{{ g.sub }}</span>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr)); gap:10px;">
+            <sc-for list="{{ g.tools }}" as="t">
+              <button type="button" data-m="tile" data-k="{{ t.id }}" onClick="{{ t.go }}" style="position:relative; text-align:left; padding:16px; border-radius:12px; border:0; background:var(--color-base-200); box-shadow:{{ t.ring }}; color:var(--color-base-content); display:flex; gap:14px; align-items:flex-start; cursor:pointer; transition:background-color var(--dur-1) var(--ease-enter);" style-hover="background:var(--tint);">
+                <span style="width:44px; height:44px; flex:none; border-radius:12px; background:var(--tint); color:var(--brand); display:grid; place-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ t.sw }}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ t.d }}"></path></svg></span>
+                <span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:4px;">
+                  <sc-if value="{{ t.best }}"><span style="font-size:11px; font-weight:800; color:var(--color-success);">Best match</span></sc-if>
+                  <strong style="font-size:16px;">{{ t.name }}</strong>
+                  <span style="font-size:13px; line-height:1.45; color:var(--muted);">{{ t.job }}</span>
+                  <sc-if value="{{ t.hands }}"><span style="margin-top:4px; align-self:flex-start; padding:3px 8px; border-radius:6px; background:var(--color-base-300); font-size:11px; font-weight:800; color:var(--muted); display:flex; align-items:center; gap:5px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path></svg>Opens full screen</span></sc-if>
+                </span>
+              </button>
+            </sc-for>
+          </div>
+        </section>
+      </sc-for>
+    </sc-if>
+
+    <!-- TOOL: empty start for any quick tool -->
+    <sc-if value="{{ isToolEmpty }}">
+      <section style="padding:16px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow);">
+        <div style="min-height:280px; padding:32px; border-radius:12px; border:2px dashed var(--line); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; text-align:center;">
+          <strong style="font-size:26px; font-weight:800;">{{ emptyDrop }}</strong>
+          <div style="display:flex; gap:16px; align-items:center;">
+            <button type="button" onClick="{{ toolSample }}" style="min-height:48px; padding:0 22px; border-radius:12px; border:0; background:var(--brand); color:var(--color-primary-content); font-size:16px; font-weight:700; cursor:pointer;">Choose files</button>
+            <button type="button" onClick="{{ toolSample }}" style="min-height:48px; padding:0 6px; border:0; background:transparent; color:var(--brand); font-size:15px; font-weight:700; text-decoration:underline; text-underline-offset:3px; cursor:pointer;">Try a sample</button>
+          </div>
+        </div>
+      </section>
+    </sc-if>
+
+    <!-- TOOL: shrink pictures -->
+    <sc-if value="{{ isShrink }}">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr)); gap:24px; align-items:start;">
+        <section aria-labelledby="sf-h" style="padding:20px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:14px;">
+          <div style="display:flex; align-items:baseline; gap:12px;"><h2 id="sf-h" style="margin:0; font-size:20px; font-weight:800;">{{ sListTitle }}</h2><span style="font-size:14px; color:var(--muted);">{{ sListSub }}</span></div>
+          <ul style="list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px;">
+            <sc-for list="{{ sRows }}" as="r" hint-placeholder-count="3">
+              <li data-m="row" data-k="{{ r.id }}" style="padding:10px; border-radius:12px; box-shadow:inset 0 0 0 1px var(--line); background:var(--color-base-100); display:flex; align-items:center; gap:14px;">
+                <span data-m="th" data-k="{{ r.id }}" style="width:52px; height:52px; flex:none; border-radius:10px; background:{{ r.thumb }}; transform-origin:0 0;"></span>
+                <span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:4px;">
+                  <span style="display:flex; align-items:center; gap:8px;"><strong style="font-size:15px; overflow-wrap:anywhere;">{{ r.name }}</strong><span style="padding:2px 7px; border-radius:6px; background:var(--color-base-300); font-size:11px; font-weight:800; color:var(--muted);">JPG</span></span>
+                  <span style="font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums;">{{ r.size }}<b style="color:var(--color-base-content);">{{ r.hint }}</b></span>
+                  <sc-if value="{{ r.working }}"><span style="width:100%; max-width:240px; height:6px; border-radius:3px; background:var(--color-base-300); overflow:hidden;"><span style="display:block; height:100%; background:var(--brand); transform:scaleX({{ r.prog }}); transform-origin:0 50%; transition:transform var(--dur-3) var(--ease-move);"></span></span></sc-if>
+                </span>
+                <sc-if value="{{ r.done }}">
+                  <span style="display:flex; gap:6px;"><button type="button" style="min-height:40px; padding:0 12px; border-radius:10px; border:0; background:var(--color-base-300); color:var(--color-base-content); font-size:13px; font-weight:700; cursor:pointer;">Save</button><button type="button" style="min-height:40px; padding:0 12px; border-radius:10px; border:0; background:var(--color-base-300); color:var(--color-base-content); font-size:13px; font-weight:700; cursor:pointer;">Copy</button></span>
+                </sc-if>
+                <sc-if value="{{ r.removable }}">
+                  <button type="button" onClick="{{ r.rm }}" aria-label="{{ r.rmLabel }}" style="width:40px; height:40px; flex:none; border-radius:10px; border:0; background:transparent; color:var(--muted); display:grid; place-items:center; cursor:pointer;" style-hover="background:var(--color-base-300); color:var(--color-base-content);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+                </sc-if>
+              </li>
+            </sc-for>
+          </ul>
+          <sc-if value="{{ note }}">
+            <div data-m="unote" role="status" onMouseEnter="{{ notePause }}" onMouseLeave="{{ noteResume }}" style="padding:8px 8px 8px 16px; border-radius:12px; background:#15132E; color:#FFFFFF; display:flex; align-items:center; gap:12px;">
+              <span data-m="unote-text" style="flex:1; min-width:0; font-size:14px; overflow-wrap:anywhere;">Removed “{{ noteName }}”</span>
+              <kbd style="font-family:ui-monospace,Consolas,monospace; font-size:12px; color:#CFCCF2;">Ctrl+Z</kbd>
+              <button type="button" onClick="{{ undo }}" style="min-height:40px; padding:0 16px; border-radius:10px; border:0; background:#C6F24E; color:#15132E; font-size:14px; font-weight:800; cursor:pointer;">Undo</button>
+            </div>
+          </sc-if>
+        </section>
+
+        <section aria-labelledby="so-h" style="padding:20px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:16px;">
+          <sc-if value="{{ shrinkNotDone }}">
+            <h2 id="so-h" style="margin:0; font-size:20px; font-weight:800;">How small?</h2>
+            <div role="radiogroup" aria-label="How small" style="display:flex; gap:4px; padding:4px; border-radius:12px; background:var(--color-base-300); flex-wrap:wrap;">
+              <sc-for list="{{ targets }}" as="o">
+                <button type="button" role="radio" aria-checked="{{ o.on }}" onClick="{{ o.go }}" style="flex:1; min-height:44px; padding:0 12px; border-radius:9px; border:0; background:{{ o.bg }}; box-shadow:{{ o.sh }}; color:var(--color-base-content); font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap;">{{ o.t }}</button>
+              </sc-for>
+            </div>
+            <p data-m="hint" aria-live="polite" style="margin:0; font-size:15px;"><b>{{ hintMain }}</b> <span style="color:var(--muted);">{{ hintSub }}</span></p>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <div style="position:relative; aspect-ratio:16/9; border-radius:12px; overflow:hidden; background:#CFCCF2;">
+                <span style="position:absolute; inset:0; display:grid; place-items:center; font-size:13px; font-weight:700; color:#15132E;">Preview of IMG_4821.jpg</span>
+                <span style="position:absolute; inset:0; background:#BFB9EE; clip-path:inset(0 0 0 {{ baPct }});"></span>
+                <span style="position:absolute; top:0; bottom:0; left:{{ baPct }}; width:2px; margin-left:-1px; background:#FFFFFF;"></span>
+                <span style="position:absolute; left:10px; top:10px; padding:4px 8px; border-radius:6px; background:rgba(21,19,46,.78); color:#FFFFFF; font-size:12px; font-weight:700;">Before · 3.1 MB</span>
+                <span style="position:absolute; right:10px; top:10px; padding:4px 8px; border-radius:6px; background:rgba(21,19,46,.78); color:#FFFFFF; font-size:12px; font-weight:700;">{{ afterTag }}</span>
+              </div>
+              <input type="range" min="0" max="100" value="{{ ba }}" onChange="{{ onBa }}" aria-label="Compare before and after" style="width:100%; accent-color:var(--brand);"></input>
+              <span style="font-size:13px; color:var(--muted);">Drag, or use the arrow keys, to compare. At this size the difference is hard to see.</span>
+            </div>
+            <sc-if value="{{ shrinkWorking }}">
+              <span style="min-height:52px; border-radius:12px; background:var(--color-base-300); display:flex; align-items:center; padding:0 18px; font-size:15px; font-weight:700;" aria-live="polite">Shrinking…</span>
+            </sc-if>
+            <sc-if value="{{ shrinkIdle }}">
+              <button type="button" onClick="{{ shrinkGo }}" style="min-height:52px; padding:0 18px; border-radius:12px; border:0; background:var(--brand); color:var(--color-primary-content); font-size:16px; font-weight:700; cursor:pointer;">{{ shrinkLabel }}</button>
+            </sc-if>
+          </sc-if>
+          <sc-if value="{{ shrinkDone }}">
+            <div data-m="done-panel" style="display:flex; flex-direction:column; gap:16px;">
+              <div style="padding:16px; border-radius:12px; background:var(--okTint); display:flex; gap:12px; align-items:flex-start;">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--color-success)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" style="flex:none;" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>
+                <span style="display:flex; flex-direction:column; gap:4px;"><strong id="so-h" style="font-size:20px; font-weight:800; color:var(--color-success);">All done</strong><span style="font-size:15px; font-variant-numeric:tabular-nums;">{{ doneStory }}</span></span>
+              </div>
+              <button type="button" style="min-height:52px; padding:0 18px; border-radius:12px; border:0; background:var(--brand); color:var(--color-primary-content); font-size:16px; font-weight:700; cursor:pointer;">{{ saveAll }}</button>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <span style="font-size:14px; font-weight:700;">Do something else with these</span>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <sc-for list="{{ handoff }}" as="h">
+                    <button type="button" onClick="{{ h.go }}" style="min-height:40px; padding:0 14px; border-radius:999px; border:0; background:var(--color-base-300); color:var(--color-base-content); font-size:14px; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer;" style-hover="background:var(--tint);">{{ h.t }}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg></button>
+                  </sc-for>
+                </div>
+              </div>
+            </div>
+          </sc-if>
+        </section>
+      </div>
+    </sc-if>
+
+    <!-- TOOL: copy text -->
+    <sc-if value="{{ isCopy }}">
+      <div style="display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:24px; align-items:start;">
+        <section aria-label="Your scan" style="padding:20px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:12px;">
+          <span style="width:100%; aspect-ratio:3/4; border-radius:10px; background:#FFFFFF; box-shadow:inset 0 0 0 1px var(--line); display:flex; flex-direction:column; gap:10px; padding:16% 12%;"><span style="height:8px; width:50%; background:#DCDBEC;"></span><span style="height:6px; background:#ECECF6;"></span><span style="height:6px; background:#ECECF6;"></span><span style="height:6px; width:80%; background:#ECECF6;"></span><span style="height:6px; background:#ECECF6;"></span><span style="height:6px; width:60%; background:#ECECF6;"></span></span>
+          <strong style="font-size:15px;">Scan 2026-10-27.jpg</strong>
+          <span style="font-size:13px; color:var(--muted);">1 page · 1.4 MB</span>
+        </section>
+        <section aria-labelledby="ct-h" style="padding:20px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:16px;">
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <h2 id="ct-h" style="margin:0; font-size:20px; font-weight:800;">The words in your scan</h2>
+            <span style="margin-left:auto; display:flex; gap:8px;">
+              <button type="button" onClick="{{ copyText }}" style="min-height:44px; min-width:120px; padding:0 18px; border-radius:12px; border:0; background:var(--brand); color:var(--color-primary-content); font-size:15px; font-weight:700; cursor:pointer;"><span data-m="copy-label" aria-live="polite">{{ copyLabel }}</span></button>
+              <button type="button" style="min-height:44px; padding:0 14px; border-radius:12px; border:0; background:var(--color-base-300); color:var(--color-base-content); font-size:14px; font-weight:700; cursor:pointer;">Save as text file</button>
+            </span>
+          </div>
+          <div style="padding:14px 16px; border-radius:12px; background:var(--color-warning); display:flex; gap:10px; align-items:flex-start;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--color-warning-content)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" style="flex:none;" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4M12 17h.01"></path></svg>
+            <span style="font-size:14px; line-height:1.5;"><b style="color:var(--color-warning-content);">Check names and numbers before you use them.</b> Reading a scan can mix up 0 and O, or 1 and l. Two words were hard to read and are marked <mark style="background:var(--tint); color:inherit; padding:0 3px; border-radius:3px;">like this</mark>.</span>
+          </div>
+          <div tabindex="0" aria-label="Text from the scan" style="max-width:68ch; padding:20px 24px; border-radius:12px; box-shadow:inset 0 0 0 1px var(--line); background:var(--color-base-200); font-size:16px; line-height:1.7; white-space:pre-wrap;">Northfield Housing
+14 Mill Lane, Harlow CM20 2QT
+
+27 October 2026
+
+Dear Mr <mark style="background:var(--tint); color:inherit; padding:0 3px; border-radius:3px;">Okonkwo</mark>,
+
+Thank you for reporting the damp in the back bedroom of Flat 6. A surveyor will visit on Tuesday 4 November between 9am and 1pm.
+
+Your reference is HSG-<mark style="background:var(--tint); color:inherit; padding:0 3px; border-radius:3px;">20481</mark>. Please quote it if you call us on 01279 555 0142.
+
+Yours sincerely,
+Repairs team</div>
+        </section>
+      </div>
+    </sc-if>
+
+    <!-- TOOL: error -->
+    <sc-if value="{{ isError }}">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr)); gap:24px; align-items:start;">
+        <section aria-label="Your file" style="padding:20px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:14px;">
+          <h2 style="margin:0; font-size:20px; font-weight:800;">Your file</h2>
+          <div style="padding:10px; border-radius:12px; box-shadow:inset 0 0 0 1px var(--line); display:flex; align-items:center; gap:14px;">
+            <span style="width:52px; height:52px; flex:none; border-radius:10px; background:#ECEBFA;"></span>
+            <span style="flex:1; display:flex; flex-direction:column; gap:4px;"><strong style="font-size:15px;">Site survey photos.pdf</strong><span style="font-size:13px; color:var(--muted);">24 pages · 18.4 MB · mostly photos</span></span>
+          </div>
+        </section>
+        <section aria-labelledby="er-h" data-m="err" style="padding:12px 12px 18px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:14px;">
+          <div style="padding:16px; border-radius:10px; background:var(--color-warning); display:flex; gap:12px; align-items:flex-start;">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="var(--color-warning-content)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" style="flex:none;" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4M12 17h.01"></path></svg>
+            <span style="display:flex; flex-direction:column; gap:6px;"><strong id="er-h" style="font-size:20px; font-weight:800; color:var(--color-warning-content);">It can’t get under 2 MB</strong><span style="font-size:15px; line-height:1.45;">The smallest it can make is 6.1 MB, because 24 pages of photos are a lot for one email.</span></span>
+          </div>
+          <div style="padding:0 6px; display:flex; flex-direction:column; gap:8px;">
+            <button type="button" onClick="{{ toggleWhy }}" aria-expanded="{{ whyExp }}" style="align-self:flex-start; min-height:36px; padding:0 10px 0 0; border:0; background:transparent; color:var(--color-base-content); font-size:14px; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transform:{{ whyChev }}; transition:transform var(--dur-2) var(--ease-move);" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>{{ whyLabel }}</button>
+            <sc-if value="{{ why }}">
+              <ul data-m="why" style="margin:0; padding:0 0 0 22px; display:flex; flex-direction:column; gap:6px; font-size:14px; line-height:1.45;">
+                <li>Photos were shrunk as far as they can go and still be readable</li>
+                <li>18.4 MB → 6.1 MB, 67% smaller</li>
+                <li>Two files of 12 pages each would be about 3 MB each</li>
+              </ul>
+            </sc-if>
+          </div>
+          <div style="padding:0 6px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <button type="button" style="min-height:44px; padding:0 18px; border-radius:12px; border:0; background:var(--brand); color:var(--color-primary-content); font-size:15px; font-weight:700; cursor:pointer;">Split it into 2 PDFs</button>
+          </div>
+        </section>
+      </div>
+    </sc-if>
+  </main>
+  </div>
+
+  <!-- WORKSPACE -->
+  <sc-if value="{{ wsOpen }}">
+    <div data-m="ws" role="dialog" aria-modal="true" aria-labelledby="ws-h" style="position:fixed; inset:0; z-index:30; background:var(--color-base-200); color:var(--color-base-content); padding:12px; display:flex; flex-direction:column; gap:12px; transform-origin:0 0;">
+      <div style="display:flex; align-items:center; gap:16px; padding:4px 4px 0;">
+        <span style="font-size:14px; font-weight:600; color:var(--muted);">Edit /</span>
+        <h2 id="ws-h" ref="{{ wsHRef }}" tabindex="-1" style="margin:0; font-size:18px; font-weight:800; outline:none;">{{ wsTitle }}</h2>
+        <span style="font-size:14px; color:var(--muted);">Lease renewal – Flat 6.pdf</span>
+        <button type="button" onClick="{{ closeWs }}" style="margin-left:auto; min-height:40px; padding:0 14px; border-radius:12px; border:0; background:var(--color-base-300); color:var(--color-base-content); font-size:14px; font-weight:700; display:flex; align-items:center; gap:8px; cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5"></path></svg>Back to Edit <span style="color:var(--muted); font-weight:600;">Esc</span></button>
+      </div>
+      <div style="flex:1; min-height:0; display:grid; grid-template-columns:132px minmax(0,1fr) 340px; gap:12px;">
+        <nav aria-label="Pages" style="padding:12px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:10px; overflow:auto;">
+          <strong style="font-size:13px; font-weight:800;">Pages</strong>
+          <sc-for list="{{ wsPages }}" as="p">
+            <button type="button" aria-current="{{ p.cur }}" onClick="{{ p.go }}" style="padding:6px; border-radius:10px; border:0; background:{{ p.bg }}; box-shadow:{{ p.ring }}; color:var(--color-base-content); display:flex; flex-direction:column; align-items:center; gap:4px; cursor:pointer;">
+              <span style="width:72px; aspect-ratio:595/842; background:#FFFFFF; box-shadow:0 0 0 1px #DCDBEC;"></span>
+              <span style="font-size:12px; font-weight:700;">{{ p.n }}</span>
+            </button>
+          </sc-for>
+        </nav>
+        <div style="border-radius:16px; background:var(--color-base-300); display:flex; align-items:flex-start; justify-content:center; padding:24px; overflow:auto;">
+          <div style="position:relative; width:min(100%,560px); aspect-ratio:595/842; background:#FFFFFF; color:#15132E; box-shadow:0 8px 24px -12px rgba(16,24,32,.35); padding:8% 9%; display:flex; flex-direction:column; gap:12px;">
+            <span style="height:10px; width:40%; background:#DCDBEC;"></span>
+            <span style="height:6px; background:#ECECF6;"></span><span style="height:6px; background:#ECECF6;"></span><span style="height:6px; width:85%; background:#ECECF6;"></span>
+            <span style="height:6px; background:#ECECF6;"></span><span style="height:6px; width:70%; background:#ECECF6;"></span>
+            <span style="height:6px; background:#ECECF6;"></span><span style="height:6px; width:90%; background:#ECECF6;"></span>
+            <div style="margin-top:auto; display:grid; grid-template-columns:1fr 1fr; gap:24px; align-items:end;">
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                <sc-if value="{{ sigPlaced }}">
+                  <span data-m="sig" tabindex="0" aria-label="Your signature, placed. Use arrow keys to move it." style="align-self:flex-start; padding:4px 10px; border-radius:6px; box-shadow:0 0 0 2px #4B3FD6; font-size:28px; font-style:italic; font-weight:600; letter-spacing:-.02em; color:#1A1A6E;">{{ sigText }}</span>
+                </sc-if>
+                <sc-if value="{{ sigEmpty }}">
+                  <button type="button" onClick="{{ placeSig }}" style="align-self:stretch; min-height:56px; border-radius:6px; border:2px dashed #4B3FD6; background:#E6E3FB; color:#4B3FD6; font-size:14px; font-weight:800; cursor:pointer;">Sign here</button>
+                </sc-if>
+                <span style="height:1px; background:#15132E;"></span>
+                <span style="font-size:11px; color:#575573;">Tenant signature</span>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                <sc-if value="{{ datePlaced }}"><span data-m="date" style="font-size:15px; font-weight:600;">28 October 2026</span></sc-if>
+                <span style="height:1px; background:#15132E;"></span>
+                <span style="font-size:11px; color:#575573;">Date</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside aria-label="{{ wsTitle }}" style="padding:18px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:16px; overflow:auto;">
+          <strong style="font-size:18px; font-weight:800;">{{ wsTitle }}</strong>
+          <sc-if value="{{ wsIsSign }}">
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <span style="font-size:14px; font-weight:700;">1 · Your signature</span>
+              <div role="radiogroup" aria-label="How to sign" style="display:flex; gap:4px; padding:4px; border-radius:12px; background:var(--color-base-300);">
+                <sc-for list="{{ sigModes }}" as="m"><button type="button" role="radio" aria-checked="{{ m.on }}" onClick="{{ m.go }}" style="flex:1; min-height:36px; border-radius:9px; border:0; background:{{ m.bg }}; box-shadow:{{ m.sh }}; color:var(--color-base-content); font-size:13px; font-weight:700; cursor:pointer;">{{ m.t }}</button></sc-for>
+              </div>
+              <input value="{{ sigText }}" onChange="{{ onSig }}" aria-label="Type your name" style="min-height:44px; padding:0 12px; border-radius:10px; border:0; box-shadow:inset 0 0 0 1px var(--line); background:var(--color-base-100); color:var(--color-base-content); font-size:15px;"></input>
+              <span style="min-height:64px; border-radius:10px; background:#FFFFFF; box-shadow:inset 0 0 0 1px var(--line); display:flex; align-items:center; padding:0 14px; font-size:28px; font-style:italic; font-weight:600; letter-spacing:-.02em; color:#1A1A6E;">{{ sigText }}</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <span style="font-size:14px; font-weight:700;">2 · Put it on the page</span>
+              <span style="font-size:13px; line-height:1.45; color:var(--muted);">Click “Sign here”, or press Enter on it. Move it with the arrow keys.</span>
+              <label style="display:flex; align-items:center; gap:10px; font-size:14px; cursor:pointer;"><input type="checkbox" checked="{{ addDate }}" onChange="{{ toggleDate }}" style="width:20px; height:20px; accent-color:var(--brand);"></input>Add today’s date</label>
+            </div>
+          </sc-if>
+          <sc-if value="{{ wsNotSign }}">
+            <span style="font-size:14px; line-height:1.5; color:var(--muted);">{{ wsJob }}</span>
+          </sc-if>
+          <button type="button" disabled="{{ wsSaveDis }}" style="margin-top:auto; min-height:52px; border-radius:12px; border:0; background:var(--brand); color:var(--color-primary-content); opacity:{{ wsSaveOp }}; font-size:16px; font-weight:700; cursor:pointer;">{{ wsSave }}</button>
+        </aside>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- SEARCH -->
+  <sc-if value="{{ isSearch }}">
+    <div data-m="back" onClick="{{ closeModal }}" style="position:fixed; inset:0; background:rgba(13,12,31,.5); z-index:40;"></div>
+    <div data-m="dlg" role="dialog" aria-modal="true" aria-label="Find a tool" style="position:fixed; left:50%; top:12vh; width:min(620px,calc(100vw - 48px)); margin-left:calc(min(620px,calc(100vw - 48px)) / -2); border-radius:16px; background:var(--color-base-100); color:var(--color-base-content); box-shadow:0 24px 48px -24px rgba(0,0,0,.45); z-index:41; overflow:hidden;">
+      <div style="display:flex; align-items:center; gap:12px; padding:0 16px; border-bottom:1px solid var(--line);">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+        <input ref="{{ qRef }}" value="{{ q }}" onChange="{{ onQ }}" onKeyDown="{{ onQKey }}" aria-label="Find a tool" placeholder="What do you want to do? e.g. make a PDF smaller" role="combobox" aria-expanded="true" aria-controls="sr-list" style="flex:1; min-height:56px; border:0; background:transparent; color:var(--color-base-content); font-size:16px; outline:none;"></input>
+        <kbd style="padding:2px 6px; border-radius:6px; background:var(--color-base-300); font-family:ui-monospace,Consolas,monospace; font-size:12px;">Esc</kbd>
+      </div>
+      <ul id="sr-list" role="listbox" style="list-style:none; margin:0; padding:8px; max-height:50vh; overflow:auto;">
+        <sc-for list="{{ sResults }}" as="r">
+          <li role="option" aria-selected="{{ r.sel }}" onClick="{{ r.go }}" onMouseEnter="{{ r.hover }}" style="padding:12px 14px; border-radius:10px; background:{{ r.bg }}; display:flex; align-items:center; gap:12px; cursor:pointer;">
+            <span style="flex:1; font-size:15px; font-weight:600;">{{ r.t }}</span>
+            <span style="font-size:12px; font-weight:700; color:var(--muted);">{{ r.a }}</span>
+          </li>
+        </sc-for>
+        <sc-if value="{{ sNone }}"><li style="padding:14px; font-size:14px; color:var(--muted);">No tool matches. Try other words, like “smaller” or “sign”.</li></sc-if>
+      </ul>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ showStates }}">
+    <div role="toolbar" aria-label="Mock states" style="position:fixed; left:50%; bottom:20px; transform:translateX(-50%); z-index:50; padding:6px; border-radius:14px; background:#15132E; color:#FFFFFF; box-shadow:0 12px 32px -12px rgba(0,0,0,.5); display:flex; gap:4px; align-items:center; flex-wrap:nowrap; overflow-x:auto; white-space:nowrap; max-width:calc(100vw - 32px);">
+      <span style="padding:0 8px; font-size:11px; font-weight:800; color:#CFCCF2; letter-spacing:.04em;">MOCK STATE</span>
+      <sc-for list="{{ stateBtns }}" as="b" hint-placeholder-count="8">
+        <button type="button" aria-pressed="{{ b.on }}" onClick="{{ b.go }}" style="min-height:34px; padding:0 10px; border-radius:9px; border:0; background:{{ b.bg }}; color:{{ b.c }}; font-size:12px; font-weight:700; cursor:pointer;">{{ b.t }}</button>
+      </sc-for>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;companyName&quot;: {&quot;editor&quot;: &quot;text&quot;, &quot;default&quot;: &quot;Northfield Housing&quot;, &quot;tsType&quot;: &quot;string&quot;, &quot;section&quot;: &quot;Admin branding&quot;}, &quot;showStates&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: true, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Mock&quot;}, &quot;slowMotion&quot;: {&quot;editor&quot;: &quot;range&quot;, &quot;default&quot;: 1, &quot;min&quot;: 1, &quot;max&quot;: 6, &quot;step&quot;: 1, &quot;unit&quot;: &quot;×&quot;, &quot;tsType&quot;: &quot;number&quot;, &quot;section&quot;: &quot;Motion&quot;}, &quot;reducedMotion&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: false, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Motion&quot;}}">
+const mb = x => x >= 1 ? `${x.toFixed(1)} MB` : `${Math.round(x * 1024)} KB`;
+const I = {
+  shrink: 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7',
+  resize: 'M21 3 9 15M21 3v6M21 3h-6M3 9V5a2 2 0 0 1 2-2h4M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4',
+  crop: 'M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2',
+  cutout: 'M6 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12',
+  blur: 'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01',
+  compress: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4M9 13l3 3 3-3M12 10v6',
+  split: 'M12 3v18M3 7h5M3 12h5M3 17h5M16 7h5M16 12h5M16 17h5',
+  protect: 'M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM7 11V7a5 5 0 0 1 10 0v4',
+  sign: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z',
+  redact: 'M3 5h18v4H3zM3 13h10v4H3zM17 13h4v4h-4z',
+  pages: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
+  searchable: 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h8M7 12h10M7 16h6',
+  copytext: 'M8 8h12v12H8zM4 16V4h12',
+  combine: 'M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3M12 8v8M8 12h8',
+  rename: 'M4 7V4h16v3M9 20h6M12 4v16'
+};
+const TOOLS = [
+  { id: 'shrink', g: 0, name: 'Shrink pictures', job: 'Get under 2 MB for email.', fit: 9 },
+  { id: 'resize', g: 0, name: 'Resize pictures', job: 'Make them a set width, like 1200 px.', fit: 8 },
+  { id: 'crop', g: 0, name: 'Crop and rotate', job: 'Trim the edges or straighten a photo.', hands: 1, fit: 5 },
+  { id: 'cutout', g: 0, name: 'Cut out', job: 'Remove the background behind a person or product.', hands: 1, fit: 4 },
+  { id: 'blur', g: 0, name: 'Blur or pixelate', job: 'Hide faces, names or number plates.', hands: 1, fit: 6 },
+  { id: 'compress', g: 1, name: 'Make a PDF smaller', job: 'Small enough to email.' },
+  { id: 'split', g: 1, name: 'Split a PDF', job: 'Take pages out into new files.' },
+  { id: 'protect', g: 1, name: 'Protect a PDF', job: 'Add a password before you send it.' },
+  { id: 'sign', g: 1, name: 'Sign a PDF', job: 'Add your signature and the date.', hands: 1 },
+  { id: 'redact', g: 1, name: 'Black out (Redact)', job: 'Remove names and numbers for good.', hands: 1 },
+  { id: 'pages', g: 1, name: 'Sort PDF pages', job: 'Turn, move or delete pages.', hands: 1 },
+  { id: 'searchable', g: 2, name: 'Make a scan searchable', job: 'So you can find and copy its words.' },
+  { id: 'copytext', g: 2, name: 'Copy text', job: 'Get the words out of a photo or scan.', fit: 7 },
+  { id: 'combine', g: 3, name: 'Combine PDFs', job: 'Join several PDFs into one.' },
+  { id: 'rename', g: 3, name: 'Rename files', job: 'Give a batch tidy names, like “Invoice 001”.', fit: 3 }
+];
+const GROUPS = [
+  { t: 'Pictures', sub: 'Photos, screenshots and images' },
+  { t: 'PDFs', sub: 'Letters, forms and contracts' },
+  { t: 'Scans', sub: 'Paper you photographed or scanned' },
+  { t: 'Lots of files', sub: 'Do the same thing to many at once' }
+];
+const PHOTOS = [
+  { id: 'p1', name: 'IMG_4821.jpg', mb: 3.1, thumb: '#CFCCF2' },
+  { id: 'p2', name: 'IMG_4822.jpg', mb: 2.8, thumb: '#BFE3CF' },
+  { id: 'p3', name: 'IMG_4823.jpg', mb: 3.4, thumb: '#F3DDA6' }
+];
+const TARGETS = { 'Under 2 MB in total': .205, 'Under 1 MB each': .29, 'Under 500 KB each': .15 };
+const SEARCH = [
+  ...TOOLS.map(t => ({ t: t.name, a: 'Edit', s: t.job, tool: t.id })),
+  { t: 'iPhone photos to JPG', a: 'Convert', s: 'heic jpg iphone' },
+  { t: 'Pictures into a PDF', a: 'Convert', s: 'pictures pdf' },
+  { t: 'Is this message a scam?', a: 'Check', s: 'scam text phishing' },
+  { t: 'Why won’t this file open?', a: 'Check', s: 'open broken file' }
+];
+const SYN = { shrink: 'compress smaller reduce email photo', compress: 'smaller reduce email', combine: 'merge join', sign: 'signature', redact: 'hide black private', copytext: 'ocr text words', searchable: 'ocr' };
+
+class Component extends DCLogic {
+  state = { theme: 'light', view: 'grid', filtered: false, tool: null, files: PHOTOS, target: 'Under 2 MB in total', ba: 50, sh: 'idle', prog: {}, note: null, copied: false, why: false, ws: null, sig: false, sigText: 'Jane Okafor', sigMode: 'Type', addDate: true, modal: null, q: '', sel: 0, mock: 'Tool grid' };
+  E = { enter: 'cubic-bezier(.3,.7,.2,1)', exit: 'cubic-bezier(.4,0,1,1)', move: 'cubic-bezier(.45,0,.2,1)' };
+  rootRef = el => { this.root = el; };
+  searchBtnRef = el => { this.searchBtn = el; };
+  qRef = el => { this.qEl = el; };
+  h1Ref = el => { this.h1 = el; };
+  wsHRef = el => { this.wsH = el; };
+  k() { return Math.max(1, +(this.props.slowMotion ?? 1)); }
+  reduced() { return !!this.props.reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  dur(n) { if (this.reduced()) return 0; const v = this.root ? parseFloat(getComputedStyle(this.root).getPropertyValue(`--dur-${n}`)) : NaN; return (isNaN(v) ? [0, 120, 200, 300][n] : v) * this.k(); }
+  play(el, kf, d, e, o = {}) {
+    if (!el || !el.animate) return Promise.resolve();
+    return el.animate(kf, { duration: this.dur(d), easing: this.E[e] || e, delay: (o.delay || 0) * this.k(), fill: o.fill || 'backwards' }).finished.catch(() => {});
+  }
+  $(s) { return this.root ? this.root.querySelector(s) : null; }
+  $$(s) { return this.root ? [...this.root.querySelectorAll(s)] : []; }
+  set(s) { return new Promise(r => this.setState(s, r)); }
+  wait(ms) { return new Promise(r => setTimeout(r, ms)); }
+  rects(s) { const m = new Map(); this.$$(s).forEach(el => m.set(el.dataset.k, el.getBoundingClientRect())); return m; }
+  flip(s, first) {
+    const enter = [];
+    this.$$(s).forEach(el => {
+      el.getAnimations().forEach(a => a.cancel());
+      const a = first.get(el.dataset.k), b = el.getBoundingClientRect();
+      if (!a) { enter.push(el); return; }
+      const dx = a.left - b.left, dy = a.top - b.top;
+      if (Math.abs(dx) + Math.abs(dy) > .5) this.play(el, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], 3, 'move');
+    });
+    return enter;
+  }
+  enterAll(s, rise = 6) { this.$$(s).forEach((el, i) => this.play(el, [{ opacity: 0, transform: `translateY(${rise}px)` }, { opacity: 1, transform: 'none' }], 2, 'enter', { delay: Math.min(i, 5) * 30 })); }
+
+  componentDidMount() {
+    this.onKey = e => {
+      const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+      if (mod && k === 'k') { e.preventDefault(); this.state.modal ? this.closeModal() : this.openSearch(); }
+      else if (e.key === 'Escape') { if (this.state.modal) { e.preventDefault(); this.closeModal(); } else if (this.state.ws) { e.preventDefault(); this.closeWs(); } }
+      else if (mod && k === 'z' && this.state.note && !/input|textarea/i.test(e.target.tagName)) { e.preventDefault(); this.undo(); }
+      else if (this.state.ws && document.activeElement && document.activeElement.dataset.m === 'sig' && e.key.startsWith('Arrow')) {
+        e.preventDefault(); const el = document.activeElement, step = e.shiftKey ? 10 : 2;
+        this.sx = (this.sx || 0) + (e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0);
+        this.sy = (this.sy || 0) + (e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0);
+        el.style.transform = `translate(${this.sx}px,${this.sy}px)`;
+      }
+    };
+    document.addEventListener('keydown', this.onKey);
+  }
+  componentDidUpdate() { const p = this.$('[data-m=page]'); if (p) p.inert = !!this.state.ws; }
+  componentWillUnmount() { document.removeEventListener('keydown', this.onKey); clearTimeout(this.nT); this.cancelled = true; }
+
+  // navigation
+  swapMain = async (patch, mock) => {
+    this.cancelled = true; clearTimeout(this.nT);
+    await this.set({ ...patch, note: null, mock: mock || this.state.mock });
+    this.play(this.$('main'), [{ opacity: 0, transform: 'translateX(12px)' }, { opacity: 1, transform: 'none' }], 2, 'enter');
+    this.h1?.focus({ preventScroll: true });
+  };
+  openTool = id => async () => {
+    const t = TOOLS.find(x => x.id === id);
+    if (t.hands) return this.openWs(id);
+    const map = { shrink: ['shrink', 'Shrink'], resize: ['shrink', 'Shrink'], copytext: ['copy', 'Copy text'], compress: ['error', 'Error'] };
+    const has = this.state.filtered && map[id];
+    this.swapMain({ view: has ? map[id][0] : 'toolEmpty', tool: id, sh: 'idle', prog: {}, files: PHOTOS, why: false, copied: false }, has ? map[id][1] : this.state.mock);
+  };
+  toolSample = () => {
+    const id = this.state.tool, g = TOOLS.find(x => x.id === id).g;
+    if (g === 0 || id === 'rename') this.swapMain({ view: 'shrink', tool: 'shrink', files: PHOTOS, sh: 'idle' }, 'Shrink');
+    else if (g === 2) this.swapMain({ view: 'copy', tool: 'copytext' }, 'Copy text');
+    else this.swapMain({ view: 'error', tool: 'compress', why: false }, 'Error');
+  };
+  backToGrid = () => this.swapMain({ view: 'grid', tool: null }, this.state.filtered ? 'Filtered' : 'Tool grid');
+  showAll = async () => { const f = this.rects('[data-m=tile]'); await this.set({ filtered: false, mock: 'Tool grid' }); this.flip('[data-m=tile]', f).forEach(el => this.play(el, [{ opacity: 0 }, { opacity: 1 }], 2, 'enter')); };
+  filterNow = async () => { await this.set({ view: 'grid', filtered: true, tool: null, mock: 'Filtered' }); this.play(this.$('[data-m=filter-bar]'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 2, 'enter'); this.enterAll('[data-m=tile]', 4); };
+  pageDragEnter = e => { if (this.state.view === 'grid' && !this.state.ws) e.preventDefault(); };
+  pageDragOver = e => { if (this.state.view === 'grid' && !this.state.ws) e.preventDefault(); };
+  pageDrop = e => { if (this.state.view !== 'grid' || this.state.ws) return; e.preventDefault(); this.filterNow(); };
+
+  // shrink
+  remove = id => async () => {
+    const el = this.$(`[data-m=row][data-k="${id}"]`); if (!el || el.dataset.gone) return;
+    el.dataset.gone = '1';
+    await this.play(el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.98)' }], 1, 'exit', { fill: 'forwards' });
+    const f = this.rects('[data-m=row]'), had = !!this.state.note;
+    const idx = this.state.files.findIndex(x => x.id === id), file = this.state.files[idx];
+    await this.set(s => ({ files: s.files.filter(x => x.id !== id), note: { file, idx } }));
+    this.flip('[data-m=row]', f);
+    if (had) this.play(this.$('[data-m=unote-text]'), [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], 1, 'enter');
+    else this.play(this.$('[data-m=unote]'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 2, 'enter');
+    this.armNote();
+  };
+  armNote() { clearTimeout(this.nT); this.nT = setTimeout(this.hideNote, 10000); }
+  hideNote = async () => { await this.play(this.$('[data-m=unote]'), [{ opacity: 1 }, { opacity: 0 }], 1, 'exit', { fill: 'forwards' }); this.setState({ note: null }); };
+  undo = async () => {
+    const n = this.state.note; if (!n) return;
+    clearTimeout(this.nT);
+    const f = this.rects('[data-m=row]');
+    await this.set(s => { const files = [...s.files]; files.splice(n.idx, 0, n.file); return { files, note: null }; });
+    this.flip('[data-m=row]', f).forEach(el => { delete el.dataset.gone; this.play(el, [{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], 2, 'enter'); });
+  };
+  setTarget = t => async () => { if (t === this.state.target) return; await this.set({ target: t }); this.play(this.$('[data-m=hint]'), [{ opacity: 0 }, { opacity: 1 }], 1, 'enter'); };
+  shrinkGo = async () => {
+    if (!this.state.files.length) return;
+    this.cancelled = false; clearTimeout(this.nT);
+    const prog = {}; this.state.files.forEach(f => { prog[f.id] = 0; });
+    await this.set({ sh: 'working', prog, note: null });
+    for (const f of this.state.files) for (const p of [.5, 1]) { await this.wait(240); if (this.cancelled) return; this.setState(s => ({ prog: { ...s.prog, [f.id]: p } })); }
+    await this.wait(160); if (this.cancelled) return;
+    await this.set({ sh: 'done', mock: 'Shrink done' });
+    this.play(this.$('[data-m=done-panel]'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 2, 'enter');
+  };
+
+  // copy text
+  copyText = async () => {
+    try { await navigator.clipboard.writeText('Northfield Housing letter'); } catch (e) {}
+    await this.set({ copied: true });
+    this.play(this.$('[data-m=copy-label]'), [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], 1, 'enter');
+    clearTimeout(this.cT); this.cT = setTimeout(() => this.setState({ copied: false }), 2000);
+  };
+  toggleWhy = async () => { const o = !this.state.why; await this.set({ why: o }); if (o) this.enterAll('[data-m=why] li', 4); };
+
+  // workspace: tile grows into the full screen and back
+  tileT(id) {
+    const tile = this.$(`[data-m=tile][data-k="${id}"]`); if (!tile) return null;
+    const r = tile.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
+    return `translate(${r.left}px,${r.top}px) scale(${r.width / W},${r.height / H})`;
+  }
+  openWs = async id => {
+    const from = this.tileT(id);
+    this.wsFrom = id; this.sx = this.sy = 0;
+    await this.set({ ws: id, sig: false, mock: id === 'sign' ? 'Workspace' : this.state.mock });
+    const ws = this.$('[data-m=ws]');
+    if (from) this.play(ws, [{ transform: from }, { transform: 'none' }], 3, 'move');
+    this.play(ws, [{ opacity: 0 }, { opacity: 1 }], 2, 'enter');
+    this.wsH?.focus({ preventScroll: true });
+  };
+  closeWs = async () => {
+    if (!this.state.ws || this.wsClosing) return;
+    this.wsClosing = true;
+    const ws = this.$('[data-m=ws]'), to = this.tileT(this.state.ws);
+    await Promise.all([to ? this.play(ws, [{ transform: 'none' }, { transform: to }], 3, 'move', { fill: 'forwards' }) : null, this.play(ws, [{ opacity: 1 }, { opacity: 0 }], 1, 'exit', { fill: 'forwards', delay: to ? 180 : 0 })]);
+    this.wsClosing = false;
+    const id = this.state.ws;
+    await this.set({ ws: null, mock: this.state.filtered ? 'Filtered' : 'Tool grid' });
+    this.$(`[data-m=tile][data-k="${id}"]`)?.focus({ preventScroll: true });
+  };
+  placeSig = async () => {
+    await this.set({ sig: true });
+    this.play(this.$('[data-m=sig]'), [{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], 2, 'enter');
+    if (this.state.addDate) this.play(this.$('[data-m=date]'), [{ opacity: 0 }, { opacity: 1 }], 2, 'enter', { delay: 30 });
+    this.$('[data-m=sig]')?.focus({ preventScroll: true });
+  };
+
+  // search
+  openSearch = async () => {
+    await this.set({ modal: 'search', q: '', sel: 0 });
+    this.play(this.$('[data-m=back]'), [{ opacity: 0 }, { opacity: 1 }], 2, 'enter');
+    this.play(this.$('[data-m=dlg]'), [{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], 2, 'enter');
+    this.qEl?.focus({ preventScroll: true });
+  };
+  closeModal = async () => {
+    if (!this.state.modal || this.closing) return;
+    this.closing = true;
+    await Promise.all([this.play(this.$('[data-m=back]'), [{ opacity: 1 }, { opacity: 0 }], 1, 'exit', { fill: 'forwards' }), this.play(this.$('[data-m=dlg]'), [{ opacity: 1 }, { opacity: 0, transform: 'scale(.98)' }], 1, 'exit', { fill: 'forwards' })]);
+    this.closing = false;
+    await this.set({ modal: null });
+    this.searchBtn?.focus({ preventScroll: true });
+  };
+  sList() { const q = this.state.q.trim().toLowerCase(); return q ? SEARCH.filter(r => q.split(/\s+/).every(w => (r.t + ' ' + r.s + ' ' + (SYN[r.tool] || '')).toLowerCase().includes(w))) : SEARCH.slice(0, 8); }
+  runResult = async r => { await this.set({ modal: null }); if (r.tool) { if (this.state.ws) await this.set({ ws: null }); if (this.state.view !== 'grid') await this.set({ view: 'grid' }); this.openTool(r.tool)(); } else window.location.href = r.a === 'Convert' ? 'FileMill%20Convert.dc.html' : 'FileMill%20Check%20and%20Fix.dc.html'; };
+  onQ = e => this.setState({ q: e.target.value, sel: 0 });
+  onQKey = e => {
+    const list = this.sList();
+    if (e.key === 'ArrowDown') { e.preventDefault(); this.setState(s => ({ sel: Math.min(s.sel + 1, list.length - 1) })); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); this.setState(s => ({ sel: Math.max(s.sel - 1, 0) })); }
+    else if (e.key === 'Enter' && list[this.state.sel]) { e.preventDefault(); this.runResult(list[this.state.sel]); }
+  };
+
+  mockGo = t => async () => {
+    this.cancelled = true; clearTimeout(this.nT);
+    if (t === 'Light' || t === 'Dark') return this.setState({ theme: t.toLowerCase() });
+    if (this.state.ws && t !== 'Workspace') await this.set({ ws: null });
+    if (t === 'Tool grid') return this.swapMain({ view: 'grid', filtered: false, tool: null }, t);
+    if (t === 'Filtered') return this.filterNow();
+    if (t === 'Shrink') return this.swapMain({ view: 'shrink', tool: 'shrink', files: PHOTOS, sh: 'idle', prog: {}, filtered: true }, t);
+    if (t === 'Shrink done') { const prog = {}; PHOTOS.forEach(f => { prog[f.id] = 1; }); return this.swapMain({ view: 'shrink', tool: 'shrink', files: PHOTOS, sh: 'done', prog }, t); }
+    if (t === 'Copy text') return this.swapMain({ view: 'copy', tool: 'copytext' }, t);
+    if (t === 'Error') return this.swapMain({ view: 'error', tool: 'compress', why: false }, t);
+    if (t === 'Workspace') { if (this.state.view !== 'grid' || this.state.filtered) await this.set({ view: 'grid', filtered: false }); return this.openWs('sign'); }
+  };
+  toggleTheme = () => this.setState(s => ({ theme: s.theme === 'dark' ? 'light' : 'dark' }));
+
+  renderVals() {
+    const s = this.state, tool = TOOLS.find(t => t.id === s.tool);
+    const mkTile = (t, best) => ({ ...t, d: I[t.id], sw: t.id === 'blur' ? 3 : 2, best, hands: !!t.hands, ring: best ? 'inset 0 0 0 2px var(--color-success)' : 'none', go: this.openTool(t.id) });
+    let groups;
+    if (s.filtered) {
+      const fit = TOOLS.filter(t => t.fit).sort((a, b) => b.fit - a.fit);
+      groups = [{ t: 'Fits your photos', sub: `${fit.length} tools`, hid: 'g-fit', tools: fit.map((t, i) => mkTile(t, i === 0)) }];
+    } else groups = GROUPS.map((g, gi) => ({ ...g, hid: 'g' + gi, tools: TOOLS.filter(t => t.g === gi).map(t => mkTile(t, false)) }));
+
+    const ratio = TARGETS[s.target], files = s.files, tot = files.reduce((a, f) => a + f.mb, 0), outTot = tot * ratio;
+    const sRows = files.map(f => {
+      const p = s.prog[f.id], out = f.mb * ratio;
+      return { ...f, size: mb(f.mb), hint: s.sh === 'done' ? ` → ${mb(out)}, ${Math.round((1 - ratio) * 100)}% smaller` : ` → about ${mb(out)}`, working: s.sh === 'working', prog: p || 0, done: s.sh === 'done', removable: s.sh === 'idle', rm: this.remove(f.id), rmLabel: `Remove ${f.name}` };
+    });
+    const nPh = files.length, phW = nPh === 1 ? '1 photo' : `${nPh} photos`;
+
+    const wsT = s.ws ? TOOLS.find(t => t.id === s.ws) : null;
+    const brand = this.props.companyName ?? 'Northfield Housing';
+    const mocks = ['Tool grid', 'Filtered', 'Shrink', 'Shrink done', 'Copy text', 'Workspace', 'Error'];
+    const stateBtns = [...mocks.map(t => ({ t, on: s.mock === t })), { t: 'Light', on: s.theme === 'light' }, { t: 'Dark', on: s.theme === 'dark' }]
+      .map(b => ({ t: b.t, on: b.on ? 'true' : 'false', bg: b.on ? '#C6F24E' : 'rgba(255,255,255,.08)', c: b.on ? '#15132E' : '#FFFFFF', go: this.mockGo(b.t) }));
+    const seg = (list, cur, fn) => list.map(t => ({ t, on: cur === t ? 'true' : 'false', bg: cur === t ? 'var(--color-base-100)' : 'transparent', sh: cur === t ? 'var(--shadow)' : 'none', go: fn(t) }));
+    const sl = this.sList();
+    const emptyDrops = { 0: 'Drop pictures here', 1: 'Drop a PDF here', 2: 'Drop a scan here', 3: 'Drop the files here' };
+
+    return {
+      rootRef: this.rootRef, searchBtnRef: this.searchBtnRef, qRef: this.qRef, h1Ref: this.h1Ref, wsHRef: this.wsHRef,
+      theme: s.theme, themeLabel: s.theme === 'dark' ? 'Switch to light' : 'Switch to dark', toggleTheme: this.toggleTheme,
+      brandName: brand, brandInitial: brand.trim()[0] || 'F', brandHome: `${brand} home`,
+      openSearch: this.openSearch, closeModal: this.closeModal,
+      pageDragEnter: this.pageDragEnter, pageDragOver: this.pageDragOver, pageDrop: this.pageDrop,
+      inTool: s.view !== 'grid', backToGrid: this.backToGrid,
+      h1: tool && s.view !== 'grid' ? tool.name : 'Edit',
+      lede: tool && s.view !== 'grid' ? tool.job : 'Change a file without changing its type. Pick what you have, or drop files to see what fits.',
+      isGrid: s.view === 'grid', filtered: s.filtered, groups, showAll: this.showAll,
+      isToolEmpty: s.view === 'toolEmpty', emptyDrop: tool ? emptyDrops[tool.g] : '', toolSample: this.toolSample,
+      isShrink: s.view === 'shrink', sRows, sListTitle: s.sh === 'done' ? 'Ready' : 'Your photos', sListSub: `${phW} · ${mb(tot)}`,
+      note: !!s.note, noteName: s.note ? s.note.file.name : '', undo: this.undo, notePause: () => clearTimeout(this.nT), noteResume: () => { if (this.state.note) this.armNote(); },
+      shrinkNotDone: s.sh !== 'done', shrinkDone: s.sh === 'done', shrinkWorking: s.sh === 'working', shrinkIdle: s.sh === 'idle',
+      targets: seg(Object.keys(TARGETS), s.target, this.setTarget),
+      hintMain: nPh ? `About ${mb((files[0] || PHOTOS[0]).mb * ratio)} each` : 'No photos', hintSub: nPh ? `${mb(outTot)} in total, ${Math.round((1 - ratio) * 100)}% smaller.` : '',
+      ba: s.ba, baPct: `${s.ba}%`, onBa: e => this.setState({ ba: +e.target.value }), afterTag: `After · about ${mb(3.1 * ratio)}`,
+      shrinkGo: this.shrinkGo, shrinkLabel: nPh ? `Shrink ${phW}` : 'Add photos first',
+      doneStory: `${phW[0].toUpperCase() + phW.slice(1)}: ${mb(tot)} → ${mb(outTot)}, ${Math.round((1 - ratio) * 100)}% smaller`,
+      saveAll: nPh > 1 ? `Save all (${nPh} files, zip)` : 'Save',
+      handoff: [{ t: 'Put them in one PDF', go: () => { window.location.href = 'FileMill%20Convert.dc.html'; } }, { t: 'Blur faces', go: () => this.swapMain({ view: 'grid', tool: null }).then(() => this.openWs('blur')) }, { t: 'Rename them', go: this.openTool('rename') }],
+      isCopy: s.view === 'copy', copyText: this.copyText, copyLabel: s.copied ? 'Copied' : 'Copy text',
+      isError: s.view === 'error', why: s.why, whyExp: s.why ? 'true' : 'false', whyChev: s.why ? 'rotate(180deg)' : 'none', whyLabel: s.why ? 'Hide the reasons' : 'Why? 3 reasons', toggleWhy: this.toggleWhy,
+      wsOpen: !!s.ws, wsHidden: s.ws ? 'true' : 'false', closeWs: this.closeWs, wsTitle: wsT ? wsT.name : '', wsJob: wsT ? wsT.job : '', wsIsSign: s.ws === 'sign', wsNotSign: !!s.ws && s.ws !== 'sign',
+      wsPages: [1, 2, 3].map(n => ({ n: `Page ${n}`, cur: n === 3 ? 'page' : 'false', bg: n === 3 ? 'var(--tint)' : 'transparent', ring: n === 3 ? 'inset 0 0 0 2px var(--brand)' : 'none', go: () => {} })),
+      sigPlaced: s.sig, sigEmpty: !s.sig, placeSig: this.placeSig, sigText: s.sigText, onSig: e => this.setState({ sigText: e.target.value }),
+      sigModes: seg(['Type', 'Draw', 'Upload'], s.sigMode, t => () => this.setState({ sigMode: t })),
+      addDate: s.addDate, toggleDate: () => this.setState(x => ({ addDate: !x.addDate })), datePlaced: s.sig && s.addDate,
+      wsSave: s.ws === 'sign' ? (s.sig ? 'Save signed PDF' : 'Place your signature first') : 'Save as new file', wsSaveDis: s.ws === 'sign' && !s.sig, wsSaveOp: s.ws === 'sign' && !s.sig ? .5 : 1,
+      isSearch: s.modal === 'search', q: s.q, onQ: this.onQ, onQKey: this.onQKey, sNone: sl.length === 0,
+      sResults: sl.map((r, i) => ({ ...r, sel: i === s.sel ? 'true' : 'false', bg: i === s.sel ? 'var(--tint)' : 'transparent', go: () => this.runResult(r), hover: () => this.setState({ sel: i }) })),
+      showStates: this.props.showStates ?? true, stateBtns
+    };
+  }
+}
+</script>
+</body>
+</html>

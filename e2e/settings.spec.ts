@@ -38,14 +38,14 @@ test('an admin switches off Redact PDF and WEBP; staff no longer see them, and t
   await page.screenshot({ path: 'screenshots/desktop-light-admin-settings.png', fullPage: true, animations: 'disabled' });
 
   const { ctx, page: staff } = await staffPage(browser);
-  await expect(staff.locator('.tool-card', { hasText: 'Redact PDF' })).toHaveCount(0);
+  await expect(staff.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Redact PDF/ })).toHaveCount(0);
   await staff.keyboard.press('Control+k');
   await staff.getByRole('combobox').fill('black out');
   await expect(staff.getByRole('option')).toHaveCount(0);
   await staff.keyboard.press('Escape');
+  await staff.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await staff.locator('input[type=file]').setInputFiles([fx('photo_rotated.jpg')]);
-  await staff.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await expect(staff.getByRole('group', { name: 'Common formats' }).getByRole('button')).toHaveText([/PNG/, /JPG/, /PDF/]);
+  await expect(staff.getByRole('radiogroup', { name: 'Turn into' }).getByRole('radio')).toHaveText([/^JPG/, /^PNG/, /^PDF/, /^SVG/]);
   const refused = await staff.evaluate(async () => {
     const fd = new FormData(); fd.append('file', new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])]), 'x.png'); fd.append('to', 'webp');
     const r = await fetch('/api/convert', { method: 'POST', body: fd }); return [r.status, (await r.json()).detail];
@@ -67,12 +67,12 @@ test('no-retention mode: the page says nothing is kept, and recent results switc
   await expect(page.getByText('Saved. The changes apply for everyone now.')).toBeVisible();
 
   const { ctx, page: staff } = await staffPage(browser);
-  await expect(staff.locator('.trust')).toContainText('Nothing kept');
+  await staff.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
+  await expect(staff.locator('.welcome')).toContainText('Nothing is kept on the server.');
   await staff.locator('input[type=file]').setInputFiles([fx('photo_rotated.jpg')]);
-  await staff.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await staff.getByRole('group', { name: 'Common formats' }).getByRole('button', { name: /^PNG/ }).click();
-  await staff.getByRole('button', { name: 'Convert 1 file to PNG' }).click();
-  await expect(staff.locator('.keep-note').last()).toContainText('Nothing is kept on the server');
+  await staff.getByRole('radiogroup', { name: 'Turn into' }).getByRole('radio', { name: /^PNG/ }).click();
+  await staff.getByRole('button', { name: /^Turn .* into PNG$/ }).click();
+  await expect(staff.locator('.cv-keep')).toContainText('Nothing is kept on the server');
   await staff.reload();
   await expect(staff.locator('.recent')).toHaveCount(0); // recent results are off too
   await ctx.close();
@@ -83,10 +83,10 @@ test('no-retention mode: the page says nothing is kept, and recent results switc
 
 test('recent results: after a reload they can be saved again, and signing out clears them', async ({ page }) => {
   await signIn(page, 'Lee Recent', 'pilot-2026');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await page.locator('input[type=file]').setInputFiles([fx('photo_rotated.jpg')]);
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('group', { name: 'Common formats' }).getByRole('button', { name: /^PNG/ }).click();
-  await page.getByRole('button', { name: 'Convert 1 file to PNG' }).click();
+  await page.getByRole('radiogroup', { name: 'Turn into' }).getByRole('radio', { name: /^PNG/ }).click();
+  await page.getByRole('button', { name: /^Turn .* into PNG$/ }).click();
   await expect(page.locator('.job-title')).toHaveText('photo_rotated.png');
   await page.reload();
   const recent = page.locator('.recent');

@@ -8,7 +8,7 @@ const shot = (page: Page, name: string) =>
 
 async function addFiles(page: Page, ...names: string[]) {
   await page.locator('input[type=file]').setInputFiles(names.map(fx));
-  await expect(page.locator('.file')).toHaveCount(names.length);
+  await expect(page.locator('main')).toHaveAttribute('data-files', String(names.length));
 }
 
 test.beforeEach(async ({ page }) => {
@@ -22,7 +22,7 @@ test('page renders without horizontal scroll or clipped buttons', async ({ page 
     .filter(el => (el as HTMLElement).offsetParent && el.scrollWidth > el.clientWidth + 1)
     .map(el => el.textContent!.trim()));
   expect(clipped).toEqual([]);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Convert work files in three steps.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Edit');
   await shot(page, 'home');
 });
 
@@ -37,28 +37,27 @@ test('theme follows the system and the toggle persists', async ({ page }) => {
 });
 
 test('add files, convert, download', async ({ page }) => {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await addFiles(page, 'logo_padded.png');
-  await expect(page.locator('.file-meta')).toContainText('PNG · 200×200');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  // Transparency suggests PNG, which is preselected. Pick JPG to see the warning, then convert.
-  await expect(page.getByRole('button', { name: /PNG\s*Suggested/ })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: /^JPG/ }).click();
-  await expect(page.getByRole('alert')).toContainText("JPG can't store transparency");
+  await expect(page.locator('.file-meta')).toContainText('200×200');
+  // Transparency makes PNG the best choice, and it's picked. Pick JPG to see the warning, then convert.
+  const png = page.getByRole('radio', { name: /^PNG/ });
+  await expect(png).toHaveAttribute('aria-checked', 'true');
+  await expect(png).toContainText('Best for these');
+  await page.getByRole('radio', { name: /^JPG/ }).click();
+  await expect(page.locator('.cv-warn')).toContainText("JPG can't store transparency");
   await shot(page, 'step2-convert');
-  await page.getByRole('button', { name: 'Convert 1 file to JPG' }).click();
-  await expect(page.getByText('1 file ready')).toBeVisible();
-  await expect(page.locator('.job-note')).toHaveText('Transparency replaced with white for JPG.');
+  await page.getByRole('button', { name: /^Turn .* into JPG$/ }).click();
+  await expect(page.locator('.cv-done')).toContainText('All done');
+  await expect(page.locator('.cv-res-note')).toHaveText('Transparency replaced with white for JPG.');
   await shot(page, 'step3-done');
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download' }).click()]);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.cv-save').click()]);
   expect(dl.suggestedFilename()).toBe('logo_padded.jpg');
 });
 
 test('edit, crop, download', async ({ page }) => {
   await addFiles(page, 'photo_rotated.jpg');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
-  await page.getByRole('button', { name: 'Open the editor' }).click();
   await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
   await page.getByRole('button', { name: 'Square' }).click();
   await page.getByRole('button', { name: 'Rotate right' }).click();
@@ -76,9 +75,8 @@ test('edit, crop, download', async ({ page }) => {
 
 test('tool card opens the converter with the tool chosen', async ({ page }) => {
   await page.getByRole('button', { name: /Trim borders/ }).click();
-  await expect(page.getByText('Add the files you want to trim borders.')).toBeVisible();
+  await expect(page.getByText('Drop pictures here')).toBeVisible();
   await addFiles(page, 'logo_padded.png');
-  await page.getByRole('button', { name: 'Next: trim borders' }).click();
   await expect(page.getByText('1 of 1 file has transparency.')).toBeVisible();
   await page.getByRole('button', { name: 'Trim 1 file' }).click();
   await expect(page.locator('.job-title')).toHaveText('logo_padded_trimmed.png');
@@ -86,69 +84,63 @@ test('tool card opens the converter with the tool chosen', async ({ page }) => {
 
 test('Images → one PDF combines pictures and PDFs in the chosen order', async ({ page }) => {
   await page.getByRole('button', { name: /Images → one PDF/ }).click();
+  await expect(page.getByRole('heading', { name: 'Convert', level: 1 })).toBeVisible();
   await addFiles(page, 'photo_rotated.jpg', 'two_pages.pdf', 'logo_padded.png');
-  await expect(page.locator('.file-meta').nth(1)).toContainText('2 pages');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await expect(page.getByRole('button', { name: 'All in one PDF' })).toHaveAttribute('aria-pressed', 'true');
-  const order = page.getByRole('list', { name: 'Page order' });
-  await expect(order.locator('.order-name')).toHaveText(['photo_rotated.jpg', 'two_pages.pdf · 2 pages', 'logo_padded.png']);
+  await expect(page.locator('.cv-row', { hasText: 'two_pages.pdf' })).toContainText('PDF · 2 pages');
+  await expect(page.getByRole('radio', { name: /^PDF/ })).toHaveAttribute('aria-checked', 'true');
+  const names = page.locator('.cv-row .file-name');
+  await expect(names).toHaveText(['photo_rotated.jpg', 'two_pages.pdf', 'logo_padded.png']);
   await page.getByRole('button', { name: 'Move two_pages.pdf up' }).click();
-  await expect(order.locator('.order-name').first()).toHaveText('two_pages.pdf · 2 pages');
+  await expect(names.first()).toHaveText('two_pages.pdf');
   await expect(page.getByRole('button', { name: 'Move two_pages.pdf up' })).toBeDisabled();
   await shot(page, 'step2-combine');
-  await page.getByRole('button', { name: 'Combine 3 files into one PDF' }).click();
-  await expect(page.getByText('One PDF ready')).toBeVisible();
+  await page.getByRole('button', { name: /^Turn .* into PDF$/ }).click();
+  await expect(page.locator('.cv-done')).toContainText('3 files in one PDF');
   await expect(page.locator('.job-title')).toHaveText('two_pages_combined.pdf');
   await shot(page, 'step3-combine');
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download' }).click()]);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.cv-save').click()]);
   expect(dl.suggestedFilename()).toBe('two_pages_combined.pdf');
 });
 
-test('PDF for several files still makes one PDF each by default', async ({ page }) => {
+test('PDF for several files makes one PDF, or one each from More options', async ({ page }) => {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await addFiles(page, 'logo_padded.png', 'photo_rotated.jpg');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('group', { name: 'Common formats' }).getByRole('button', { name: /^PDF/ }).click();
-  await expect(page.getByRole('button', { name: 'One PDF per file' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Convert 2 files to PDF' }).click();
-  await expect(page.getByText('2 files ready')).toBeVisible();
+  await page.getByRole('radiogroup', { name: 'Turn into' }).getByRole('radio', { name: /^PDF/ }).click();
+  await page.getByRole('button', { name: 'More options' }).click();
+  await expect(page.getByRole('radio', { name: 'One PDF', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('radio', { name: 'One PDF per file' }).click();
+  await page.getByRole('button', { name: /^Turn .* into PDF$/ }).click();
+  await expect(page.locator('.cv-res')).toHaveCount(2);
 });
 
 test('server errors are shown word for word', async ({ page }) => {
   await addFiles(page, 'two_pages.pdf');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Split PDF/ }).click();
   await page.getByRole('button', { name: 'Pull out pages', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Split 1 PDF' })).toBeDisabled(); // no pages typed yet
-  await page.getByLabel('Pages').fill('2-9');
+  await page.getByRole('textbox', { name: 'Pages' }).fill('2-9');
   await page.getByRole('button', { name: 'Split 1 PDF' }).click();
-  await expect(page.getByText('Nothing was saved', { exact: true })).toBeVisible();
+  await expect(page.getByText('Nothing was saved', { exact: true }).first()).toBeVisible();
   await expect(page.locator('.job-sub')).toHaveText(`Didn't work. Pages "2-9" aren't in this PDF. It has 2 pages.`);
 });
 
 test('Edit shows the tools that fit the files, and each tool skips the others', async ({ page }) => {
-  const tiles = page.getByRole('group', { name: 'Edit tools' }).locator('.tile strong');
+  const tiles = page.getByRole('group', { name: 'Edit tools' }).locator('.ed-tile strong');
   await addFiles(page, 'two_pages.pdf');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await expect(tiles).toHaveText(['PDF pages', 'Split PDF', 'Protect PDF', 'Redact PDF', 'Compress PDF', 'Sign a PDF', 'Rename files']);
-  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(tiles).toHaveText(['Compress PDF', 'Split PDF', 'Protect PDF', 'Sign a PDF', 'Redact PDF', 'PDF pages', 'Rename files']);
   await page.locator('input[type=file]').setInputFiles([fx('logo_padded.png')]);
-  await expect(page.locator('.file')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await expect(tiles).toHaveCount(16);
-  await expect(page.getByRole('group', { name: 'Edit tools' }).locator('.tile-group > .field-label')).toHaveText(['Pictures', 'PDF', 'File names']);
+  await expect(page.locator('main')).toHaveAttribute('data-files', '2');
+  await expect(tiles).toHaveCount(17);
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Resize/ }).click();
   await expect(page.getByText('Resize works on pictures only, so it skips the 1 PDF.')).toBeVisible();
+  await expect(page.locator('.cv-row.is-out .file-name')).toHaveText('two_pages.pdf');
   await page.getByRole('button', { name: 'Resize 1 file' }).click();
-  await expect(page.locator('.job')).toHaveCount(1);
 });
 
 test('Split PDF: every page as its own PDF, in one ZIP', async ({ page }) => {
   await page.getByRole('button', { name: /Split PDF/ }).click();
-  await expect(page.getByText('Add the PDFs you want to split.')).toBeVisible();
+  await expect(page.getByText('Drop a PDF here')).toBeVisible();
   await addFiles(page, 'two_pages.pdf');
-  await page.getByRole('button', { name: 'Next: split the PDF' }).click();
   await page.getByRole('button', { name: 'Split 1 PDF' }).click();
   await expect(page.locator('.job-title')).toHaveText('two_pages_split.zip');
   await expect(page.locator('.job-note')).toHaveText('You get a ZIP with 2 PDFs, one per page.');
@@ -156,8 +148,6 @@ test('Split PDF: every page as its own PDF, in one ZIP', async ({ page }) => {
 
 test('Compress PDF offers three levels', async ({ page }) => {
   await addFiles(page, 'two_pages.pdf');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Compress PDF/ }).click();
   await expect(page.getByRole('button', { name: 'Balanced', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Smallest', exact: true }).click();
@@ -168,7 +158,6 @@ test('Compress PDF offers three levels', async ({ page }) => {
 test('PDF pages: select, rotate, reorder, delete and undo, then save', async ({ page }) => {
   await page.getByRole('button', { name: /PDF pages/ }).click();
   await addFiles(page, 'two_pages.pdf');
-  await page.getByRole('button', { name: 'Next: rearrange the PDF' }).click();
   const grid = page.getByRole('group', { name: 'Pages of two_pages.pdf' }), cards = grid.locator('.pg');
   await expect(cards).toHaveCount(2);
   await expect(page.locator('.org-status')).toHaveText('2 pages · click to select, drag to reorder');
@@ -193,7 +182,6 @@ test('PDF pages: select, rotate, reorder, delete and undo, then save', async ({ 
 test('PDF pages: a page can be dragged to a new place', async ({ page }) => {
   await page.getByRole('button', { name: /PDF pages/ }).click();
   await addFiles(page, 'two_pages.pdf');
-  await page.getByRole('button', { name: 'Next: rearrange the PDF' }).click();
   const labels = page.locator('.pg-label');
   await expect(labels).toHaveText(['1', '2']);
   await page.locator('.pg').nth(1).dragTo(page.locator('.pg').nth(0));
@@ -201,22 +189,21 @@ test('PDF pages: a page can be dragged to a new place', async ({ page }) => {
 });
 
 test('a disguised file is turned away when added, with the server reason', async ({ page }) => {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await addFiles(page, 'fake.png');
   await expect(page.locator('.file-err')).toHaveText("FileMill can't read this kind of file yet.");
-  await expect(page.getByRole('button', { name: 'Add a file to continue' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Nothing to convert' })).toBeDisabled();
 });
 
-test('HEIC gets a server preview: thumbnail, suggestion and crop stage', async ({ page }) => {
+test('HEIC gets a server preview: thumbnail, best format and crop stage', async ({ page }) => {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await addFiles(page, 'photo.heic');
-  await expect(page.locator('.file-meta')).toHaveText(/^HEIC · 400×300 · .* · photo$/);
-  await expect(page.locator('.thumb > span')).toHaveAttribute('style', /data:image\/jpeg;base64/);
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await expect(page.getByRole('button', { name: /WEBP\s*Suggested/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('These look like photos.', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.locator('.file-meta')).toContainText('400×300');
+  await expect(page.locator('.thumb > span').first()).toHaveAttribute('style', /data:image\/jpeg;base64/);
+  await expect(page.getByRole('radio', { name: /^JPG/ })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Edit' }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
-  await page.getByRole('button', { name: 'Open the editor' }).click();
-  await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
+  await page.waitForFunction(() => !document.documentElement.dataset.vt);
   await expect(page.getByRole('img', { name: 'Preview of photo.heic' })).toBeVisible();
   await expect(page.locator('.crop-foot strong')).toHaveText('360 × 270 px');
   await shot(page, 'heic-crop');
@@ -225,15 +212,18 @@ test('HEIC gets a server preview: thumbnail, suggestion and crop stage', async (
 });
 
 test('PDF gets a preview with its page count', async ({ page }) => {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await addFiles(page, 'two_pages.pdf');
-  await expect(page.locator('.file-meta')).toContainText('PDF · 828×1167 · 2 pages');
-  await expect(page.locator('.thumb > span')).toHaveAttribute('style', /data:image\/jpeg;base64/);
+  await expect(page.locator('.cv-row')).toContainText('PDF · 2 pages');
+  await expect(page.locator('.file-meta')).toContainText('828×1167');
+  await expect(page.locator('.thumb > span').first()).toHaveAttribute('style', /data:image\/jpeg;base64/);
 });
 
 test('unsupported files are rejected with a reason', async ({ page }) => {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await addFiles(page, 'empty.txt');
   await expect(page.locator('.file-err')).toHaveText("FileMill doesn't recognise .txt files.");
-  await expect(page.getByRole('button', { name: 'Add a file to continue' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Nothing to convert' })).toBeDisabled();
 });
 
 test('drag-and-drop overlay appears', async ({ page }) => {
@@ -243,33 +233,20 @@ test('drag-and-drop overlay appears', async ({ page }) => {
   await shot(page, 'drag-overlay');
   await page.dispatchEvent('body', 'drop', { dataTransfer: dt });
   await expect(page.getByText('Drop to add file')).toBeHidden();
-  await expect(page.locator('.file-name')).toHaveText('a.png');
-});
-
-test('reduced motion shows the demo end state', async ({ browser }) => {
-  const page = await browser.newPage({ reducedMotion: 'reduce' });
-  await page.goto('/?#edit');
-  await page.waitForTimeout(100);
-  const op = (sel: string) => page.locator(sel).first().evaluate(el => getComputedStyle(el).opacity);
-  expect(await op('.demo-name .swap-b')).toBe('1');
-  expect(await op('.demo-name .swap-a')).toBe('0');
-  await page.close();
+  await expect(page.locator('main')).toHaveAttribute('data-files', '1');
 });
 
 test('browser mode works without the server', async ({ page }) => {
   await page.goto('/?mode=browser#edit');
   await expect(page.locator('footer')).toContainText('Browser demo · working in this browser');
   // Built features that need the server say so, rather than looking unfinished (review item 9).
-  await expect(page.locator('.cat', { hasText: 'Images & scans' }).locator('.cat-pill')).toHaveText('Works here');
-  await expect(page.locator('.cat').filter({ has: page.locator('strong', { hasText: /^PDF$/ }) }).locator('.cat-pill')).toHaveText('Needs the server');
-  await expect(page.locator('.cat', { hasText: 'Video' }).locator('.cat-pill')).toHaveText('Not yet');
   await expect(page.getByRole('button', { name: /Redact PDF/ })).toContainText('Needs the server');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await addFiles(page, 'logo_padded.png');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: /^WEBP/ }).click();
-  await page.getByRole('button', { name: 'Convert 1 file to WEBP' }).click();
-  await expect(page.getByText('1 file ready')).toBeVisible();
-  await expect(page.locator('.keep-note')).toContainText('Done in this browser');
+  await page.getByRole('radio', { name: /^WEBP/ }).click();
+  await page.getByRole('button', { name: /^Turn .* into WEBP$/ }).click();
+  await expect(page.locator('.cv-done')).toContainText('All done');
+  await expect(page.locator('.cv-keep')).toContainText('Done in this browser');
 });
 
 // Names in a ZIP's central directory (enough to check what "Download all" produced).
@@ -284,13 +261,13 @@ function zipNames(buf: Buffer): string[] {
 }
 
 async function convertThree(page: Page) {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await page.locator('input[type=file]').setInputFiles([fx('logo_padded.png'), fx('photo_rotated.jpg')]);
   await page.locator('input[type=file]').setInputFiles([fx('logo_padded.png')]); // same name again
-  await expect(page.locator('.file')).toHaveCount(3);
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: /^PNG/ }).click();
-  await page.getByRole('button', { name: 'Convert 3 files to PNG' }).click();
-  await expect(page.getByText('3 files ready')).toBeVisible();
+  await expect(page.locator('main')).toHaveAttribute('data-files', '3');
+  await page.getByRole('radio', { name: /^PNG/ }).click();
+  await page.getByRole('button', { name: /^Turn .* into PNG$/ }).click();
+  await expect(page.locator('.cv-done')).toContainText('All done');
 }
 
 test('Download all without a folder picker gives one ZIP, not one save per file', async ({ page }) => {
@@ -298,7 +275,7 @@ test('Download all without a folder picker gives one ZIP, not one save per file'
   await page.goto('/?#edit');
   await convertThree(page);
   const downloads: any[] = []; page.on('download', d => downloads.push(d));
-  await page.getByRole('button', { name: 'Download all (3)' }).click();
+  await page.getByRole('button', { name: 'Save all (3 files)' }).click();
   await expect(page.getByText('Saved as one ZIP with 3 files.')).toBeVisible();
   await page.waitForTimeout(500);
   expect(downloads).toHaveLength(1);
@@ -323,7 +300,7 @@ test('Download all with a folder picker asks once and never overwrites', async (
   await page.goto('/?#edit');
   await convertThree(page);
   const downloads: any[] = []; page.on('download', d => downloads.push(d));
-  await page.getByRole('button', { name: 'Download all (3)' }).click();
+  await page.getByRole('button', { name: 'Save all (3 files)' }).click();
   await expect(page.getByText('Saved 3 files to “Downloads”.')).toBeVisible();
   const saved = await page.evaluate(() => [...(window as any).__saved.entries()]);
   expect(saved.map(([n]: [string]) => n)).toEqual(['logo_padded.png', 'logo_padded (2).png', 'photo_rotated.png', 'logo_padded (3).png']);
@@ -333,10 +310,7 @@ test('Download all with a folder picker asks once and never overwrites', async (
 
 test('crop: 3:2, flips and grayscale, and a separate frame per file', async ({ page }) => {
   await addFiles(page, 'photo_rotated.jpg', 'logo_padded.png');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
-  await page.getByRole('button', { name: 'Open the editor' }).click();
   await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
   const foot = page.locator('.crop-foot .tnum');
   await expect(foot).toContainText('same frame for all 2 files');
@@ -354,10 +328,11 @@ test('crop: 3:2, flips and grayscale, and a separate frame per file', async ({ p
   await expect(page.getByRole('button', { name: '3:2', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await shot(page, 'step2-crop-each');
   await page.getByRole('button', { name: 'Crop 2 files' }).click();
-  await expect(page.getByText('2 files ready')).toBeVisible();
+  await expect(page.locator('.job-title')).toHaveCount(2);
 });
 
 test('pasting a screenshot adds it with a findable name', async ({ page }) => {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await page.evaluate(async () => {
     const c = document.createElement('canvas'); c.width = 30; c.height = 20; c.getContext('2d').fillRect(0, 0, 30, 20);
     const blob: Blob = await new Promise(r => c.toBlob(b => r(b!), 'image/png'));
@@ -365,35 +340,35 @@ test('pasting a screenshot adds it with a findable name', async ({ page }) => {
     window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt }));
   });
   await expect(page.locator('.file-name')).toHaveText(/^Pasted image \d{4}-\d\d-\d\d \d{6}\.png$/);
-  await expect(page.locator('.file-meta')).toContainText('PNG · 30×20');
+  await expect(page.locator('.file-meta')).toContainText('30×20');
 });
 
 test('More options: quality for JPG, icon sizes for ICO', async ({ page }) => {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await addFiles(page, 'logo_padded.png');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await expect(page.getByRole('button', { name: 'More options' })).toHaveCount(0); // PNG has none
-  await page.getByRole('group', { name: 'Common formats' }).getByRole('button', { name: /^JPG/ }).click();
+  await page.getByRole('radiogroup', { name: 'Turn into' }).getByRole('radio', { name: /^JPG/ }).click();
   await page.getByRole('button', { name: 'More options' }).click();
-  await expect(page.getByText('Quality · 90')).toBeVisible();
-  await page.getByRole('group', { name: 'More formats' }).getByRole('button', { name: /ICO/ }).click();
+  await expect(page.getByRole('radio', { name: 'Balanced' })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByRole('radio', { name: 'Best quality' })).toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('group', { name: 'Other formats' }).getByRole('button', { name: /ICO/ }).click();
   const sizes = page.getByRole('group', { name: 'Icon sizes in the file' });
   await expect(sizes.getByRole('button', { pressed: true })).toHaveText(['16', '32', '48', '256']);
   await sizes.getByRole('button', { name: '128' }).click();
   await sizes.getByRole('button', { name: '16', exact: true }).click();
   await shot(page, 'step2-more-options');
-  await page.getByRole('button', { name: 'Convert 1 file to ICO' }).click();
+  await page.getByRole('button', { name: /^Turn .* into ICO$/ }).click();
   await expect(page.locator('.job-title')).toHaveText('logo_padded.ico');
 });
 
 test('PDF input offers a page resolution', async ({ page }) => {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await addFiles(page, 'two_pages.pdf');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('group', { name: 'Common formats' }).getByRole('button', { name: /^PNG/ }).click();
+  await page.getByRole('radiogroup', { name: 'Turn into' }).getByRole('radio', { name: /^PNG/ }).click();
   await page.getByRole('button', { name: 'More options' }).click();
-  const res = page.getByRole('group', { name: 'Resolution for PDF pages' });
-  await expect(res.getByRole('button', { pressed: true })).toHaveText('200 · standard');
-  await res.getByRole('button', { name: '72 · screen' }).click();
-  await page.getByRole('button', { name: 'Convert 1 file to PNG' }).click();
+  const res = page.getByRole('radiogroup', { name: 'PDF pages as pictures' });
+  await expect(res.getByRole('radio', { checked: true })).toHaveText('200 · standard');
+  await res.getByRole('radio', { name: '72 · screen' }).click();
+  await page.getByRole('button', { name: /^Turn .* into PNG$/ }).click();
   await expect(page.locator('.job-title')).toHaveText('two_pages.zip');
 });
 
@@ -412,7 +387,6 @@ test('an advanced editor link appears when IT sets one', async ({ page }) => {
 test('Protect PDF: watermark, page numbers and a password', async ({ page }) => {
   await page.getByRole('button', { name: /Protect PDF/ }).click();
   await addFiles(page, 'two_pages.pdf');
-  await page.getByRole('button', { name: 'Next: protect the PDF' }).click();
   await expect(page.getByRole('switch', { name: 'Watermark' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('.prot-wm')).toHaveText('DRAFT');
   await expect(page.locator('.prot-num')).toHaveText('1 / 2');
@@ -434,7 +408,6 @@ test('Protect PDF: watermark, page numbers and a password', async ({ page }) => 
 test('Redact PDF: find and mark, skip a mark, draw a box on a scan, then redact', async ({ page }) => {
   await page.getByRole('button', { name: /Redact PDF/ }).click();
   await addFiles(page, 'agreement.pdf');
-  await page.getByRole('button', { name: 'Next: redact the PDF' }).click();
   const marks = page.locator('.rd-page .rd-mark');
   const find = (name: string) => page.locator('.rd-find', { hasText: name });
   // Phone numbers and email addresses are on by default; account numbers are found but not marked until switched on.
@@ -471,7 +444,6 @@ test('Redact PDF: find and mark, skip a mark, draw a box on a scan, then redact'
 test('Redact PDF: nothing marked means nothing to run', async ({ page }) => {
   await page.getByRole('button', { name: /Redact PDF/ }).click();
   await addFiles(page, 'two_pages.pdf');
-  await page.getByRole('button', { name: 'Next: redact the PDF' }).click();
   await expect(page.locator('.rd-page img')).toBeVisible();
   await expect(page.getByText('Pick what to find, or drag over the page.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mark something to redact' })).toBeDisabled();
@@ -493,7 +465,6 @@ const ring = Array.from({ length: 24 }, (_, i) => [0.5 + 0.3 * Math.cos(i / 24 *
 test('Cut out: freehand lasso, preview, then a transparent PNG', async ({ page }) => {
   await page.getByRole('button', { name: /Cut out/ }).first().click();
   await addFiles(page, 'photo_rotated.jpg');
-  await page.getByRole('button', { name: 'Next: cut out' }).click();
   await expect(page.locator('.cut-hint')).toHaveText('Drag around the part to keep');
   await expect(page.getByRole('button', { name: 'Cut out 1 file' })).toBeDisabled();
   await lasso(page, ring, { hold: true });
@@ -509,7 +480,6 @@ test('Cut out: freehand lasso, preview, then a transparent PNG', async ({ page }
 test('Cut out: points mode, Backspace and Enter, keep outside on white', async ({ page }) => {
   await page.getByRole('button', { name: /Cut out/ }).first().click();
   await addFiles(page, 'photo_rotated.jpg');
-  await page.getByRole('button', { name: 'Next: cut out' }).click();
   await page.getByRole('button', { name: 'Points', exact: true }).click();
   await expect(page.locator('.cut-hint')).toHaveText('Click to place the first point');
   await lasso(page, [[0.2, 0.2], [0.8, 0.2], [0.8, 0.6], [0.5, 0.9]]);
@@ -528,7 +498,6 @@ test('Cut out: points mode, Backspace and Enter, keep outside on white', async (
 test('Cut out: the magic wand selects an area of similar colour, and Backspace takes a click back', async ({ page }) => {
   await page.getByRole('button', { name: /Cut out/ }).first().click();
   await addFiles(page, 'photo_rotated.jpg');
-  await page.getByRole('button', { name: 'Next: cut out' }).click();
   await page.getByRole('button', { name: 'Magic wand' }).click();
   await expect(page.locator('.cut-hint')).toHaveText('Click a plain area, like the sky or a wall');
   await expect(page.getByText('Tolerance · 32')).toBeVisible();
@@ -547,7 +516,6 @@ test('Cut out works in browser mode too', async ({ page }) => {
   await page.goto('/?mode=browser#edit');
   await page.getByRole('button', { name: /Cut out/ }).first().click();
   await addFiles(page, 'logo_padded.png');
-  await page.getByRole('button', { name: 'Next: cut out' }).click();
   await lasso(page, ring, { hold: true });
   await page.getByRole('button', { name: 'Cut out 1 file' }).click();
   await expect(page.locator('.job-title')).toHaveText('logo_padded_cutout.png');
@@ -558,7 +526,6 @@ test('The magic wand works in browser mode too', async ({ page }) => {
   await page.goto('/?mode=browser#edit');
   await page.getByRole('button', { name: /Cut out/ }).first().click();
   await addFiles(page, 'logo_padded.png');
-  await page.getByRole('button', { name: 'Next: cut out' }).click();
   await page.getByRole('button', { name: 'Magic wand' }).click();
   await lasso(page, [[0.5, 0.5]]);
   await page.getByRole('button', { name: 'Cut out 1 file' }).click();
@@ -569,7 +536,6 @@ test('The magic wand works in browser mode too', async ({ page }) => {
 test('Trace to SVG: black and white, simple detail', async ({ page }) => {
   await page.getByRole('button', { name: /Trace to SVG/ }).click();
   await addFiles(page, 'logo_padded.png');
-  await page.getByRole('button', { name: 'Next: trace to SVG' }).click();
   await expect(page.getByText('Full colour suits logos')).toBeVisible();
   await page.getByRole('button', { name: 'Black & white' }).click();
   await page.getByRole('button', { name: 'Simple', exact: true }).click();
@@ -582,15 +548,12 @@ test('Trace to SVG is server only', async ({ page }) => {
   await page.goto('/?mode=browser#edit');
   await expect(page.getByRole('button', { name: /Trace to SVG/ })).toBeDisabled();
   await addFiles(page, 'logo_padded.png');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.getByRole('group', { name: 'Edit tools' }).getByText('Trace to SVG')).toHaveCount(0);
 });
 
 test('Adjust photo: presets, sliders and a before/after divider', async ({ page }) => {
   await page.getByRole('button', { name: /Adjust photo/ }).click();
   await addFiles(page, 'photo_rotated.jpg');
-  await page.getByRole('button', { name: 'Next: adjust photo' }).click();
   await expect(page.getByRole('button', { name: 'Original' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Black & white' }).click();
   await expect(page.locator('.adj-grid .tnum')).toHaveText(['0', '+12', '-50', '0']);
@@ -607,8 +570,6 @@ test('Adjust photo: presets, sliders and a before/after divider', async ({ page 
 test('Adjust photo works in browser mode too', async ({ page }) => {
   await page.goto('/?mode=browser#edit');
   await addFiles(page, 'logo_padded.png');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Adjust photo/ }).click();
   await page.getByRole('button', { name: 'Vivid' }).click();
   await page.getByRole('button', { name: 'Adjust 1 file' }).click();
@@ -618,7 +579,6 @@ test('Adjust photo works in browser mode too', async ({ page }) => {
 test('Rename files: pattern, live preview, clash warning, then renamed copies', async ({ page }) => {
   await page.getByRole('button', { name: /Rename files/ }).click();
   await addFiles(page, 'photo_rotated.jpg', 'two_pages.pdf', 'logo_padded.png', 'logo_padded.png');
-  await page.getByRole('button', { name: 'Next: rename files' }).click();
   const after = page.locator('.rn-to');
   await expect(after).toHaveText(['photo_rotated_01.jpg', 'two_pages_02.pdf', 'logo_padded_03.png', 'logo_padded_04.png']);
   const pattern = page.getByLabel('Name pattern');
@@ -642,8 +602,6 @@ test('Rename files: pattern, live preview, clash warning, then renamed copies', 
 test('Rename files works without the server', async ({ page }) => {
   await page.goto('/?mode=browser#edit');
   await addFiles(page, 'logo_padded.png');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Rename files/ }).click();
   await page.getByLabel('Name pattern').fill('logo');
   await page.getByRole('button', { name: 'Rename 1 file' }).click();
@@ -659,13 +617,15 @@ async function dropWeb(page: Page, data: Record<string, string>) {
 }
 
 test('a picture dragged from another web page is copied in the browser', async ({ page }) => {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   // Same-origin stands in for a site that allows copying.
   await dropWeb(page, { 'text/html': '<a href="/x"><img src="http://localhost:8766/favicon-32.png"></a>', 'text/uri-list': 'http://localhost:8766/x' });
   await expect(page.locator('.file-name')).toHaveText('favicon-32.png');
-  await expect(page.locator('.file-meta')).toContainText('PNG · 32×32');
+  await expect(page.locator('.file-meta')).toContainText('32×32');
 });
 
 test('a site that blocks copying gets a clear next step, and the server is never asked', async ({ page }) => {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   const outbound: string[] = [];
   page.on('request', r => { if (r.url().startsWith('http://localhost:8766/api/')) outbound.push(r.url()); });
   await page.route('https://pictures.example.com/**', route => route.abort());
@@ -676,10 +636,10 @@ test('a site that blocks copying gets a clear next step, and the server is never
 });
 
 test('dragging the page\'s own pictures adds nothing', async ({ page }) => {
-  await page.locator('.demo-pic img').dispatchEvent('dragstart');
+  await page.locator('.home').dispatchEvent('dragstart');
   await dropWeb(page, { 'text/uri-list': 'http://localhost:8766/img/hero.svg' });
-  await page.locator('.demo-pic img').dispatchEvent('dragend');
-  await expect(page.locator('.file')).toHaveCount(0);
+  await page.locator('.home').dispatchEvent('dragend');
+  await expect(page.locator('main')).toHaveAttribute('data-files', '0');
 });
 
 // --- Review fixes (2026-10-27): server detection, retention copy, late web pictures -----------------------------
@@ -712,33 +672,36 @@ test('retention copy follows the server setting, and browser mode makes no serve
     const r = await route.fetch(), body = await r.json();
     await route.fulfill({ response: r, json: { ...body, limits: { ...body.limits, ttl_min: 90 } } });
   });
-  await page.goto('/?#edit');
-  await expect(page.locator('.trust')).toContainText('Deleted after 90 minutes');
+  await page.goto('/?');
+  await expect(page.locator('.welcome')).toContainText('deleted from FileMill after 90 minutes');
   await page.unrouteAll();
-  await page.goto('/?mode=browser#edit');
+  await page.goto('/?mode=browser');
   await expect(page.locator('footer')).toContainText('Browser demo · working in this browser');
-  await expect(page.locator('.trust')).toContainText('Stays on your computer');
-  await expect(page.locator('.trust')).not.toContainText('Deleted after');
+  await expect(page.locator('.welcome')).toContainText('Nothing leaves this computer.');
+  await expect(page.locator('.welcome')).not.toContainText('deleted from FileMill');
 });
 
 test('a web picture that arrives after a batch started is not added and leaves the batch alone', async ({ page }) => {
   let release!: () => void;
   const held = new Promise<void>(r => (release = r));
   await page.route('**/favicon-32.png', async route => { await held; await route.continue(); });
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await addFiles(page, 'photo_rotated.jpg');
   await dropWeb(page, { 'text/uri-list': 'http://localhost:8766/favicon-32.png' });
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: /^PNG/ }).click();
-  await page.getByRole('button', { name: 'Convert 1 file to PNG' }).click();
+  await page.getByRole('radio', { name: /^PNG/ }).click();
+  await page.getByRole('button', { name: /^Turn .* into PNG$/ }).click();
   release();
   await expect(page.locator('.job-title')).toHaveText('photo_rotated.png');
+  await expect(page.locator('.cv-res')).toHaveCount(1);
   await expect(page.getByText('“favicon-32.png” arrived after these files started, so it wasn\'t added. Drop it in again.')).toBeVisible();
-  await expect(page.locator('.job')).toHaveCount(1);
 });
 
-test('server mode labels the catalog Available and Not yet', async ({ page }) => {
-  await expect(page.locator('.cat', { hasText: 'Images & scans' }).locator('.cat-pill')).toHaveText('Available');
-  await expect(page.locator('.cat', { hasText: 'Word, Excel, PowerPoint' }).locator('.cat-pill')).toHaveText('Not yet');
+test('What can I convert? shows what works on this server', async ({ page }) => {
+  await page.goto('/?');
+  await page.getByRole('button', { name: 'What can I convert?' }).click();
+  const dlg = page.getByRole('dialog', { name: 'What can I convert?' });
+  await expect(dlg.getByRole('row', { name: /^HEIC/ }).getByRole('cell').first()).toHaveText('Yes');
+  await expect(dlg.getByRole('row', { name: /^Word, Excel/ })).toContainText('Off');
 });
 
 test('the skip link jumps past the header', async ({ page }) => {
@@ -752,10 +715,10 @@ test('the skip link jumps past the header', async ({ page }) => {
 
 test('a picture result can be copied to the clipboard as PNG (FM-105)', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await addFiles(page, 'photo_rotated.jpg');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: /^JPG/ }).click();
-  await page.getByRole('button', { name: 'Convert 1 file to JPG' }).click();
+  await page.getByRole('radio', { name: /^JPG/ }).click();
+  await page.getByRole('button', { name: /^Turn .* into JPG$/ }).click();
   const copy = page.getByRole('button', { name: 'Copy photo_rotated.jpg' });
   await copy.click();
   await expect(copy).toHaveText('Copied');
@@ -764,10 +727,10 @@ test('a picture result can be copied to the clipboard as PNG (FM-105)', async ({
 });
 
 test('PDF results have no Copy button', async ({ page }) => {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await addFiles(page, 'photo_rotated.jpg');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('group', { name: 'Common formats' }).getByRole('button', { name: /^PDF/ }).click();
-  await page.getByRole('button', { name: 'Convert 1 file to PDF' }).click();
+  await page.getByRole('radiogroup', { name: 'Turn into' }).getByRole('radio', { name: /^PDF/ }).click();
+  await page.getByRole('button', { name: /^Turn .* into PDF$/ }).click();
   await expect(page.locator('.job-title')).toHaveText('photo_rotated.pdf');
   await expect(page.locator('.jobs').getByRole('button', { name: /^Copy / })).toHaveCount(0);
 });
@@ -827,10 +790,10 @@ test('when the server says "busy" (fair use), the page waits and carries on by i
     if (++n === 1) return route.fulfill({ status: 429, headers: { 'Retry-After': '1' }, json: { detail: 'busy' } });
     return route.continue();
   });
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await addFiles(page, 'photo_rotated.jpg');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('group', { name: 'Common formats' }).getByRole('button', { name: /^PNG/ }).click();
-  await page.getByRole('button', { name: 'Convert 1 file to PNG' }).click();
+  await page.getByRole('radiogroup', { name: 'Turn into' }).getByRole('radio', { name: /^PNG/ }).click();
+  await page.getByRole('button', { name: /^Turn .* into PNG$/ }).click();
   await expect(page.locator('.job-title')).toHaveText('photo_rotated.png');
   expect(n).toBe(2);
 });
@@ -845,16 +808,14 @@ async function bigPhoto(page: Page) {
     return c.toDataURL('image/jpeg', 0.95).split(',')[1];
   });
   await page.locator('input[type=file]').setInputFiles({ name: 'site-photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') });
-  await expect(page.locator('.file')).toHaveCount(1);
+  await expect(page.locator('main')).toHaveAttribute('data-files', '1');
 }
 
 for (const mode of ['server', 'browser']) {
   test(`Compress: get a photo under a size (${mode})`, async ({ page }) => {
     if (mode === 'browser') await page.goto('/?mode=browser#edit');
     await bigPhoto(page);
-    await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-    await page.getByRole('button', { name: 'Edit', exact: true }).click();
-    await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^Compress Same/ }).click();
+    await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^Compress(?! PDF)/ }).click();
     await page.getByRole('button', { name: 'Under a size' }).click();
     await expect(page.getByRole('button', { name: '2 MB' })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: '500 KB' }).click();
@@ -867,8 +828,6 @@ for (const mode of ['server', 'browser']) {
 
 test('Compress PDF: under a size, typed in MB', async ({ page }) => {
   await addFiles(page, 'two_pages.pdf');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Compress PDF/ }).click();
   await page.getByRole('button', { name: 'Under a size' }).click();
   await page.getByLabel('Or type a size in MB').fill('0.5');
@@ -882,7 +841,6 @@ test('Compress PDF: under a size, typed in MB', async ({ page }) => {
 async function openSign(page: Page) {
   await page.getByRole('button', { name: /Sign a PDF/ }).first().click();
   await addFiles(page, 'two_pages.pdf');
-  await page.getByRole('button', { name: 'Next: sign the PDF' }).click();
   await expect(page.locator('.sg-page img')).toBeVisible();
 }
 
@@ -942,10 +900,7 @@ for (const mode of ['server', 'browser']) {
   test(`Blur or pixelate: drag over part of a picture, remove a box, then save (${mode})`, async ({ page }) => {
     if (mode === 'browser') await page.goto('/?mode=browser#edit');
     await addFiles(page, 'logo_padded.png');
-    await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-    await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Blur or pixelate/ }).click();
-    await page.getByRole('button', { name: 'Open the editor' }).click();
     await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
     await expect(page.getByRole('button', { name: 'Mark something to hide' })).toBeDisabled();
     const stage = page.locator('.bl-stage');
@@ -971,9 +926,7 @@ for (const mode of ['server', 'browser']) {
 // Before/after preview for Compress and Resize (FM-111).
 test('Compress and Resize show a before/after preview with both sizes', async ({ page }) => {
   await bigPhoto(page);
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^Compress Same/ }).click();
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^Compress(?! PDF)/ }).click();
   const sizes = page.locator('.tl-sizes strong');
   await expect(sizes).toHaveText(/^\d.* MB → \d.* (KB|MB)$/);
   await expect(page.getByRole('img', { name: 'site-photo.jpg, detail after compressing' })).toBeVisible();
@@ -981,6 +934,7 @@ test('Compress and Resize show a before/after preview with both sizes', async ({
   await page.getByRole('slider', { name: /^Quality/ }).fill('40');
   await expect(sizes).not.toHaveText(first!);
   await shot(page, 'step2-compress-preview');
+  await page.getByRole('button', { name: 'All Edit tools' }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^Resize/ }).click();
   await expect(page.getByRole('img', { name: 'site-photo.jpg, detail after resizing' })).toBeVisible();
   await page.getByLabel('Before and after divider').fill('20');
@@ -989,8 +943,6 @@ test('Compress and Resize show a before/after preview with both sizes', async ({
 
 test('No preview for pictures this browser cannot open, and the tool still works', async ({ page }) => {
   await addFiles(page, 'photo.heic');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^Resize/ }).click();
   await expect(page.getByText("No preview for photo.heic: this browser can't open it. The server will still resize it.")).toBeVisible();
 });
@@ -998,10 +950,7 @@ test('No preview for pictures this browser cannot open, and the tool still works
 // Crop handles and a Free shape (FM-074).
 test('Crop: drag a corner or edge, a Free shape, and Alt+arrows to resize', async ({ page }) => {
   await addFiles(page, 'photo_rotated.jpg');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
-  await page.getByRole('button', { name: 'Open the editor' }).click();
   await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
   const size = page.locator('.crop-foot strong'), stage = page.locator('.stage');
   await stage.scrollIntoViewIfNeeded();
@@ -1034,10 +983,7 @@ for (const mode of ['server', 'browser']) {
   test(`Cut out: add with Shift and subtract with the buttons (${mode})`, async ({ page }) => {
     if (mode === 'browser') await page.goto('/?mode=browser#edit');
     await addFiles(page, 'logo_padded.png');
-    await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-    await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Cut out/ }).click();
-    await page.getByRole('button', { name: 'Open the editor' }).click();
     await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
     const stage = page.locator('.cut-stage');
     await stage.scrollIntoViewIfNeeded();
@@ -1064,14 +1010,7 @@ for (const mode of ['server', 'browser']) {
 // The workspace for hands-on tools (FM-118, mock "FileMill Workspace").
 test('Workspace: hand-off, zoom, files, Back keeps the work, and the result inside', async ({ page }) => {
   await addFiles(page, 'logo_padded.png', 'photo_rotated.jpg', 'two_pages.pdf');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Blur or pixelate/ }).click();
-  await expect(page.getByText('Blur or pixelate opens in the editor')).toBeVisible();
-  await expect(page.getByText('Your 2 pictures go with you; the other 1 stays here.', { exact: false })).toBeVisible();
-  await expect(page.locator('.step2-foot .btn-go')).toHaveCount(0);
-  await shot(page, 'step2-handoff');
-  await page.getByRole('button', { name: 'Open the editor' }).click();
   await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
 
   const ws = page.getByRole('region', { name: 'Blur or pixelate editor' });
@@ -1092,9 +1031,11 @@ test('Workspace: hand-off, zoom, files, Back keeps the work, and the result insi
   await expect(page.locator('.bl-box')).toHaveCount(1);
   await shot(page, 'workspace-blur');
   await ws.getByRole('button', { name: 'Back to FileMill' }).click();
+  await page.waitForFunction(() => !document.documentElement.dataset.vt);
   await expect(page.getByText('Blur or pixelate opens in the editor')).toBeVisible();
   await page.getByRole('button', { name: 'Open the editor' }).click();
-  await page.waitForFunction(() => !document.documentElement.dataset.vt); // the card has finished growing into the workspace
+  await page.waitForFunction(() => !document.documentElement.dataset.vt);
+  await ws.locator('.ws-file').nth(1).click();
   await expect(page.locator('.bl-box')).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Blur 1 picture' }).click();
@@ -1106,10 +1047,8 @@ test('Workspace: hand-off, zoom, files, Back keeps the work, and the result insi
 
 // Text recognition (FM-059, FM-112). This test server has no OCR engine, so the second test stands in for one.
 test('Text recognition stays out of the way until the server has it', async ({ page }) => {
-  await expect(page.locator('#tools .tool-card', { hasText: 'Searchable PDF' })).toContainText('Not set up on this server');
+  await expect(page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /^Searchable PDF/ })).toContainText('Not set up on this server');
   await addFiles(page, 'photo_rotated.jpg');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Copy text/ })).toHaveCount(0);
 });
 
@@ -1126,8 +1065,6 @@ test('Copy text: pick the languages, read a picture, copy the text', async ({ pa
   });
   await page.goto('/?#edit');
   await addFiles(page, 'photo_rotated.jpg');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Copy text/ }).click();
   const langs = page.getByRole('group', { name: 'Language of the text' });
   await expect(langs.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
@@ -1169,6 +1106,7 @@ test('? shows the keyboard shortcuts; Esc closes them', async ({ page }) => {
 });
 
 test('removing a file can be undone from the note, or with Ctrl+Z', async ({ page }) => {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await addFiles(page, 'logo_padded.png', 'photo_rotated.jpg');
   await page.getByRole('button', { name: 'Remove logo_padded.png' }).click();
   await expect(page.locator('.file-name')).toHaveText(['photo_rotated.jpg']);
@@ -1212,17 +1150,18 @@ test('Ctrl+K understands plain words: "under 2 MB" opens Compress with the size 
 
 test('a job that fails says what happened, what is safe, and what to do next', async ({ page }) => {
   await page.route('**/api/convert', route => route.fulfill({ status: 422, json: { detail: 'The PDF has a password, so FileMill can’t open it.' } }));
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await addFiles(page, 'photo_rotated.jpg');
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: /^PNG/ }).click();
-  await page.getByRole('button', { name: 'Convert 1 file to PNG' }).click();
-  const card = page.locator('.fail-card');
+  await page.getByRole('radio', { name: /^PNG/ }).click();
+  await page.getByRole('button', { name: /^Turn .* into PNG$/ }).click();
+  const card = page.locator('.cv-res-fail');
   await expect(card).toContainText('Didn’t work');
   await expect(card).toContainText('The PDF has a password');
-  await expect(card).toContainText('Your original file hasn’t changed.');
+  await expect(card).toContainText('your original hasn’t changed');
+  await expect(page.locator('.cv-done')).toContainText('Nothing was saved');
   await shot(page, 'job-failed');
-  await card.getByRole('button', { name: 'Choose another file' }).click();
-  await expect(page.getByText('Add a file to continue')).toBeVisible();
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await expect(page.getByText('Drop files here')).toBeVisible();
 });
 
 test('the admin’s notice shows at the top until someone hides it', async ({ page }) => {
@@ -1272,7 +1211,6 @@ test('try a sample: a made-up file opens in the tool it shows off', async ({ pag
   await shot(page, 'try-sample');
   await dlg.getByRole('button', { name: /A contract/ }).click();
   await expect(dlg).toHaveCount(0);
-  await expect(page.getByText('Sign a PDF opens in the editor')).toBeVisible();
   await expect(page.getByRole('article', { name: 'Welcome to FileMill' })).toHaveCount(0);
   await page.goto('/');
   await page.getByRole('button', { name: 'Try a sample', exact: true }).click();

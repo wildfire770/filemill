@@ -24,7 +24,7 @@ test('the sign-in card replaces the converter until you sign in', async ({ page 
   await signIn(page, who('Jo'), 'not-the-password');
   await expect(page.getByRole('alert')).toContainText("That trial password isn't right.");
   await signIn(page, who('Jo'));
-  await expect(page.getByRole('list', { name: 'Steps' })).toBeVisible();
+  await expect(page.locator('.who')).toBeVisible(); // signed in
   await page.locator('.who').click();
   await expect(page.locator('.who-menu')).toContainText('Trial sign-in');
 });
@@ -32,10 +32,10 @@ test('the sign-in card replaces the converter until you sign in', async ({ page 
 test('your recent jobs, then sign out', async ({ page }) => {
   await page.goto('/?#edit');
   await signIn(page, who('Al Khan'));
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Convert' }).click();
   await page.locator('input[type=file]').setInputFiles([fx('photo_rotated.jpg')]);
-  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
-  await page.getByRole('button', { name: /^PNG/ }).click();
-  await page.getByRole('button', { name: 'Convert 1 file to PNG' }).click();
+  await page.getByRole('radio', { name: /^PNG/ }).click();
+  await page.getByRole('button', { name: /^Turn .* into PNG$/ }).click();
   await expect(page.locator('.job-title')).toHaveText('photo_rotated.png');
   await page.locator('.who').click();
   await expect(page.locator('.who-menu').getByRole('button', { name: 'Usage and audit log' })).toHaveCount(0);
@@ -80,11 +80,11 @@ test('admins see Usage and the Audit log', async ({ page }) => {
 test('a session that ends sends you back to sign in', async ({ page, context }) => {
   await page.goto('/?#edit');
   await signIn(page, who('Lee'));
-  await expect(page.getByRole('list', { name: 'Steps' })).toBeVisible();
+  await expect(page.locator('.who')).toBeVisible(); // signed in
   await context.clearCookies();
   await page.locator('input[type=file]').setInputFiles([fx('photo.heic')]); // needs the server's preview
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: /^You were signed out after \d+ hours?\./ })).toContainText('Sign in to carry on.');
+  await expect(page.locator('.si-ended')).toContainText(/You were signed out after \d+ hours?\..*Sign in to carry on\./, { timeout: 10_000 });
 });
 
 test('company branding: name, logo and a readable main colour', async ({ page }) => {

@@ -217,7 +217,8 @@ test('password rules: staff see the note, and what they make follows it (FM-121)
   const { ctx, page: staff } = await staffPage(browser);
   await staff.goto('/#create-password');
   await expect(staff.locator('.pw-rules')).toContainText('at least 20 characters with a symbol');
-  await expect(staff.getByRole('radio', { name: 'Passphrase' })).toBeDisabled();
+  await expect(staff.getByRole('radio', { name: 'Passphrase', exact: true })).toBeDisabled();
+  await expect(staff.getByRole('radio', { name: 'Themed passphrase' })).toBeDisabled();
   await expect(staff.locator('.pw-out')).toHaveText(/^(?=.*[!@#$%^&*\-_=+?]).{20,}$/);
   await expect(staff.getByRole('switch', { name: 'Symbols' })).toBeDisabled();
   await ctx.close();

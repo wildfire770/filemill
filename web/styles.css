@@ -1222,7 +1222,7 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .pw-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .pw-result { padding: 28px; gap: 20px; }
 .pw-res-label { margin: 0; font-size: 14px !important; font-weight: 700; color: var(--muted); }
-.pw-out { display: block; min-height: 72px; padding: 16px 20px; border-radius: 12px; background: var(--color-base-200); font-family: var(--mono); font-size: 32px; line-height: 1.3; font-weight: 600; letter-spacing: .01em; overflow-wrap: anywhere; user-select: all; }
+.pw-out { display: block; min-height: 72px; padding: 16px 20px; border-radius: 12px; background: var(--color-base-200); font-family: var(--mono); font-size: 32px; line-height: 1.3; font-weight: 600; letter-spacing: .01em; overflow-wrap: break-word; user-select: all; }
 .pw-out.is-pw { font-size: 26px; }
 .tok-a { color: var(--color-base-content); } .tok-b { color: var(--color-primary); } .tok-sep { color: var(--muted); }
 .tok-d { color: var(--color-success); } .tok-s { color: var(--color-warning-content); } .tok-err { font-family: var(--font); font-size: 16px; color: var(--color-error); }
@@ -1278,3 +1278,41 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .pw-need label { display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; }
 .pw-need input { width: 20px; height: 20px; accent-color: var(--color-primary); }
 .pw-ex { display: block; font-family: var(--mono); font-size: 20px; font-weight: 600; overflow-wrap: anywhere; margin-bottom: 8px; }
+
+/* Themed passphrases (IK-151, mock "FileMill Create"). */
+.pw-th-lede { display: block; margin-top: 4px; font-size: 15px; line-height: 1.45; }
+.pw-th-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.pw-th-rows li { padding: 16px 18px; border-radius: 12px; background: var(--color-base-200); display: flex; flex-direction: column; gap: 8px; animation: rowIn var(--dur-2) var(--ease-enter) both; }
+.pw-th-rows li:nth-child(2) { animation-delay: 40ms; } .pw-th-rows li:nth-child(3) { animation-delay: 80ms; }
+.pw-th-top { display: flex; align-items: center; gap: 14px; }
+.pw-th-out { flex: 1; min-width: 0; font-family: var(--mono); font-size: 24px; line-height: 1.35; font-weight: 600; letter-spacing: .01em; overflow-wrap: break-word; user-select: all; }
+.tok-added { text-decoration: underline dotted 2px; text-decoration-color: var(--color-primary); text-underline-offset: 6px; }
+.pw-th-copy { flex: none; min-width: 108px; min-height: 44px; justify-content: center; }
+.pw-th-copy.is-done { background: var(--color-success); color: var(--color-base-100); }
+.pw-pic { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.pw-pic > .i { flex: none; margin-top: 2px; }
+.pw-pic b { color: var(--color-base-content); }
+.pw-th-note { padding: 12px 14px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.5; }
+.pw-th-note > .i { flex: none; margin-top: 2px; color: var(--color-primary); }
+.pw-th-u { text-decoration: underline dotted 2px; text-decoration-color: var(--color-primary); text-underline-offset: 4px; }
+.pw-th-empty { padding: 32px 20px; border-radius: 12px; border: 2px dashed var(--line); display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.pw-th-empty > span { display: flex; flex-direction: column; gap: 4px; }
+.pw-th-empty strong { font-size: 17px; }
+.pw-th-empty .muted { font-size: 14px; }
+.pw-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pw-tile { min-height: 84px; padding: 12px 6px; border-radius: 12px; border: 0; background: var(--color-base-100); box-shadow: inset 0 0 0 1px var(--line); color: var(--color-base-content); font: inherit; font-size: 13px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; line-height: 1.2; cursor: pointer; transition: background-color var(--dur-1) var(--ease-enter), box-shadow var(--dur-1) var(--ease-enter); }
+.pw-tile:hover { background: var(--tint); }
+.pw-tile.is-on { background: var(--tint); box-shadow: inset 0 0 0 2px var(--color-primary); }
+.pw-tile-i { width: 36px; height: 36px; border-radius: 10px; background: var(--tint); color: var(--color-primary); display: grid; place-items: center; }
+.pw-tile.is-on .pw-tile-i { background: var(--color-base-100); }
+.pw-own { min-height: 104px; padding: 8px; border-radius: 12px; background: var(--color-base-100); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; cursor: text; transition: box-shadow var(--dur-1) var(--ease-enter); }
+.pw-own.is-focus { box-shadow: inset 0 0 0 2px var(--color-primary); }
+.pw-own input { flex: 1; min-width: 140px; min-height: 32px; padding: 0 6px; border: 0; background: transparent; color: var(--color-base-content); font: inherit; font-size: 14px; outline: none; }
+.pw-chip { display: flex; align-items: center; gap: 2px; min-height: 32px; padding: 0 3px 0 10px; border-radius: 8px; background: var(--tint); font-size: 14px; font-weight: 600; animation: rowIn var(--dur-1) var(--ease-enter) both; --rise: 0px; }
+.pw-chip button { width: 28px; height: 28px; border-radius: 6px; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.pw-chip button:hover { background: var(--color-base-100); color: var(--color-base-content); }
+.pw-own-foot { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; font-weight: 700; }
+.pw-own-foot .is-ok { color: var(--color-success); }
+.pw-own-foot .link-btn { margin-left: auto; font-size: 13px; }
+.pw-tip-box { padding: 12px 14px; border-radius: 12px; background: var(--tint); display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.5; }
+.pw-tip-box > .i { flex: none; margin-top: 2px; color: var(--color-primary); }

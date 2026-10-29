@@ -141,7 +141,8 @@ class App extends Component {
     // App moments: the pop-up note (one at a time), the shortcuts overlay, the first-visit welcome.
     note: null, noteVis: false, srNote: '', help: null, welcome: false, retrying: false,
     // Create a password (FM-121): options, the result, and "Make several".
-    crTool: location.hash === '#create-password' ? 'password' : null, pwRules: null, pw: { mode: 'phrase', words: 5, sep: '-', caps: 'first', num: true, sym: false, len: 20, upper: true, lower: true, digits: true, symbols: true, look: false, excl: '' },
+    crTool: location.hash === '#create-password' ? 'password' : null, pwRules: null, pw: { mode: 'phrase', words: 5, sep: '-', caps: 'first', num: true, sym: false, len: 20, upper: true, lower: true, digits: true, symbols: true, look: false, excl: '', theme: 'space', tWords: 5, own: [] },
+    pwTh: null, ownText: '', ownFocus: false,
     pwOut: null, pwWhy: false, pwSev: false, pwCount: 10, pwList: [], pwCopied: null, pwErr: '',
     notice: null, noticeHidden: null, lost: false, lostIn: 0,
   };
@@ -654,10 +655,23 @@ class App extends Component {
     this.setState({ pw, pwCopied: null });
     try {
       await PW.loadWords(API ? `${API}/` : '');
-      const e = PW.effective(pw, this.state.pwRules), out = PW.make(e);
+      const e = PW.effective(pw, this.state.pwRules);
+      if (e.mode === 'theme') {
+        const list = pw.theme === 'own' ? pw.own : (PW.THEMES.find(t => t.id === pw.theme) || PW.THEMES[0]).words;
+        const th = pw.theme === 'own' && list.length < PW.OWN_MIN ? { ready: false, need: PW.OWN_MIN - list.length, rows: [], L: list.length } : PW.makeThemed(list, pw.tWords, e);
+        return this.setState({ pwTh: { ...th, own: pw.theme === 'own', name: pw.theme === 'own' ? 'your words' : (PW.THEMES.find(t => t.id === pw.theme) || {}).t }, pwErr: '' });
+      }
+      const out = PW.make(e);
       const list = this.state.pwSev ? Array.from({ length: this.state.pwCount }, () => (PW.make(e) || {}).value).filter(Boolean) : [];
       this.setState({ pwOut: out, pwList: list, pwErr: out ? '' : 'Switch on at least one kind of character.' });
     } catch (err) { this.setState({ pwErr: err.message }); }
+  }
+  // Your own words for a themed passphrase: typed, then Enter or a comma makes each one a chip.
+  ownAdd(text, rest = '') {
+    const own = [...this.state.pw.own];
+    text.split(/[,;\n]+/).map(PW.cleanWord).filter(w => w.length >= 2).forEach(w => { if (!own.includes(w) && own.length < PW.OWN_MAX) own.push(w); });
+    this.setState({ ownText: rest });
+    if (own.length !== this.state.pw.own.length) this.pwMake({ own });
   }
   pwCopy(text, which, what = 'Copied') {
     try { navigator.clipboard.writeText(text); } catch (e) {}
@@ -2389,11 +2403,11 @@ class App extends Component {
     // ---- Create (mock "FileMill Create") ------------------------------------------------------------------------------
     const createPage = (() => {
     const pwOff = offT.includes('password'), pw = st.pw, R = st.pwRules, e = PW.effective(pw, R), out = st.pwOut, phrase = e.mode === 'phrase';
-    const bnd = out ? PW.band(out.bits) : null;
+    const bnd = out ? PW.band(out.bits) : null, isTheme = e.mode === 'theme', th = st.pwTh || { ready: false, need: PW.OWN_MIN, rows: [], L: 0 }, thB = th.ready ? PW.band(th.bits) : null;
     const pwSeg = (label, opts, cur, go, disabled = () => false, why = () => '') => html`<div role="radiogroup" aria-label=${label} class="cv-seg">${opts.map(([v, t]) => html`<button key=${v} type="button" role="radio" aria-checked=${cur === v} class=${cur === v ? 'is-on' : ''} disabled=${disabled(v)} title=${why(v) || undefined} onClick=${() => go(v)}>${t}</button>`)}</div>`;
     const pwSw = (label, sub, on, go, dis) => html`<div key=${label} class="pw-sw"><span><span class="pw-sw-t">${label}</span><span class="muted">${sub}</span></span><button type="button" role="switch" class="adm-sw" aria-checked=${!!on} aria-label=${label} disabled=${dis} onClick=${go}><span aria-hidden="true"></span></button></div>`;
     const need = 'Your company asks for this, so it stays on.';
-    const tokens = !out ? [] : phrase ? out.parts.flatMap((w, i) => [i ? html`<span key=${`s${i}`} class="tok-sep">${pw.sep === ' ' ? ' ' : pw.sep}</span>` : null, html`<span key=${`w${i}`} class=${i % 2 ? 'tok-b' : 'tok-a'}>${w}</span>`])
+    const tokens = !out ? [] : phrase ? out.parts.flatMap((w, i) => [i ? html`<span key=${`s${i}`} class="tok-sep">${pw.sep === ' ' ? ' ' : pw.sep}</span><wbr key=${`b${i}`} />` : null, html`<span key=${`w${i}`} class=${i % 2 ? 'tok-b' : 'tok-a'}>${w}</span>`])
       : out.parts.map((c, i) => html`<span key=${i} class=${/[0-9]/.test(c) ? 'tok-d' : /[A-Za-z]/.test(c) ? '' : 'tok-s'}>${c}</span>`);
     const kinds = [['upper', 'Capital letters', 'A to Z', R && R.upper], ['lower', 'Small letters', 'a to z', R && R.lower], ['digits', 'Numbers', '0 to 9', R && R.number], ['symbols', 'Symbols', '! @ # $ % & * and more', R && R.symbol]];
     const onKinds = kinds.filter(([k]) => e[k]).length;
@@ -2410,10 +2424,35 @@ class App extends Component {
         ['Email signature', 'Your name, role and logo, the company way.', 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM6 15c2-3 3-3 4 0s2 3 4 0M16 15h2']].map(([t, job, d]) => html`<div key=${t} class="cr-tile is-soon" aria-disabled="true">
           <span class="cr-tile-top"><span class="cr-icon"><${Icon} d=${d} size=${26} /></span><span class="adm-tag">Coming later</span></span><span><strong>${t}</strong><span class="muted">${job}</span></span></div>`)}
     </section>` : html`
-    ${pwSeg('What to make', [['phrase', 'Passphrase'], ['password', 'Password']], e.mode, v => this.pwMake({ mode: v }), v => v === 'phrase' && R && !R.phrase, v => v === 'phrase' && R && !R.phrase ? 'Your company has turned passphrases off' : '')}
+    ${pwSeg('What to make', [['phrase', 'Passphrase'], ['password', 'Password'], ['theme', 'Themed passphrase']], e.mode, v => this.pwMake({ mode: v }), v => v !== 'password' && R && !R.phrase, v => v !== 'password' && R && !R.phrase ? 'Your company has turned passphrases off' : '')}
     <div class="pw-two">
       <div class="pw-col">
-        <section class="adm-panel pw-result" aria-labelledby="res-h">
+        ${isTheme ? html`<section class="adm-panel pw-result" aria-labelledby="th-h">
+          <div><h2 id="th-h" class="pw-res-label">Your new themed passphrases</h2>
+            <span class="pw-th-lede">${th.own ? (th.ready ? `Three from your ${th.L} words. Pick the one you can picture best.` : 'Three passphrases from words you choose.') : `Three from ${th.name}. Pick the one you can picture best.`}</span></div>
+          ${th.ready ? html`
+            <ol class="pw-th-rows">${th.rows.map((r, i) => { const added = r.ws.filter(x => x.added).map(x => x.w);
+              return html`<li key=${i}><div class="pw-th-top">
+                <output class="pw-th-out" tabindex="0" aria-label=${`Passphrase ${i + 1}: ${r.value}${added.length ? `. Added word: ${added.join(', ')}` : ''}`}>${r.ws.flatMap((x, j) => [j ? html`<span key=${`s${j}`} class="tok-sep">${r.sep}</span><wbr key=${`b${j}`} />` : null, html`<span key=${`w${j}`} class=${x.added ? 'tok-added' : j % 2 ? 'tok-b' : 'tok-a'}>${x.out}</span>`])}</output>
+                <button type="button" class=${`btn-go pw-th-copy${st.pwCopied === `t${i}` ? ' is-done' : ''}`} aria-label=${`Copy passphrase ${i + 1}`} onClick=${() => this.pwCopy(r.value, `t${i}`)}>${st.pwCopied === `t${i}` && html`<${Icon} d=${P.check} size=${16} sw=${2.5} />`}${st.pwCopied === `t${i}` ? 'Copied' : 'Copy'}</button></div>
+                <span class="pw-pic"><${Icon} d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM3 16l5-5 4 4 3-3 6 6M15.5 9.5h.01" size=${16} sw=${2.25} /><span><b>Picture it:</b> ${r.picture}</span></span>
+              </li>`; })}</ol>
+            ${th.k > 0 && html`<div class="pw-th-note"><${Icon} d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 8v8M8 12h8" size=${18} sw=${2.25} />
+              <span>${th.own ? 'Your words are a small list' : 'A few words from one theme are easy to guess'}, so we added ${['', 'one', 'two', 'three', 'four', 'five', 'six'][th.k] || th.k} random word${th.k > 1 ? 's' : ''} to keep it strong. <span class="pw-th-u">${th.k > 1 ? 'They’re the underlined ones.' : 'It’s the underlined one.'}</span></span></div>`}
+            <div class="pw-btns"><button type="button" class="btn-sec pw-again" aria-keyshortcuts="R" onClick=${() => this.pwMake()}><${Icon} d=${P.rotR} size=${18} sw=${2.25} />Make three more<kbd>R</kbd></button></div>
+            ${thB && html`<div class="pw-strength">
+              <div class="pw-str-row"><span class=${`pw-bars is-${thB.tone}`} aria-hidden="true">${[1, 2, 3, 4].map(i => html`<span key=${i} class=${i <= thB.n ? 'on' : ''}></span>`)}</span>
+                <strong class=${`pw-str is-${thB.tone}`}>${thB.label}</strong><span>${thB.sub}</span></div>
+              <button type="button" class="cv-more-btn" aria-expanded=${st.pwWhy} onClick=${() => this.setState({ pwWhy: !st.pwWhy })}><${Icon} d=${P.down} size=${16} sw=${2.5} />Why?</button>
+              ${st.pwWhy && html`<ul class="pw-why">${[`${th.n} words picked at random from ${th.own ? 'your list' : `the ${th.name} list`} of ${th.L}${th.k ? `, plus ${th.k} random word${th.k > 1 ? 's' : ''} from a list of 7,776` : ''}.`,
+                'Plus a number, and a random choice of capitals and the mark between words.',
+                `We count as if someone knows your theme. That is about ${Math.round(th.bits)} bits of randomness.`,
+                `Someone with a stolen password file, trying a million guesses a second, would need ${PW.timeText(th.bits)}.`].map(t => html`<li key=${t}>${t}</li>`)}</ul>`}
+            </div>`}`
+          : html`<div class="pw-th-empty"><span><strong>Your passphrases appear here once you have ${PW.OWN_MIN} words.</strong><span class="muted">Type them under “Your own words” in Options.</span></span>
+              <button type="button" class="btn-sec" disabled>Add ${th.need} more word${th.need === 1 ? '' : 's'}</button></div>`}
+          <span class="muted pw-private"><${Icon} d="M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM7 11V7a5 5 0 0 1 10 0v4" size=${16} sw=${2.25} />Made on this computer. Never sent or saved.</span>
+        </section>` : html`        <section class="adm-panel pw-result" aria-labelledby="res-h">
           <h2 id="res-h" class="pw-res-label">${phrase ? 'Your new passphrase' : 'Your new password'}</h2>
           <output class=${`pw-out${phrase ? '' : ' is-pw'}`} tabindex="0" aria-label=${out ? `${phrase ? 'Passphrase' : 'Password'}: ${out.value}` : 'Making one…'}>${st.pwErr ? html`<span class="tok-err">${st.pwErr}</span>` : out ? tokens : '…'}</output>
           <div class="pw-btns">
@@ -2429,8 +2468,8 @@ class App extends Component {
               `Someone with a stolen password file, trying a million guesses a second, would need ${PW.timeText(out.bits)}.`]).map(t => html`<li key=${t}>${t}</li>`)}</ul>`}
           </div>`}
           <span class="muted pw-private"><${Icon} d="M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM7 11V7a5 5 0 0 1 10 0v4" size=${16} sw=${2.25} />Made on this computer. Never sent or saved.</span>
-        </section>
-        <section class="adm-panel pw-sev" aria-labelledby="sev-h">
+        </section>`}
+        ${!isTheme && html`<section class="adm-panel pw-sev" aria-labelledby="sev-h">
           <button type="button" id="sev-h" class="cv-more-btn pw-sev-btn" aria-expanded=${st.pwSev} onClick=${() => this.setState({ pwSev: !st.pwSev }, () => this.pwMake())}><${Icon} d=${P.down} size=${16} sw=${2.5} />Make several<span class="muted">For new starters or shared devices</span></button>
           ${st.pwSev && html`<div class="pw-sev-body">
             <div class="pw-sev-top"><span class="cv-seg-label">How many</span>${pwSeg('How many', [[5, '5'], [10, '10'], [20, '20'], [50, '50']], st.pwCount, n => this.setState({ pwCount: n }, () => this.pwMake()))}
@@ -2439,13 +2478,36 @@ class App extends Component {
             <ol class="pw-list">${st.pwList.map((v, i) => html`<li key=${i}><span class="muted tnum">${i + 1}.</span><span class="pw-list-v">${v}</span>
               <button type="button" class=${`btn-sec small${st.pwCopied === i ? ' is-done' : ''}`} aria-label=${`Copy ${phrase ? 'passphrase' : 'password'} ${i + 1}`} onClick=${() => this.pwCopy(v, i)}>${st.pwCopied === i ? 'Copied' : 'Copy'}</button></li>`)}</ol>
           </div>`}
-        </section>
+        </section>`}
         <div class="pw-tip"><strong>Use a different one for every account.</strong><span class="muted">Already have one? Checking a password is coming to Check.</span></div>
       </div>
       <section class="adm-panel pw-opts" aria-labelledby="opt-h">
         <h2 id="opt-h">Options</h2>
         ${R && html`<div class="pw-rules"><${Icon} d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" size=${20} sw=${2.25} /><span>${PW.rulesNote(R, brand.name)}</span></div>`}
-        ${phrase ? html`
+        ${isTheme ? html`
+          <div class="pw-opt"><span class="cv-seg-label" id="tt-l">Theme</span>
+            <div role="radiogroup" aria-labelledby="tt-l" class="pw-tiles" onKeyDown=${ev => { const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }[ev.key]; if (d == null) return; ev.preventDefault();
+              const all = [...PW.THEMES, PW.OWN_THEME], cur = all.findIndex(t => t.id === pw.theme), n = (cur + d + all.length) % all.length; this.pwMake({ theme: all[n].id }); setTimeout(() => { const b = document.querySelector(`[data-tile="${n}"]`); if (b) b.focus(); }, 0); }}>
+              ${[...PW.THEMES, PW.OWN_THEME].map((t, i) => html`<button key=${t.id} type="button" role="radio" aria-checked=${pw.theme === t.id} tabindex=${pw.theme === t.id ? 0 : -1} data-tile=${i} class=${`pw-tile${pw.theme === t.id ? ' is-on' : ''}`} onClick=${() => this.pwMake({ theme: t.id })}>
+                <span class="pw-tile-i"><${Icon} d=${t.d} size=${20} /></span><span>${t.t}</span></button>`)}</div></div>
+          ${pw.theme === 'own' && html`<div class="pw-opt">
+            <label for="own-in" class="cv-seg-label">Your own words</label>
+            <span id="own-help" class="muted pw-small">${PW.OWN_MIN} to ${PW.OWN_MAX} words you link with something you love. Press Enter or type a comma after each one.</span>
+            <div class=${`pw-own${st.ownFocus ? ' is-focus' : ''}`} onClick=${ev => { if (ev.target === ev.currentTarget) { const i = document.getElementById('own-in'); if (i) i.focus(); } }}>
+              ${pw.own.map(w => html`<span key=${w} class="pw-chip">${w}<button type="button" aria-label=${`Remove ${w}`} onClick=${() => this.pwMake({ own: pw.own.filter(x => x !== w) })}><${Icon} d=${P.x} size=${14} sw=${2.5} /></button></span>`)}
+              <input id="own-in" type="text" autocomplete="off" spellcheck="false" aria-describedby="own-help own-count" placeholder=${pw.own.length ? 'Add a word' : 'jawa, hoth, speeder, saber, cruiser, wookiee, droid, falcon'} value=${st.ownText}
+                onInput=${ev => { const v = ev.target.value; if (/[,;\n]/.test(v)) { const parts = v.split(/[,;\n]/), rest = parts.pop(); this.ownAdd(parts.join(','), rest); } else this.setState({ ownText: v }); }}
+                onKeyDown=${ev => { if (ev.key === 'Enter') { ev.preventDefault(); if (st.ownText.trim()) this.ownAdd(st.ownText); } else if (ev.key === 'Backspace' && !st.ownText && pw.own.length) { ev.preventDefault(); this.pwMake({ own: pw.own.slice(0, -1) }); } }}
+                onFocus=${() => this.setState({ ownFocus: true })} onBlur=${() => { this.setState({ ownFocus: false }); if (st.ownText.trim()) this.ownAdd(st.ownText); }} /></div>
+            <span class="pw-own-foot"><span id="own-count" aria-live="polite" class=${pw.own.length >= PW.OWN_MIN ? 'is-ok' : 'muted'}>${pw.own.length >= PW.OWN_MAX ? `${PW.OWN_MAX} words · that’s the most` : pw.own.length >= PW.OWN_MIN ? `${pw.own.length} words · enough` : `${pw.own.length} word${pw.own.length === 1 ? '' : 's'} · add ${PW.OWN_MIN - pw.own.length} more`}</span>
+              ${pw.own.length > 0 && html`<button type="button" class="link-btn" onClick=${() => { this.setState({ ownText: '' }); this.pwMake({ own: [] }); }}>Clear all</button>`}</span>
+            <span class="muted pw-private"><${Icon} d="M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM7 11V7a5 5 0 0 1 10 0v4" size=${16} sw=${2.25} />Your words stay on this computer. Never sent or saved.</span>
+          </div>`}
+          <div class="pw-opt"><span class="cv-seg-label" id="tw-l">Words from the theme</span>
+            <div role="group" aria-labelledby="tw-l" class="pw-step"><button type="button" class="pw-step-btn" aria-label="One theme word fewer" disabled=${pw.tWords <= 3} onClick=${() => this.pwMake({ tWords: pw.tWords - 1 })}>−</button>
+              <span class="tnum" aria-live="polite">${pw.tWords}</span><button type="button" class="pw-step-btn" aria-label="One theme word more" disabled=${pw.tWords >= 7} onClick=${() => this.pwMake({ tWords: pw.tWords + 1 })}>+</button><span class="muted">3 to 7</span></div></div>
+          <div class="pw-tip-box"><${Icon} d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 16v-4M12 8h.01" size=${18} sw=${2.25} /><span>Don't use words from your public profile, your pet's name, or the team you post about.</span></div>`
+        : phrase ? html`
           <div class="pw-opt"><span class="cv-seg-label" id="w-l">Number of words</span>
             <div role="group" aria-labelledby="w-l" class="pw-step"><button type="button" class="pw-step-btn" aria-label="One word fewer" disabled=${pw.words <= 3} onClick=${() => this.pwMake({ words: pw.words - 1 })}>−</button>
               <span class="tnum" aria-live="polite">${pw.words}</span><button type="button" class="pw-step-btn" aria-label="One word more" disabled=${pw.words >= 8} onClick=${() => this.pwMake({ words: pw.words + 1 })}>+</button><span class="muted">3 to 8</span></div></div>

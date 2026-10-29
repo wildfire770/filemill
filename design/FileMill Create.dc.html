@@ -109,6 +109,64 @@ a:hover { color: var(--color-base-content); }
 
       <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:24px; align-items:start;">
         <div style="display:flex; flex-direction:column; gap:16px; min-width:0; grid-column:span 1;">
+          <sc-if value="{{ isTheme }}">
+          <section aria-labelledby="th-h" style="padding:28px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:20px;">
+            <div style="display:flex; flex-direction:column; gap:4px;">
+              <h2 id="th-h" style="margin:0; font-size:14px; font-weight:700; color:var(--muted);">Your new themed passphrases</h2>
+              <span style="font-size:15px; line-height:1.45;">{{ thLede }}</span>
+            </div>
+            <sc-if value="{{ thReady }}">
+              <ol style="list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px;">
+                <sc-for list="{{ thRows }}" as="r" hint-placeholder-count="3">
+                  <li data-m="th-row" style="padding:16px 18px; border-radius:12px; background:var(--color-base-200); display:flex; flex-direction:column; gap:8px;">
+                    <div style="display:flex; align-items:center; gap:14px;">
+                      <output tabindex="0" aria-label="{{ r.aria }}" style="flex:1; min-width:0; font-family:var(--mono); font-size:24px; line-height:1.35; font-weight:600; letter-spacing:.01em; overflow-wrap:anywhere; user-select:all;"><sc-for list="{{ r.tokens }}" as="t"><span style="color:{{ t.c }}; text-decoration:{{ t.deco }}; text-decoration-color:var(--brand); text-underline-offset:6px;">{{ t.t }}</span></sc-for></output>
+                      <button type="button" onClick="{{ r.copy }}" aria-label="{{ r.copyAria }}" style="flex:none; min-width:108px; min-height:44px; padding:0 16px; border-radius:10px; border:0; background:{{ r.bg }}; color:{{ r.c }}; font-size:15px; font-weight:700; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:background-color var(--dur-1) var(--ease-enter);"><span data-m="th-copy" style="display:flex; align-items:center; gap:6px;"><sc-if value="{{ r.copied }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"></path></svg></sc-if>{{ r.label }}</span></button>
+                    </div>
+                    <span style="display:flex; align-items:flex-start; gap:8px; font-size:14px; line-height:1.45; color:var(--muted);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" style="flex:none; margin-top:2px;" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM3 16l5-5 4 4 3-3 6 6M15.5 9.5h.01"></path></svg><span><span style="font-weight:700; color:var(--color-base-content);">Picture it:</span> {{ r.picture }}</span></span>
+                  </li>
+                </sc-for>
+              </ol>
+              <sc-if value="{{ thAdded }}">
+                <div data-m="th-note" style="padding:12px 14px; border-radius:12px; box-shadow:inset 0 0 0 1px var(--line); display:flex; gap:10px; align-items:flex-start; font-size:14px; line-height:1.5;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" style="flex:none; margin-top:2px;" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 8v8M8 12h8"></path></svg>
+                  <span>{{ thNote }} <span style="text-decoration:underline dotted 2px; text-decoration-color:var(--brand); text-underline-offset:4px;">{{ thNoteSub }}</span></span>
+                </div>
+              </sc-if>
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <button type="button" onClick="{{ again }}" aria-keyshortcuts="R" style="min-height:52px; padding:0 18px; border-radius:12px; border:0; background:var(--color-base-300); color:var(--color-base-content); font-size:15px; font-weight:700; display:flex; align-items:center; gap:10px; cursor:pointer;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"></path></svg>
+                  Make three more
+                  <kbd style="padding:2px 6px; border-radius:6px; background:var(--color-base-100); font-family:var(--mono); font-size:12px; color:var(--muted);">R</kbd>
+                </button>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                  <span aria-hidden="true" style="display:flex; gap:4px;">
+                    <sc-for list="{{ bars }}" as="b"><span style="width:28px; height:6px; border-radius:3px; background:{{ b }}; transition:background-color var(--dur-1) var(--ease-enter);"></span></sc-for>
+                  </span>
+                  <strong style="font-size:16px; color:{{ strC }};">{{ strLabel }}</strong>
+                  <span style="font-size:15px;">{{ strSub }}</span>
+                </div>
+                <button type="button" onClick="{{ toggleWhy }}" aria-expanded="{{ whyExp }}" style="align-self:flex-start; min-height:36px; padding:0 10px 0 0; border:0; background:transparent; color:var(--color-base-content); font-size:14px; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transform:{{ whyChev }}; transition:transform var(--dur-2) var(--ease-move);" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>Why?</button>
+                <sc-if value="{{ why }}">
+                  <ul data-m="why" style="margin:0; padding:0 0 0 22px; display:flex; flex-direction:column; gap:6px; font-size:14px; line-height:1.5; color:var(--color-base-content);">
+                    <sc-for list="{{ whyLines }}" as="w"><li>{{ w }}</li></sc-for>
+                  </ul>
+                </sc-if>
+              </div>
+            </sc-if>
+            <sc-if value="{{ thNotReady }}">
+              <div style="padding:32px 20px; border-radius:12px; border:2px dashed var(--line); display:flex; flex-direction:column; align-items:center; gap:14px; text-align:center;">
+                <span style="display:flex; flex-direction:column; gap:4px;"><strong style="font-size:17px;">Your passphrases appear here once you have 8 words.</strong><span style="font-size:14px; color:var(--muted);">Type them under “Your own words” in Options.</span></span>
+                <button type="button" disabled="{{ true }}" style="min-height:52px; padding:0 22px; border-radius:12px; border:0; background:var(--color-base-300); color:var(--muted); font-size:16px; font-weight:700; cursor:not-allowed;">{{ thNeedLabel }}</button>
+              </div>
+            </sc-if>
+            <span role="status" aria-live="polite" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);">{{ liveMsg }}</span>
+            <span style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM7 11V7a5 5 0 0 1 10 0v4"></path></svg>Made on this computer. Never sent or saved.</span>
+          </section>
+          </sc-if>
+          <sc-if value="{{ notTheme }}">
           <section aria-labelledby="res-h" style="padding:28px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:20px;">
             <h2 id="res-h" style="margin:0; font-size:14px; font-weight:700; color:var(--muted);">{{ resLabel }}</h2>
             <output ref="{{ resRef }}" data-m="result" tabindex="0" aria-label="{{ resAria }}" style="display:block; min-height:72px; padding:16px 20px; border-radius:12px; background:var(--color-base-200); font-family:var(--mono); font-size:{{ resSize }}; line-height:1.3; font-weight:600; letter-spacing:.01em; overflow-wrap:anywhere; user-select:all;"><sc-for list="{{ tokens }}" as="t"><span style="color:{{ t.c }};">{{ t.t }}</span></sc-for></output>
@@ -173,6 +231,7 @@ a:hover { color: var(--color-base-content); }
             </sc-if>
           </section>
 
+          </sc-if>
           <div style="padding:14px 18px; border-radius:12px; background:var(--tint); display:flex; align-items:center; gap:12px; flex-wrap:wrap; font-size:14px;">
             <strong>Use a different one for every account.</strong>
             <span style="display:flex; align-items:center; gap:8px; color:var(--muted);">Already have one? <span aria-disabled="true" style="font-weight:700; color:var(--muted); text-decoration:underline; text-underline-offset:3px;">Check a password</span><span style="padding:2px 6px; border-radius:6px; background:var(--color-base-100); font-size:11px; font-weight:800;">Coming later in Check</span></span>
@@ -186,6 +245,50 @@ a:hover { color: var(--color-base-content); }
             <div style="padding:14px 16px; border-radius:12px; background:var(--color-base-200); box-shadow:inset 0 0 0 1px var(--line); display:flex; gap:10px; align-items:flex-start;">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" style="flex:none; margin-top:1px;" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path></svg>
               <span style="font-size:14px; line-height:1.5;">{{ rulesNote }}</span>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ isTheme }}">
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <span id="tt-l" style="font-size:14px; font-weight:700;">Theme</span>
+              <div role="radiogroup" aria-labelledby="tt-l" onKeyDown="{{ onTileKey }}" style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;">
+                <sc-for list="{{ tiles }}" as="o" hint-placeholder-count="9">
+                  <button type="button" role="radio" aria-checked="{{ o.on }}" tabindex="{{ o.tab }}" data-tile="{{ o.i }}" onClick="{{ o.go }}" style="min-height:84px; padding:12px 6px; border-radius:12px; border:0; background:{{ o.bg }}; box-shadow:{{ o.ring }}; color:var(--color-base-content); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer; transition:background-color var(--dur-1) var(--ease-enter), box-shadow var(--dur-1) var(--ease-enter);" style-hover="background:var(--tint);">
+                    <span style="width:36px; height:36px; border-radius:10px; background:{{ o.iconBg }}; color:var(--brand); display:grid; place-items:center;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ o.d }}"></path></svg></span>
+                    <span style="text-align:center; line-height:1.2;">{{ o.t }}</span>
+                  </button>
+                </sc-for>
+              </div>
+            </div>
+            <sc-if value="{{ isOwn }}">
+              <div data-m="own" style="display:flex; flex-direction:column; gap:8px;">
+                <label for="own-in" style="font-size:14px; font-weight:700;">Your own words</label>
+                <span id="own-help" style="font-size:13px; line-height:1.45; color:var(--muted);">8 to 30 words you link with something you love. Press Enter or type a comma after each one.</span>
+                <div onClick="{{ focusOwn }}" style="min-height:104px; padding:8px; border-radius:12px; background:var(--color-base-100); box-shadow:{{ ownRing }}; display:flex; flex-wrap:wrap; align-content:flex-start; gap:6px; cursor:text; transition:box-shadow var(--dur-1) var(--ease-enter);">
+                  <sc-for list="{{ chips }}" as="c">
+                    <span data-chip="{{ c.w }}" style="display:flex; align-items:center; gap:2px; min-height:32px; padding:0 3px 0 10px; border-radius:8px; background:var(--tint); font-size:14px; font-weight:600;">{{ c.w }}<button type="button" onClick="{{ c.rm }}" aria-label="{{ c.aria }}" style="width:28px; height:28px; border-radius:6px; border:0; background:transparent; color:var(--muted); display:grid; place-items:center; cursor:pointer;" style-hover="background:var(--color-base-100); color:var(--color-base-content);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></span>
+                  </sc-for>
+                  <input id="own-in" ref="{{ ownRef }}" value="{{ ownText }}" onChange="{{ onOwn }}" onKeyDown="{{ onOwnKey }}" onFocus="{{ onOwnFocus }}" onBlur="{{ onOwnBlur }}" aria-describedby="own-help own-count" placeholder="{{ ownPh }}" autocomplete="off" spellcheck="false" style="flex:1; min-width:140px; min-height:32px; padding:0 6px; border:0; background:transparent; color:var(--color-base-content); font-size:14px; outline:none;"></input>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px; min-height:28px;">
+                  <span id="own-count" aria-live="polite" style="display:flex; align-items:center; gap:6px; font-size:13px; font-weight:700; color:{{ cntC }};"><sc-if value="{{ ownEnough }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"></path></svg></sc-if>{{ ownCount }}</span>
+                  <sc-if value="{{ hasOwn }}"><button type="button" onClick="{{ clearOwn }}" style="margin-left:auto; min-height:28px; padding:0 8px; border-radius:8px; border:0; background:transparent; color:var(--color-base-content); font-size:13px; font-weight:700; text-decoration:underline; text-underline-offset:3px; cursor:pointer;">Clear all</button></sc-if>
+                </div>
+                <span style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM7 11V7a5 5 0 0 1 10 0v4"></path></svg>Your words stay on this computer. Never sent or saved.</span>
+              </div>
+            </sc-if>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <span id="tw-l" style="font-size:14px; font-weight:700;">Words from the theme</span>
+              <div role="group" aria-labelledby="tw-l" style="display:flex; align-items:center; gap:8px;">
+                <button type="button" onClick="{{ twDown }}" disabled="{{ twMin }}" aria-label="One word fewer" style="width:44px; height:44px; border-radius:10px; border:0; background:var(--color-base-300); color:var(--color-base-content); font-size:20px; font-weight:700; cursor:pointer;">−</button>
+                <span aria-live="polite" style="min-width:48px; text-align:center; font-size:22px; font-weight:800; font-variant-numeric:tabular-nums;">{{ tWords }}</span>
+                <button type="button" onClick="{{ twUp }}" disabled="{{ twMax }}" aria-label="One word more" style="width:44px; height:44px; border-radius:10px; border:0; background:var(--color-base-300); color:var(--color-base-content); font-size:20px; font-weight:700; cursor:pointer;">+</button>
+                <span style="font-size:13px; color:var(--muted);">3 to 7</span>
+              </div>
+            </div>
+            <div style="padding:12px 14px; border-radius:12px; background:var(--tint); display:flex; gap:10px; align-items:flex-start; font-size:14px; line-height:1.5;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" style="flex:none; margin-top:2px;" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 16v-4M12 8h.01"></path></svg>
+              <span>Don't use words from your public profile, your pet's name, or the team you post about.</span>
             </div>
           </sc-if>
 
@@ -335,6 +438,20 @@ const LOOK = '0Ol1I';
 const SYMS = '!?#$%&*+';
 const SEPS = [{ v: '-', t: '-', aria: 'Dash' }, { v: '.', t: '.', aria: 'Dot' }, { v: '_', t: '_', aria: 'Underscore' }, { v: ' ', t: 'Space', aria: 'Space' }, { v: '', t: 'None', aria: 'None' }];
 const GUESSES = 1e6;
+const THEMES = [
+  { id: 'space', t: 'Space', d: 'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM2.5 15.5c1 2 8.5 0 13-3s7-6 6-7.5c-.6-.9-2.6-.8-5.1.1', w: 'astronaut asteroid comet galaxy nebula rocket orbit lunar crater meteor saturn jupiter mars venus pluto mercury neptune satellite capsule launch gravity eclipse quasar pulsar cosmos starship telescope module shuttle airlock helmet visor beacon probe rover lander booster thruster nova cluster solar sunspot aurora vacuum zenith horizon station antenna signal radar stardust wormhole moonbase spacesuit countdown liftoff payload cockpit hatch orbiter planet meteorite alien' },
+  { id: 'fantasy', t: 'Fantasy', d: 'M4 21V9l2 1V6h2v4l2-1V5l2-2 2 2v4l2 1V6h2v4l2-1v12ZM10 21v-4a2 2 0 0 1 4 0v4', w: 'dragon wizard castle goblin elf dwarf knight sword shield potion spell wand scroll crown throne tower dungeon griffin unicorn phoenix troll ogre fairy pixie wyvern quest tavern bard ranger rogue cloak amulet rune relic chalice dagger lance armor banner forest cavern hydra kraken sorcerer witch cauldron oracle prophecy realm kingdom citadel moat drawbridge squire herald lute torch lantern map compass treasure goblet gem riddle' },
+  { id: 'football', t: 'Football', d: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7l4 3-1.5 5h-5L8 10ZM12 3v4M16 10l4.5-1.5M14.5 15l2.5 4M9.5 15 7 19M8 10 3.5 8.5', w: 'goal striker keeper defender midfield winger captain referee whistle penalty corner header volley tackle dribble pass cross freekick offside kickoff stadium terrace pitch turf boots shinpad jersey scarf derby league cup trophy final season fixture transfer manager coach bench substitute halftime injury replay chant anthem flag ball net post crossbar foul card save clearance assist hattrick nutmeg touchline dugout scout academy sponsor mascot fans away home volleyed' },
+  { id: 'cooking', t: 'Cooking', d: 'M4 11h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4ZM2 11h20M9 7c0-1 1-1 1-2s-1-1-1-2M14 7c0-1 1-1 1-2s-1-1-1-2', w: 'pan pot whisk ladle spatula oven grill kettle skillet wok bake roast simmer braise knead dough flour butter sugar salt pepper garlic onion basil thyme rosemary ginger lemon honey vanilla cinnamon nutmeg saffron risotto pasta noodle dumpling pancake waffle muffin crumble custard pudding soup stew curry chutney pickle sauce gravy toast bagel crouton apron colander grater peeler rollingpin tongs timer recipe pantry larder spoon fork' },
+  { id: 'music', t: 'Music', d: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z', w: 'guitar piano violin cello drum trumpet saxophone flute clarinet banjo ukulele harp bass tuba trombone oboe melody harmony rhythm tempo chord riff solo chorus verse bridge lyric ballad anthem encore concert festival stage amplifier speaker vinyl record cassette tape playlist album single studio microphone headphones metronome tuner string drumstick cymbal snare tambourine maraca organ synth beat groove jazz blues rock reggae opera choir' },
+  { id: 'sea', t: 'The sea', d: 'M2 12c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2M2 18c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2M2 6c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2', w: 'ocean wave tide harbor lighthouse anchor sailor ship yacht dinghy canoe kayak oar sail mast rudder compass buoy pier jetty dock coral reef shell pebble sand dune seagull pelican puffin albatross dolphin whale seal otter octopus squid jellyfish starfish crab lobster shrimp oyster mussel kelp seaweed driftwood current lagoon cove bay island atoll iceberg storm breeze spray foam surf snorkel rockpool' },
+  { id: 'gardens', t: 'Gardens', d: 'M12 21v-9M12 12C12 7 8 5 4 5c0 4 3 7 8 7ZM12 14c0-4 3-7 8-7 0 4-3 7-8 7ZM7 21h10', w: 'rose tulip daisy lily orchid fern ivy moss hedge lawn shed trowel spade rake hoe hose seed bulb sprout blossom petal stem root leaf compost mulch soil greenhouse trellis pergola arbor bench fountain pond path gate fence wheelbarrow gnome bee butterfly ladybird worm snail robin sparrow apple pear plum cherry strawberry raspberry tomato bean pea lettuce carrot pumpkin herb lavender sunflower bluebell poppy' },
+  { id: 'film', t: 'Film night', d: 'M3 10h18v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 10l1.5-5.5 16 4.3L21 10M8 5.5l2.5 4M13 6.8l2.5 4', w: 'popcorn ticket cinema screen projector reel trailer premiere director actor script scene camera clapper studio sequel prequel blockbuster matinee usher curtain seat balcony soundtrack credits stunt hero villain sidekick plot twist cliffhanger montage closeup zoom fade dolly crane costume makeup prop spotlight carpet award festival critic review rating noir western musical comedy thriller horror romance cartoon documentary nachos soda sofa blanket remote' }
+].map(t => ({ ...t, words: [...new Set(t.w.split(' '))] }));
+const OWN = { id: 'own', t: 'Your own words', d: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' };
+const ALL_TILES = [...THEMES, OWN];
+const NUMW = ['', 'one', 'two', 'three'];
+const an = w => (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w;
 function rnd(n) { const a = new Uint32Array(1), lim = Math.floor(0x100000000 / n) * n; let x; do { crypto.getRandomValues(a); x = a[0]; } while (x >= lim); return x % n; }
 function pick(s) { return s[rnd(s.length)]; }
 function timeText(bits) {
@@ -359,8 +476,10 @@ class Component extends DCLogic {
     rulesOn: false, rules: { minLen: 14, upper: false, lower: false, number: true, symbol: false, phrase: true },
     draft: null, value: '', parts: [], bits: 0, copied: false, live: '', why: false,
     several: false, count: 10, list: [], rowCopied: -1, allCopied: false, savedMsg: '', example: '',
-    modal: null, q: '', sel: 0, mock: 'Entry'
+    modal: null, q: '', sel: 0, mock: 'Entry',
+    tTheme: 'space', tWords: 5, own: [], ownText: '', ownFocus: false, th: null, thCopied: -1
   };
+  ownRef = el => { this.ownEl = el; };
   E = { enter: 'cubic-bezier(.3,.7,.2,1)', exit: 'cubic-bezier(.4,0,1,1)', move: 'cubic-bezier(.45,0,.2,1)' };
   rootRef = el => { this.root = el; };
   searchBtnRef = el => { this.searchBtn = el; };
@@ -418,12 +537,98 @@ class Component extends DCLogic {
   make(s = this.state) { const e = this.eff(s); return e.mode === 'phrase' ? this.genPhrase(s, e) : this.genPw(s, e); }
   regen = async (animate, patch = {}) => {
     const next = { ...this.state, ...patch };
+    const ef = this.eff(next);
+    if (ef.mode === 'theme') {
+      const th = this.genThemes(next, ef);
+      await this.set({ ...patch, th, bits: th.bits, thCopied: -1, copied: false });
+      if (animate) this.$$('[data-m=th-row]').forEach((el, i) => this.play(el, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 2, 'enter', { delay: i * 40 }));
+      return;
+    }
     const r = this.make(next);
     const list = next.several ? Array.from({ length: next.count }, () => this.make(next).value) : next.list;
     await this.set({ ...patch, value: r.value, parts: r.parts, bits: r.bits, copied: false, list, rowCopied: -1, allCopied: false });
     if (animate) this.play(this.$('[data-m=result]'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 2, 'enter');
   };
   opt = patch => () => this.regen(false, patch);
+
+  // themed passphrases
+  genThemes(s, e) {
+    const own = s.tTheme === 'own', T = THEMES.find(t => t.id === s.tTheme) || THEMES[0], list = own ? s.own : T.words, L = list.length;
+    if (own && L < 8) return { ready: false, need: 8 - L, rows: [], bits: 0, k: 0, L, n: 0, own };
+    const n = Math.min(s.tWords, L);
+    let base = 2 + Math.log2(3);
+    for (let i = 0; i < n; i++) base += Math.log2(L - i);
+    const bitsFor = k => base + k * PHRASE_BITS + Math.log2(10 * (n + k)) + (e.sym ? Math.log2(SYMS.length * (n + k)) : 0);
+    let k = 0; while (k < 3 && band(bitsFor(k)).n < 2) k++;
+    const cap = w => w[0].toUpperCase() + w.slice(1);
+    const rows = [0, 1, 2].map(ri => {
+      const pool = [...list], ws = [];
+      for (let i = 0; i < n; i++) ws.push({ w: pool.splice(rnd(pool.length), 1)[0], added: false });
+      for (let j = 0; j < k; j++) ws.splice(rnd(ws.length + 1), 0, { w: pick(WORDS), added: true });
+      const pat = rnd(4), sep = pick(['.', '-', '_']), N = ws.length;
+      ws.forEach((x, i) => { x.out = pat === 0 && i === 0 ? cap(x.w) : pat === 1 && (i === 0 || i === N - 1) ? x.w.toUpperCase() : pat === 2 ? cap(x.w) : pat === 3 && i === Math.floor(N / 2) ? x.w.toUpperCase() : x.w; });
+      ws[rnd(N)].out += String(rnd(10));
+      if (e.sym) ws[rnd(N)].out += pick(SYMS);
+      return { value: ws.map(x => x.out).join(sep), ws, sep, picture: this.picture(ws.map(x => x.w), ri) };
+    });
+    return { ready: true, rows, bits: bitsFor(k), k, L, n, own, name: own ? 'your words' : T.t };
+  }
+  picture(w, ri) {
+    const starts = [x => `${an(x[0])} on the ${x[1]} with ${an(x[2])}`, x => `${an(x[0])} hiding in ${an(x[1])} by the ${x[2]}`, x => `${an(x[0])} and ${an(x[1])} racing to the ${x[2]}`];
+    const more = [x => `, carrying ${an(x)}`, x => `, past ${an(x)}`, x => `, while ${an(x)} watches`, x => `, under ${an(x)}`, x => `, then ${an(x)}`, x => `, beside ${an(x)}`];
+    return starts[ri](w) + w.slice(3).map((x, i) => more[(i + ri * 2) % more.length](x)).join('');
+  }
+  pickTheme = id => async () => {
+    const was = this.state.tTheme;
+    await this.regen(true, { tTheme: id });
+    if (id === 'own' && was !== 'own') this.play(this.$('[data-m=own]'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 2, 'enter');
+  };
+  onTileKey = async ev => {
+    const map = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }, d = map[ev.key];
+    if (d == null && ev.key !== 'Home' && ev.key !== 'End') return;
+    ev.preventDefault();
+    const cur = ALL_TILES.findIndex(t => t.id === this.state.tTheme), N = ALL_TILES.length;
+    const n = ev.key === 'Home' ? 0 : ev.key === 'End' ? N - 1 : (cur + d + N) % N;
+    await this.pickTheme(ALL_TILES[n].id)();
+    this.$(`[data-tile="${n}"]`)?.focus({ preventScroll: true });
+  };
+  cleanW = w => w.trim().toLowerCase().replace(/[^\p{L}]/gu, '').slice(0, 20);
+  addOwn = async (text, rest = '') => {
+    const own = [...this.state.own], added = [];
+    text.split(/[,;\n]+/).map(this.cleanW).filter(w => w.length >= 2).forEach(w => { if (!own.includes(w) && own.length < 30) { own.push(w); added.push(w); } });
+    if (!added.length) return this.setState({ ownText: rest });
+    await this.regen(true, { own, ownText: rest });
+    added.forEach(w => this.play(this.$(`[data-chip="${w}"]`), [{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], 1, 'enter'));
+  };
+  rmOwn = w => async () => {
+    const el = this.$(`[data-chip="${w}"]`);
+    let a = null;
+    if (el && el.animate && this.dur(1)) { a = el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], { duration: this.dur(1), easing: this.E.exit, fill: 'forwards' }); await a.finished.catch(() => {}); }
+    await this.regen(false, { own: this.state.own.filter(x => x !== w) });
+    a && a.cancel();
+    this.ownEl?.focus({ preventScroll: true });
+  };
+  clearOwn = async () => { await this.regen(false, { own: [], ownText: '' }); this.ownEl?.focus({ preventScroll: true }); };
+  onOwn = ev => {
+    const v = ev.target.value;
+    if (/[,;\n]/.test(v)) { const parts = v.split(/[,;\n]/); const rest = parts.pop(); this.setState({ ownText: rest }); this.addOwn(parts.join(','), rest); }
+    else this.setState({ ownText: v });
+  };
+  onOwnKey = ev => {
+    if (ev.key === 'Enter') { ev.preventDefault(); if (this.state.ownText.trim()) this.addOwn(this.state.ownText); }
+    else if (ev.key === 'Backspace' && !this.state.ownText && this.state.own.length) { ev.preventDefault(); this.rmOwn(this.state.own[this.state.own.length - 1])(); }
+  };
+  onOwnFocus = () => this.setState({ ownFocus: true });
+  onOwnBlur = () => { this.setState({ ownFocus: false }); if (this.state.ownText.trim()) this.addOwn(this.state.ownText); };
+  focusOwn = ev => { if (ev.target === ev.currentTarget) this.ownEl?.focus({ preventScroll: true }); };
+  copyTheme = i => async () => {
+    const row = this.state.th && this.state.th.rows[i]; if (!row) return;
+    try { await navigator.clipboard.writeText(row.value); } catch (e) {}
+    await this.set({ thCopied: i, live: '' });
+    this.setState({ live: `Copied passphrase ${i + 1}` });
+    this.play(this.$$('[data-m=th-copy]')[i], [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], 1, 'enter');
+    clearTimeout(this.tT); this.tT = setTimeout(() => this.setState({ thCopied: -1 }), 2000);
+  };
 
   componentDidMount() {
     this.regen(false);
@@ -519,7 +724,7 @@ class Component extends DCLogic {
 
   mockGo = t => async () => {
     if (t === 'Light' || t === 'Dark') return this.setState({ theme: t.toLowerCase() });
-    const base = { mode: 'phrase', words: 5, sep: '-', caps: 'First letters', num: true, sym: false, rulesOn: false, several: false, why: false, look: false, excl: '', len: 20, upper: true, lower: true, digits: true, symbols: true };
+    const base = { tTheme: 'space', tWords: 5, own: [], ownText: '', mode: 'phrase', words: 5, sep: '-', caps: 'First letters', num: true, sym: false, rulesOn: false, several: false, why: false, look: false, excl: '', len: 20, upper: true, lower: true, digits: true, symbols: true };
     if (t === 'Entry') return this.show('entry', t);
     if (t === 'Settings') return this.goSettings();
     const p = { ...base };
@@ -527,9 +732,16 @@ class Component extends DCLogic {
     if (t === 'Company rules') Object.assign(p, { mode: 'pw', rulesOn: true, len: 16, rules: { minLen: 14, upper: false, lower: false, number: true, symbol: false, phrase: true } });
     if (t === 'Make several') Object.assign(p, { several: true, count: 10 });
     if (t === 'Weak') Object.assign(p, { words: 3, caps: 'None', num: false, sym: false });
+    const OWN12 = ['jawa', 'hoth', 'speeder', 'saber', 'cruiser', 'wookiee', 'droid', 'falcon', 'cantina', 'endor', 'ewok', 'tatooine'];
+    if (t === 'Themed' || t === 'Theme copied') Object.assign(p, { mode: 'theme', tTheme: 'space' });
+    if (t === 'Own words · too few') Object.assign(p, { mode: 'theme', tTheme: 'own', own: OWN12.slice(0, 3) });
+    if (t === 'Own words') Object.assign(p, { mode: 'theme', tTheme: 'own', own: OWN12 });
+    if (t === 'Added a word') Object.assign(p, { mode: 'theme', tTheme: 'football', tWords: 3 });
     await this.regen(false, { ...p, mock: t });
     if (this.state.view !== 'pw') await this.show('pw', t);
     if (t === 'Copied') this.copy();
+    if (t === 'Theme copied') this.copyTheme(0)();
+    if (p.mode === 'theme') this.$$('[data-m=th-row]').forEach((el, i) => this.play(el, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 2, 'enter', { delay: i * 40 }));
   };
   toggleTheme = () => this.setState(s => ({ theme: s.theme === 'dark' ? 'light' : 'dark' }));
 
@@ -559,12 +771,21 @@ class Component extends DCLogic {
     ];
     const lenMin = R ? Math.max(8, R.minLen) : 8;
     const poolN = phrase ? 0 : this.pool(s, e).join('').length;
-    const whyLines = phrase
+    const th = s.th || { ready: false, need: 8, rows: [], k: 0, L: 0, n: 0, own: false };
+    const isTheme = e.mode === 'theme';
+    const themeWhy = th.ready ? [
+      `${th.n} words picked at random from ${th.own ? 'your list' : `the ${th.name} list`} of ${th.L}${th.k ? `, plus ${NUMW[th.k]} random word${th.k > 1 ? 's' : ''} from a list of 7,776` : ''}.`,
+      'Plus a number, and a random choice of capitals and the mark between words.',
+      `We count as if someone knows your theme. That is about ${Math.round(s.bits)} bits of randomness.`,
+      `Someone with a stolen password file, trying a million guesses a second, would need ${timeText(s.bits)}.`
+    ] : [];
+    const nOwn = s.own.length;
+    const whyLines = isTheme ? themeWhy : phrase
       ? [`${s.parts.length} words picked at random from a list of 7,776.`, `That is about ${Math.round(s.bits)} bits of randomness${e.num || e.sym ? ', counting the number and symbol' : ''}.`, `Someone with a stolen password file, trying a million guesses a second, would need ${timeText(s.bits)}.`]
       : [`${e.len} characters, each picked at random from ${poolN}.`, `That is about ${Math.round(s.bits)} bits of randomness.`, `Someone with a stolen password file, trying a million guesses a second, would need ${timeText(s.bits)}.`];
     const d = s.draft || s.rules;
     const brand = this.props.companyName ?? 'Northfield Housing';
-    const mocks = ['Entry', 'Passphrase', 'Password', 'Company rules', 'Copied', 'Make several', 'Weak', 'Settings'];
+    const mocks = ['Entry', 'Passphrase', 'Password', 'Themed', 'Own words · too few', 'Own words', 'Added a word', 'Theme copied', 'Company rules', 'Copied', 'Make several', 'Weak', 'Settings'];
     const stateBtns = [...mocks.map(t => ({ t, on: s.mock === t })), { t: 'Light', on: s.theme === 'light' }, { t: 'Dark', on: s.theme === 'dark' }]
       .map(x => ({ t: x.t, on: x.on ? 'true' : 'false', bg: x.on ? '#C6F24E' : 'rgba(255,255,255,.08)', c: x.on ? '#15132E' : '#FFFFFF', go: this.mockGo(x.t) }));
     const sl = this.sList();
@@ -585,8 +806,8 @@ class Component extends DCLogic {
         { name: 'QR code', job: 'For a poster, a form or a Wi-Fi network.', d: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3' },
         { name: 'Email signature', job: 'Your name, role and logo, the company way.', d: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM6 15c2-3 3-3 4 0s2 3 4 0M16 15h2' }
       ],
-      modes: [{ t: 'Passphrase', v: 'phrase' }, { t: 'Password', v: 'pw' }].map(m => {
-        const dis = m.v === 'phrase' && R && !R.phrase, on = e.mode === m.v;
+      modes: [{ t: 'Passphrase', v: 'phrase' }, { t: 'Password', v: 'pw' }, { t: 'Themed passphrase', v: 'theme' }].map(m => {
+        const dis = m.v !== 'pw' && R && !R.phrase, on = e.mode === m.v;
         return { t: m.t, on: on ? 'true' : 'false', dis, why: dis ? 'Your company has turned passphrases off' : '', op: dis ? .5 : 1, bg: on ? 'var(--brand)' : 'transparent', c: on ? 'var(--color-primary-content)' : 'var(--color-base-content)', go: this.opt({ mode: m.v }) };
       }),
       resLabel: phrase ? 'Your new passphrase' : 'Your new password', resAria: `${phrase ? 'Passphrase' : 'Password'}: ${s.value}`, resSize: phrase ? '34px' : e.len > 32 ? '24px' : '32px', tokens,
@@ -599,7 +820,29 @@ class Component extends DCLogic {
       list: s.list.map((v, i) => ({ n: `${i + 1}.`, v, copy: this.copyRow(i), aria: `Copy ${phrase ? 'passphrase' : 'password'} ${i + 1}`, label: s.rowCopied === i ? 'Copied' : 'Copy', bg: s.rowCopied === i ? 'var(--okTint)' : 'var(--color-base-300)', c: s.rowCopied === i ? 'var(--color-success)' : 'var(--color-base-content)' })),
       copyAll: this.copyAll, copyAllLabel: s.allCopied ? 'Copied all' : `Copy all ${s.list.length}`, saveTxt: this.saveTxt,
       rulesOn: !!R, rulesNote: R ? this.noteFor(R) : '',
-      isPhrase: phrase, isPassword: !phrase,
+      isPhrase: phrase, isPassword: e.mode === 'pw', isTheme, notTheme: !isTheme,
+      thReady: th.ready, thNotReady: !th.ready,
+      thLede: th.own ? (th.ready ? `Three from your ${th.L} words. Pick the one you can picture best.` : 'Three passphrases from words you choose.') : `Three from ${th.name || 'Space'}. Pick the one you can picture best.`,
+      thRows: th.rows.map((r, i) => {
+        const tokens = [];
+        r.ws.forEach((x, j) => { if (j) tokens.push({ t: r.sep, c: 'var(--muted)', deco: 'none' }); tokens.push({ t: x.out, c: x.added ? 'var(--color-base-content)' : j % 2 ? 'var(--brand)' : 'var(--color-base-content)', deco: x.added ? 'underline dotted 2px' : 'none' }); });
+        const addedW = r.ws.filter(x => x.added).map(x => x.w);
+        const on = s.thCopied === i;
+        return { tokens, picture: r.picture, aria: `Passphrase ${i + 1}: ${r.value}${addedW.length ? `. Added word: ${addedW.join(', ')}` : ''}`, copy: this.copyTheme(i), copyAria: `Copy passphrase ${i + 1}`, copied: on, label: on ? 'Copied' : 'Copy', bg: on ? 'var(--color-success)' : 'var(--brand)', c: on ? 'var(--color-base-100)' : 'var(--color-primary-content)' };
+      }),
+      thAdded: th.ready && th.k > 0,
+      thNote: th.own ? `Your words are a small list, so we added ${NUMW[th.k]} random word${th.k > 1 ? 's' : ''} to keep it strong.` : `A few words from one theme are easy to guess, so we added ${NUMW[th.k]} random word${th.k > 1 ? 's' : ''} to keep it strong.`,
+      thNoteSub: th.k > 1 ? 'They’re the underlined ones.' : 'It’s the underlined one.',
+      thNeedLabel: `Add ${th.need} more word${th.need === 1 ? '' : 's'}`,
+      tiles: ALL_TILES.map((t, i) => { const on = s.tTheme === t.id; return { t: t.t, d: t.d, i: String(i), on: on ? 'true' : 'false', tab: on ? '0' : '-1', bg: on ? 'var(--tint)' : 'var(--color-base-100)', ring: on ? 'inset 0 0 0 2px var(--brand)' : 'inset 0 0 0 1px var(--line)', iconBg: on ? 'var(--color-base-100)' : 'var(--tint)', go: this.pickTheme(t.id) }; }),
+      onTileKey: this.onTileKey, isOwn: s.tTheme === 'own',
+      chips: s.own.map(w => ({ w, rm: this.rmOwn(w), aria: `Remove ${w}` })), hasOwn: nOwn > 0,
+      ownRef: this.ownRef, ownText: s.ownText, onOwn: this.onOwn, onOwnKey: this.onOwnKey, onOwnFocus: this.onOwnFocus, onOwnBlur: this.onOwnBlur, focusOwn: this.focusOwn, clearOwn: this.clearOwn,
+      ownPh: nOwn ? 'Add a word' : 'jawa, hoth, speeder, saber, cruiser, wookiee, droid, falcon',
+      ownRing: s.ownFocus ? 'inset 0 0 0 2px var(--brand)' : 'inset 0 0 0 1px var(--line)',
+      ownEnough: nOwn >= 8, cntC: nOwn >= 8 ? 'var(--color-success)' : 'var(--muted)',
+      ownCount: nOwn >= 30 ? '30 words · that’s the most' : nOwn >= 8 ? `${nOwn} words · enough` : `${nOwn} word${nOwn === 1 ? '' : 's'} · add ${8 - nOwn} more`,
+      tWords: String(s.tWords), twDown: () => this.regen(true, { tWords: Math.max(3, s.tWords - 1) }), twUp: () => this.regen(true, { tWords: Math.min(7, s.tWords + 1) }), twMin: s.tWords <= 3, twMax: s.tWords >= 7,
       words: String(s.words), wordsDown: this.opt({ words: Math.max(3, s.words - 1) }), wordsUp: this.opt({ words: Math.min(8, s.words + 1) }), wordsMin: s.words <= 3, wordsMax: s.words >= 8,
       seps: SEPS.map(o => ({ t: o.t, aria: o.aria, on: s.sep === o.v ? 'true' : 'false', bg: s.sep === o.v ? 'var(--tint)' : 'var(--color-base-100)', ring: s.sep === o.v ? 'inset 0 0 0 2px var(--brand)' : 'inset 0 0 0 1px var(--line)', font: o.t.length === 1 ? 'var(--mono)' : 'inherit', go: this.opt({ sep: o.v }) })),
       caps: seg(['None', 'First letters', 'One word'], e.caps, t => this.opt({ caps: t }), t => t === 'None' && R && R.upper), capsWhy: R && R.upper ? '“None” is off: your company needs a capital letter.' : '',

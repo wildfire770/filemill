@@ -64,3 +64,43 @@ test('a password: length, kinds of character, look-alikes; make several and copy
   expect((await page.evaluate(() => navigator.clipboard.readText())).split('\n')).toHaveLength(5);
   await shot(page, 'several');
 });
+
+// Themed passphrases (IK-151, the owner's idea): words from a theme, scored as if the theme is known.
+test('themed passphrases: three from a theme, a picture for each, and an honest added word', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/#create-password');
+  await page.getByRole('radio', { name: 'Themed passphrase' }).click();
+  const rows = page.locator('.pw-th-rows li');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText('Picture it:');
+  await expect(page.locator('.pw-th-lede')).toContainText('Three from Space.');
+  await expect(page.locator('.pw-strength')).toContainText(/Strong:|Very strong:/);
+  await page.getByRole('radio', { name: 'Football' }).click();
+  await page.getByRole('button', { name: 'One theme word fewer' }).click();
+  await page.getByRole('button', { name: 'One theme word fewer' }).click();
+  await expect(page.locator('.pw-th-note')).toContainText('so we added');
+  await expect(rows.first().locator('.tok-added')).not.toHaveCount(0);
+  await shot(page, 'themed');
+  const first = (await rows.first().locator('output').textContent())!;
+  await page.getByRole('button', { name: 'Copy passphrase 1' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(first);
+});
+
+test('your own words: chips, a count, and passphrases once there are eight', async ({ page }) => {
+  await page.goto('/#create-password');
+  await page.getByRole('radio', { name: 'Themed passphrase' }).click();
+  await page.getByRole('radio', { name: 'Your own words' }).click();
+  const box = page.getByLabel('Your own words');
+  await box.fill('jawa, hoth, speeder,');
+  await expect(page.locator('.pw-chip')).toHaveText(['jawa', 'hoth', 'speeder']);
+  await expect(page.locator('#own-count')).toHaveText('3 words · add 5 more');
+  await expect(page.getByRole('button', { name: 'Add 5 more words' })).toBeDisabled();
+  await box.fill('saber, cruiser, wookiee, droid, falcon');
+  await box.press('Enter');
+  await expect(page.locator('#own-count')).toHaveText('8 words · enough');
+  await expect(page.locator('.pw-th-rows li')).toHaveCount(3);
+  await expect(page.locator('.pw-th-note')).toContainText('Your words are a small list');
+  await shot(page, 'own-words');
+  await page.getByRole('button', { name: 'Remove hoth' }).click();
+  await expect(page.locator('#own-count')).toHaveText('7 words · add 1 more');
+});

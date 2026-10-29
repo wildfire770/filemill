@@ -122,7 +122,7 @@ test('server errors are shown word for word', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Split 1 PDF' })).toBeDisabled(); // no pages typed yet
   await page.getByLabel('Pages').fill('2-9');
   await page.getByRole('button', { name: 'Split 1 PDF' }).click();
-  await expect(page.getByText('Nothing was saved')).toBeVisible();
+  await expect(page.getByText('Nothing was saved', { exact: true })).toBeVisible();
   await expect(page.locator('.job-sub')).toHaveText(`Didn't work. Pages "2-9" aren't in this PDF. It has 2 pages.`);
 });
 
@@ -1208,4 +1208,58 @@ test('Ctrl+K understands plain words: "under 2 MB" opens Compress with the size 
   await page.keyboard.press('Control+k');
   await box.fill('pages 3 to 5');
   await expect(page.getByRole('option').first()).toContainText('Keep pages 3–5');
+});
+
+test('a job that fails says what happened, what is safe, and what to do next', async ({ page }) => {
+  await page.route('**/api/convert', route => route.fulfill({ status: 422, json: { detail: 'The PDF has a password, so FileMill can’t open it.' } }));
+  await addFiles(page, 'photo_rotated.jpg');
+  await page.getByRole('button', { name: 'Next: choose what to do' }).click();
+  await page.getByRole('button', { name: /^PNG/ }).click();
+  await page.getByRole('button', { name: 'Convert 1 file to PNG' }).click();
+  const card = page.locator('.fail-card');
+  await expect(card).toContainText('Didn’t work');
+  await expect(card).toContainText('The PDF has a password');
+  await expect(card).toContainText('Your original file hasn’t changed.');
+  await shot(page, 'job-failed');
+  await card.getByRole('button', { name: 'Choose another file' }).click();
+  await expect(page.getByText('Add a file to continue')).toBeVisible();
+});
+
+test('the admin’s notice shows at the top until someone hides it', async ({ page }) => {
+  await page.route('**/api/health', async route => {
+    const r = await route.fetch(), h = await r.json();
+    await route.fulfill({ response: r, json: { ...h, notice: 'FileMill is being upgraded tonight, 18:00 to 18:30.' } });
+  });
+  await page.goto('/');
+  const bar = page.getByRole('status').filter({ hasText: 'being upgraded tonight' });
+  await expect(bar).toBeVisible();
+  await bar.getByRole('button', { name: 'Hide this notice' }).click();
+  await expect(bar).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: /Convert work files/ })).toBeVisible();
+  await expect(page.getByText('being upgraded tonight')).toHaveCount(0);
+});
+
+test('when the server goes away, a card says files are safe and tries again by itself', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await expect(page.getByText('Working on the FileMill server')).toBeVisible();
+  await page.route('**/api/health', route => route.abort());
+  await page.clock.runFor(31_000);
+  const card = page.getByRole('alert').filter({ hasText: 'Can’t reach FileMill' });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText('Your files are safe on this computer.');
+  await shot(page, 'server-lost');
+  await page.unroute('**/api/health');
+  await card.getByRole('button', { name: 'Try again now' }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('.note-pop')).toContainText('Connected to FileMill again');
+});
+
+test('an unknown address gets a friendly page', async ({ page }) => {
+  const r = await page.goto('/no/such/page');
+  expect(r!.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: 'There’s nothing at this address' })).toBeVisible();
+  await page.getByRole('link', { name: 'Go to FileMill' }).click();
+  await expect(page.getByRole('heading', { name: /Convert work files/ })).toBeVisible();
 });

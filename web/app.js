@@ -93,6 +93,7 @@ class App extends Component {
     off: { tools: [], formats: [] }, retention: { none: false, recent: true }, recent: [], stEdit: null, stBusy: false, stMsg: '',
     // App moments: the pop-up note (one at a time), the shortcuts overlay, the first-visit welcome.
     note: null, noteVis: false, srNote: '', help: null, welcome: false, retrying: false,
+    notice: null, noticeHidden: null, lost: false, lostIn: 0,
   };
   uid = 0; dc = 0; input = null; stage = null;
   // Files added before detection finishes wait for it, so PDFs and the preview fallback get the right mode.
@@ -104,7 +105,9 @@ class App extends Component {
     this.setState({ engines: s.engines || {}, ocrLangsAll: s.ocrLangs || [], ocrLangs: (s.ocrLangs || []).includes('eng') ? ['eng'] : (s.ocrLangs || []).slice(0, 1) });
     let me = { user: null, history: false };
     if (s.auth !== 'off') { try { me = await E.getJSON(`${API}/api/auth/me`); } catch (e) {} }
-    this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants });
+    this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants, notice: s.notice || null });
+    try { this.setState({ noticeHidden: localStorage.getItem('filemill-notice-hidden') }); } catch (e) {}
+    if (s.mode === 'server') this.watchServer();
     if (s.retention && !s.retention.recent) Recent.clear(); // IT switched it off: forget what this browser kept
     setTimeout(() => this.loadRecent(), 0);
     this.setState({ mode: s.mode, modeReason: s.reason, limits: s.limits, deployed: s.deployed, editor: s.editor, auth: s.auth, user: me.user, hasHistory: !!me.history, brand: s.brand });
@@ -238,11 +241,14 @@ class App extends Component {
   settingsLoaded(d, msg = '') { this.setState({ adData: d, stEdit: { ...d.values }, stMsg: msg, aiOn: !!d.values.assistants && this.state.auth !== 'off' }); }
   async saveSettings(reset = false) {
     this.setState({ stBusy: true, stMsg: '' });
+    const before = this.state.adData && this.state.adData.values;
     try {
       const d = reset ? await E.postJSON(`${API}/api/admin/settings/reset`) : await E.postJSON(`${API}/api/admin/settings`, this.state.stEdit);
       this.settingsLoaded(d, reset ? 'Back to the defaults IT set.' : 'Saved. The changes apply for everyone now.');
+      // Undo puts back what was saved before (mock "FileMill App Moments" §7).
+      if (before && !reset) this.note('Settings saved', () => { this.setState({ stEdit: { ...before } }); this.saveSettings(); });
       const h = await E.detectServer(API);   // pick up what changed for this page too
-      if (h.mode === 'server') { this.setState({ off: h.disabled, retention: h.retention, limits: h.limits, editor: h.editor }); if (!h.retention.recent) { await Recent.clear(); this.loadRecent(); } }
+      if (h.mode === 'server') { this.setState({ off: h.disabled, retention: h.retention, limits: h.limits, editor: h.editor, notice: h.notice || null }); if (!h.retention.recent) { await Recent.clear(); this.loadRecent(); } }
     } catch (e) { this.setState({ stMsg: e.message }); }
     finally { this.setState({ stBusy: false }); }
   }
@@ -333,9 +339,27 @@ class App extends Component {
   async retryServer() {
     this.setState({ retrying: true });
     const s = await E.detectServer(API);
-    if (s.mode === 'server') location.reload();
-    else { this.setState({ retrying: false }); this.note("Still can’t reach the FileMill server"); }
+    if (s.mode !== 'server') { this.setState({ retrying: false, lostIn: 20 }); return this.note("Still can’t reach FileMill"); }
+    // Back after losing it: carry on where you were. A page that never had the server starts again with it.
+    if (this.state.modeReason === 'lost' || this.state.lost) { this.setState({ mode: 'server', modeReason: null, lost: false, retrying: false, notice: s.notice || null }); this.note('Connected to FileMill again'); }
+    else location.reload();
   }
+  // Server unreachable (mock "FileMill App Moments" §5): checked every 30 s; when it goes, a card says what's safe and
+  // tries again by itself every 20 s. The admin's notice is picked up on the same check.
+  watchServer() {
+    clearInterval(this.watchT);
+    this.watchT = setInterval(async () => {
+      const st = this.state;
+      if (st.lost) { if (st.lostIn > 1) this.setState({ lostIn: st.lostIn - 1 }); else { this.setState({ lostIn: 20 }); this.retryServer(); } return; }
+      if (document.hidden || st.mode !== 'server' || ++this.watchN % 30) return;
+      const s = await E.detectServer(API);
+      if (s.mode === 'server') { if (s.notice !== undefined && (s.notice || null) !== st.notice) this.setState({ notice: s.notice || null }); }
+      else if (this.state.mode === 'server') this.setState({ lost: true, lostIn: 20 });
+    }, 1000);
+  }
+  watchN = 0;
+  stayInBrowser() { this.setState({ lost: false, mode: 'browser', modeReason: 'lost' }); }
+  hideNotice() { try { localStorage.setItem('filemill-notice-hidden', this.state.notice); } catch (e) {} this.setState({ noticeHidden: this.state.notice }); }
   // Ctrl+K search (FM-100): everything you can jump to, built from the same TOOLS and FMTS lists as the page.
   searchItems() {
     const s = this.state, server = s.mode === 'server', admin = !!(s.user && s.user.admin), signedOut = s.auth !== 'off' && !s.user;
@@ -451,7 +475,7 @@ class App extends Component {
     window.removeEventListener('paste', this.onPaste);
     window.removeEventListener('filemill-signed-out', this.onSignedOut);
     window.removeEventListener('filemill-waiting', this.onWaiting);
-    this.clearNote();
+    this.clearNote(); clearInterval(this.watchT);
     document.removeEventListener('pointerdown', this.onOutside);
     document.removeEventListener('keydown', this.onKey);
     if (this.mq) this.mq.removeEventListener('change', this.onScheme);
@@ -1573,6 +1597,9 @@ class App extends Component {
           <span class="rd-hint">A card in Edit tools that opens a full editor (e.g. Stirling-PDF) for power users.</span></label>
         <label class="ctl"><span class="field-label">Its name</span>
           <input class="text-in" type="text" maxlength="40" placeholder="Advanced editor" value=${se.editor_label ?? ''} onInput=${e => setSE({ editor_label: e.target.value })} /></label>
+        <label class="ctl"><span class="field-label">Notice for everyone (optional)</span>
+          <input class="text-in" type="text" maxlength="200" placeholder="e.g. FileMill is being upgraded tonight, 18:00 to 18:30. Save anything you need before then." value=${se.notice ?? ''} onInput=${e => setSE({ notice: e.target.value })} />
+          <span class="rd-hint">Shows at the top of every page until you clear it. People can hide it for themselves.</span></label>
       </section>
       <div class="brand-actions">
         <button type="button" class="btn-go" disabled=${st.stBusy} onClick=${() => this.saveSettings()}>Save settings</button>
@@ -1790,6 +1817,17 @@ class App extends Component {
                 </span>`}
               </div>
             </div>`;
+    // A job that didn't work (mock "FileMill App Moments" §5): what happened, what's safe, and the next step.
+    const failed = jobsList.filter(f => f.job === 'err');
+    const failCard = finished && failed.length > 0 && html`<article role="alert" class="fail-card">
+      <div class="fail-top"><${Icon} size=${26} sw=${2.25}><circle cx="12" cy="12" r="10" /><path d="m15 9-6 6M9 9l6 6" /></${Icon}>
+        <span><span class="fail-what">${isEdit && tool ? tool.label : merging ? 'Images → one PDF' : fmt ? `Convert to ${fmt.label}` : 'Convert'} · ${failed.length === 1 ? failed[0].name : `${failed.length} of ${jobsList.length} files`}</span>
+          <strong>Didn’t work</strong><span>${failed.length === 1 ? failed[0].err2 : 'Each file above says why.'}</span></span></div>
+      <ul class="fail-safe"><li>Your original${failed.length === 1 ? ' file hasn’t' : 's haven’t'} changed.</li><li>${done.length ? 'The other results are ready above.' : 'Nothing was saved or kept.'}</li></ul>
+      <div class="fail-btns"><button type="button" class="btn-go" onClick=${() => this.runAll()}>Try again</button>
+        <button type="button" class="btn-sec" onClick=${() => this.setState({ step: 2 })}>Change the settings</button>
+        <button type="button" class="link-btn" onClick=${() => this.startOver()}>Choose another file</button></div>
+    </article>`;
     // The workspace (FM-118, mock "FileMill Workspace"): files, a big canvas with zoom, and the tool's options with the main button.
     const results = html`          <div role="status" aria-live="polite" class="status">
             ${st.busy && html`<span class="busy"><strong>${busyTitle}</strong>${st.waiting > 0 && html`<span class="muted wait-note">FileMill is busy with your other files; carrying on in ${st.waiting} s…</span>`}<span class="progress"><span style=${`--p:${jobsList.length ? (settled / jobsList.length).toFixed(3) : 0}`}></span></span></span>`}
@@ -1820,7 +1858,8 @@ class App extends Component {
                   <button type="button" class="chip" onClick=${() => { try { navigator.clipboard.writeText(f.outText); this.setState({ copied: `t${f.id}` }); } catch (e) {} }}>${st.copied === `t${f.id}` ? 'Copied' : 'Copy text'}</button>
                 </div>`}
               </li>`; })}
-          </ul>`;
+          </ul>
+          ${failCard}`;
     const wsTool = isEdit && tool && CANVAS.includes(tool.id) ? tool : null;
     const openWs = () => M.swap(() => new Promise(r => this.setState({ ws: wsTool.id, wsZoom: 1 }, () => {
       window.scrollTo({ top: 0 }); const h = document.querySelector('.ws-head h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } r();
@@ -1914,7 +1953,19 @@ class App extends Component {
       <span><b>Working in your browser only.</b> Files stay on this computer. Tools marked “Needs the server” are paused.</span>
       ${st.modeReason !== 'demo' && html`<button type="button" class="mode-retry" disabled=${st.retrying} onClick=${() => this.retryServer()}>${st.retrying ? 'Trying…' : 'Try the server again'}</button>`}</div>
   </div>`}
+  ${st.notice && st.noticeHidden !== st.notice && st.mode === 'server' && html`<div role="status" class="notice-bar">
+    <div class="wrap notice-in"><${Icon} d=${P.clock} size=${20} sw=${2.25}><circle cx="12" cy="12" r="10" /></${Icon}>
+      <span><b>${st.notice}</b> <span class="muted">From IT</span></span>
+      <button type="button" class="notice-x" aria-label="Hide this notice" onClick=${() => this.hideNotice()}><${Icon} d=${P.x} size=${16} sw=${2.5} /></button></div>
+  </div>`}
 </header>
+${st.lost && html`<div class="wrap lost-wrap"><article role="alert" class="lost-card">
+  <div class="lost-top"><${Icon} d=${P.wifiOff} size=${26} sw=${2.25} />
+    <span><strong>Can’t reach FileMill</strong><span>Your files are safe on this computer. Tools that work in your browser still work.</span></span></div>
+  <span class="muted lost-when">${st.retrying ? 'Trying again…' : `Trying again by itself in ${st.lostIn} second${st.lostIn === 1 ? '' : 's'}.`}</span>
+  <div class="lost-btns"><button type="button" class="btn-go" disabled=${st.retrying} onClick=${() => this.retryServer()}>Try again now</button>
+    <button type="button" class="btn-sec" onClick=${() => this.stayInBrowser()}>Keep working in browser mode</button></div>
+</article></div>`}
 
 <main id="main" tabindex="-1" class=${wsView ? 'is-ws' : ''}>
 ${activity || assistantsPage || wsView}

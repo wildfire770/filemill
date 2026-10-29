@@ -892,3 +892,35 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .note-sep { width: 1px; height: 20px; background: currentColor; opacity: .3; }
 .note-pad { width: 8px; }
 .note-pop button { min-height: 36px; padding: 0 10px; border-radius: 8px; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* Status moments (mock "FileMill App Moments" §5). */
+.notice-bar { background: var(--tint); color: var(--color-base-content); }
+.notice-in { padding: 12px 20px; display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 1.45; }
+.notice-in > .i { flex: none; color: var(--brand); }
+.notice-in > span { flex: 1; }
+.notice-x { width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: inherit; display: grid; place-items: center; cursor: pointer; }
+.lost-wrap { padding: 20px 20px 0; }
+.lost-card, .fail-card { padding: 12px 12px 16px; border-radius: 16px; background: var(--color-base-100); color: var(--color-base-content); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 14px; animation: rowIn var(--dur-2) var(--ease-enter) both; }
+.lost-top, .fail-top { padding: 14px; border-radius: 10px; display: flex; gap: 12px; }
+.lost-top { background: var(--color-warning); }
+.lost-top > .i { flex: none; color: var(--color-warning-content); }
+.fail-top { background: var(--errTint); }
+.fail-top > .i { flex: none; color: var(--color-error); }
+.lost-top > span, .fail-top > span { display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45; }
+.lost-top strong { font-size: 18px; font-weight: 800; color: var(--color-warning-content); }
+.fail-top strong { font-size: 18px; font-weight: 800; color: var(--color-error); }
+.fail-what { font-size: 13px; font-weight: 700; }
+.lost-when { padding: 0 6px; font-size: 13px; }
+.lost-btns, .fail-btns { padding: 0 6px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.fail-card { margin-top: 12px; }
+.fail-safe { margin: 0; padding: 0 6px; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.fail-safe li { display: flex; gap: 8px; align-items: baseline; }
+.fail-safe li::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-success); }
+/* Page not found (web/404.html, served by the static files for any unknown address). */
+.nf { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--band); }
+.nf-card { width: min(560px, 100%); padding: 32px; border-radius: 16px; background: var(--color-base-100); color: var(--color-base-content); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 14px; }
+.nf-card h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
+.nf-card p { margin: 0; font-size: 15px; line-height: 1.5; }
+.nf-code { font-size: 13px; font-weight: 700; }
+.nf-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.nf-btns a { text-decoration: none; }

@@ -75,3 +75,17 @@ def test_no_inline_scripts_in_the_pages():
     for page in ("web/index.html", "web/about/index.html"):
         html = Path(page).read_text(encoding="utf-8")
         assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html), page
+
+
+def test_unknown_address_gets_the_not_found_page(client):
+    r = client.get("/no/such/page")
+    assert r.status_code == 404 and "There’s nothing at this address" in r.text
+
+
+def test_admin_notice_in_health(tmp_path):
+    from app import admin_settings
+    v = admin_settings.check({"notice": "  Upgrade   tonight 18:00.  "})
+    assert v.notice == "Upgrade tonight 18:00."
+    import pytest
+    with pytest.raises(admin_settings.SettingsError, match="200 characters"):
+        admin_settings.check({"notice": "x" * 201})

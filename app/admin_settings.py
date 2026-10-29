@@ -51,6 +51,8 @@ class Values:
     # AI assistants (FM-101): off until an admin turns them on; tools listed here are kept from assistants.
     assistants: bool = False
     assistant_tools_off: tuple[str, ...] = ()
+    # A notice for everyone at the top of the page (mock "FileMill App Moments" §5), e.g. an upgrade tonight.
+    notice: str = ""
 
 
 def check(raw: dict) -> Values:
@@ -95,6 +97,9 @@ def check(raw: dict) -> Values:
     if url and not url.lower().startswith(("https://", "http://")):
         raise SettingsError("The editor link must start with https:// or http://.")
     label = (raw.get("editor_label") or "").strip()[:40] or None
+    notice = " ".join(str(raw.get("notice") or "").split())
+    if len(notice) > 200:
+        raise SettingsError("Keep the notice to 200 characters, so it fits on one line.")
     return Values(
         disabled_tools=tools, disabled_formats=formats,
         max_mb=ints("max_mb", 1, 500, "The upload limit"),
@@ -108,7 +113,7 @@ def check(raw: dict) -> Values:
         user_jobs_per_min=ints("user_jobs_per_min", 10, 1000, "Jobs a minute per person"),
         seat_pdf=price("seat_pdf", "The PDF editor seat price"), seat_picture=price("seat_picture", "The picture editor seat price"),
         currency=currency,
-        assistants=bool(raw.get("assistants")), assistant_tools_off=ai_off,
+        assistants=bool(raw.get("assistants")), assistant_tools_off=ai_off, notice=notice,
     )
 
 

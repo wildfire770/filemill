@@ -1,0 +1,69 @@
+import { test, expect, Page } from '@playwright/test';
+
+// The Check area (mock "FileMill Check and Fix", docs/plans/check-area.md): tiles as questions, one verdict card.
+const shot = (page: Page, name: string) =>
+  page.screenshot({ path: `screenshots/${test.info().project.name}-check-${name}.png`, fullPage: true, animations: 'disabled' });
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/#check');
+  await expect(page.locator('footer')).toContainText('Working on the FileMill server');
+});
+
+test('the Check area: questions as tiles, the unbuilt ones marked', async ({ page }) => {
+  await expect(page.getByRole('heading', { name: 'Check', level: 1 })).toBeVisible();
+  const checks = page.getByRole('region', { name: 'Checks' });
+  await expect(checks.getByRole('button', { name: /Is this message a scam\?/ })).toBeVisible();
+  await expect(checks).toContainText('Coming soon');
+  await page.keyboard.press('Alt+4');
+  await expect(page.getByRole('heading', { name: 'Create', level: 1 })).toBeVisible();
+  await page.keyboard.press('Alt+3');
+  await expect(page.getByRole('heading', { name: 'Check', level: 1 })).toBeVisible();
+  await shot(page, 'area');
+});
+
+test('a scam message gets a calm Don’t, with the reasons under Why?', async ({ page }) => {
+  await page.getByRole('button', { name: /Is this message a scam\?/ }).click();
+  const box = page.getByLabel('Paste the message');
+  await box.fill('Royal Mail: your parcel could not be delivered. Pay the £1.45 redelivery fee at https://royalmail-redelivery.top/track');
+  await page.getByRole('button', { name: 'Check it' }).click();
+  const card = page.locator('.vd');
+  await expect(card).toHaveClass(/is-dont/);
+  await expect(card).toContainText('Don’t click the link');
+  await expect(card).toContainText('royalmail-redelivery.top, not royalmail.com');
+  await card.getByRole('button', { name: 'Why?' }).click();
+  await expect(card.locator('.vd-why li')).toHaveCount(3);
+  await shot(page, 'scam-dont');
+  await box.fill('Hi, reminder that your dentist appointment is on Tuesday at 10:30. Reply C to cancel.');
+  await page.getByRole('button', { name: 'Check it' }).click();
+  await expect(card).toHaveClass(/is-safe/);
+  await expect(card).toContainText('No warning signs found');
+  await box.fill('Please pay the invoice into our new bank account details today, urgent.');
+  await box.press('Control+Enter');
+  await expect(card).toHaveClass(/is-careful/);
+  await expect(card).toContainText('Call them on a number you already have');
+});
+
+test('Report to IT is logged for admins to see (signed in)', async ({ browser }) => {
+  test.skip(test.info().project.name !== 'desktop-light', 'one run is enough');
+  const ctx = await browser.newContext({ baseURL: 'http://localhost:8767' }), page = await ctx.newPage();
+  await page.goto('/#check-scam');
+  await page.getByLabel('Your name').fill('Rita Report');
+  await page.getByLabel('Trial password').fill('pilot-2026');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.locator('.who')).toBeVisible();
+  await page.getByLabel('Paste the message').fill('Your mailbox is full. Log in within 24 hours to keep your email: http://bit.ly/3xyz');
+  await page.getByRole('button', { name: 'Check it' }).click();
+  await page.getByRole('button', { name: 'Report to IT' }).click();
+  await expect(page.locator('.vd')).toContainText('Reported. IT can see what you saw.');
+  await ctx.close();
+  const admin = await (await browser.newContext({ baseURL: 'http://localhost:8767' })).newPage();
+  await admin.goto('/');
+  await admin.getByLabel('Your name').fill('Ada Report');
+  await admin.getByLabel('Trial password').fill('admin-2026');
+  await admin.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await admin.locator('.who').click();
+  await admin.locator('.who-menu').getByRole('button', { name: 'Admin' }).click();
+  await admin.getByRole('navigation', { name: 'Admin sections' }).getByRole('button', { name: 'Audit log' }).click();
+  await expect(admin.locator('.adm-reports')).toContainText('Rita Report');
+  await expect(admin.locator('.adm-table')).toContainText('reported a suspicious message to IT');
+});

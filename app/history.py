@@ -37,6 +37,17 @@ CREATE TABLE IF NOT EXISTS jobs (
 );
 CREATE INDEX IF NOT EXISTS jobs_ts ON jobs (ts);
 CREATE INDEX IF NOT EXISTS jobs_user ON jobs (user, ts);
+-- "Report to IT" from the Check area: the verdict someone saw and why, never the message or file itself.
+CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY,
+  ts TEXT NOT NULL,
+  user TEXT,
+  check_id TEXT,
+  label TEXT,
+  reason TEXT,
+  evidence TEXT
+);
+CREATE INDEX IF NOT EXISTS reports_ts ON reports (ts);
 """
 COLUMNS = ("ts", "user", "action", "target", "kinds", "files", "bytes_in", "bytes_out", "status", "result", "error", "ms", "via")
 
@@ -73,6 +84,7 @@ class History:
         cutoff = (datetime.now(timezone.utc) - timedelta(days=self.days)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
         with self._lock, self._db() as db:
             n = db.execute("DELETE FROM jobs WHERE ts < ?", (cutoff,)).rowcount
+            db.execute("DELETE FROM reports WHERE ts < ?", (cutoff,))
         self._pruned = time.monotonic()
         return n
 
@@ -82,6 +94,17 @@ class History:
         d.pop("id", None)
         d["kinds"] = json.loads(d["kinds"] or "[]")
         return d
+
+    def add_report(self, user: str, check_id: str, label: str, reason: str, evidence: list[str]) -> None:
+        ts = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        with self._lock, self._db() as db:
+            db.execute("INSERT INTO reports (ts, user, check_id, label, reason, evidence) VALUES (?, ?, ?, ?, ?, ?)",
+                       (ts, user, check_id, label, reason, json.dumps(evidence)))
+
+    def reports(self, limit: int = 100) -> list[dict]:
+        with self._db() as db:
+            rows = db.execute("SELECT ts, user, check_id, label, reason, evidence FROM reports ORDER BY ts DESC, id DESC LIMIT ?", (limit,)).fetchall()
+        return [dict(r) | {"evidence": json.loads(r["evidence"] or "[]")} for r in rows]
 
     def mine(self, user: str, limit: int = 20) -> list[dict]:
         with self._db() as db:

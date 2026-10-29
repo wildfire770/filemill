@@ -193,3 +193,15 @@ def test_password_rules_reach_every_page(app):
     assert (r.status_code, r.json()["detail"]) == (400, "The shortest password allowed must be between 8 and 64.")
     assert save(app, disabled_tools=["password"]).status_code == 200
     assert "password" in app.get("/api/health").json()["disabled"]["tools"]
+
+
+def test_report_to_it_is_logged_for_admins(app):
+    """Check area: "Report to IT" keeps the verdict and reasons (never the message) for admins to read."""
+    as_(app, "pilot-2026", name="Jo")
+    r = app.post("/api/check/report", json={"check": "scam", "label": "Don’t click the link", "reason": "It’s a parcel scam.", "evidence": ["Asks for a fee"]})
+    assert r.status_code == 200
+    assert app.post("/api/check/report", json={"check": "nope", "label": "x", "reason": ""}).status_code == 400
+    assert app.get("/api/admin/reports").status_code == 403
+    as_(app, "admin-2026")
+    rows = app.get("/api/admin/reports").json()["reports"]
+    assert rows[0]["user"] == "Jo" and rows[0]["check_id"] == "scam" and rows[0]["evidence"] == ["Asks for a fee"]

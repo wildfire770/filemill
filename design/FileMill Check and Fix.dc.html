@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face { font-family: 'Sora'; font-weight: 400; font-display: swap; src: url(web/fonts/sora-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 500; font-display: swap; src: url(web/fonts/sora-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 600; font-display: swap; src: url(web/fonts/sora-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 700; font-display: swap; src: url(web/fonts/sora-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 800; font-display: swap; src: url(web/fonts/sora-latin-800-normal.woff2) format('woff2'); }
+html, body { margin: 0; background: #F6F6FB; color: #15132E; font-family: 'Sora', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+*, *::before, *::after { box-sizing: border-box; }
+a { color: #4B3FD6; text-underline-offset: 3px; }
+a:hover { color: #15132E; }
+button { font-family: inherit; }
+button:focus-visible, textarea:focus-visible { outline: 3px solid #4B3FD6; outline-offset: 2px; }
+</style>
+</helmet>
+<div ref="{{ rootRef }}" style="max-width:1240px; margin:0 auto; padding:40px 32px 80px; display:flex; flex-direction:column; gap:48px;">
+
+  <header style="display:flex; flex-direction:column; gap:14px;">
+    <div style="display:flex; align-items:center; gap:14px;">
+      <span style="display:inline-flex; font-weight:800; letter-spacing:-.03em; line-height:1; font-size:25px; color:#15132E;"><span>F</span><span style="position:relative;" style-after="content:''; position:absolute; left:50%; top:.02em; width:.2em; height:.2em; border-radius:.04em; background:#C6F24E; transform:translateX(-50%);">ı</span><span>leM</span><span style="position:relative;" style-after="content:''; position:absolute; left:50%; top:.02em; width:.2em; height:.2em; border-radius:.04em; background:#C6F24E; transform:translateX(-50%);">ı</span><span>ll</span></span>
+      <span style="width:1px; height:24px; background:#DCDBEC;"></span>
+      <span style="font-size:15px; font-weight:700; color:#575573;">Check &amp; fix · proposal</span>
+    </div>
+    <h1 style="margin:0; font-size:44px; line-height:1.05; font-weight:800; letter-spacing:-.02em; max-width:22ch; text-wrap:balance;">A plain answer, and the one thing to do next.</h1>
+    <p style="margin:0; font-size:17px; line-height:1.55; color:#575573; max-width:70ch; text-wrap:pretty;">A third area beside Convert and Edit for the questions staff otherwise send to IT. Every check ends in the same verdict card. Timings use the motion tokens from the Motion pass (<code style="font-family:ui-monospace,Consolas,monospace; font-size:15px;">--dur-1/2/3</code>); the Tweaks panel slows them down.</p>
+    <nav style="display:flex; gap:8px; flex-wrap:wrap; font-size:14px; font-weight:700;">
+      <a href="#area" style="padding:8px 14px; border-radius:999px; background:#ECECF6; color:#15132E; text-decoration:none;">1 · Check &amp; fix</a>
+      <a href="#verdict" style="padding:8px 14px; border-radius:999px; background:#ECECF6; color:#15132E; text-decoration:none;">2 · Verdict card</a>
+      <a href="#moments" style="padding:8px 14px; border-radius:999px; background:#ECECF6; color:#15132E; text-decoration:none;">3 · Moments</a>
+    </nav>
+  </header>
+
+  <!-- 1 AREA -->
+  <section id="area" style="display:flex; flex-direction:column; gap:18px;">
+    <div style="display:flex; justify-content:space-between; align-items:baseline; gap:20px; flex-wrap:wrap;">
+      <h2 style="margin:0; font-size:30px; font-weight:800; letter-spacing:-.01em;">1 · The Check &amp; fix area</h2>
+      <span style="font-size:14px; color:#575573;">In this mock, a tile switches the examples in section 2.</span>
+    </div>
+    <div style="border-radius:12px; overflow:hidden; background:#F6F6FB; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18);">
+      <div style="background:#221E5C; color:#FFFFFF; padding:18px 28px 72px; display:flex; flex-direction:column; gap:28px;">
+        <div style="display:flex; align-items:center; gap:28px;">
+          <span style="display:inline-flex; font-weight:800; letter-spacing:-.03em; line-height:1; font-size:21px; color:#FFFFFF;"><span>F</span><span style="position:relative;" style-after="content:''; position:absolute; left:50%; top:.02em; width:.2em; height:.2em; border-radius:.04em; background:#C6F24E; transform:translateX(-50%);">ı</span><span>leM</span><span style="position:relative;" style-after="content:''; position:absolute; left:50%; top:.02em; width:.2em; height:.2em; border-radius:.04em; background:#C6F24E; transform:translateX(-50%);">ı</span><span>ll</span></span>
+          <div role="tablist" style="display:flex; gap:4px; font-size:15px; font-weight:700;">
+            <span role="tab" aria-selected="false" style="padding:10px 14px; border-radius:10px; color:#CFCCF2;">Convert</span>
+            <span role="tab" aria-selected="false" style="padding:10px 14px; border-radius:10px; color:#CFCCF2;">Edit</span>
+            <span role="tab" aria-selected="true" style="padding:10px 14px; border-radius:10px; background:rgba(255,255,255,.09); color:#FFFFFF; box-shadow:inset 0 -3px 0 #C6F24E;">Check</span>
+            <span role="tab" aria-selected="false" style="padding:10px 14px; border-radius:10px; color:#CFCCF2;">Create</span>
+          </div>
+          <span style="margin-left:auto; width:36px; height:36px; border-radius:10px; background:rgba(255,255,255,.09); display:grid; place-items:center; font-weight:800; color:#FFFFFF;" title="Keyboard shortcuts (?)">?</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <h3 style="margin:0; font-size:34px; font-weight:800; letter-spacing:-.02em;">Check &amp; fix</h3>
+          <p style="margin:0; font-size:16px; line-height:1.5; color:#CFCCF2; max-width:60ch;">Not sure about a message, a link or a file? Pick a check. You’ll get a plain answer and one thing to do next.</p>
+        </div>
+      </div>
+      <div style="margin:-48px 28px 28px; padding:20px; border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18); display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px;">
+        <button type="button" onClick="{{ pick0 }}" aria-pressed="{{ tile0.on }}" style="text-align:left; padding:18px; border-radius:12px; border:0; background:{{ tile0.bg }}; box-shadow:{{ tile0.ring }}; color:#15132E; display:flex; gap:14px; align-items:flex-start; cursor:pointer;">
+          <span style="width:44px; height:44px; flex:none; border-radius:12px; background:#E6E3FB; color:#4B3FD6; display:grid; place-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><path d="M12 7v3M12 13.5h.01"></path></svg></span>
+          <span style="display:flex; flex-direction:column; gap:4px;"><strong style="font-size:16px;">Is this message a scam?</strong><span style="font-size:13px; line-height:1.45; color:#575573;">Paste a text, WhatsApp or Teams message.</span></span>
+        </button>
+        <button type="button" onClick="{{ pick1 }}" aria-pressed="{{ tile1.on }}" style="text-align:left; padding:18px; border-radius:12px; border:0; background:{{ tile1.bg }}; box-shadow:{{ tile1.ring }}; color:#15132E; display:flex; gap:14px; align-items:flex-start; cursor:pointer;">
+          <span style="width:44px; height:44px; flex:none; border-radius:12px; background:#E6E3FB; color:#4B3FD6; display:grid; place-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8"></path><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path><path d="m16 19 2 2 4-4"></path></svg></span>
+          <span style="display:flex; flex-direction:column; gap:4px;"><strong style="font-size:16px;">Is this email real?</strong><span style="font-size:13px; line-height:1.45; color:#575573;">Drag the email in from Outlook.</span></span>
+        </button>
+        <button type="button" onClick="{{ pick2 }}" aria-pressed="{{ tile2.on }}" style="text-align:left; padding:18px; border-radius:12px; border:0; background:{{ tile2.bg }}; box-shadow:{{ tile2.ring }}; color:#15132E; display:flex; gap:14px; align-items:flex-start; cursor:pointer;">
+          <span style="width:44px; height:44px; flex:none; border-radius:12px; background:#E6E3FB; color:#4B3FD6; display:grid; place-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></span>
+          <span style="display:flex; flex-direction:column; gap:4px;"><strong style="font-size:16px;">Check a link or file</strong><span style="font-size:13px; line-height:1.45; color:#575573;">Before you click it or open it.</span></span>
+        </button>
+        <button type="button" onClick="{{ pick3 }}" aria-pressed="{{ tile3.on }}" style="text-align:left; padding:18px; border-radius:12px; border:0; background:{{ tile3.bg }}; box-shadow:{{ tile3.ring }}; color:#15132E; display:flex; gap:14px; align-items:flex-start; cursor:pointer;">
+          <span style="width:44px; height:44px; flex:none; border-radius:12px; background:#E6E3FB; color:#4B3FD6; display:grid; place-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M10 10.3c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2M12 17h.01"></path></svg></span>
+          <span style="display:flex; flex-direction:column; gap:4px;"><strong style="font-size:16px;">Why won’t this file open?</strong><span style="font-size:13px; line-height:1.45; color:#575573;">Drop it here. We’ll find out and fix it if we can.</span></span>
+        </button>
+        <button type="button" onClick="{{ pick4 }}" aria-pressed="{{ tile4.on }}" style="text-align:left; padding:18px; border-radius:12px; border:0; background:{{ tile4.bg }}; box-shadow:{{ tile4.ring }}; color:#15132E; display:flex; gap:14px; align-items:flex-start; cursor:pointer;">
+          <span style="width:44px; height:44px; flex:none; border-radius:12px; background:#E6E3FB; color:#4B3FD6; display:grid; place-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3"></path><circle cx="5" cy="14" r="3"></circle><path d="m9 18-1.5-1.5"></path></svg></span>
+          <span style="display:flex; flex-direction:column; gap:4px;"><strong style="font-size:16px;">Check a document before sending</strong><span style="font-size:13px; line-height:1.45; color:#575573;">Comments, hidden sheets and personal details.</span></span>
+        </button>
+        <button type="button" onClick="{{ pick5 }}" aria-pressed="{{ tile5.on }}" style="text-align:left; padding:18px; border-radius:12px; border:0; background:{{ tile5.bg }}; box-shadow:{{ tile5.ring }}; color:#15132E; display:flex; gap:14px; align-items:flex-start; cursor:pointer;">
+          <span style="width:44px; height:44px; flex:none; border-radius:12px; background:#E6E3FB; color:#4B3FD6; display:grid; place-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg></span>
+          <span style="display:flex; flex-direction:column; gap:4px;"><strong style="font-size:16px;">About my computer</strong><span style="font-size:13px; line-height:1.45; color:#575573;">Updates, free space and backups.</span></span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 VERDICT -->
+  <section id="verdict" style="display:flex; flex-direction:column; gap:18px;">
+    <h2 style="margin:0; font-size:30px; font-weight:800; letter-spacing:-.01em;">2 · One verdict card</h2>
+    <div role="radiogroup" aria-label="Example check" style="display:flex; gap:8px; flex-wrap:wrap;">
+      <sc-for list="{{ checkPills }}" as="p" hint-placeholder-count="6">
+        <button type="button" role="radio" aria-checked="{{ p.on }}" onClick="{{ p.go }}" style="min-height:40px; padding:0 14px; border-radius:999px; border:0; background:{{ p.bg }}; color:{{ p.c }}; font-size:14px; font-weight:700; cursor:pointer;">{{ p.name }}</button>
+      </sc-for>
+    </div>
+
+    <sc-for list="{{ themes }}" as="th" hint-placeholder-count="2">
+      <div style="padding:24px; border-radius:12px; background:{{ th.bg }}; box-shadow:inset 0 0 0 1px {{ th.line }}; display:flex; flex-direction:column; gap:14px;">
+        <span style="font-size:13px; font-weight:700; color:{{ th.muted }};">{{ th.title }}</span>
+        <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; align-items:start;">
+          <sc-for list="{{ th.cards }}" as="v" hint-placeholder-count="3">
+            <article data-m="vcard" style="border-radius:12px; background:{{ v.card }}; box-shadow:{{ v.shadow }}; color:{{ v.ink }}; display:flex; flex-direction:column; gap:14px; padding:12px 12px 18px;">
+              <div style="padding:16px; border-radius:10px; background:{{ v.tint }}; display:flex; gap:12px; align-items:flex-start;">
+                <span style="flex:none; color:{{ v.c }}; display:flex;">
+                  <sc-if value="{{ v.isSafe }}"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg></sc-if>
+                  <sc-if value="{{ v.isCareful }}"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4M12 17h.01"></path></svg></sc-if>
+                  <sc-if value="{{ v.isDont }}"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 16.7A2 2 0 0 1 2 15.3V8.7a2 2 0 0 1 .6-1.4l4.7-4.7A2 2 0 0 1 8.7 2h6.6a2 2 0 0 1 1.4.6l4.7 4.7a2 2 0 0 1 .6 1.4v6.6a2 2 0 0 1-.6 1.4l-4.7 4.7a2 2 0 0 1-1.4.6H8.7a2 2 0 0 1-1.4-.6z"></path><path d="m15 9-6 6M9 9l6 6"></path></svg></sc-if>
+                </span>
+                <div style="display:flex; flex-direction:column; gap:6px; min-width:0;">
+                  <strong style="font-size:20px; line-height:1.2; font-weight:800; color:{{ v.c }};">{{ v.label }}</strong>
+                  <p style="margin:0; font-size:15px; line-height:1.45; color:{{ v.ink }}; text-wrap:pretty;">{{ v.reason }}</p>
+                </div>
+              </div>
+              <div style="padding:0 6px; display:flex; flex-direction:column; gap:8px;">
+                <span style="font-size:12px; color:{{ v.muted }}; overflow-wrap:anywhere;">{{ v.subject }}</span>
+                <button type="button" onClick="{{ v.toggle }}" aria-expanded="{{ v.expanded }}" style="align-self:flex-start; min-height:36px; padding:0 10px 0 0; border:0; background:transparent; color:{{ v.ink }}; font-size:14px; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer;">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transform:{{ v.chevT }}; transition:transform {{ t2 }} cubic-bezier(.45,0,.2,1);"><path d="m6 9 6 6 6-6"></path></svg>{{ v.openLabel }}
+                </button>
+                <sc-if value="{{ v.open }}">
+                  <ul data-m="ev" data-k="{{ v.k }}" style="margin:0 0 4px; padding:0 0 0 22px; display:flex; flex-direction:column; gap:6px;">
+                    <sc-for list="{{ v.ev }}" as="e">
+                      <li data-m="evli" style="font-size:14px; line-height:1.45; color:{{ v.ink }};">{{ e }}</li>
+                    </sc-for>
+                  </ul>
+                </sc-if>
+              </div>
+              <div style="padding:0 6px;">
+                <button type="button" style="min-height:44px; padding:0 18px; border-radius:12px; border:0; background:{{ v.btn }}; color:{{ v.btnInk }}; font-size:15px; font-weight:700; cursor:pointer;">{{ v.next }}</button>
+              </div>
+            </article>
+          </sc-for>
+        </div>
+      </div>
+    </sc-for>
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr)); gap:20px; align-items:start;">
+      <div style="padding:20px 24px; border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18); display:flex; flex-direction:column; gap:10px; font-size:15px; line-height:1.55;">
+        <strong style="font-size:16px;">Rules for the card</strong>
+        <p style="margin:0;"><b>Colour, icon shape and words agree.</b> Circle, triangle, octagon, so the verdict reads without colour and in high-contrast mode.</p>
+        <p style="margin:0;"><b>One line of reason.</b> Plain words, no scores or percentages. It names the thing that decided the verdict.</p>
+        <p style="margin:0;"><b>Evidence is folded under “Why?”.</b> Most people won’t open it; IT will. Three reasons at most.</p>
+        <p style="margin:0;"><b>One button.</b> The next step only. “Report to IT” sends the evidence with it, so nobody has to describe the problem.</p>
+        <p style="margin:0;"><b>Don’t is calm.</b> It never flashes, shakes or pulses. The words carry the urgency.</p>
+      </div>
+      <div style="padding:20px 24px; border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18); display:flex; flex-direction:column;">
+        <strong style="font-size:16px; padding-bottom:10px;">Card motion</strong>
+        <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:6px 0; font-size:12px; font-weight:700; color:#575573;"><span>What</span><span>Duration</span><span>Easing</span></div>
+        <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Card arrives: opacity + translateY(6px)</span><code style="font-size:13px;">--dur-2</code><code style="font-size:13px;">--ease-enter</code></div>
+        <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>“Why?” opens: each line fades in, 30 ms apart</span><code style="font-size:13px;">--dur-2</code><code style="font-size:13px;">--ease-enter</code></div>
+        <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Chevron turns</span><code style="font-size:13px;">--dur-2</code><code style="font-size:13px;">--ease-move</code></div>
+        <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Card height, “Why?” closing</span><span>0 ms</span><span style="color:#575573;">no height animation</span></div>
+        <p style="margin:10px 0 0; font-size:13px; line-height:1.5; color:#575573;">Pick another check above to replay the arrival. Open “Why?” to see the reasons appear.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 MOMENTS -->
+  <section id="moments" style="display:flex; flex-direction:column; gap:20px;">
+    <h2 style="margin:0; font-size:30px; font-weight:800; letter-spacing:-.01em;">3 · Signature moments</h2>
+
+    <!-- 3.1 drop zone -->
+    <article style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr)); gap:28px; padding:28px; border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18);">
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div data-m="dz" onDragEnter="{{ dzEnter }}" onDragOver="{{ dzOver }}" onDragLeave="{{ dzLeave }}" onDrop="{{ dzDrop }}" style="min-height:280px; padding:24px; border-radius:12px; border:2px {{ dz.bs }} {{ dz.border }}; background:{{ dz.bg }}; transition:background-color {{ t1 }}, border-color {{ t1 }}; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; text-align:center;">
+          <sc-if value="{{ dz.idle }}">
+            <div data-m="dz-label" style="display:flex; flex-direction:column; align-items:center; gap:8px;">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#4B3FD6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path></svg>
+              <strong style="font-size:20px;">Drop files here</strong>
+              <span style="font-size:14px; color:#575573;">Or press Ctrl+O to choose them</span>
+            </div>
+          </sc-if>
+          <sc-if value="{{ dz.active }}">
+            <div data-m="dz-label" style="display:flex; flex-direction:column; align-items:center; gap:6px;">
+              <strong style="font-size:22px; color:{{ dz.ink }};">{{ dz.title }}</strong>
+              <span style="font-size:14px; color:{{ dz.ink }};">{{ dz.sub }}</span>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+              <sc-for list="{{ dz.sugg }}" as="s">
+                <button type="button" data-m="dz-chip" disabled="{{ s.dis }}" style="min-height:40px; padding:0 14px; border-radius:12px; border:0; background:{{ s.bg }}; color:{{ s.c }}; box-shadow:{{ s.ring }}; font-size:14px; font-weight:700; cursor:{{ s.cur }};">{{ s.t }}</button>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:13px;">
+          <span style="color:#575573; font-weight:600;">Pretend to drag:</span>
+          <sc-for list="{{ dzSims }}" as="b" hint-placeholder-count="3">
+            <button type="button" onClick="{{ b.go }}" style="min-height:36px; padding:0 12px; border-radius:10px; border:0; background:#ECECF6; color:#15132E; font-size:13px; font-weight:700; cursor:pointer;">{{ b.t }}</button>
+          </sc-for>
+          <button type="button" onClick="{{ dzLetGo }}" style="min-height:36px; padding:0 12px; border-radius:10px; border:0; background:#4B3FD6; color:#FFFFFF; font-size:13px; font-weight:700; cursor:pointer;">Let go</button>
+          <button type="button" onClick="{{ dzAway }}" style="min-height:36px; padding:0 12px; border-radius:10px; border:0; background:transparent; color:#4B3FD6; font-size:13px; font-weight:700; cursor:pointer;">Move away</button>
+        </div>
+        <span style="font-size:13px; color:#575573;">Real files dragged from your desktop work too.</span>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <h3 style="margin:0; font-size:22px; font-weight:800;">The drop zone says what you’re holding</h3>
+        <p style="margin:0; font-size:15px; line-height:1.5; color:#575573;">While files hover, the box names them in words and shows what you can do with them after the drop. A program gets the careful colour and one suggestion: check it first. Nothing moves except the label and the suggestions.</p>
+        <div style="display:flex; flex-direction:column;">
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:6px 0; font-size:12px; font-weight:700; color:#575573;"><span>What</span><span>Duration</span><span>Easing</span></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Border and fill colour</span><code style="font-size:13px;">--dur-1</code><code style="font-size:13px;">--ease-enter</code></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Label swap: opacity + translateY(4px)</span><code style="font-size:13px;">--dur-1</code><code style="font-size:13px;">--ease-enter</code></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Suggestions fade in, 30 ms apart</span><code style="font-size:13px;">--dur-2</code><code style="font-size:13px;">--ease-enter</code></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Drag leaves: back to idle</span><code style="font-size:13px;">--dur-1</code><span style="color:#575573;">colour only</span></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Drop: suggestions become buttons</span><span>0 ms</span><span style="color:#575573;">same place</span></div>
+        </div>
+      </div>
+    </article>
+
+    <!-- 3.2 travelling thumbnail -->
+    <article style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr)); gap:28px; padding:28px; border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18);">
+      <div style="height:330px; padding:18px; border-radius:12px; background:#F6F6FB; box-shadow:inset 0 0 0 1px #DCDBEC; display:flex; flex-direction:column; gap:16px; overflow:hidden;">
+        <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;">
+          <sc-for list="{{ trSteps }}" as="s" hint-placeholder-count="3">
+            <span style="display:flex; flex-direction:column; gap:6px;">
+              <span style="height:5px; border-radius:3px; background:#ECECF6; overflow:hidden;"><span data-m="{{ s.m }}" style="display:block; height:100%; background:{{ s.bar }}; transform:scaleX({{ s.fill }}); transform-origin:0 50%;"></span></span>
+              <span style="font-size:12px; font-weight:700; color:{{ s.c }};">{{ s.t }}</span>
+            </span>
+          </sc-for>
+        </div>
+        <sc-if value="{{ tr1 }}">
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <strong data-m="tr-rest" style="font-size:20px; font-weight:800;">Add the file</strong>
+            <div style="padding:12px; border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18); display:flex; align-items:center; gap:14px;">
+              <span data-m="trav" style="width:44px; height:59px; flex:none; position:relative; border-radius:4px; background:#FFFFFF; box-shadow:0 0 0 1px #DCDBEC; transform-origin:0 0; display:flex; flex-direction:column; gap:5px; padding:10px 6px; overflow:hidden;"><span style="flex:none; height:8%; min-height:2px; background:#DCDBEC;"></span><span style="flex:none; height:8%; min-height:2px; background:#DCDBEC;"></span><span style="flex:none; height:8%; min-height:2px; width:60%; background:#DCDBEC;"></span><span style="position:absolute; left:8%; bottom:8%; padding:1px 3px; line-height:1; border-radius:3px; background:#E6E3FB; color:#4B3FD6; font-size:5px; font-weight:800;">NUMBERS</span></span>
+              <span data-m="tr-rest" style="flex:1; min-width:0; display:flex; flex-direction:column; gap:2px;"><strong style="font-size:15px;">Budget 2027.numbers</strong><span style="font-size:12px; color:#575573;">Apple Numbers · 220 KB</span></span>
+              <button type="button" onClick="{{ trNext }}" style="min-height:44px; padding:0 16px; border-radius:12px; border:0; background:#4B3FD6; color:#FFFFFF; font-size:14px; font-weight:700; cursor:pointer;">Next</button>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ tr2 }}">
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span data-m="trav" style="width:28px; height:37px; flex:none; position:relative; border-radius:3px; background:#FFFFFF; box-shadow:0 0 0 1px #DCDBEC; transform-origin:0 0; display:flex; flex-direction:column; gap:3px; padding:6px 4px; overflow:hidden;"><span style="flex:none; height:8%; min-height:2px; background:#DCDBEC;"></span><span style="flex:none; height:8%; min-height:2px; background:#DCDBEC;"></span><span style="flex:none; height:8%; min-height:2px; width:60%; background:#DCDBEC;"></span><span style="position:absolute; left:8%; bottom:8%; padding:1px 3px; line-height:1; border-radius:2px; background:#E6E3FB; color:#4B3FD6; font-size:3px; font-weight:800;">NUMBERS</span></span>
+              <span data-m="tr-rest" style="font-size:13px; color:#575573;">Budget 2027.numbers</span>
+            </div>
+            <strong data-m="tr-rest" style="font-size:20px; font-weight:800;">What should it become?</strong>
+            <div data-m="tr-rest" style="display:flex; gap:8px;">
+              <sc-for list="{{ trFmts }}" as="f" hint-placeholder-count="3">
+                <button type="button" aria-pressed="{{ f.on }}" onClick="{{ f.go }}" style="min-height:44px; padding:0 16px; border-radius:12px; border:0; background:{{ f.bg }}; box-shadow:{{ f.ring }}; color:#15132E; font-size:14px; font-weight:700; cursor:pointer;">{{ f.t }}</button>
+              </sc-for>
+            </div>
+            <div data-m="tr-rest" style="display:flex; justify-content:space-between;">
+              <button type="button" onClick="{{ trBack }}" style="min-height:44px; padding:0 16px; border-radius:12px; border:0; background:#ECECF6; color:#15132E; font-size:14px; font-weight:600; cursor:pointer;">Back</button>
+              <button type="button" onClick="{{ trNext }}" style="min-height:44px; padding:0 16px; border-radius:12px; border:0; background:#4B3FD6; color:#FFFFFF; font-size:14px; font-weight:700; cursor:pointer;">Convert</button>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ tr3 }}">
+          <div style="display:flex; gap:20px; align-items:center; padding:8px 4px;">
+            <span data-m="trav" style="width:120px; height:160px; flex:none; position:relative; border-radius:8px; background:#FFFFFF; box-shadow:0 0 0 1px #DCDBEC, 0 8px 24px -12px rgba(16,24,32,.18); transform-origin:0 0; display:flex; flex-direction:column; gap:14px; padding:28px 16px; overflow:hidden;"><span style="flex:none; height:8%; min-height:2px; background:#DCDBEC;"></span><span style="flex:none; height:8%; min-height:2px; background:#DCDBEC;"></span><span style="flex:none; height:8%; min-height:2px; width:60%; background:#DCDBEC;"></span><span data-m="tr-badge" style="position:absolute; left:8%; bottom:8%; padding:1px 3px; line-height:1; border-radius:4px; background:#E5F2EA; color:#1F6B48; font-size:12px; font-weight:800;">{{ trBadge }}</span></span>
+            <div data-m="tr-rest" style="display:flex; flex-direction:column; gap:10px; min-width:0;">
+              <span style="font-size:13px; font-weight:700; color:#1F6B48;">Ready</span>
+              <strong style="font-size:20px; font-weight:800; overflow-wrap:anywhere;">{{ trOut }}</strong>
+              <span style="font-size:13px; color:#575573;">{{ trOutMeta }}</span>
+              <div style="display:flex; gap:8px; align-items:center;">
+                <button type="button" style="min-height:44px; padding:0 16px; border-radius:12px; border:0; background:#4B3FD6; color:#FFFFFF; font-size:14px; font-weight:700; cursor:pointer;">Download</button>
+                <button type="button" onClick="{{ trRestart }}" style="min-height:44px; padding:0 12px; border-radius:12px; border:0; background:transparent; color:#4B3FD6; font-size:14px; font-weight:700; cursor:pointer;">Start again</button>
+              </div>
+            </div>
+          </div>
+        </sc-if>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <h3 style="margin:0; font-size:22px; font-weight:800;">The file travels with you</h3>
+        <p style="margin:0; font-size:15px; line-height:1.5; color:#575573;">The thumbnail added in step 1 is the same object you download in step 3. It moves and grows between steps (FLIP), so people see that their file became the result. The format badge changes only once it lands. Everything else in the panel enters as in the Motion pass.</p>
+        <div style="display:flex; flex-direction:column;">
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:6px 0; font-size:12px; font-weight:700; color:#575573;"><span>What</span><span>Duration</span><span>Easing</span></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Thumbnail: translate + scale from its last place</span><code style="font-size:13px;">--dur-3</code><code style="font-size:13px;">--ease-move</code></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Step bar fill, scaleX</span><code style="font-size:13px;">--dur-3</code><code style="font-size:13px;">--ease-move</code></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Rest of panel: opacity + translateX(±12px)</span><code style="font-size:13px;">--dur-2</code><code style="font-size:13px;">--ease-enter</code></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>New format badge, after the thumbnail lands</span><code style="font-size:13px;">--dur-1</code><span style="color:#575573;">delay --dur-3</span></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Download button</span><span>0 ms</span><span style="color:#575573;">usable at once</span></div>
+        </div>
+      </div>
+    </article>
+
+    <!-- 3.3 undo -->
+    <article style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr)); gap:28px; padding:28px; border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18);">
+      <div style="position:relative; height:330px; padding:16px; border-radius:12px; background:#F6F6FB; box-shadow:inset 0 0 0 1px #DCDBEC; display:flex; flex-direction:column; gap:8px; overflow:hidden;">
+        <sc-for list="{{ uRows }}" as="r" hint-placeholder-count="4">
+          <div data-m="urow" data-k="{{ r.id }}" style="padding:10px 10px 10px 12px; border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18); display:flex; align-items:center; gap:12px;">
+            <span style="width:36px; height:36px; flex:none; border-radius:10px; background:#E6E3FB; color:#4B3FD6; display:grid; place-items:center; font-size:10px; font-weight:800;">{{ r.ext }}</span>
+            <span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:2px;"><strong style="font-size:14px;">{{ r.name }}</strong><span style="font-size:12px; color:#575573;">{{ r.meta }}</span></span>
+            <button type="button" onClick="{{ r.rm }}" aria-label="{{ r.rmLabel }}" style="width:40px; height:40px; border-radius:10px; border:0; background:transparent; color:#575573; display:grid; place-items:center; cursor:pointer;" style-hover="background:#ECECF6; color:#15132E;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+          </div>
+        </sc-for>
+        <sc-if value="{{ uEmpty }}">
+          <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding-bottom:60px;">
+            <span style="font-size:15px; color:#575573;">No files.</span>
+            <button type="button" onClick="{{ uReset }}" style="min-height:40px; padding:0 14px; border-radius:12px; border:0; background:#ECECF6; color:#15132E; font-size:14px; font-weight:700; cursor:pointer;">Put the demo files back</button>
+          </div>
+        </sc-if>
+        <sc-if value="{{ uNote }}">
+          <div data-m="unote" role="status" onMouseEnter="{{ uPause }}" onMouseLeave="{{ uResume }}" onFocus="{{ uPause }}" onBlur="{{ uResume }}" style="position:absolute; left:16px; right:16px; bottom:16px; padding:8px 8px 8px 16px; border-radius:12px; background:#15132E; color:#FFFFFF; display:flex; align-items:center; gap:12px; box-shadow:0 8px 24px -12px rgba(16,24,32,.5);">
+            <span data-m="unote-text" style="flex:1; min-width:0; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Removed “{{ uNoteName }}”</span>
+            <kbd style="font-family:ui-monospace,Consolas,monospace; font-size:12px; color:#CFCCF2;">Ctrl+Z</kbd>
+            <button type="button" onClick="{{ uUndo }}" style="min-height:40px; padding:0 16px; border-radius:10px; border:0; background:#C6F24E; color:#15132E; font-size:14px; font-weight:800; cursor:pointer;">Undo</button>
+          </div>
+        </sc-if>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <h3 style="margin:0; font-size:22px; font-weight:800;">Remove now, undo for 10 seconds</h3>
+        <p style="margin:0; font-size:15px; line-height:1.5; color:#575573;">No “Are you sure?” dialog. The row goes, the list closes up, and a note offers Undo. The note stays while the pointer or focus is on it, and only the latest removal is offered. Undo puts the row back in the same place.</p>
+        <div style="display:flex; flex-direction:column;">
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:6px 0; font-size:12px; font-weight:700; color:#575573;"><span>What</span><span>Duration</span><span>Easing</span></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Row leaves: opacity + scale(.98)</span><code style="font-size:13px;">--dur-1</code><code style="font-size:13px;">--ease-exit</code></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Rows close the gap (FLIP)</span><code style="font-size:13px;">--dur-3</code><code style="font-size:13px;">--ease-move</code></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Note enters: opacity + translateY(8px)</span><code style="font-size:13px;">--dur-2</code><code style="font-size:13px;">--ease-enter</code></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Second removal: note text swaps</span><code style="font-size:13px;">--dur-1</code><code style="font-size:13px;">--ease-enter</code></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Undo: row returns, others make room</span><code style="font-size:13px;">--dur-2 / 3</code><span style="color:#575573;">enter / move</span></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Note leaves after 10 s</span><code style="font-size:13px;">--dur-1</code><code style="font-size:13px;">--ease-exit</code></div>
+        </div>
+        <p style="margin:0; font-size:13px; color:#575573;">No countdown bar on the note: it would be a loop that only adds pressure.</p>
+      </div>
+    </article>
+
+    <!-- 3.4 try a sample -->
+    <article style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr)); gap:28px; padding:28px; border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18);">
+      <div style="min-height:330px; padding:18px; border-radius:12px; background:#F6F6FB; box-shadow:inset 0 0 0 1px #DCDBEC; display:flex; flex-direction:column; gap:12px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <strong style="font-size:20px; font-weight:800;">Is this message a scam?</strong>
+          <sc-if value="{{ smIsSample }}"><span data-m="sm-chip" style="padding:4px 10px; border-radius:999px; background:#E6E3FB; color:#4B3FD6; font-size:12px; font-weight:800;">Sample</span></sc-if>
+        </div>
+        <textarea aria-label="Message to check" value="{{ smText }}" onChange="{{ smType }}" placeholder="Paste the message here" style="min-height:96px; resize:none; padding:12px 14px; border-radius:12px; border:0; box-shadow:inset 0 0 0 1px #DCDBEC; background:#FFFFFF; color:#15132E; font:inherit; font-size:14px; line-height:1.5;"></textarea>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <button type="button" ref="{{ smCheckRef }}" onClick="{{ smCheck }}" disabled="{{ smNoText }}" style="min-height:44px; padding:0 18px; border-radius:12px; border:0; background:{{ smBtnBg }}; color:{{ smBtnC }}; font-size:14px; font-weight:700; cursor:pointer;">{{ smBtnLabel }}</button>
+          <sc-if value="{{ smShowTry }}">
+            <span data-m="sm-try" style="font-size:14px; color:#575573; display:flex; align-items:center; gap:6px;">No message to hand?<button type="button" onClick="{{ smTry }}" style="min-height:40px; padding:0 4px; border:0; background:transparent; color:#4B3FD6; font-size:14px; font-weight:700; text-decoration:underline; text-underline-offset:3px; cursor:pointer;">Try a sample</button></span>
+          </sc-if>
+        </div>
+        <sc-if value="{{ smDone }}">
+          <article data-m="sm-card" style="border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18); padding:10px; display:flex; align-items:center; gap:14px;">
+            <div style="flex:1; padding:12px; border-radius:10px; background:#FBE9E7; display:flex; gap:10px; align-items:flex-start;">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#A12622" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" style="flex:none;"><path d="M2.6 16.7A2 2 0 0 1 2 15.3V8.7a2 2 0 0 1 .6-1.4l4.7-4.7A2 2 0 0 1 8.7 2h6.6a2 2 0 0 1 1.4.6l4.7 4.7a2 2 0 0 1 .6 1.4v6.6a2 2 0 0 1-.6 1.4l-4.7 4.7a2 2 0 0 1-1.4.6H8.7a2 2 0 0 1-1.4-.6z"></path><path d="m15 9-6 6M9 9l6 6"></path></svg>
+              <span style="display:flex; flex-direction:column; gap:2px;"><strong style="font-size:16px; color:#A12622;">Don’t click the link</strong><span style="font-size:13px; line-height:1.4;">It’s a parcel scam. The link goes to a fake delivery site.</span></span>
+            </div>
+            <button type="button" onClick="{{ smNextAct }}" style="min-height:44px; padding:0 16px; border-radius:12px; border:0; background:#4B3FD6; color:#FFFFFF; font-size:14px; font-weight:700; cursor:pointer;">{{ smNext }}</button>
+          </article>
+        </sc-if>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <h3 style="margin:0; font-size:22px; font-weight:800;">“Try a sample” on an empty start</h3>
+        <p style="margin:0; font-size:15px; line-height:1.5; color:#575573;">Every check starts empty, with one way to see what it does without real data. The sample is labelled, the user still presses Check, and the next step on a sample is “Clear the sample” rather than “Report to IT”.</p>
+        <div style="display:flex; flex-direction:column;">
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:6px 0; font-size:12px; font-weight:700; color:#575573;"><span>What</span><span>Duration</span><span>Easing</span></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Sample text fills the box</span><span>0 ms</span><span style="color:#575573;">no typing effect</span></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>“Sample” label: opacity</span><code style="font-size:13px;">--dur-2</code><code style="font-size:13px;">--ease-enter</code></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Focus moves to Check</span><span>0 ms</span><span style="color:#575573;">—</span></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>“Checking…” label, only after 400 ms</span><code style="font-size:13px;">--dur-1</code><code style="font-size:13px;">--ease-enter</code></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Verdict card arrives</span><code style="font-size:13px;">--dur-2</code><code style="font-size:13px;">--ease-enter</code></div>
+        </div>
+      </div>
+    </article>
+
+    <!-- 3.5 shortcuts -->
+    <article style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr)); gap:28px; padding:28px; border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18);">
+      <div style="position:relative; height:360px; border-radius:12px; overflow:hidden; background:#F6F6FB; box-shadow:inset 0 0 0 1px #DCDBEC;">
+        <div style="height:120px; background:#221E5C; padding:14px 16px; display:flex; align-items:flex-start; justify-content:space-between;">
+          <span style="font-size:15px; font-weight:800; color:#FFFFFF;">Check &amp; fix</span>
+          <button type="button" ref="{{ kbBtnRef }}" onClick="{{ kbOpen }}" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" style="width:36px; height:36px; border-radius:10px; border:0; background:rgba(255,255,255,.09); color:#FFFFFF; font-size:16px; font-weight:800; cursor:pointer;">?</button>
+        </div>
+        <div style="margin:-56px 16px 0; height:200px; border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18); display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:12px;">
+          <span style="border-radius:10px; background:#F6F6FB;"></span><span style="border-radius:10px; background:#F6F6FB;"></span><span style="border-radius:10px; background:#F6F6FB;"></span><span style="border-radius:10px; background:#F6F6FB;"></span><span style="border-radius:10px; background:#F6F6FB;"></span><span style="border-radius:10px; background:#F6F6FB;"></span>
+        </div>
+        <sc-if value="{{ kb }}">
+          <div data-m="kb-back" onClick="{{ kbClose }}" style="position:absolute; inset:0; background:rgba(21,19,46,.45);"></div>
+          <div data-m="kb-dlg" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" style="position:absolute; left:28px; right:28px; top:28px; bottom:28px; padding:18px 20px; border-radius:12px; background:#FFFFFF; box-shadow:0 24px 48px -24px rgba(0,0,0,.45); display:flex; flex-direction:column; gap:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:18px; font-weight:800;">Keyboard shortcuts</strong>
+              <button type="button" ref="{{ kbCloseRef }}" onClick="{{ kbClose }}" style="min-height:36px; padding:0 12px; border-radius:10px; border:0; background:#ECECF6; color:#15132E; font-size:13px; font-weight:700; cursor:pointer;">Close <span style="color:#575573;">Esc</span></button>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 20px;">
+              <sc-for list="{{ keys }}" as="k" hint-placeholder-count="8">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:7px 0; border-top:1px solid #ECECF6; font-size:13px;">
+                  <span>{{ k.t }}</span>
+                  <kbd style="min-width:28px; padding:3px 8px; border-radius:6px; background:#ECECF6; box-shadow:inset 0 -1px 0 #DCDBEC; font-family:ui-monospace,Consolas,monospace; font-size:12px; font-weight:700; text-align:center; white-space:nowrap;">{{ k.k }}</kbd>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <h3 style="margin:0; font-size:22px; font-weight:800;">Press “?” for shortcuts</h3>
+        <p style="margin:0; font-size:15px; line-height:1.5; color:#575573;">Press ? anywhere on this page (outside a text box), or use the ? button. The list is short and in plain words. Focus goes to Close, and back to the ? button when it closes.</p>
+        <div style="display:flex; flex-direction:column;">
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:6px 0; font-size:12px; font-weight:700; color:#575573;"><span>What</span><span>Duration</span><span>Easing</span></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Backdrop: opacity</span><code style="font-size:13px;">--dur-2</code><code style="font-size:13px;">--ease-enter</code></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Panel: opacity + scale(.98)</span><code style="font-size:13px;">--dur-2</code><code style="font-size:13px;">--ease-enter</code></div>
+          <div style="display:grid; grid-template-columns:minmax(0,1fr) 72px 104px; gap:10px; padding:8px 0; border-top:1px solid #DCDBEC; font-size:14px;"><span>Close (Esc, backdrop, ? again)</span><code style="font-size:13px;">--dur-1</code><code style="font-size:13px;">--ease-exit</code></div>
+        </div>
+      </div>
+    </article>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;slowMotion&quot;: {&quot;editor&quot;: &quot;range&quot;, &quot;default&quot;: 1, &quot;min&quot;: 1, &quot;max&quot;: 6, &quot;step&quot;: 1, &quot;unit&quot;: &quot;×&quot;, &quot;tsType&quot;: &quot;number&quot;, &quot;section&quot;: &quot;Motion&quot;}, &quot;reducedMotion&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: false, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Motion&quot;}, &quot;evidenceOpen&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: false, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Verdict card&quot;}}">
+const CHECKS = [
+  { name: 'Is this message a scam?', v: {
+    safe: { subject: 'Text from Dr Lee’s surgery', label: 'Safe', reason: 'It’s a normal appointment reminder. It doesn’t ask for money, passwords or codes.', ev: ['No links or attachments', 'Doesn’t ask you to pay or sign in', 'Matches the surgery’s usual reminder wording'], next: 'Check another message' },
+    careful: { subject: 'WhatsApp from “Mark – Finance”', label: 'Be careful', reason: 'It asks you to pay a supplier into a new bank account.', ev: ['Asks to change where a payment goes', 'Says it’s urgent: “before 3pm today”', 'Sent from a personal number, not the office line'], next: 'Call the supplier' },
+    dont: { subject: 'Text from +44 7700 900123', label: 'Don’t click the link', reason: 'It’s a parcel scam. The link goes to a fake delivery site.', ev: ['The link goes to royalmail-redelivery.top, not royalmail.com', 'Asks for a £1.45 “redelivery fee”', 'Sent from an unknown mobile number'], next: 'Report to IT' } } },
+  { name: 'Is this email real?', v: {
+    safe: { subject: 'From: noreply@tax.service.gov.uk', label: 'Safe', reason: 'It really came from the government tax service.', ev: ['The sending server is allowed to send for gov.uk', 'Nothing in the email was changed on the way', 'All links go to gov.uk'], next: 'Check another email' },
+    careful: { subject: 'From: Sarah Patel <sarah.patel.acc@gmail.com>', label: 'Be careful', reason: 'The name is a colleague’s, but the address is a personal Gmail account.', ev: ['Sarah’s work address ends in @northfield.co.uk', 'This one ends in @gmail.com', 'It asks you to open a shared file'], next: 'Message Sarah another way' },
+    dont: { subject: 'From: Microsoft 365 <alert@secure-o365.net>', label: 'Don’t trust it', reason: 'It pretends to be Microsoft but came from somewhere else.', ev: ['Sent from secure-o365.net, which isn’t Microsoft', 'It failed the sender check', 'The “Sign in” button goes to a look-alike page'], next: 'Report to IT' } } },
+  { name: 'Check a link or file', v: {
+    safe: { subject: 'dropbox.com/s/…/site-plans.pdf', label: 'Safe to open', reason: 'The link goes where it says: Dropbox.', ev: ['The address really belongs to Dropbox', 'The connection is secure', 'It isn’t on any list of bad sites'], next: 'Open the link' },
+    careful: { subject: 'Invoice_Oct.xlsm', label: 'Be careful', reason: 'This spreadsheet has macros, small programs that run if you allow them.', ev: ['The .xlsm ending means it can hold macros', 'Excel keeps macros off unless you turn them on', 'Most invoices don’t need macros'], next: 'Open without macros' },
+    dont: { subject: 'Statement.pdf.exe', label: 'Don’t open it', reason: 'It looks like a PDF but it’s a program.', ev: ['The real ending is .exe, hidden after “.pdf”', 'Programs can install things on your computer', 'It came as an email attachment'], next: 'Delete the file' } } },
+  { name: 'Why won’t this file open?', v: {
+    safe: { subject: 'Budget 2027.numbers', label: 'Safe', reason: 'The file is fine. It was made in a Mac app that Windows doesn’t have.', ev: ['It’s an Apple Numbers spreadsheet', 'Nothing in it is damaged', 'It can be turned into an Excel file'], next: 'Convert to Excel' },
+    careful: { subject: 'Site survey.pdf', label: 'Be careful', reason: 'Part of the file is damaged. 18 of its 20 pages can be saved.', ev: ['Pages 19 and 20 can’t be read', 'The file ends early, as if the download stopped', 'The other pages look complete'], next: 'Save the 18 pages' },
+    dont: { subject: 'Minutes 14 Oct.docx', label: 'Don’t keep trying', reason: 'The file is empty. It didn’t finish downloading.', ev: ['Size: 0 bytes', 'No other copy in your Downloads folder', 'Opening it again won’t help'], next: 'Download it again' } } },
+  { name: 'Check a document before sending', v: {
+    safe: { subject: 'Quote for Harlow Ltd.docx', label: 'Safe to send', reason: 'Nothing hidden. No comments, tracked changes or personal details.', ev: ['No comments or tracked changes', 'No author name or folder path in the file details', 'Photos have no location data'], next: 'Make a PDF to send' },
+    careful: { subject: 'Tender response v6.docx', label: 'Be careful', reason: 'It still has 4 comments and tracked changes that the reader will see.', ev: ['4 comments from Jane Okafor', 'Tracked changes on pages 2 and 5', 'Author is set to “Jane Okafor”'], next: 'Remove them and save a copy' },
+    dont: { subject: 'Staff list.xlsx', label: 'Don’t send it', reason: 'A hidden sheet has bank details for 212 people.', ev: ['Sheet “Payroll_raw” is hidden, not deleted', 'It has sort codes and account numbers', 'Anyone who opens the file can unhide it'], next: 'Remove the hidden sheet' } } },
+  { name: 'About my computer', v: {
+    safe: { subject: 'This PC · NF-LT-0412', label: 'Safe', reason: 'Windows is up to date and your files are being backed up.', ev: ['Last update: yesterday', 'Virus protection is on', 'Last backup: today at 09:12'], next: 'Copy details for IT' },
+    careful: { subject: 'This PC · NF-LT-0412', label: 'Be careful', reason: 'The disk is nearly full. Only 4 GB is left.', ev: ['Downloads uses 38 GB', '6 videos are over 2 GB each', 'Updates need about 10 GB free'], next: 'Show the largest files' },
+    dont: { subject: 'This PC · NF-LT-0412', label: 'Don’t wait', reason: 'Security updates have failed for 5 weeks.', ev: ['Last successful update: 21 September', 'The same error each time: 0x800f0922', 'Missing fixes include security fixes'], next: 'Report to IT' } } }
+];
+const TH = {
+  light: { title: 'Light', bg: '#F6F6FB', card: '#FFFFFF', ink: '#15132E', muted: '#575573', line: '#DCDBEC', btn: '#4B3FD6', btnInk: '#FFFFFF', shadow: '0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18)', safe: ['#1F6B48', '#E5F2EA'], careful: ['#6B4A00', '#FFF3D6'], dont: ['#A12622', '#FBE9E7'] },
+  dark: { title: 'Dark', bg: '#0D0C1F', card: '#16142E', ink: '#ECEBFA', muted: '#A3A0C8', line: '#2E2A55', btn: '#A49CFF', btnInk: '#120F33', shadow: '0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.5)', safe: ['#7AD3A4', '#14302A'], careful: ['#F4CB6B', '#2C2513'], dont: ['#FF9A90', '#3A1E1C'] }
+};
+const DZ = [
+  { btn: '3 photos and a PDF', title: '3 photos and a PDF', sugg: ['Combine into one PDF', 'Make the photos smaller', 'Remove location from the photos'] },
+  { btn: 'An email', title: 'An email from Outlook', sugg: ['Is this email real?', 'Save it as a PDF'] },
+  { btn: 'A program', title: 'A program (setup.exe)', sugg: ['Check it before opening'], warn: true }
+];
+const UROWS = [
+  { id: 'u1', ext: 'XLSX', name: 'Payroll October.xlsx', meta: 'Excel · 88 KB' },
+  { id: 'u2', ext: 'JPG', name: 'Site photo 1.jpg', meta: '2.4 MB · Photo' },
+  { id: 'u3', ext: 'JPG', name: 'Site photo 2.jpg', meta: '2.1 MB · Photo' },
+  { id: 'u4', ext: 'PDF', name: 'Contract signed.pdf', meta: '3 pages · 410 KB' }
+];
+const SAMPLE = 'Royal Mail: Your parcel is waiting. A £1.45 redelivery fee is due. Pay by 6pm today or it will be returned: https://royalmail-redelivery.top/gb';
+
+class Component extends DCLogic {
+  state = {
+    check: 0, open: {},
+    dz: 'idle', dzI: 0, dzReal: null,
+    tr: 1, fmt: 'Excel',
+    rows: UROWS, note: null,
+    smText: '', smSample: false, sm: 'empty', smChecking: false,
+    kb: false
+  };
+  D = { 1: 120, 2: 200, 3: 300 };
+  E = { enter: 'cubic-bezier(.3,.7,.2,1)', exit: 'cubic-bezier(.4,0,1,1)', move: 'cubic-bezier(.45,0,.2,1)' };
+  rootRef = el => { this.root = el; };
+  smCheckRef = el => { this.smBtn = el; };
+  kbBtnRef = el => { this.kbBtn = el; };
+  kbCloseRef = el => { this.kbCloseBtn = el; };
+  reduced() { return !!this.props.reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  k() { return this.reduced() ? 0 : Math.max(1, +(this.props.slowMotion ?? 1)); }
+  play(el, kf, d, e, o = {}) {
+    if (!el || !el.animate) return Promise.resolve();
+    const k = this.k();
+    const a = el.animate(kf, { duration: this.D[d] * k, easing: this.E[e] || e, delay: (o.delay || 0) * k, fill: o.fill || 'backwards' });
+    return a.finished.catch(() => {});
+  }
+  $(s) { return this.root ? this.root.querySelector(s) : null; }
+  $$(s) { return this.root ? [...this.root.querySelectorAll(s)] : []; }
+  set(s) { return new Promise(r => this.setState(s, r)); }
+  wait(ms) { return new Promise(r => setTimeout(r, ms)); }
+  first(s) { const m = new Map(); this.$$(s).forEach(el => m.set(el.dataset.k, el.getBoundingClientRect())); return m; }
+  flip(s, first) {
+    const enter = [];
+    this.$$(s).forEach(el => {
+      el.getAnimations().forEach(a => a.cancel());
+      const a = first.get(el.dataset.k), b = el.getBoundingClientRect();
+      if (!a) { enter.push(el); return; }
+      const dx = a.left - b.left, dy = a.top - b.top;
+      if (Math.abs(dx) + Math.abs(dy) > 0.5) this.play(el, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], 3, 'move');
+    });
+    return enter;
+  }
+
+  componentDidMount() {
+    if (this.props.evidenceOpen) this.setState({ open: { 'light-safe': 1, 'light-careful': 1, 'light-dont': 1, 'dark-safe': 1, 'dark-careful': 1, 'dark-dont': 1 } });
+    this.onKey = e => {
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'textarea' || tag === 'input') return;
+      if (e.key === '?') { e.preventDefault(); this.state.kb ? this.kbClose() : this.kbOpen(); }
+      else if (e.key === 'Escape' && this.state.kb) this.kbClose();
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && this.state.note) { e.preventDefault(); this.uUndo(); }
+    };
+    document.addEventListener('keydown', this.onKey);
+  }
+  componentDidUpdate(pp) {
+    if (pp.evidenceOpen !== this.props.evidenceOpen) {
+      const all = {}; if (this.props.evidenceOpen) ['light', 'dark'].forEach(t => ['safe', 'careful', 'dont'].forEach(s => { all[`${t}-${s}`] = 1; }));
+      this.setState({ open: all });
+    }
+  }
+  componentWillUnmount() { document.removeEventListener('keydown', this.onKey); clearTimeout(this.uT); clearTimeout(this.smT); }
+
+  // verdict
+  pickCheck = async (i, scroll) => {
+    if (scroll) { const el = this.$('#verdict'); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 16, behavior: this.reduced() ? 'auto' : 'smooth' }); }
+    if (i === this.state.check) return;
+    await this.set({ check: i });
+    this.$$('[data-m=vcard]').forEach(el => this.play(el, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 2, 'enter'));
+  };
+  toggleEv = key => async () => {
+    const open = !this.state.open[key];
+    await this.set(s => ({ open: { ...s.open, [key]: open ? 1 : 0 } }));
+    if (open) this.$$(`[data-m=ev][data-k="${key}"] [data-m=evli]`).forEach((el, i) => this.play(el, [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], 2, 'enter', { delay: i * 30 }));
+  };
+
+  // drop zone
+  dzShow = async (info) => {
+    const was = this.state.dz;
+    await this.set({ dz: 'over', dzReal: info });
+    if (was !== 'over') this.dzAnim();
+  };
+  dzAnim() {
+    this.play(this.$('[data-m=dz] [data-m=dz-label]'), [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], 1, 'enter');
+    this.$$('[data-m=dz-chip]').forEach((el, i) => this.play(el, [{ opacity: 0 }, { opacity: 1 }], 2, 'enter', { delay: i * 30 }));
+  }
+  describe(list) {
+    const fs = [...list].filter(i => !i.kind || i.kind === 'file');
+    const ty = f => (f.type || '') + ' ' + (f.name || '');
+    const img = fs.filter(f => /image\//.test(ty(f))).length, pdf = fs.filter(f => /pdf/.test(ty(f))).length;
+    const exe = fs.filter(f => /msdownload|x-msdos|executable|\.exe\b/.test(ty(f))).length, eml = fs.filter(f => /rfc822|\.eml\b|\.msg\b/.test(ty(f))).length;
+    const other = fs.length - img - pdf - exe - eml;
+    const n = (c, one, many) => c === 1 ? one : `${c} ${many}`;
+    const parts = [];
+    if (img) parts.push(n(img, 'a photo', 'photos'));
+    if (pdf) parts.push(n(pdf, 'a PDF', 'PDFs'));
+    if (eml) parts.push(n(eml, 'an email', 'emails'));
+    if (exe) parts.push(n(exe, 'a program', 'programs'));
+    if (other > 0) parts.push(n(other, img + pdf + eml + exe ? 'another file' : 'a file', img + pdf + eml + exe ? 'other files' : 'files'));
+    let title = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : (parts[0] || 'Some files');
+    title = title[0].toUpperCase() + title.slice(1);
+    if (exe) return { title, sugg: ['Check it before opening'], warn: true };
+    const sugg = [];
+    if (img + pdf > 1) sugg.push('Combine into one PDF');
+    if (img) sugg.push(img > 1 ? 'Make the photos smaller' : 'Make the photo smaller');
+    if (eml) sugg.push('Is this email real?');
+    if (pdf && !img) sugg.push('Edit the pages');
+    sugg.push('Check before sending');
+    return { title, sugg: sugg.slice(0, 3) };
+  }
+  dzEnter = e => { e.preventDefault(); this.dzShow(this.describe(e.dataTransfer.items || [])); };
+  dzOver = e => { e.preventDefault(); };
+  dzLeave = e => { const z = this.$('[data-m=dz]'); if (z && e.relatedTarget && z.contains(e.relatedTarget)) return; this.setState({ dz: 'idle' }); };
+  dzDrop = e => { e.preventDefault(); this.setState({ dz: 'dropped', dzReal: this.describe(e.dataTransfer.files || []) }); };
+  dzSim = i => async () => {
+    const was = this.state.dz, same = was === 'over' && !this.state.dzReal && this.state.dzI === i;
+    if (same) return;
+    await this.set({ dz: 'over', dzI: i, dzReal: null });
+    this.dzAnim();
+  };
+  dzLetGo = () => { if (this.state.dz === 'over') this.setState({ dz: 'dropped' }); };
+  dzAway = () => { this.setState({ dz: 'idle' }); };
+
+  // travelling thumbnail
+  goTr = async n => {
+    const from = this.state.tr; if (n === from || n < 1 || n > 3) return;
+    const a = this.$('[data-m=trav]')?.getBoundingClientRect();
+    await this.set({ tr: n });
+    const el = this.$('[data-m=trav]');
+    if (a && el) {
+      const b = el.getBoundingClientRect(), s = a.width / b.width;
+      this.play(el, [{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${s})` }, { transform: 'none' }], 3, 'move');
+    }
+    [1, 2, 3].forEach(i => {
+      const was = i <= from ? 1 : 0, now = i <= n ? 1 : 0;
+      if (was !== now) this.play(this.$(`[data-m=tb${i}]`), [{ transform: `scaleX(${was})` }, { transform: `scaleX(${now})` }], 3, 'move');
+    });
+    const dir = n > from ? 1 : -1;
+    this.$$('[data-m=tr-rest]').forEach(r => this.play(r, [{ opacity: 0, transform: `translateX(${dir * 12}px)` }, { opacity: 1, transform: 'none' }], 2, 'enter'));
+    if (n === 3) this.play(this.$('[data-m=tr-badge]'), [{ opacity: 0 }, { opacity: 1 }], 1, 'enter', { delay: 300 });
+  };
+
+  // undo
+  uArm() { clearTimeout(this.uT); this.uT = setTimeout(this.uHide, 10000); }
+  uHide = async () => {
+    clearTimeout(this.uT);
+    await this.play(this.$('[data-m=unote]'), [{ opacity: 1 }, { opacity: 0 }], 1, 'exit', { fill: 'forwards' });
+    this.setState({ note: null });
+  };
+  uRemove = id => async () => {
+    const el = this.$(`[data-m=urow][data-k="${id}"]`); if (!el || el.dataset.gone) return;
+    el.dataset.gone = '1';
+    await this.play(el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.98)' }], 1, 'exit', { fill: 'forwards' });
+    const f = this.first('[data-m=urow]'), had = !!this.state.note;
+    const idx = this.state.rows.findIndex(r => r.id === id), row = this.state.rows[idx];
+    await this.set(s => ({ rows: s.rows.filter(r => r.id !== id), note: { row, idx } }));
+    this.flip('[data-m=urow]', f);
+    if (had) this.play(this.$('[data-m=unote-text]'), [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], 1, 'enter');
+    else this.play(this.$('[data-m=unote]'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 2, 'enter');
+    this.uArm();
+  };
+  uUndo = async () => {
+    const n = this.state.note; if (!n) return;
+    clearTimeout(this.uT);
+    this.play(this.$('[data-m=unote]'), [{ opacity: 1 }, { opacity: 0 }], 1, 'exit', { fill: 'forwards' });
+    const f = this.first('[data-m=urow]');
+    await this.set(s => { const rows = [...s.rows]; rows.splice(n.idx, 0, n.row); return { rows, note: null }; });
+    this.flip('[data-m=urow]', f).forEach(el => { delete el.dataset.gone; this.play(el, [{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], 2, 'enter'); });
+  };
+  uReset = async () => {
+    await this.set({ rows: UROWS, note: null });
+    this.$$('[data-m=urow]').forEach((el, i) => { delete el.dataset.gone; el.getAnimations().forEach(a => a.cancel()); this.play(el, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 2, 'enter', { delay: i * 30 }); });
+  };
+
+  // sample
+  smTry = async () => {
+    await this.set({ smText: SAMPLE, smSample: true, sm: 'filled' });
+    this.play(this.$('[data-m=sm-chip]'), [{ opacity: 0 }, { opacity: 1 }], 2, 'enter');
+    this.smBtn && this.smBtn.focus();
+  };
+  smType = e => { const t = e.target.value; this.setState({ smText: t, smSample: false, sm: t.trim() ? 'filled' : 'empty' }); };
+  smCheck = async () => {
+    if (!this.state.smText.trim() || this.state.smChecking) return;
+    await this.set({ smChecking: true, sm: 'filled' });
+    let shown = false;
+    this.smT = setTimeout(() => { shown = true; this.setState({ smLabel: 'Checking…' }); }, 400);
+    await this.wait(900); clearTimeout(this.smT);
+    await this.set({ smChecking: false, sm: 'done', smLabel: null });
+    this.play(this.$('[data-m=sm-card]'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 2, 'enter');
+  };
+  smClear = async () => {
+    await this.set({ smText: '', smSample: false, sm: 'empty' });
+    this.play(this.$('[data-m=sm-try]'), [{ opacity: 0 }, { opacity: 1 }], 2, 'enter');
+  };
+
+  // shortcuts
+  kbOpen = async () => {
+    if (this.state.kb) return;
+    await this.set({ kb: true });
+    this.play(this.$('[data-m=kb-back]'), [{ opacity: 0 }, { opacity: 1 }], 2, 'enter');
+    this.play(this.$('[data-m=kb-dlg]'), [{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], 2, 'enter');
+    this.kbCloseBtn && this.kbCloseBtn.focus({ preventScroll: true });
+  };
+  kbClose = async () => {
+    if (!this.state.kb || this.kbClosing) return;
+    this.kbClosing = true;
+    await Promise.all([
+      this.play(this.$('[data-m=kb-back]'), [{ opacity: 1 }, { opacity: 0 }], 1, 'exit', { fill: 'forwards' }),
+      this.play(this.$('[data-m=kb-dlg]'), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.98)' }], 1, 'exit', { fill: 'forwards' })
+    ]);
+    this.kbClosing = false;
+    await this.set({ kb: false });
+    this.kbBtn && this.kbBtn.focus({ preventScroll: true });
+  };
+
+  renderVals() {
+    const s = this.state, k = this.k();
+    const c = CHECKS[s.check];
+    const themes = ['light', 'dark'].map(t => {
+      const T = TH[t];
+      return { title: T.title, bg: T.bg, line: T.line, muted: T.muted, cards: ['safe', 'careful', 'dont'].map(st => {
+        const v = c.v[st], key = `${t}-${st}`, open = !!s.open[key];
+        return { ...v, k: key, card: T.card, ink: T.ink, muted: T.muted, shadow: T.shadow, btn: T.btn, btnInk: T.btnInk, c: T[st][0], tint: T[st][1],
+          isSafe: st === 'safe', isCareful: st === 'careful', isDont: st === 'dont', open, expanded: open ? 'true' : 'false',
+          openLabel: open ? 'Hide the reasons' : `Why? ${v.ev.length} reasons`, chevT: open ? 'rotate(180deg)' : 'none', toggle: this.toggleEv(key) };
+      }) };
+    });
+    const tiles = CHECKS.map((_, i) => ({ on: i === s.check ? 'true' : 'false', bg: i === s.check ? '#E6E3FB' : '#F6F6FB', ring: i === s.check ? 'inset 0 0 0 2px #4B3FD6' : 'none' }));
+
+    const d = s.dzReal || DZ[s.dzI], over = s.dz === 'over', dropped = s.dz === 'dropped';
+    const warn = !!d.warn && s.dz !== 'idle';
+    const dz = {
+      idle: s.dz === 'idle', active: s.dz !== 'idle',
+      bs: s.dz === 'idle' ? 'dashed' : 'solid',
+      border: s.dz === 'idle' ? '#DCDBEC' : warn ? '#6B4A00' : '#4B3FD6',
+      bg: s.dz === 'idle' ? '#FFFFFF' : warn ? '#FFF3D6' : '#E6E3FB',
+      ink: warn ? '#6B4A00' : '#15132E',
+      title: dropped ? `${d.title}: added` : d.title,
+      sub: over ? (warn ? 'Programs can change your computer. Let go to check it first.' : 'Let go to add them. Then you can:') : 'What would you like to do?',
+      sugg: d.sugg.map((t, i) => ({ t, dis: over,
+        bg: dropped && i === 0 ? '#4B3FD6' : '#FFFFFF', c: dropped && i === 0 ? '#FFFFFF' : '#15132E',
+        ring: dropped && i === 0 ? 'none' : 'inset 0 0 0 1px #DCDBEC', cur: over ? 'default' : 'pointer' }))
+    };
+
+    const fmtMeta = { Excel: ['Budget 2027.xlsx', 'Excel spreadsheet · 184 KB', 'XLSX'], PDF: ['Budget 2027.pdf', 'PDF · 3 pages · 210 KB', 'PDF'], CSV: ['Budget 2027.csv', 'Plain table · 12 KB', 'CSV'] }[s.fmt];
+    const trT = ['Add the file', 'Choose format', 'Download'], trP = ['1 file added', s.fmt];
+
+    return {
+      rootRef: this.rootRef, t1: `${120 * k}ms`, t2: `${200 * k}ms`,
+      tile0: tiles[0], tile1: tiles[1], tile2: tiles[2], tile3: tiles[3], tile4: tiles[4], tile5: tiles[5], pick0: () => this.pickCheck(0, 1), pick1: () => this.pickCheck(1, 1), pick2: () => this.pickCheck(2, 1), pick3: () => this.pickCheck(3, 1), pick4: () => this.pickCheck(4, 1), pick5: () => this.pickCheck(5, 1),
+      checkPills: CHECKS.map((ch, i) => ({ name: ch.name, on: i === s.check ? 'true' : 'false', bg: i === s.check ? '#4B3FD6' : '#ECECF6', c: i === s.check ? '#FFFFFF' : '#15132E', go: () => this.pickCheck(i) })),
+      themes,
+      dz, dzEnter: this.dzEnter, dzOver: this.dzOver, dzLeave: this.dzLeave, dzDrop: this.dzDrop,
+      dzSims: DZ.map((x, i) => ({ t: x.btn, go: this.dzSim(i) })), dzLetGo: this.dzLetGo, dzAway: this.dzAway,
+      trSteps: [1, 2, 3].map(i => ({ m: 'tb' + i, fill: i <= s.tr ? 1 : 0, bar: i < s.tr ? '#1F6B48' : '#4B3FD6', c: i < s.tr ? '#1F6B48' : i === s.tr ? '#4B3FD6' : '#575573', t: i < s.tr ? trP[i - 1] : `${i} · ${trT[i - 1]}` })),
+      tr1: s.tr === 1, tr2: s.tr === 2, tr3: s.tr === 3,
+      trNext: () => this.goTr(s.tr + 1), trBack: () => this.goTr(s.tr - 1), trRestart: () => this.goTr(1),
+      trFmts: ['Excel', 'PDF', 'CSV'].map(f => ({ t: f, on: f === s.fmt ? 'true' : 'false', bg: f === s.fmt ? '#E6E3FB' : '#FFFFFF', ring: f === s.fmt ? 'inset 0 0 0 2px #4B3FD6' : 'inset 0 0 0 1px #DCDBEC', go: () => this.setState({ fmt: f }) })),
+      trOut: fmtMeta[0], trOutMeta: fmtMeta[1], trBadge: fmtMeta[2],
+      uRows: s.rows.map(r => ({ ...r, rm: this.uRemove(r.id), rmLabel: `Remove ${r.name}` })), uEmpty: s.rows.length === 0,
+      uNote: !!s.note, uNoteName: s.note ? s.note.row.name : '', uUndo: this.uUndo, uReset: this.uReset,
+      uPause: () => clearTimeout(this.uT), uResume: () => { if (this.state.note) this.uArm(); },
+      smText: s.smText, smType: this.smType, smTry: this.smTry, smCheck: this.smCheck, smCheckRef: this.smCheckRef,
+      smIsSample: s.smSample, smShowTry: s.sm === 'empty', smDone: s.sm === 'done', smNoText: !s.smText.trim(),
+      smBtnBg: s.smText.trim() ? '#4B3FD6' : '#ECECF6', smBtnC: s.smText.trim() ? '#FFFFFF' : '#575573',
+      smBtnLabel: s.smLabel || 'Check', smNext: s.smSample ? 'Clear the sample' : 'Report to IT', smNextAct: s.smSample ? this.smClear : () => {},
+      kb: s.kb, kbOpen: this.kbOpen, kbClose: this.kbClose, kbBtnRef: this.kbBtnRef, kbCloseRef: this.kbCloseRef,
+      keys: [
+        { t: 'Show this list', k: '?' }, { t: 'Close or go back', k: 'Esc' },
+        { t: 'Open a file', k: 'Ctrl+O' }, { t: 'Paste something to check', k: 'Ctrl+V' },
+        { t: 'Next step', k: 'Enter' }, { t: 'Undo the last removal', k: 'Ctrl+Z' },
+        { t: 'Save the result', k: 'Ctrl+S' }, { t: 'Remove the selected file', k: 'Delete' },
+        { t: 'Go to Convert', k: 'Alt+1' }, { t: 'Go to Edit', k: 'Alt+2' },
+        { t: 'Go to Check & fix', k: 'Alt+3' }, { t: 'Switch light or dark', k: 'Alt+T' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -394,6 +394,30 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         rows = need_history().mine(request.state.user.name)
         return JSONResponse({"jobs": rows}, headers={"Cache-Control": "no-store"})
 
+    # --- Check area (mock "FileMill Check and Fix"): "Report to IT" is logged here for admins -----------------------
+    CHECKS = {"scam", "email", "link", "open", "inspect"}
+
+    @app.post("/api/check/report")
+    async def check_report(request: Request):
+        if request.state.user is None:
+            raise errors.FileMillError(404, "Not found.")
+        h = need_history()
+        try:
+            b = await request.json()
+            check_id, label, reason = b["check"], str(b["label"])[:80], str(b["reason"])[:300]
+            evidence = [str(x)[:200] for x in (b.get("evidence") or [])][:5]
+            if check_id not in CHECKS or not label.strip():
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
+            raise errors.bad_params("report")
+        note(request, action="report", target=check_id)
+        h.add_report(request.state.user.name, check_id, label, reason, evidence)
+        return {"ok": True}
+
+    @app.get("/api/admin/reports")
+    async def admin_reports(request: Request):
+        return JSONResponse({"reports": need_admin(request).reports()}, headers={"Cache-Control": "no-store"})
+
     @app.get("/api/admin/usage")
     async def admin_usage(request: Request, days: int = 7):
         if days not in (7, 30):

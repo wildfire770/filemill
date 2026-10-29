@@ -32,7 +32,7 @@ Shared pieces: the Check page (tiles as questions, `#check`, Alt+3; Create moves
 ## Order (each step is a save point with tests)
 
 1. **Check page + verdict card + Report to IT** (shell, tiles, admin switches). S
-2. **Is this message a scam?** and **About my computer** (browser only). M
+2. **Is this message a scam?** (browser only). M
 3. **Why won't this file open?** (server diagnosis + PDF repair / page rescue / rename). M
 4. **Check a document before sending** (inspect + clean copy). L
 5. **Is this email real?** (.eml + pasted headers; .msg if decision 4 says yes; company domains setting). M
@@ -41,7 +41,14 @@ Shared pieces: the Check page (tiles as questions, `#check`, Alt+3; Create moves
 The signature moments in the mock's section 3 (smart drop zone, Undo, Try a sample, shortcuts) are already built;
 "your file travels to its result" (IK-143) can follow later.
 
-## Decisions for the owner
+## Decisions (owner, 2026-10-29)
+
+1. Links and files: **"No known problems found"**, reason ending "This doesn't prove it's safe".
+2. About my computer: **left out for now**, a Coming later tile.
+3. Report to IT: **logged in FileMill** (Admin page), no email.
+4. .msg: **yes**, the owner adds `extract-msg`.
+
+## Questions asked
 
 1. Wording for links and files: "No known problems found" (recommended, matches the Security proposal) or the mock's "Safe to open"?
 2. About my computer: browser-only facts now (recommended), with updates / disk / backups left for later?

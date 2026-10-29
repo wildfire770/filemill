@@ -44,7 +44,7 @@ const norm = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 export function score(item, query) {
   const words = norm(query).split(' ').filter(Boolean);
   if (!words.length) return 0;
-  const label = norm(item.label), sub = norm(item.sub || ''), syn = (SYNONYMS[item.key] || []).map(norm);
+  const label = norm(item.label), sub = norm(item.sub || ''), syn = [...(SYNONYMS[item.key] || []), ...(item.kw || [])].map(norm);
   const whole = norm(query);
   let total = 0;
   if (label.startsWith(whole)) total += 100;
@@ -59,6 +59,18 @@ export function score(item, query) {
     else return 0;
   }
   return total;
+}
+
+// Settings typed in plain words (mock "FileMill App Moments" §4): "under 2 MB", "pages 3 to 5". Sizes are in kB
+// (1 MB = 1000 kB, as the target-size option counts them).
+export function intent(query) {
+  const s = (query || '').toLowerCase();
+  const m = s.match(/(?:under|below|less than|smaller than|max(?:imum)?|<)\s*(\d+(?:[.,]\d+)?)\s*(mb|kb)\b/);
+  const n = m && parseFloat(m[1].replace(',', '.'));
+  const size = m && n > 0 ? { kb: Math.max(20, Math.round(n * (m[2] === 'mb' ? 1000 : 1))), label: `Under ${m[1]} ${m[2].toUpperCase()}` } : null;
+  const p = s.match(/pages?\s*(\d+)\s*(?:to|-|–|through|and)\s*(\d+)/) || s.match(/pages?\s*(\d+)\b/);
+  const pages = p && +p[1] > 0 && (!p[2] || +p[2] >= +p[1]) ? { ranges: p[2] ? `${p[1]}-${p[2]}` : p[1], label: p[2] ? `pages ${p[1]}–${p[2]}` : `page ${p[1]}` } : null;
+  return { size, pages };
 }
 
 // The best matches, best first (ties keep list order). With no query, the first `limit` items as they are.

@@ -800,7 +800,7 @@ test('search: arrows move, words like "black out" find Redact, Escape closes and
   await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
   await expect(box).toHaveAttribute('aria-activedescendant', await options.nth(1).getAttribute('id') as string);
   await box.fill('zzzz');
-  await expect(page.getByText('Nothing matches “zzzz”')).toBeVisible();
+  await expect(page.getByText('Nothing matched “zzzz”')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(btn).toBeFocused();
@@ -1190,4 +1190,22 @@ test('at 640 px wide the areas get their own row', async ({ page }) => {
   const home = await page.locator('.home').boundingBox(), box = await nav.boundingBox();
   expect(box!.y).toBeGreaterThan(home!.y + home!.height - 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('Ctrl+K understands plain words: "under 2 MB" opens Compress with the size filled in', async ({ page }) => {
+  await addFiles(page, 'photo_rotated.jpg');
+  await page.keyboard.press('Control+k');
+  const box = page.getByRole('combobox');
+  await box.fill('shrink under 2 MB');
+  const first = page.getByRole('group', { name: 'Tools' }).getByRole('option').first();
+  await expect(first).toContainText('Compress');
+  await expect(first).toContainText('Under 2 MB each');
+  await expect(page.getByRole('group', { name: 'Help' })).toContainText('How small can a file get?');
+  await shot(page, 'search-intent');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Compress 1 file' })).toBeVisible();
+  await page.keyboard.press('Control+k');
+  await box.fill('pages 3 to 5');
+  await expect(page.getByRole('option').first()).toContainText('Keep pages 3–5');
 });

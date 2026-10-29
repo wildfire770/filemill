@@ -34,6 +34,7 @@ const P = {
   up: 'm18 15-6-6-6 6',
   down: 'm6 9 6 6 6-6',
   search: 'm21 21-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z',
+  help: 'M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z',
   wifiOff: 'M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 11 5M5 12.9a10 10 0 0 1 3.6-2.2M19 12.9a10 10 0 0 0-1.4-1.1M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M2 2l20 20',
 };
 const Icon = ({ d, size = 18, sw = 2, children }) => html`
@@ -51,6 +52,14 @@ const AREAS = [['convert', 'Convert'], ['edit', 'Edit']];
 const SHORTCUTS = mac => [['Search tools, jobs and help', mac ? '⌘K' : 'Ctrl+K'], ['Show these shortcuts', '?'], ['Open a file', mac ? '⌘O' : 'Ctrl+O'],
   ['Save the results', mac ? '⌘S' : 'Ctrl+S'], ['Undo', mac ? '⌘Z' : 'Ctrl+Z'], [`Go to ${AREAS.map(a => a[1]).join(' · ')}`, `Alt+1–${AREAS.length}`],
   ['Switch light or dark', 'Alt+T'], ['Close a window', 'Esc']];
+// Short answers for Ctrl+K (mock "FileMill App Moments" §4).
+const HELP = [
+  { t: 'What is a HEIC file?', sub: 'Photos from iPhones. Many Windows apps can’t open them, so turn them into JPG.', kw: ['heic', 'iphone', 'photo', 'won’t open', 'cant open'] },
+  { t: 'How small can a file get?', sub: 'Text shrinks a lot, photos and scans less. Pick a size and FileMill says if it can’t get that small.', kw: ['small', 'smaller', 'shrink', 'size', 'mb', 'email', 'under'] },
+  { t: 'Which page is page 3?', sub: 'Page 1 is the first page in the file, even if the printed number is different.', kw: ['page', 'pages', 'number'] },
+  { t: 'Why did my result disappear?', sub: 'Results are deleted from the server after a while. Save what you need, or do it again.', kw: ['gone', 'expired', 'deleted', 'disappeared', 'lost', 'save again'] },
+  { t: 'Is my file kept or shared?', sub: 'No. Files are deleted after the job and never leave the company’s server.', kw: ['private', 'safe', 'kept', 'shared', 'privacy', 'secure'] },
+];
 const typingIn = t => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 // Tools you work on the page or picture with open full screen in the workspace (FM-118, mock "FileMill Workspace").
 const CANVAS = ['sign', 'redact', 'pages', 'cutout', 'crop', 'blur'];
@@ -346,19 +355,52 @@ class App extends Component {
     // Until someone signs in, only what works without signing in.
     return signedOut ? items.filter(i => ['theme', 'about'].includes(i.kind)) : items;
   }
+  // Ctrl+K groups: tools with a typed setting filled in first, then everything that matches, your recent jobs and help.
+  searchGroups(q) {
+    const s = this.state, items = this.searchItems(), on = id => items.find(i => i.kind === 'tool' && i.key === id), it = Q.intent(q), tools = [];
+    if (it.size) {
+      if (on('compress')) tools.push({ ...on('compress'), key: 'compress-to', chip: `${it.size.label} each`, set: { bySize: true, targetKb: it.size.kb } });
+      if (on('pdfcompress')) tools.push({ ...on('pdfcompress'), key: 'pdfcompress-to', chip: it.size.label, set: { bySize: true, targetKb: it.size.kb } });
+    }
+    if (it.pages && on('split')) tools.push({ ...on('split'), key: 'split-to', label: 'Pull out pages', chip: `Keep ${it.pages.label}`, set: { split: { mode: 'extract', ranges: it.pages.ranges } } });
+    const words = q.replace(/(?:under|below|less than|smaller than|max(?:imum)?|<)\s*\d+(?:[.,]\d+)?\s*(?:mb|kb)\b|pages?\s*\d+(?:\s*(?:to|-|–|through|and)\s*\d+)?/gi, ' ');
+    const rest = tools.length && !words.trim() ? [] : Q.search(items, words.trim() ? words : q, tools.length ? 4 : 8).filter(i => !tools.some(t => t.key.startsWith(i.key + '-')));
+    const jobs = (s.searchJobs || []).filter(j => !q.trim() || Q.score(j, words.trim() ? words : q) > 0).slice(0, q.trim() ? 2 : 2);
+    const hq = `${words} ${it.size ? 'size' : ''} ${it.pages ? 'page' : ''}`.trim();   // the setting itself points at its answer
+    const help = q.trim() ? HELP.map((h, i) => ({ key: `help${i}`, kind: 'help', icon: P.help, label: h.t, sub: h.sub, kw: h.kw })).filter(h => hq.split(/\s+/).some(w => Q.score(h, w) > 0)).slice(0, 2) : [];
+    const main = [...tools, ...rest];
+    return [{ h: 'Tools', items: main.filter(i => ['tool', 'fmt', 'combine'].includes(i.kind)) }, { h: 'Your recent jobs', items: jobs },
+      { h: 'Help', items: help }, { h: 'Go to', items: main.filter(i => !['tool', 'fmt', 'combine'].includes(i.kind)) }].filter(g => g.items.length);
+  }
+  async loadSearchJobs() {
+    const s = this.state;
+    if (!s.user || !s.hasHistory || (this.jobsAt && Date.now() - this.jobsAt < 30000)) return;
+    this.jobsAt = Date.now();
+    try {
+      const d = await E.getJSON(`${API}/api/me/jobs`);
+      const name = r => r.action === 'convert' ? `Convert to ${(r.target || '').toUpperCase()}` : r.action === 'tool' ? ((T.TOOLS.find(t => t.id === r.target) || {}).label || r.target) : r.action === 'combine' ? 'Images → one PDF' : null;
+      const seen = new Set();
+      this.setState({ searchJobs: (d.jobs || []).filter(r => r.result === 'ok' && name(r) && !seen.has(name(r)) && seen.add(name(r))).slice(0, 6).map((r, i) => {
+        const d2 = new Date(r.ts), when = d2.toDateString() === new Date().toDateString() ? `Today, ${d2.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : d2.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+        return { key: `job${i}`, kind: 'job', icon: P.clock, label: name(r), sub: `You did this ${when} · do it again`, kw: [r.target || ''], job: r };
+      }) });
+    } catch (e) {}
+  }
   openSearch() {
     if (this.state.searchOpen) return;
     this.searchFrom = document.activeElement;
+    this.loadSearchJobs();
     this.setState({ searchOpen: true, searchQ: '', searchAt: 0, menu: false }, () => {
       const box = document.querySelector('.search-field input'); if (box) box.focus();
     });
   }
   closeSearch() { this.setState({ searchOpen: false }); if (this.searchFrom && this.searchFrom.focus) this.searchFrom.focus(); }
   runSearch(item) {
-    if (!item || item.off) return;
+    if (!item || item.off || item.kind === 'help') return;   // help answers are read where they are
     const n = this.state.files.filter(f => f.status !== 'rejected').length, go = n ? 2 : 1;
-    this.setState({ searchOpen: false });
-    if (item.kind === 'tool') this.setState({ act: 'edit', tool: item.key, step: go, view: null });
+    this.setState({ searchOpen: false, active: 'convert' });
+    if (item.kind === 'job') { const r = item.job; item = r.action === 'tool' ? { kind: 'tool', key: r.target } : r.action === 'combine' ? { kind: 'combine' } : { kind: 'fmt', key: r.target }; }
+    if (item.kind === 'tool') { this.setState({ act: 'edit', tool: item.key.replace(/-to$/, ''), step: go, view: null, ...(item.set || {}) }); if (item.chip) this.note(`${item.label} · ${item.chip}`); }
     else if (item.kind === 'fmt') this.setState({ act: 'convert', fmt: item.key, combine: false, step: go, view: null });
     else if (item.kind === 'combine') this.setState({ act: 'convert', fmt: 'pdf', combine: true, step: go, view: null });
     else if (item.kind === 'add') { this.setState({ step: 1, view: null }); setTimeout(() => this.input && this.input.click(), 0); }
@@ -1632,7 +1674,7 @@ class App extends Component {
     const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
     let searchBox = null;
     if (st.searchOpen) {
-      const results = Q.search(this.searchItems(), st.searchQ || '', 8), at = Math.min(st.searchAt || 0, Math.max(results.length - 1, 0));
+      const groups = this.searchGroups(st.searchQ || ''), results = groups.flatMap(g => g.items), at = Math.min(st.searchAt || 0, Math.max(results.length - 1, 0));
       const move = by => { if (!results.length) return; let i = at; for (let k = 0; k < results.length; k++) { i = (i + by + results.length) % results.length; if (!results[i].off) break; } this.setState({ searchAt: i }); };
       const key = e => {
         if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
@@ -1642,22 +1684,25 @@ class App extends Component {
         else if (e.key === 'Tab') e.preventDefault(); // focus stays in the search box; arrows move through the results
       };
       searchBox = html`<div class="search-backdrop" onPointerDown=${e => { if (e.target === e.currentTarget) this.closeSearch(); }}>
-        <div class="search" role="dialog" aria-modal="true" aria-label="Search tools and formats">
+        <div class="search" role="dialog" aria-modal="true" aria-label="Search tools, jobs and help">
           <div class="search-field"><${Icon} d=${P.search} size=${20} />
             <input ref=${el => { if (el && document.activeElement !== el) el.focus(); }} type="text" role="combobox" aria-expanded="true" aria-controls="search-list"
               aria-activedescendant=${results.length ? `sr-${results[at].key}` : undefined} aria-autocomplete="list" autocomplete="off" spellcheck="false"
-              placeholder="What do you want to do? e.g. shrink, iPhone photo, black out" value=${st.searchQ || ''}
+              placeholder="What do you need to do? e.g. shrink under 2 MB, pages 3 to 5" value=${st.searchQ || ''}
               onInput=${e => this.setState({ searchQ: e.target.value, searchAt: 0 })} onKeyDown=${key} /></div>
-          <ul id="search-list" role="listbox" aria-label="Results" class="search-list">
-            ${results.map((r, i) => html`<li key=${r.key} id=${`sr-${r.key}`} role="option" aria-selected=${i === at} aria-disabled=${r.off ? 'true' : undefined}
-              class=${`search-item${i === at ? ' is-on' : ''}${r.off ? ' is-off' : ''}`} onPointerMove=${() => i !== at && this.setState({ searchAt: i })} onClick=${() => this.runSearch(r)}>
+          <div id="search-list" role="listbox" aria-label="Results" class="search-list">
+            ${groups.map(g => html`<div key=${g.h} role="group" aria-label=${g.h} class="search-group"><span class="search-h" aria-hidden="true">${g.h}</span>
+              ${g.items.map(r => { const i = results.indexOf(r); return html`<div key=${r.key} id=${`sr-${r.key}`} role="option" aria-selected=${i === at} aria-disabled=${r.off ? 'true' : undefined}
+              class=${`search-item${i === at ? ' is-on' : ''}${r.off ? ' is-off' : ''}${r.kind === 'help' ? ' is-help' : ''}`} onPointerMove=${() => i !== at && this.setState({ searchAt: i })} onClick=${() => this.runSearch(r)}>
               <span class="tool-card-icon"><${Icon} d=${r.icon} size=${18} /></span>
               <span class="search-text"><strong>${r.label}</strong>${r.sub && html`<span>${r.sub}</span>`}</span>
+              ${r.chip && html`<span class="search-chip">${r.chip}</span>`}
               ${r.off && html`<span class="search-tag">Needs the server</span>`}
-            </li>`)}
-          </ul>
-          ${!results.length && html`<p class="search-empty">Nothing matches “${st.searchQ}”. Try a plainer word, like “smaller” or “PDF”.</p>`}
-          <p class="search-help" aria-hidden="true"><kbd>↑</kbd> <kbd>↓</kbd> to choose · <kbd>Enter</kbd> to go · <kbd>Esc</kbd> to close</p>
+              ${i === at && !r.off && r.kind !== 'help' && html`<kbd class="search-enter" aria-hidden="true">Enter</kbd>`}
+            </div>`; })}</div>`)}
+          </div>
+          ${!results.length && html`<p class="search-empty">Nothing matched “${st.searchQ}”. Try the file type, like “pdf”, or what you want, like “smaller”.</p>`}
+          <p class="search-help" aria-hidden="true"><kbd>↑ ↓</kbd> Move · <kbd>Enter</kbd> Open with the setting filled in · <kbd>Esc</kbd> Close</p>
         </div>
       </div>`;
     }

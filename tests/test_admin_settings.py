@@ -168,3 +168,16 @@ def test_what_filemill_replaces_counts_and_estimate(app):
     assert app.get("/api/admin/usage?days=7").json()["prices"] == {"pdf": 19.99, "picture": 23.0, "currency": "$"}
     r = save(app, seat_pdf="lots")
     assert (r.status_code, r.json()["detail"]) == (400, "The PDF editor seat price must be a number, like 20 or 12.50.")
+
+
+def test_admin_page_extras_usage_charts_and_who_changed_settings(app):
+    """FM-125: the Admin page shows jobs a day, the busiest people and hours, and who last saved the settings."""
+    as_(app, "admin-2026", name="Alex")
+    assert app.get("/api/admin/settings").json()["changed"] is None
+    assert save(app, max_mb=10).status_code == 200
+    changed = app.get("/api/admin/settings").json()["changed"]
+    assert changed["user"] == "Alex" and changed["ts"]
+    upload(app, "/api/convert", "photo_rotated.jpg", {"to": "png"})
+    u = app.get("/api/admin/usage?days=7").json()
+    assert sum(d["n"] for d in u["per_day"]) == 1 and u["people_top"] == [{"user": "Alex", "n": 1}]
+    assert len(u["hours_utc"]) == 24 and sum(u["hours_utc"]) == 1

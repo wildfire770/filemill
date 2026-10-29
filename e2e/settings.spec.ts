@@ -15,10 +15,14 @@ async function signIn(page: Page, name: string, password: string) {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.locator('.who')).toBeVisible();
 }
-async function openSettings(page: Page) {
-  await page.locator('.who').click();
-  await page.locator('.who-menu').getByRole('button', { name: 'Settings' }).click();
-  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+// The Admin page (FM-125): the account menu's Admin, then a section from the list.
+async function openSettings(page: Page, section = 'Tools & formats') {
+  if (!(await page.getByRole('navigation', { name: 'Admin sections' }).isVisible())) {
+    await page.locator('.who').click();
+    await page.locator('.who-menu').getByRole('button', { name: 'Admin' }).click();
+  }
+  await page.getByRole('navigation', { name: 'Admin sections' }).getByRole('button', { name: section }).click();
+  await expect(page.getByRole('heading', { name: section, level: 2 })).toBeVisible();
 }
 async function staffPage(browser: Browser) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -31,9 +35,9 @@ test('an admin switches off Redact PDF and WEBP; staff no longer see them, and t
   await signIn(page, 'Sam Admin', 'admin-2026');
   await openSettings(page);
   await page.getByRole('switch', { name: 'Redact PDF' }).click();
-  await page.getByRole('switch', { name: 'WEBP' }).click();
+  await page.getByRole('group', { name: 'Formats' }).getByRole('button', { name: 'WEBP' }).click();
   await expect(page.getByRole('switch', { name: 'Redact PDF' })).toHaveAttribute('aria-checked', 'false');
-  await page.getByRole('button', { name: 'Save settings' }).click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Saved. The changes apply for everyone now.')).toBeVisible();
   await page.screenshot({ path: 'screenshots/desktop-light-admin-settings.png', fullPage: true, animations: 'disabled' });
 
@@ -53,17 +57,17 @@ test('an admin switches off Redact PDF and WEBP; staff no longer see them, and t
   expect(refused).toEqual([403, 'Your IT team has turned off converting to WEBP.']);
   await ctx.close();
 
-  await page.getByRole('button', { name: 'Reset to defaults' }).click();
+  await page.getByRole('button', { name: 'Reset all settings to the defaults IT set' }).click();
   await expect(page.getByText('Back to the defaults IT set.')).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Redact PDF' })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('no-retention mode: the page says nothing is kept, and recent results switch off with it', async ({ page, browser }) => {
   await signIn(page, 'Sam Admin', 'admin-2026');
-  await openSettings(page);
-  await page.getByRole('switch', { name: "Don't keep anything on the server" }).click();
-  await expect(page.getByRole('switch', { name: "Keep recent results in people's browsers" })).toHaveAttribute('aria-checked', 'false');
-  await page.getByRole('button', { name: 'Save settings' }).click();
+  await openSettings(page, 'Files & privacy');
+  await page.getByRole('switch', { name: 'Keep nothing' }).click();
+  await expect(page.getByRole('switch', { name: 'Recent results in this browser' })).toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Saved. The changes apply for everyone now.')).toBeVisible();
 
   const { ctx, page: staff } = await staffPage(browser);
@@ -77,7 +81,7 @@ test('no-retention mode: the page says nothing is kept, and recent results switc
   await expect(staff.locator('.recent')).toHaveCount(0); // recent results are off too
   await ctx.close();
 
-  await page.getByRole('button', { name: 'Reset to defaults' }).click();
+  await page.getByRole('button', { name: 'Reset all settings to the defaults IT set' }).click();
   await expect(page.getByText('Back to the defaults IT set.')).toBeVisible();
 });
 
@@ -104,10 +108,12 @@ test('recent results: after a reload they can be saved again, and signing out cl
 
 test('bad values get a plain message', async ({ page }) => {
   await signIn(page, 'Sam Admin', 'admin-2026');
-  await openSettings(page);
-  await page.getByLabel('Upload limit per file (MB)').fill('0');
-  await page.getByRole('button', { name: 'Save settings' }).click();
+  await openSettings(page, 'Files & privacy');
+  await page.getByLabel('Largest file').fill('0');
+  await expect(page.getByRole('alert')).toHaveText('Largest file: a whole number from 1 to 500.');
+  await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('The upload limit must be between 1 and 500.')).toBeVisible();
+  await page.getByRole('region', { name: 'Unsaved changes' }).getByRole('button', { name: 'Undo' }).click();
 });
 
 test('licences saved: job counts on Usage, and money only once seat prices are set', async ({ page, browser }) => {
@@ -120,24 +126,20 @@ test('licences saved: job counts on Usage, and money only once seat prices are s
   await ctx.close();
 
   await signIn(page, 'Sam Admin', 'admin-2026');
-  await page.locator('.who').click();
-  await page.locator('.who-menu').getByRole('button', { name: 'Usage and audit log' }).click();
+  await openSettings(page, 'Usage & savings');
   const rep = page.locator('.replaces');
   await expect(rep.getByRole('heading', { name: 'What FileMill replaces' })).toBeVisible();
   await expect(rep.locator('.stat').filter({ hasText: 'Conversions' }).locator('strong')).not.toHaveText('0');
-  await expect(rep.getByText('Set seat prices in Settings')).toBeVisible();
+  await expect(rep.getByText('Set seat prices to see')).toBeVisible();
 
-  await page.getByRole('group', { name: 'Activity' }).getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Picture editor, per person a month').fill('23');
   await page.getByLabel('Currency').fill('$');
-  await page.getByRole('button', { name: 'Save settings' }).click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Saved. The changes apply for everyone now.')).toBeVisible();
-  await page.getByRole('group', { name: 'Activity' }).getByRole('button', { name: 'Usage' }).click();
   await expect(page.locator('.rep-est')).toContainText('× $23 picture editor seat');
   await page.screenshot({ path: 'screenshots/desktop-light-licences-saved.png', fullPage: true, animations: 'disabled' });
-  await page.getByRole('group', { name: 'Activity' }).getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Picture editor, per person a month').fill('');
-  await page.getByRole('button', { name: 'Save settings' }).click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Saved. The changes apply for everyone now.')).toBeVisible();
 });
 
@@ -146,13 +148,14 @@ test('AI assistants: off until an admin turns them on; people make a key, an ass
   await expect(page.locator('.who')).toBeVisible();
   await page.locator('.who').click();
   await expect(page.locator('.who-menu').getByRole('button', { name: 'Connect an AI assistant' })).toHaveCount(0);
-  await page.locator('.who-menu').getByRole('button', { name: 'Settings' }).click();
+  await page.keyboard.press('Escape');
+  await openSettings(page, 'AI assistants');
   const main = page.getByRole('switch', { name: 'Let people connect AI assistants' });
   await expect(main).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByText("Off: assistants can't use FileMill")).toBeVisible();
   await main.click();
   await page.getByRole('checkbox', { name: 'Trace to SVG' }).uncheck();
-  await page.getByRole('button', { name: 'Save settings' }).click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Saved. The changes apply for everyone now.')).toBeVisible();
   await page.screenshot({ path: 'screenshots/desktop-light-admin-assistants.png', fullPage: true, animations: 'disabled' });
 
@@ -194,9 +197,9 @@ test('AI assistants: off until an admin turns them on; people make a key, an ass
   await ctx.close();
 
   await page.reload();
-  await openSettings(page);
+  await openSettings(page, 'AI assistants');
   await page.getByRole('checkbox', { name: 'Trace to SVG' }).check();
   await page.getByRole('switch', { name: 'Let people connect AI assistants' }).click();
-  await page.getByRole('button', { name: 'Save settings' }).click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Saved. The changes apply for everyone now.')).toBeVisible();
 });

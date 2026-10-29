@@ -94,6 +94,16 @@ const ED_JOB = { compress: 'Get under 2 MB for email.', resize: 'Make them a set
   rename: 'Give a batch tidy names, like “Invoice 001”.' };
 const ED_OPTS = { compress: 'How small?', pdfcompress: 'How small?', resize: 'How big?', split: 'Which pages?', protect: 'What to add', adjust: 'Light and colour',
   ocr: 'Text recognition', text: 'Text recognition', rename: 'New names', trace: 'How to trace' };
+// Admin (mock "FileMill Admin"): one page, a section list on the left.
+const ADM = [['overview', 'Overview', 'Is FileMill healthy, and is it worth it?'], ['tools', 'Tools & formats', 'What staff can use.'],
+  ['files', 'Files & privacy', 'How big files can be, and how long anything is kept.'], ['people', 'People & limits', 'Sign-in, fair use and notices.'],
+  ['ai', 'AI assistants', 'Off unless you turn it on.'], ['brand', 'Branding', 'How FileMill looks to your staff.'],
+  ['usage', 'Usage & savings', 'Who uses what, and what it saves.'], ['audit', 'Audit log', 'Every job, in plain sentences. Files themselves aren’t kept.']];
+const ADM_SETTINGS = ['tools', 'files', 'people', 'ai', 'usage'];
+const ago = ts => { const m = Math.max(0, (Date.now() - new Date(ts).getTime()) / 60000);
+  return m < 2 ? 'just now' : m < 60 ? `${Math.round(m)} minutes ago` : m < 1440 ? `${Math.round(m / 60)} hour${Math.round(m / 60) === 1 ? '' : 's'} ago` : m < 2 * 1440 ? 'yesterday' : m < 60 * 1440 ? `${Math.round(m / 1440)} days ago` : `${Math.round(m / 43200)} months ago`; };
+// The settings form compared with what's saved, so the save bar knows what changed. Empty and null both mean "the default".
+const sameSetting = (a, b) => Array.isArray(a) || Array.isArray(b) ? [...(a || [])].sort().join() === [...(b || [])].sort().join() : String(a ?? '') === String(b ?? '');
 const typingIn = t => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 // Tools you work on the page or picture with open full screen in the workspace (FM-118, mock "FileMill Workspace").
 const CANVAS = ['sign', 'redact', 'pages', 'cutout', 'crop', 'blur'];
@@ -139,7 +149,7 @@ class App extends Component {
     this.setState({ engines: s.engines || {}, ocrLangsAll: s.ocrLangs || [], ocrLangs: (s.ocrLangs || []).includes('eng') ? ['eng'] : (s.ocrLangs || []).slice(0, 1) });
     let me = { user: null, history: false };
     if (s.auth !== 'off') { try { me = await E.getJSON(`${API}/api/auth/me`); } catch (e) {} }
-    this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants, notice: s.notice || null });
+    this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants, notice: s.notice || null, scan: s.scan || null });
     try { this.setState({ noticeHidden: localStorage.getItem('filemill-notice-hidden') }); } catch (e) {}
     if (s.mode === 'server') this.watchServer();
     if (s.retention && !s.retention.recent) Recent.clear(); // IT switched it off: forget what this browser kept
@@ -213,6 +223,7 @@ class App extends Component {
   }
   // Activity (mock 6a): everyone sees their own recent jobs; admins see Usage and the Audit log instead.
   async openActivity(tab) {
+    if (tab !== 'mine') return this.openAdmin({ usage: 'usage', audit: 'audit', branding: 'brand', settings: 'tools' }[tab] || 'overview');
     this.setState({ view: 'activity', menu: false, adTab: tab, adData: null, adErr: '' });
     window.scrollTo({ top: 0 });
     await this.loadActivity(tab);
@@ -272,17 +283,41 @@ class App extends Component {
   async aiRemove(url, admin = false) {
     try {
       await E.postJSON(API + url);
-      if (admin) this.setState({ aiAll: (await E.getJSON(`${API}/api/admin/assistants`)).keys, aiAllConfirm: false });
+      if (admin) { this.setState({ aiAll: (await E.getJSON(`${API}/api/admin/assistants`)).keys, aiAllConfirm: false }); this.note('Key removed'); }
       else this.setState({ ai: await E.getJSON(`${API}/api/assistants`), aiConfirm: null });
     } catch (e) { this.setState(admin ? { stMsg: e.message } : { aiErr: e.message }); }
   }
-  settingsLoaded(d, msg = '') { this.setState({ adData: d, stEdit: { ...d.values }, stMsg: msg, aiOn: !!d.values.assistants && this.state.auth !== 'off' }); }
+  // Admin (FM-125, mock "FileMill Admin"): settings sections share one form and one save bar.
+  async openAdmin(sec = 'overview') {
+    this.setState({ view: 'admin', menu: false });
+    window.scrollTo({ top: 0 });
+    await this.loadAdmin(sec);
+  }
+  async loadAdmin(sec, o = {}) {
+    const req = ++this.adReq, st = { ...this.state, ...o };
+    this.setState({ adSec: sec, adErr: '', ...o });
+    if (st.view === 'admin' && sec !== this.state.adSec) { const h = document.getElementById('adm-h'); if (h) h.focus({ preventScroll: true }); }
+    const get = url => E.getJSON(API + url);
+    try {
+      const jobs = [];
+      // Fresh settings, unless someone is part-way through changing them (a reply must never overwrite their edits).
+      if (!st.admSet || !this.adminDirty()) jobs.push(get('/api/admin/settings').then(d => { if (!this.adminDirty()) this.settingsLoaded(d, this.state.stMsg); else this.setState({ admSet: { ...d, values: this.state.admSet.values } }); }));
+      if (['overview', 'tools', 'usage'].includes(sec) && st.hasHistory) jobs.push(get(`/api/admin/usage?days=${sec === 'usage' ? st.adDays : 30}`).then(d => req === this.adReq && this.setState({ admUse: d })));
+      if (sec === 'audit') jobs.push(get('/api/admin/audit').then(d => req === this.adReq && this.setState({ admAudit: d.rows })));
+      if (sec === 'brand') jobs.push(get('/api/admin/branding').then(d => { if (req === this.adReq) { this.setState({ adTab: 'branding' }); this.brandLoaded(d); } }));
+      if (sec === 'ai' && st.auth !== 'off') jobs.push(get('/api/admin/assistants').then(d => req === this.adReq && this.setState({ aiAll: d.keys, aiAllConfirm: false })));
+      await Promise.all(jobs);
+    } catch (e) { if (req === this.adReq) this.setState({ adErr: e.message }); }
+  }
+  adminDirty() { const s = this.state; return !!(s.admSet && s.stEdit) && Object.keys(s.stEdit).filter(k => !sameSetting(s.stEdit[k], s.admSet.values[k])).length; }
+  settingsLoaded(d, msg = '') { this.setState({ admSet: d, stEdit: { ...d.values }, stMsg: msg, aiOn: !!d.values.assistants && this.state.auth !== 'off' }); }
   async saveSettings(reset = false) {
     this.setState({ stBusy: true, stMsg: '' });
-    const before = this.state.adData && this.state.adData.values;
+    const before = this.state.admSet && this.state.admSet.values;
     try {
       const d = reset ? await E.postJSON(`${API}/api/admin/settings/reset`) : await E.postJSON(`${API}/api/admin/settings`, this.state.stEdit);
       this.settingsLoaded(d, reset ? 'Back to the defaults IT set.' : 'Saved. The changes apply for everyone now.');
+      if (this.state.view === 'admin' && ['usage', 'overview', 'tools'].includes(this.state.adSec)) this.loadAdmin(this.state.adSec);
       // Undo puts back what was saved before (mock "FileMill App Moments" §7).
       if (before && !reset) this.note('Settings saved', () => { this.setState({ stEdit: { ...before } }); this.saveSettings(); });
       const h = await E.detectServer(API);   // pick up what changed for this page too
@@ -434,8 +469,8 @@ class App extends Component {
       { key: 'add', kind: 'add', icon: P.upload, label: 'Add files', sub: 'Choose files from this computer' },
       ...(s.aiOn && s.user ? [{ key: 'assistants', kind: 'assistants', icon: P.external, label: 'AI assistants', sub: 'Connect Claude or Copilot with an access key' }] : []),
       ...(s.hasHistory && s.user ? [{ key: 'jobs', kind: 'jobs', icon: P.clock, label: 'Your recent jobs', sub: 'What you converted and edited' }] : []),
-      ...(admin ? [{ key: 'usage', kind: 'usage', icon: P.clock, label: 'Usage and audit log', sub: 'Admins' }, { key: 'branding', kind: 'branding', icon: P.external, label: 'Branding', sub: 'Admins: name, colour and logo' },
-        { key: 'settings', kind: 'settings', icon: P.external, label: 'Settings', sub: 'Admins: tools on or off, limits, retention' }] : []),
+      ...(admin ? [{ key: 'usage', kind: 'usage', icon: P.clock, label: 'Usage and savings', sub: 'Admin' }, { key: 'branding', kind: 'branding', icon: P.external, label: 'Branding', sub: 'Admin: name, colour and logo' },
+        { key: 'settings', kind: 'settings', icon: P.external, label: 'Tools and settings', sub: 'Admin: tools on or off, limits, what’s kept' }] : []),
       { key: 'theme', kind: 'theme', icon: P.moon, label: 'Switch light or dark theme', sub: '' },
       { key: 'about', kind: 'about', icon: P.external, label: 'About FileMill', sub: 'What it is, for IT' },
     ];
@@ -495,9 +530,9 @@ class App extends Component {
     else if (item.kind === 'add') { this.setState({ step: 1, view: null }); setTimeout(() => this.input && this.input.click(), 0); }
     else if (item.kind === 'jobs') return this.openActivity('mine');
     else if (item.kind === 'assistants') return this.openAssistants();
-    else if (item.kind === 'usage') return this.openActivity('usage');
-    else if (item.kind === 'branding') return this.openActivity('branding');
-    else if (item.kind === 'settings') return this.openActivity('settings');
+    else if (item.kind === 'usage') return this.openAdmin('usage');
+    else if (item.kind === 'branding') return this.openAdmin('brand');
+    else if (item.kind === 'settings') return this.openAdmin('tools');
     else if (item.kind === 'about') { location.href = 'about/'; return; }
     else if (item.kind === 'theme') { const t = (this.state.theme || (prefersDark() ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); }
     toTop();
@@ -1520,7 +1555,7 @@ class App extends Component {
       return d.toDateString() === now.toDateString() ? hm : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${hm}`; };
     const result = r => r.result === 'ok' ? 'OK' : r.status === 401 && r.action === 'sign-in' ? 'Wrong password' : r.status === 422 && /malware/.test(r.error || '') ? 'Blocked · virus scan' : `Failed${r.error ? ` · ${r.error}` : ''}`;
     const sizes = r => [r.bytes_in ? kb(r.bytes_in) : '—', r.bytes_out != null ? kb(r.bytes_out) : '—'];
-    const ad = st.adData, isAdmin = !!(st.user && st.user.admin), tabs = isAdmin ? [['usage', 'Usage'], ['audit', 'Audit log'], ['branding', 'Branding'], ['settings', 'Settings'], ['mine', 'Your jobs']] : [];
+    const ad = st.adData, isAdmin = !!(st.user && st.user.admin), tabs = [];
     // "What FileMill replaces" (FM-109): real counts from the job history, and money only from prices an admin entered.
     const money = (n, cur) => `${cur || ''}${n.toLocaleString(undefined, { maximumFractionDigits: n < 100 ? 2 : 0 })}`;
     const replaces = d => { if (!d.replaces) return null; const r = d.replaces, pr = d.prices || {}, cur = pr.currency || '';
@@ -1532,7 +1567,7 @@ class App extends Component {
           ${[['PDF jobs', r.pdf, 'Combine, pages, split, protect, redact, compress'], ['Picture editing', r.picture, 'Crop, resize, cut out, adjust and more'], ['Conversions', r.convert, 'Into PNG, JPG, PDF and more']].map(([label, g, sub]) => html`<div key=${label} class="stat"><span>${label}</span><strong class="tnum">${g.jobs.toLocaleString()}</strong><span>${g.people} ${g.people === 1 ? 'person' : 'people'} · ${sub}</span></div>`)}
         </div>
         ${est.length ? html`<p class="rep-est"><strong class="tnum">≈ ${money(total, cur)} a month</strong> in seats not needed: ${est.map(([n, p, what]) => `${n} ${n === 1 ? 'person' : 'people'} × ${money(p, cur)} ${what} seat`).join(' and ')}. <span class="muted">An estimate from the seat prices set in Settings; it assumes each person here would otherwise need their own seat.</span></p>`
-          : html`<p class="muted">Jobs people would otherwise need a paid PDF or picture editor, or an outside website, for. Set seat prices in Settings to see an estimate in money.</p>`}
+          : html`<p class="muted">Jobs people would otherwise need a paid PDF or picture editor, or an outside website, for. Set seat prices to see an estimate in money.</p>`}
       </div>`; };
 
     // AI assistants (FM-101, mock "FileMill AI Assistants"): each person's access keys, and the setup steps for each kind of assistant.
@@ -1617,112 +1652,10 @@ class App extends Component {
     const se = st.stEdit, setSE = o => this.setState(s => ({ stEdit: { ...s.stEdit, ...o }, stMsg: '' }));
     const flip = (k, id) => setSE({ [k]: se[k].includes(id) ? se[k].filter(x => x !== id) : [...se[k], id] });
     const groups = [['Pictures', ['crop', 'resize', 'compress', 'clean', 'trim', 'cutout', 'trace', 'adjust', 'blur']], ['PDF', ['combine', 'pages', 'split', 'protect', 'redact', 'pdfcompress', 'sign']], ['Text from scans', ['ocr', 'text']], ['File names', ['rename']]];
-    const settingsForm = isAdmin && st.adTab === 'settings' && ad && se && html`<div class="settings">
-      <section class="set-block" aria-labelledby="set-tools">
-        <h2 id="set-tools">Tools</h2>
-        <p class="muted">Switch off what people shouldn't use. It disappears from the page and the server refuses it.</p>
-        ${groups.map(([g, ids]) => html`<div key=${g} class="set-group"><span class="field-label">${g}</span>
-          <div class="set-switches">${ids.map(id => { const t = ad.tools.find(x => x.id === id); return html`<button key=${id} type="button" role="switch" class="switch" aria-checked=${!se.disabled_tools.includes(id)} onClick=${() => flip('disabled_tools', id)}>${t ? t.label : id}<span class="switch-track" aria-hidden="true"><span></span></span></button>`; })}</div>
-        </div>`)}
-        <div class="set-group"><span class="field-label">Convert to</span>
-          <div class="set-switches">${ad.formats.map(id => html`<button key=${id} type="button" role="switch" class="switch" aria-checked=${!se.disabled_formats.includes(id)} onClick=${() => flip('disabled_formats', id)}>${id.toUpperCase()}<span class="switch-track" aria-hidden="true"><span></span></span></button>`)}</div>
-        </div>
-      </section>
-      <section class="set-block" aria-labelledby="set-files">
-        <h2 id="set-files">Uploads and what's kept</h2>
-        <label class="ctl set-num"><span class="field-label">Upload limit per file (MB)</span>
-          <input class="text-in" type="number" min="1" max="500" placeholder=${String(ad.defaults.max_mb)} value=${se.max_mb ?? ''} onInput=${e => setSE({ max_mb: e.target.value })} />
-          <span class="rd-hint">Default ${ad.defaults.max_mb} MB. The web server in front of FileMill must allow uploads this big too${ad.scanning ? ", and so must the virus scanner (ClamAV's StreamMaxLength, 100 MB unless IT changed it)" : ''}.</span></label>
-        <button type="button" role="switch" class="switch" aria-checked=${!!se.no_retention} onClick=${() => setSE(se.no_retention ? { no_retention: false } : { no_retention: true, recent_in_browser: false })}>
-          Don't keep anything on the server<span class="switch-track" aria-hidden="true"><span></span></span></button>
-        <span class="rd-hint">${se.no_retention ? 'Uploads and results are deleted the moment each result is sent back. Good for health, legal and finance teams.' : 'Off: results stay on the server for a while, then are deleted automatically.'}</span>
-        ${!se.no_retention && html`<label class="ctl set-num"><span class="field-label">Keep results on the server for (minutes)</span>
-          <input class="text-in" type="number" min="5" max="1440" placeholder=${String(ad.defaults.ttl_min)} value=${se.ttl_min ?? ''} onInput=${e => setSE({ ttl_min: e.target.value })} />
-          <span class="rd-hint">Default ${ad.defaults.ttl_min}. Deletion runs every 5 minutes.</span></label>`}
-        <button type="button" role="switch" class="switch" aria-checked=${!!se.recent_in_browser} onClick=${() => setSE({ recent_in_browser: !se.recent_in_browser })}>
-          Keep recent results in people's browsers<span class="switch-track" aria-hidden="true"><span></span></span></button>
-        <span class="rd-hint">For an hour, so a closed tab isn't a lost result. Stays on that computer only; cleared on sign-out.</span>
-        ${ad.history && html`<label class="ctl set-num"><span class="field-label">Keep job history for (days)</span>
-          <input class="text-in" type="number" min="1" max="3650" placeholder=${String(ad.defaults.history_days)} value=${se.history_days ?? ''} onInput=${e => setSE({ history_days: e.target.value })} />
-          <span class="rd-hint">Default ${ad.defaults.history_days}. Never holds file names or files.</span></label>`}
-      </section>
-      <section class="set-block" aria-labelledby="set-fair">
-        <h2 id="set-fair">Fair use</h2>
-        <p class="muted">So one person's big batch can't slow FileMill down for everyone. The page waits and carries on by itself when someone hits a limit.</p>
-        <label class="ctl set-num"><span class="field-label">Jobs at once, per person</span>
-          <input class="text-in" type="number" min="1" max="10" placeholder=${String(ad.defaults.user_jobs_at_once)} value=${se.user_jobs_at_once ?? ''} onInput=${e => setSE({ user_jobs_at_once: e.target.value })} />
-          <span class="rd-hint">Default ${ad.defaults.user_jobs_at_once}. The page sends one file at a time, so this mostly limits scripts and many open tabs.</span></label>
-        <label class="ctl set-num"><span class="field-label">Jobs a minute, per person</span>
-          <input class="text-in" type="number" min="10" max="1000" placeholder=${String(ad.defaults.user_jobs_per_min)} value=${se.user_jobs_per_min ?? ''} onInput=${e => setSE({ user_jobs_per_min: e.target.value })} />
-          <span class="rd-hint">Default ${ad.defaults.user_jobs_per_min}. Picture previews count too.</span></label>
-      </section>
-      <section class="set-block" aria-labelledby="set-seats">
-        <h2 id="set-seats">Licences saved</h2>
-        <p class="muted">Monthly seat prices your company pays (or would pay), for the estimate on the Usage tab. Leave empty to show job counts only.</p>
-        <div class="set-row">
-          <label class="ctl set-num"><span class="field-label">PDF editor, per person a month</span>
-            <input class="text-in" type="number" min="0" step="0.01" placeholder="e.g. 20" value=${se.seat_pdf ?? ''} onInput=${e => setSE({ seat_pdf: e.target.value })} /></label>
-          <label class="ctl set-num"><span class="field-label">Picture editor, per person a month</span>
-            <input class="text-in" type="number" min="0" step="0.01" placeholder="e.g. 23" value=${se.seat_picture ?? ''} onInput=${e => setSE({ seat_picture: e.target.value })} /></label>
-          <label class="ctl set-num"><span class="field-label">Currency</span>
-            <input class="text-in" type="text" maxlength="4" placeholder="$" value=${se.currency ?? ''} onInput=${e => setSE({ currency: e.target.value })} /></label>
-        </div>
-      </section>
-
-      <section class="set-block" aria-labelledby="set-ai">
-        <div class="ai-admin-top">
-          <div><h2 id="set-ai">AI assistants</h2>
-            <p class="muted">${se.assistants ? 'People can connect their own assistant with a personal access key.' : 'Off by default. When it’s on, people can connect their own assistant with a personal access key.'}</p></div>
-          <button type="button" role="switch" class="switch ai-main" aria-checked=${!!se.assistants} onClick=${() => setSE({ assistants: !se.assistants })}>Let people connect AI assistants<span class="switch-track" aria-hidden="true"><span></span></span></button>
-        </div>
-        ${!se.assistants ? html`<p class="ai-off-note">Off: assistants can't use FileMill, and existing keys stop working. ${st.aiAll ? `The ${st.aiAll.length} key${st.aiAll.length === 1 ? ' is' : 's are'} kept` : 'Keys are kept'}, so turning this back on restores them.</p>`
-        : html`<div class="set-group"><span class="field-label">Tools assistants may use</span>
-            <span class="rd-hint">Only tools that are on above can be picked here.</span>
-            <div class="ai-tools">${(ad.assistant_tools || []).map(t => { const offAll = t.id === 'convert' ? se.disabled_formats.length === ad.formats.length : se.disabled_tools.includes(t.id), on = !offAll && !se.assistant_tools_off.includes(t.id);
-              return html`<label key=${t.id} class=${`ai-tool${on ? ' is-on' : ''}${offAll ? ' is-off' : ''}`}><input type="checkbox" checked=${on} disabled=${offAll} onChange=${() => flip('assistant_tools_off', t.id)} />
-                <span><span>${t.label}</span>${offAll && html`<span class="muted">Off for everyone</span>`}</span></label>`; })}</div>
-          </div>`}
-        <div class="set-group">
-          <div class="ai-head"><div><span class="field-label">Keys across the company</span>
-            <span class="rd-hint">${!st.aiAll ? 'Loading…' : st.aiAll.length ? `${st.aiAll.length} key${st.aiAll.length === 1 ? '' : 's'} from ${new Set(st.aiAll.map(k => k.user)).size} ${new Set(st.aiAll.map(k => k.user)).size === 1 ? 'person' : 'people'}` : 'None'}</span></div>
-            ${!st.aiAllConfirm && html`<button type="button" class="chip is-danger" disabled=${!st.aiAll || !st.aiAll.length} onClick=${() => this.setState({ aiAllConfirm: true })}>Remove all keys</button>`}</div>
-          ${st.aiAllConfirm && html`<div role="alertdialog" aria-label="Remove all keys" class="ai-confirm">
-            <span>Remove all ${st.aiAll.length} keys? Everyone's assistant stops working until they create a new key. This can't be undone.</span>
-            <span class="ai-confirm-btns"><button type="button" class="chip" onClick=${() => this.setState({ aiAllConfirm: false })}>Keep them</button>
-              <button type="button" class="chip is-danger-fill" onClick=${() => this.aiRemove('/api/admin/assistants/remove-all', true)}>Remove all keys</button></span></div>`}
-          ${st.aiAll && st.aiAll.length > 0 && html`<div class="act-table ai-all" role="table" aria-label="Keys across the company">
-            <div class="act-row act-head" role="row"><span role="columnheader">Person</span><span role="columnheader">Key name</span><span role="columnheader">Last used</span><span role="columnheader"><span class="sr-only">Remove</span></span></div>
-            ${st.aiAll.map(k => html`<div key=${k.id} class="act-row" role="row"><strong role="cell">${k.user}</strong><span role="cell">${k.name}</span>
-              <span role="cell" class=${k.last_used ? '' : 'muted'}>${k.last_used ? new Date(k.last_used).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never used'}</span>
-              <span role="cell" class="ai-rm"><button type="button" class="chip" aria-label=${`Remove ${k.user}'s key ${k.name}`} onClick=${() => this.aiRemove(`/api/admin/assistants/keys/${k.id}/remove`, true)}>Remove</button></span></div>`)}
-          </div>`}
-        </div>
-        <p class="rd-hint">For IT: assistants connect over MCP (Model Context Protocol) at ${new URL(`${API}/mcp`, location.href).href}. Each request uses the person's own key and is limited to the tools picked here. Save settings to apply the switch and the tools.</p>
-      </section>
-      <section class="set-block" aria-labelledby="set-more">
-        <h2 id="set-more">Sign-in and links</h2>
-        ${ad.auth !== 'off' && html`<label class="ctl set-num"><span class="field-label">A sign-in lasts (hours)</span>
-          <input class="text-in" type="number" min="1" max="720" placeholder=${String(ad.defaults.session_hours)} value=${se.session_hours ?? ''} onInput=${e => setSE({ session_hours: e.target.value })} />
-          <span class="rd-hint">Default ${ad.defaults.session_hours}. Applies to new sign-ins. Passwords and the directory are set by IT on the server.</span></label>`}
-        <label class="ctl"><span class="field-label">Advanced editor link (optional)</span>
-          <input class="text-in" type="url" placeholder="https://pdf.example.com/" value=${se.editor_url ?? ''} onInput=${e => setSE({ editor_url: e.target.value })} />
-          <span class="rd-hint">A card in Edit tools that opens a full editor (e.g. Stirling-PDF) for power users.</span></label>
-        <label class="ctl"><span class="field-label">Its name</span>
-          <input class="text-in" type="text" maxlength="40" placeholder="Advanced editor" value=${se.editor_label ?? ''} onInput=${e => setSE({ editor_label: e.target.value })} /></label>
-        <label class="ctl"><span class="field-label">Notice for everyone (optional)</span>
-          <input class="text-in" type="text" maxlength="200" placeholder="e.g. FileMill is being upgraded tonight, 18:00 to 18:30. Save anything you need before then." value=${se.notice ?? ''} onInput=${e => setSE({ notice: e.target.value })} />
-          <span class="rd-hint">Shows at the top of every page until you clear it. People can hide it for themselves.</span></label>
-      </section>
-      <div class="brand-actions">
-        <button type="button" class="btn-go" disabled=${st.stBusy} onClick=${() => this.saveSettings()}>Save settings</button>
-        ${ad.customised && html`<button type="button" class="btn-sec" disabled=${st.stBusy} onClick=${() => this.saveSettings(true)}>Reset to defaults</button>`}
-        <span class="saved-note" role="status">${st.stMsg}</span>
-      </div>
-    </div>`;
     const be = st.brEdit, bc = st.brCheck, setBE = o => { this.setState(s => ({ brEdit: { ...s.brEdit, ...o }, brMsg: '' })); if (o.color !== undefined) this.checkColor(o.color.trim().toUpperCase()); };
     const hexOk = be && (!be.color || /^#[0-9a-f]{6}$/i.test(be.color.trim()));
     const pv = bc && bc.tokens ? bc.tokens.light : null; // the preview uses the colours the server will actually use
-    const brandForm = isAdmin && st.adTab === 'branding' && ad && be && html`<div class="brand-edit">
+    const brandForm = isAdmin && (st.view === 'admin' ? st.adSec === 'brand' : st.adTab === 'branding') && ad && be && html`<div class="brand-edit">
       <div class="brand-fields">
         <label class="ctl"><span class="field-label">Company name</span>
           <input class="text-in" type="text" maxlength="40" placeholder="e.g. Acme Equipment" value=${be.name} onInput=${e => setBE({ name: e.target.value })} /></label>
@@ -1787,27 +1720,11 @@ class App extends Component {
     </div>`;
     const activity = st.view === 'activity' && st.user && html`<section class="wrap section activity" aria-labelledby="act-h">
       <div class="act-top">
-        <div><h1 id="act-h">${isAdmin ? ({ mine: 'Your recent jobs', usage: 'Usage', branding: 'Branding', settings: 'Settings', audit: 'Audit log' })[st.adTab] : 'Your recent jobs'}</h1>
-          <p class="muted">${!isAdmin || st.adTab === 'mine' ? `Only you can see these. FileMill keeps the tool and sizes, never file names.` : ({ usage: 'Jobs on this FileMill, from the job history.', settings: 'What people can use, and what FileMill keeps. Changes apply at once; the Docker settings are the defaults.', branding: 'Make FileMill look like your company\'s own tool. Colours are adjusted so text stays readable.', audit: 'Every job and sign-in, never file names or contents.' })[st.adTab]}</p></div>
+        <div><h1 id="act-h">Your recent jobs</h1>
+          <p class="muted">Only you can see these. FileMill keeps the tool and sizes, never file names.</p></div>
         <button type="button" class="btn-sec" onClick=${() => this.setState({ view: null })}>Back to FileMill</button>
       </div>
-      <div class="act-bar">
-        ${tabs.length > 0 && html`<div role="group" aria-label="Activity" class="chips">${tabs.map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${st.adTab === id} onClick=${() => this.loadActivity(id)}>${label}</button>`)}</div>`}
-        ${isAdmin && st.adTab === 'usage' && html`<div role="group" aria-label="Period" class="chips">${[[7, 'Last 7 days'], [30, 'Last 30 days']].map(([d, label]) => html`<button key=${d} type="button" class="chip" aria-pressed=${st.adDays === d} onClick=${() => this.loadActivity('usage', { adDays: d })}>${label}</button>`)}</div>`}
-        ${isAdmin && st.adTab === 'audit' && html`<span class="chips"><span role="group" aria-label="Show" class="chips">${[[false, 'All'], [true, 'Problems']].map(([v, label]) => html`<button key=${label} type="button" class="chip" aria-pressed=${st.adProblems === v} onClick=${() => this.loadActivity('audit', { adProblems: v })}>${label}</button>`)}</span>
-          <a class="chip link-chip" href=${`${API}/api/admin/audit.csv?problems=${st.adProblems}`} download="filemill-audit.csv">Export CSV</a></span>`}
-      </div>
-      ${st.adErr ? html`<div role="alert" class="warn">${st.adErr}</div>` : !ad ? html`<p class="muted" aria-live="polite">Loading…</p>`
-        : st.adTab === 'branding' && isAdmin ? brandForm
-        : st.adTab === 'settings' && isAdmin ? settingsForm
-        : st.adTab === 'usage' && isAdmin ? html`<div class="usage">
-          ${replaces(ad)}
-          <div class="stats">${[['Jobs', ad.jobs, `${ad.people} ${ad.people === 1 ? 'person' : 'people'}`], ['Failed', ad.failed, ad.jobs ? `${Math.round(ad.failed / ad.jobs * 100)}% of jobs` : '—'], ['Space saved', kb(ad.saved_bytes), 'Smaller results than uploads']].map(([label, val, sub]) => html`<div key=${label} class="stat"><span>${label}</span><strong class="tnum">${val}</strong><span>${sub}</span></div>`)}</div>
-          <span class="field-label">Jobs per tool</span>
-          ${ad.per_tool.length ? ad.per_tool.map(r => html`<div key=${r.action + r.target} class="bar-row"><span>${jobLabel(r)}</span><span class="ubar"><span style=${`width:${r.n / ad.per_tool[0].n * 100}%`}></span></span><strong class="tnum">${r.n}</strong></div>`)
-            : html`<div class="act-empty">No jobs in this period.</div>`}
-        </div>`
-        : st.adTab === 'audit' && isAdmin ? rowsOf(ad.rows, true) : html`${jobFilters}${rowsOf(mineRows, false)}`}
+      ${st.adErr ? html`<div role="alert" class="warn">${st.adErr}</div>` : !ad ? html`<p class="muted" aria-live="polite">Loading…</p>` : html`${jobFilters}${rowsOf(mineRows, false)}`}
     </section>`;
 
     const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
@@ -2420,6 +2337,201 @@ class App extends Component {
     </div>`}
   </div>
 </div>`;
+
+    // ---- Admin (mock "FileMill Admin") -------------------------------------------------------------------------------
+    const AS = st.admSet, AU = st.admUse, sec = st.adSec || 'overview', secs = ADM.filter(([id]) => (id !== 'usage' && id !== 'audit') || (AS ? AS.history : true));
+    const secInfo = ADM.find(x => x[0] === sec) || ADM[0];
+    const dirtyN = AS && se ? Object.keys(se).filter(k => !sameSetting(se[k], AS.values[k])).length : 0;
+    const sw = (on, label, go, dis) => html`<button type="button" role="switch" class="adm-sw" aria-checked=${!!on} aria-label=${label} disabled=${dis} onClick=${go}><span aria-hidden="true"></span></button>`;
+    const def = k => AS && AS.defaults[k];
+    const numRow = (k, label, unit, min, max, effect) => { const v = se[k], eff = v === '' || v == null ? def(k) : +v, bad = v !== '' && v != null && (!(+v >= min) || !(+v <= max) || !Number.isInteger(+v));
+      return html`<div key=${k} class="adm-row">
+        <div class="adm-row-text"><label for=${`f-${k}`}>${label}</label><span>${bad ? '' : effect(eff)}</span></div>
+        <div class="adm-row-ctl"><input id=${`f-${k}`} class="text-in adm-num" type="text" inputmode="numeric" placeholder=${String(def(k))} value=${v ?? ''} aria-invalid=${bad ? 'true' : undefined} onInput=${e => setSE({ [k]: e.target.value })} /><span class="muted">${unit}</span></div>
+        ${bad && html`<span class="adm-err" role="alert">${label}: a whole number from ${min} to ${max}.</span>`}
+        <span class="adm-def">Default: ${def(k)} ${unit}${v !== '' && v != null && html`<button type="button" class="link-btn" onClick=${() => setSE({ [k]: null })}>Reset to default</button>`}</span>
+      </div>`; };
+    const swRow = (k, label, onText, offText, go) => html`<div key=${k} class="adm-row">
+        <div class="adm-row-text"><span class="adm-label">${label}</span><span>${se[k] ? onText : offText}</span></div>
+        <div class="adm-row-ctl">${sw(se[k], label, go || (() => setSE({ [k]: !se[k] })))}</div></div>`;
+    const bars = (rows, label) => { const max = Math.max(1, ...rows.map(r => r.n));
+      return html`<ol class="adm-bars" aria-label=${label}>${rows.map(r => html`<li key=${r.t}><span class="adm-bar-t">${r.t}</span><span class="adm-bar"><span style=${`width:${r.n / max * 100}%`}></span></span><span class="tnum muted">${r.n.toLocaleString()}</span></li>`)}</ol>`; };
+    const toolRows = AU ? AU.per_tool.map(r => ({ t: jobLabel(r), n: r.n })) : [];
+    const usesOf = id => { if (!AU) return null; const r = AU.per_tool.find(x => id === 'combine' ? x.action === 'combine' : x.action === 'tool' && x.target === id); return r ? r.n : 0; };
+    const est = AU && AU.replaces ? (() => { const r = AU.replaces, pr = AU.prices || {}, cur = pr.currency || '';
+      const parts = [[r.pdf.people, pr.pdf, 'PDF editor'], [r.picture.people, pr.picture, 'picture editor']].filter(([n, p]) => n && p);
+      return { cur, parts, total: parts.reduce((a, [n, p]) => a + n * p, 0) }; })() : null;
+    const scan = st.scan || {}, eng = st.engines || {};
+    const cards = [
+      !scan.enabled ? { name: 'Virus scanning', kind: 'off', label: 'Off', reason: 'Uploads aren’t scanned for viruses. Ask IT to add the ClamAV scanner before using FileMill with outside files.' }
+        : scan.ok ? { name: 'Virus scanning', kind: 'good', label: 'Good', reason: 'Every upload is scanned before anyone can use it.', rows: [['ClamAV', 'answering', 'ok']] }
+        : { name: 'Virus scanning', kind: 'warn', label: 'Needs attention', reason: 'The virus scanner isn’t answering, so uploads are refused until it’s back.', rows: [['ClamAV', 'not answering', 'warn']] },
+      (() => { const list = [['PDF', eng.pdf], ['HEIC photos', eng.heic], ['Text recognition', eng.ocr], ['Office files', eng.office], ['Video and audio', eng.media]], on = list.filter(x => x[1]).length;
+        return { name: 'Engines', kind: eng.pdf ? 'good' : 'warn', label: eng.pdf ? 'Good' : 'Needs attention', reason: `${on} of ${list.length} are running.${on < list.length ? ' The others are only needed for the tools that say “Not set up”.' : ''}`,
+          rows: list.map(([t, ok]) => [t, ok ? 'running' : 'not set up', ok ? 'ok' : 'off']) }; })(),
+      st.auth === 'trial' ? { name: 'Sign-in', kind: 'warn', label: 'Trial', reason: 'Trial sign-in takes names on trust. Switch to the company directory (LDAP) before everyone uses it.', rows: [['Trial passwords', 'on', 'warn']] }
+        : { name: 'Sign-in', kind: 'good', label: 'Good', reason: 'Staff sign in with their company account.', rows: [['Company directory (LDAP)', 'on', 'ok']] },
+      { name: 'Storage & cleanup', kind: 'good', label: 'Good', reason: st.retention.none ? 'Nothing is kept: files are deleted as soon as each result goes back.' : `Results are deleted ${(st.limits && st.limits.ttl_min) || 60} minutes after they’re made.`,
+        rows: AS && AS.values.history_days !== undefined ? [['Job history', `kept for ${(se && se.history_days) || def('history_days')} days, never file names`, 'ok']] : [] },
+    ];
+    const cardIcon = k => k === 'good' ? html`<${Icon} d="m8.5 12 2.5 2.5 4.5-5" size=${26} sw=${2.25}><circle cx="12" cy="12" r="10" /></${Icon}>` : k === 'warn' ? html`<${Icon} d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" size=${26} sw=${2.25} />` : html`<${Icon} d="M8 12h8" size=${26} sw=${2.25}><circle cx="12" cy="12" r="10" /></${Icon}>`;
+    const warnSecs = cards.some(c => c.kind === 'warn') ? ['overview'] : [];
+    // Audit log: plain sentences and filters, all in the page (the server sends the last 200).
+    const af = st.audF || {}, rows0 = st.admAudit || [];
+    const verb = r => r.action === 'convert' ? `converted ${r.files > 1 ? `${r.files} files` : 'a file'} to ${(r.target || '').toUpperCase()}` : r.action === 'tool' ? `used ${jobLabel(r)}`
+      : r.action === 'combine' ? `combined ${r.files || 'some'} files into one PDF` : r.action === 'sign-in' ? (r.result === 'ok' ? 'signed in' : 'tried to sign in') : r.action === 'settings' ? (r.target === 'reset' ? 'reset the settings' : 'changed the settings')
+      : r.action === 'assistant-key' ? 'made an AI assistant key' : r.action === 'branding' ? 'changed the branding' : `${jobLabel(r).toLowerCase()}`;
+    const resOf = r => r.result === 'ok' ? ['Done', 'ok'] : r.status === 422 && /malware/.test(r.error || '') ? ['Blocked by virus scan', 'bad'] : r.status === 401 && r.action === 'sign-in' ? ['Wrong password', 'warn'] : ['Didn’t work', 'bad'];
+    const auRows = rows0.filter(r => (!af.q || `${r.user || ''} ${verb(r)}`.toLowerCase().includes(af.q.toLowerCase())) && (!af.person || r.user === af.person) && (!af.tool || jobLabel(r) === af.tool)
+      && (!af.from || r.ts.slice(0, 10) >= af.from) && (!af.to || r.ts.slice(0, 10) <= af.to)
+      && (!af.res || (af.res === 'ok' ? r.result === 'ok' : af.res === 'blocked' ? resOf(r)[0].startsWith('Blocked') : r.result !== 'ok'))
+      && (!af.via || (af.via === 'assistant' ? !!r.via : !r.via)));
+    const setAF = o => this.setState(x => ({ audF: { ...(x.audF || {}), ...o } }));
+    const seg = (label, opts, cur, go) => html`<div role="radiogroup" aria-label=${label} class="cv-seg adm-seg">${opts.map(([v, t]) => html`<button key=${t} type="button" role="radio" aria-checked=${cur === v} class=${cur === v ? 'is-on' : ''} onClick=${() => go(v)}>${t}</button>`)}</div>`;
+    const days = AU ? AU.days : 30, dayList = Array.from({ length: days }, (_, i) => { const d = new Date(Date.now() - (days - 1 - i) * 864e5); return d.toISOString().slice(0, 10); });
+    const tzh = -new Date().getTimezoneOffset() / 60, hourN = h => AU ? AU.hours_utc[((h - Math.round(tzh)) % 24 + 24) % 24] : 0, dayHours = Array.from({ length: 13 }, (_, i) => 7 + i), hmax = Math.max(1, ...dayHours.map(hourN));
+    const busiest = AU ? [...dayHours].sort((a, b) => hourN(b) - hourN(a))[0] : null;
+    const aiAdmin = se && AS && html`<div class="adm-panel adm-ai">      <section aria-labelledby="set-ai">
+        <div class="ai-admin-top">
+          <div><h3 id="set-ai">Let people connect an AI assistant</h3>
+            <p class="muted">${se.assistants ? 'People can connect their own assistant with a personal access key.' : 'Off by default. When it’s on, people can connect their own assistant with a personal access key.'}</p></div>
+          <button type="button" role="switch" class="switch ai-main" aria-checked=${!!se.assistants} onClick=${() => setSE({ assistants: !se.assistants })}>Let people connect AI assistants<span class="switch-track" aria-hidden="true"><span></span></span></button>
+        </div>
+        ${!se.assistants ? html`<p class="ai-off-note">Off: assistants can't use FileMill, and existing keys stop working. ${st.aiAll ? `The ${st.aiAll.length} key${st.aiAll.length === 1 ? ' is' : 's are'} kept` : 'Keys are kept'}, so turning this back on restores them.</p>`
+        : html`<div class="set-group"><span class="field-label">Tools assistants may use</span>
+            <span class="rd-hint">Only tools that are on above can be picked here.</span>
+            <div class="ai-tools">${(AS.assistant_tools || []).map(t => { const offAll = t.id === 'convert' ? se.disabled_formats.length === AS.formats.length : se.disabled_tools.includes(t.id), on = !offAll && !se.assistant_tools_off.includes(t.id);
+              return html`<label key=${t.id} class=${`ai-tool${on ? ' is-on' : ''}${offAll ? ' is-off' : ''}`}><input type="checkbox" checked=${on} disabled=${offAll} onChange=${() => flip('assistant_tools_off', t.id)} />
+                <span><span>${t.label}</span>${offAll && html`<span class="muted">Off for everyone</span>`}</span></label>`; })}</div>
+          </div>`}
+        <div class="set-group">
+          <div class="ai-head"><div><span class="field-label">Keys across the company</span>
+            <span class="rd-hint">${!st.aiAll ? 'Loading…' : st.aiAll.length ? `${st.aiAll.length} key${st.aiAll.length === 1 ? '' : 's'} from ${new Set(st.aiAll.map(k => k.user)).size} ${new Set(st.aiAll.map(k => k.user)).size === 1 ? 'person' : 'people'}` : 'None'}</span></div>
+            ${!st.aiAllConfirm && html`<button type="button" class="chip is-danger" disabled=${!st.aiAll || !st.aiAll.length} onClick=${() => this.setState({ aiAllConfirm: true })}>Remove all keys</button>`}</div>
+          ${st.aiAllConfirm && html`<div role="alertdialog" aria-label="Remove all keys" class="ai-confirm">
+            <span>Remove all ${st.aiAll.length} keys? Everyone's assistant stops working until they create a new key. This can't be undone.</span>
+            <span class="ai-confirm-btns"><button type="button" class="chip" onClick=${() => this.setState({ aiAllConfirm: false })}>Keep them</button>
+              <button type="button" class="chip is-danger-fill" onClick=${() => this.aiRemove('/api/admin/assistants/remove-all', true)}>Remove all keys</button></span></div>`}
+          ${st.aiAll && st.aiAll.length > 0 && html`<div class="act-table ai-all" role="table" aria-label="Keys across the company">
+            <div class="act-row act-head" role="row"><span role="columnheader">Person</span><span role="columnheader">Key name</span><span role="columnheader">Last used</span><span role="columnheader"><span class="sr-only">Remove</span></span></div>
+            ${st.aiAll.map(k => html`<div key=${k.id} class="act-row" role="row"><strong role="cell">${k.user}</strong><span role="cell">${k.name}</span>
+              <span role="cell" class=${k.last_used ? '' : 'muted'}>${k.last_used ? new Date(k.last_used).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never used'}</span>
+              <span role="cell" class="ai-rm"><button type="button" class="chip" aria-label=${`Remove ${k.user}'s key ${k.name}`} onClick=${() => this.aiRemove(`/api/admin/assistants/keys/${k.id}/remove`, true)}>Remove</button></span></div>`)}
+          </div>`}
+        </div>
+        <p class="rd-hint">For IT: assistants connect over MCP (Model Context Protocol) at ${new URL(`${API}/mcp`, location.href).href}. Each request uses the person's own key and is limited to the tools picked here. Save settings to apply the switch and the tools.</p>
+      </section>
+</div>`;
+    const adminSection = !AS ? html`<p class="muted" aria-live="polite">Loading…</p>` : sec === 'overview' ? html`
+      <div class="adm-cards">${cards.map(c => html`<article key=${c.name} class=${`adm-card is-${c.kind}`}>
+        <div class="adm-card-top">${cardIcon(c.kind)}<span><span class="adm-card-name">${c.name}</span><strong>${c.label}</strong><span>${c.reason}</span></span></div>
+        ${c.rows && c.rows.length > 0 && html`<ul class="adm-card-rows">${c.rows.map(([t, sub, k]) => html`<li key=${t}><span class=${`adm-dot is-${k}`} aria-hidden="true"></span><span><b>${t}</b> <span class="muted">${sub}</span></span></li>`)}</ul>`}
+      </article>`)}</div>
+      ${AU && html`<section class="adm-panel adm-month" aria-labelledby="month-h">
+        <div class="adm-month-l"><h3 id="month-h">Last 30 days</h3>
+          <div class="adm-big"><span><strong class="tnum">${AU.jobs.toLocaleString()}</strong><span class="muted">jobs</span></span><span><strong class="tnum">${AU.people}</strong><span class="muted">${AU.people === 1 ? 'person' : 'people'}</span></span></div>
+          <div class="adm-save-box"><span class="adm-save-l">Licences saved</span>${est && est.parts.length ? html`<strong>About ${money(est.total, est.cur)} a month</strong>` : html`<strong>Set seat prices to see it in money</strong>`}
+            <button type="button" class="link-btn" onClick=${() => this.loadAdmin('usage')}>How it’s worked out</button></div></div>
+        <div><h3>Most used tools</h3>${toolRows.length ? bars(toolRows.slice(0, 5), 'Most used tools') : html`<p class="muted">No jobs yet.</p>`}</div>
+      </section>`}`
+    : sec === 'tools' ? html`
+      ${ED_GROUPS.map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
+        ${ids.map(id => { const t = id === 'combine' ? { id, label: 'Images → one PDF' } : TL.find(x => x.id === id); if (!t) return null;
+          const unset = t.engine && !st.engines[t.engine], on = !se.disabled_tools.includes(id), u = usesOf(id);
+          return html`<div key=${id} class=${`adm-tool${unset ? ' is-unset' : ''}`}>
+            <span class="adm-row-text"><span><strong>${t.label}</strong>${unset && html`<span class="adm-tag">Not set up on this server</span>`}</span><span class="muted">${ED_JOB[id] || t.sub}</span></span>
+            <span class="adm-uses tnum muted">${u == null ? '' : `${u.toLocaleString()} use${u === 1 ? '' : 's'}`}</span>
+            ${sw(on && !unset, t.label, () => flip('disabled_tools', id), unset)}</div>`; })}
+      </section>`)}
+      <section class="adm-panel" aria-labelledby="fmt-h"><h3 id="fmt-h">Convert to</h3>
+        <div class="chips" role="group" aria-label="Formats">${AS.formats.map(id => html`<button key=${id} type="button" class="chip" aria-pressed=${!se.disabled_formats.includes(id)} onClick=${() => flip('disabled_formats', id)}>${id.toUpperCase()}</button>`)}</div>
+        <span class="muted adm-small">Switched-off formats disappear from Convert, and the server refuses them.</span></section>
+      <section class="adm-panel adm-two" aria-labelledby="adv-h">
+        <div class="adm-col"><h3 id="adv-h">Advanced editor link</h3><span class="muted adm-small">Optional. For jobs FileMill doesn’t do. Leave empty to hide it.</span>
+          <label class="ctl"><span class="field-label">Name</span><input class="text-in" type="text" maxlength="40" placeholder="Advanced editor" value=${se.editor_label ?? ''} onInput=${e => setSE({ editor_label: e.target.value })} /></label>
+          <label class="ctl"><span class="field-label">Web address</span><input class="text-in" type="url" placeholder="https://pdf.example.com/" value=${se.editor_url ?? ''} onInput=${e => setSE({ editor_url: e.target.value })} /></label></div>
+        <div class="adm-col"><span class="field-label">Staff will see</span><div class="adm-preview">${se.editor_url ? html`A card in Edit: <b>${se.editor_label || 'Advanced editor'}</b>, opening ${(() => { try { return new URL(se.editor_url).host; } catch (e) { return se.editor_url; } })()} in a new tab.` : 'Nothing: the link is hidden.'}</div></div>
+      </section>`
+    : sec === 'files' ? html`<section class="adm-panel adm-list" aria-label="Files & privacy">
+        ${numRow('max_mb', 'Largest file', 'MB', 1, 500, n => `Files bigger than ${n} MB can’t be added.${AS.scanning ? ' The virus scanner must allow this size too.' : ''}`)}
+        ${swRow('no_retention', 'Keep nothing', 'Uploads and results are deleted the moment each result goes back. Good for health, legal and finance teams.', 'Results stay for the time below, so people can download them again.', () => setSE(se.no_retention ? { no_retention: false } : { no_retention: true, recent_in_browser: false }))}
+        ${!se.no_retention && numRow('ttl_min', 'Keep results for', 'minutes', 5, 1440, n => `Results are deleted ${n} minutes after they’re made.`)}
+        ${swRow('recent_in_browser', 'Recent results in this browser', 'Each person sees their own recent results for an hour. They stay in that browser only and go on sign-out.', 'Nothing is remembered in the browser.')}
+        ${AS.history && numRow('history_days', 'Keep job history for', 'days', 1, 3650, n => `The list of who did what (never the files or their names) is kept for ${n} days.`)}
+      </section>`
+    : sec === 'people' ? html`<section class="adm-panel adm-list" aria-label="People & limits">
+        ${AS.auth !== 'off' && numRow('session_hours', 'Stay signed in for', 'hours', 1, 720, n => `People sign in again after ${n} hours.`)}
+        ${numRow('user_jobs_at_once', 'Jobs at the same time', 'per person', 1, 10, n => `Nobody can run more than ${n} job${n === 1 ? '' : 's'} at the same time.`)}
+        ${numRow('user_jobs_per_min', 'New jobs a minute', 'per person', 10, 1000, n => `Each person can start up to ${n} jobs a minute. Enough for normal work, not for a script.`)}
+        <div class="adm-row"><div class="adm-row-text"><label for="f-notice">Notice for everyone</label><span>${se.notice ? 'Shows at the top of every page until you clear it. People can hide it for themselves.' : 'No notice. Use it for things like an upgrade tonight.'}</span></div>
+          <input id="f-notice" class="text-in adm-notice" type="text" maxlength="200" placeholder="e.g. FileMill is being upgraded tonight, 18:00 to 18:30." value=${se.notice ?? ''} onInput=${e => setSE({ notice: e.target.value })} /></div>
+      </section>`
+    : sec === 'ai' ? aiAdmin
+    : sec === 'brand' ? (brandForm || html`<p class="muted">Loading…</p>`)
+    : sec === 'usage' ? html`
+      ${seg('Period', [[7, 'Last 7 days'], [30, 'Last 30 days']], st.adDays, d => this.loadAdmin('usage', { adDays: d }))}
+      ${!AU ? html`<p class="muted">Loading…</p>` : html`
+        <section class="adm-panel" aria-labelledby="ot-h"><div class="adm-h"><h3 id="ot-h">Jobs over time</h3><span class="muted">${AU.jobs.toLocaleString()} jobs, ${AU.failed} didn’t work</span></div>
+          <div class="adm-time" role="img" aria-label=${`Jobs a day over the last ${days} days`}>${dayList.map(d => { const n = (AU.per_day.find(x => x.day === d) || {}).n || 0, m = Math.max(1, ...AU.per_day.map(x => x.n));
+            return html`<span key=${d} class="adm-col-bar" title=${`${d}: ${n}`}><span style=${`height:${n / m * 100}%`}></span></span>`; })}</div></section>
+        <div class="adm-grid2">
+          <section class="adm-panel" aria-labelledby="bt-h"><h3 id="bt-h">By tool</h3>${toolRows.length ? bars(toolRows.slice(0, 10), 'By tool') : html`<p class="muted">No jobs yet.</p>`}</section>
+          <section class="adm-panel" aria-labelledby="bp-h"><h3 id="bp-h">By person</h3>${AU.people_top.length ? bars(AU.people_top.map(r => ({ t: r.user, n: r.n })), 'By person') : html`<p class="muted">No jobs yet.</p>`}</section>
+          <section class="adm-panel" aria-labelledby="bh-h"><div class="adm-h"><h3 id="bh-h">Busiest hours</h3><span class="muted">7am to 7pm, your time</span></div>
+            <div class="adm-hours" role="img" aria-label=${busiest != null && hourN(busiest) ? `Busiest between ${busiest} and ${busiest + 1} o’clock` : 'No jobs yet'}>${dayHours.map(h => html`<span key=${h}><span style=${`opacity:${.12 + .88 * hourN(h) / hmax}`}></span><span class="muted">${h > 12 ? h - 12 : h}${h >= 12 ? 'pm' : 'am'}</span></span>`)}</div></section>
+        </div>
+        <section class="adm-panel adm-two" aria-labelledby="ls-h">
+          <div class="adm-col"><h3 id="ls-h">Licences saved</h3>
+            <label class="adm-inline"><span>PDF editor, per person a month</span><input class="text-in" type="number" min="0" step="0.01" placeholder="e.g. 20" value=${se.seat_pdf ?? ''} onInput=${e => setSE({ seat_pdf: e.target.value })} /></label>
+            <label class="adm-inline"><span>Picture editor, per person a month</span><input class="text-in" type="number" min="0" step="0.01" placeholder="e.g. 23" value=${se.seat_picture ?? ''} onInput=${e => setSE({ seat_picture: e.target.value })} /></label>
+            <label class="adm-inline"><span>Currency</span><input class="text-in" type="text" maxlength="4" placeholder="£" value=${se.currency ?? ''} onInput=${e => setSE({ currency: e.target.value })} /></label></div>
+          <div class="adm-save-box big">${replaces(AU)}</div>
+        </section>`}`
+    : sec === 'audit' ? html`
+      <section class="adm-panel adm-filters" aria-label="Filters">
+        <div class="adm-filter-row">
+          <label class="ctl adm-grow"><span class="field-label">Search</span><input class="text-in" type="search" placeholder="Person or tool" value=${af.q || ''} onInput=${e => setAF({ q: e.target.value })} /></label>
+          <label class="ctl"><span class="field-label">Person</span><select class="text-in" value=${af.person || ''} onChange=${e => setAF({ person: e.target.value })}><option value="">Everyone</option>${[...new Set(rows0.map(r => r.user).filter(Boolean))].sort().map(u => html`<option key=${u} value=${u}>${u}</option>`)}</select></label>
+          <label class="ctl"><span class="field-label">Tool</span><select class="text-in" value=${af.tool || ''} onChange=${e => setAF({ tool: e.target.value })}><option value="">All tools</option>${[...new Set(rows0.map(jobLabel))].sort().map(t => html`<option key=${t} value=${t}>${t}</option>`)}</select></label>
+          <label class="ctl"><span class="field-label">From</span><input class="text-in" type="date" value=${af.from || ''} onInput=${e => setAF({ from: e.target.value })} /></label>
+          <label class="ctl"><span class="field-label">To</span><input class="text-in" type="date" value=${af.to || ''} onInput=${e => setAF({ to: e.target.value })} /></label>
+        </div>
+        <div class="adm-filter-row">
+          ${seg('Result', [['', 'All'], ['ok', 'Done'], ['bad', 'Didn’t work'], ['blocked', 'Blocked']], af.res || '', v => setAF({ res: v }))}
+          ${seg('Via', [['', 'All'], ['web', 'Web'], ['assistant', 'Assistant']], af.via || '', v => setAF({ via: v }))}
+          ${Object.values(af).some(Boolean) && html`<button type="button" class="link-btn" onClick=${() => this.setState({ audF: {} })}>Clear filters</button>`}
+          <a class="btn-sec small adm-export" href=${`${API}/api/admin/audit.csv?problems=${af.res === 'bad'}`} download="filemill-audit.csv">Export CSV</a>
+        </div>
+      </section>
+      <section class="adm-panel" aria-label="Audit log">
+        <p class="muted adm-small" aria-live="polite">${st.admAudit ? `Showing ${auRows.length} of ${rows0.length}${rows0.length >= 200 ? ' (the latest 200)' : ''}` : 'Loading…'}</p>
+        ${st.admAudit && html`<table class="adm-table"><thead><tr><th scope="col">When</th><th scope="col">What happened</th><th scope="col">Result</th><th scope="col">Via</th></tr></thead>
+          <tbody>${auRows.map((r, i) => { const [res, k] = resOf(r); return html`<tr key=${i}><td class="muted tnum">${when(r.ts)}</td><td><b>${r.user || 'Someone'}</b> ${verb(r)}</td><td><span class=${`adm-res is-${k}`}>${res}</span></td><td class="muted">${r.via ? `Assistant (${r.via})` : 'Web'}</td></tr>`; })}</tbody></table>`}
+        ${st.admAudit && !auRows.length && html`<p class="muted">Nothing matches these filters.</p>`}
+      </section>` : null;
+    const changed = AS && AS.changed && ADM_SETTINGS.includes(sec) ? `Changed by ${AS.changed.user}, ${ago(AS.changed.ts)}` : '';
+    const adminPage = st.view === 'admin' && isAdmin && html`<div class="area-page adm-page">
+  <div class="area-head"><div class="wrap area-head-in adm-head">
+    <div class="adm-title">${brand.logo ? html`<img class="adm-logo" src=${`${API}/api/brand/logo?v=${brand.rev || 0}`} alt="" />` : html`<span class="brand-sq big" aria-hidden="true">${(brand.name || 'FileMill').trim()[0].toUpperCase()}</span>`}
+      <div><h1>Admin</h1><p>${brand.name ? `${brand.name} · ` : ''}Only admins can see this page.</p></div></div>
+    <button type="button" class="area-link" onClick=${() => this.setState({ view: null })}>Back to FileMill</button>
+  </div></div>
+  <div class="wrap adm-grid">
+    <nav aria-label="Admin sections" class="adm-nav">${secs.map(([id, t], i) => html`<button key=${id} type="button" aria-current=${sec === id ? 'page' : undefined} onClick=${() => this.loadAdmin(id)}>
+      <span class="adm-nav-n tnum">${i + 1}</span><span>${t}</span>${warnSecs.includes(id) && html`<span class="adm-nav-dot" aria-label="Needs attention"></span>`}</button>`)}</nav>
+    <main class="adm-main" aria-labelledby="adm-h">
+      <div class="adm-sec-head"><h2 id="adm-h" tabindex="-1">${secInfo[1]}</h2><span class="muted">${secInfo[2]}</span>${changed && html`<span class="muted adm-meta">${changed}</span>`}</div>
+      ${st.adErr ? html`<div role="alert" class="warn">${st.adErr}</div>` : adminSection}
+      ${st.stMsg && ADM_SETTINGS.includes(sec) && html`<p class="saved-note" role="status">${st.stMsg}</p>`}
+      ${AS && AS.customised && ADM_SETTINGS.includes(sec) && html`<button type="button" class="link-btn adm-reset" disabled=${st.stBusy} onClick=${() => this.saveSettings(true)}>Reset all settings to the defaults IT set</button>`}
+    </main>
+  </div>
+  ${dirtyN > 0 && ADM_SETTINGS.includes(sec) && html`<div class="adm-savebar" role="region" aria-label="Unsaved changes">
+    <span><b>${dirtyN} change${dirtyN === 1 ? '' : 's'} not saved.</b> <span class="muted">They apply for everyone once saved.</span></span>
+    <button type="button" class="link-btn" onClick=${() => this.setState({ stEdit: { ...AS.values }, stMsg: '' })}>Undo</button>
+    <button type="button" class="btn-go" disabled=${st.stBusy} onClick=${() => this.saveSettings()}>Save changes</button>
+  </div>`}
+</div>`;
     if (this.stepWas !== st.step) { this.stepDir = st.step < (this.stepWas || 1) ? 'back' : 'fwd'; this.stepWas = st.step; }
     return html`
 <a class="skip" href="#main">Skip to the content</a>
@@ -2448,9 +2560,7 @@ class App extends Component {
           <span class="who-head"><strong>${st.user.display}</strong><span>${st.user.via === 'trial' ? 'Trial sign-in' : `${st.user.name} · signed in with company login`}</span></span>
           ${st.hasHistory && html`<button type="button" onClick=${() => this.openActivity('mine')}>Your recent jobs</button>`}
           ${st.aiOn && html`<button type="button" onClick=${() => this.openAssistants()}>Connect an AI assistant</button>`}
-          ${isAdmin && html`<span class="who-sep" aria-hidden="true"></span>
-            ${st.hasHistory && html`<button type="button" onClick=${() => this.openActivity('usage')}>Usage and audit log</button>`}
-            <button type="button" onClick=${() => this.openActivity('settings')}>Settings</button><button type="button" onClick=${() => this.openActivity('branding')}>Branding</button>`}
+          ${isAdmin && html`<button type="button" aria-current=${st.view === 'admin' ? 'page' : undefined} onClick=${() => this.openAdmin('overview')}>Admin</button>`}
           <span class="who-sep" aria-hidden="true"></span>
           <button type="button" onClick=${() => this.signOutNow()}>Sign out</button>
         </span>`}
@@ -2477,10 +2587,10 @@ ${st.lost && html`<div class="wrap lost-wrap"><article role="alert" class="lost-
 </article></div>`}
 
 <main id="main" tabindex="-1" class=${wsView ? 'is-ws' : ''} data-files=${st.files.length}>
-${activity || assistantsPage || wsView}
+${activity || assistantsPage || adminPage || wsView}
 ${keyDialog}
-${!activity && !assistantsPage && !wsView && st.active === 'convert' && convertPage}
-${!activity && !assistantsPage && !wsView && st.active === 'edit' && editPage}
+${!activity && !assistantsPage && !adminPage && !wsView && st.active === 'convert' && convertPage}
+${!activity && !assistantsPage && !adminPage && !wsView && st.active === 'edit' && editPage}
 </main>
 
 <footer class="wrap foot">

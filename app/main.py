@@ -340,7 +340,8 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     # --- Admin settings (FM-102, FM-104, FM-113, FM-107) ---------------------------------------------------------
 
     def settings_body() -> dict:
-        return store.admin_view() | {"history": history is not None, "auth": settings.auth, "scanning": scanner is not None}
+        return store.admin_view() | {"history": history is not None, "auth": settings.auth, "scanning": scanner is not None,
+                                     "changed": history.last("settings") if history is not None else None}
 
     @app.get("/api/admin/settings")
     async def get_settings(request: Request):

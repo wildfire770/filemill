@@ -243,3 +243,7 @@ The page shows the server's `detail` after "Didn't work." in the file's row.
 2. Add the `TOOLS` entry in `web/filemill-tools.js`.
 3. Add a fixture and tests (see [testing.md](testing.md)).
 4. Update the backlog item and the CHANGELOG.
+
+### Admin page extras (FM-125)
+
+`GET /api/admin/usage?days=7|30` also returns `per_day` (`[{day: "YYYY-MM-DD", n}]`), `people_top` (`[{user, n}]`, top 10) and `hours_utc` (24 counts, by UTC hour). `GET /api/admin/settings` also returns `changed`: `{user, ts}` of the last settings save, or `null`.

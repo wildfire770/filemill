@@ -113,9 +113,24 @@ class History:
             per = db.execute(f"SELECT action, target, COUNT(*) AS n {q} AND result = 'ok' GROUP BY action, target ORDER BY n DESC",
                              (since, *JOBS)).fetchall()
             rows = db.execute(f"SELECT user, action, target {q} AND result = 'ok'", (since, *JOBS)).fetchall()
+            # For the Admin page's charts (mock "FileMill Admin"): jobs a day, the busiest people and hours (UTC).
+            per_day = db.execute(f"SELECT substr(ts, 1, 10) AS day, COUNT(*) AS n {q} GROUP BY day ORDER BY day", (since, *JOBS)).fetchall()
+            top = db.execute(f"SELECT user, COUNT(*) AS n {q} AND user IS NOT NULL GROUP BY user ORDER BY n DESC LIMIT 10", (since, *JOBS)).fetchall()
+            hours = db.execute(f"SELECT CAST(substr(ts, 12, 2) AS INTEGER) AS h, COUNT(*) AS n {q} GROUP BY h", (since, *JOBS)).fetchall()
         groups = {"pdf": lambda r: r["action"] == "combine" or (r["action"] == "tool" and r["target"] in PDF_TOOLS),
                   "picture": lambda r: r["action"] == "tool" and r["target"] in PICTURE_TOOLS,
                   "convert": lambda r: r["action"] == "convert"}
         replaces = {k: {"jobs": sum(1 for r in rows if f(r)), "people": len({r["user"] for r in rows if f(r) and r["user"]})} for k, f in groups.items()}
         return {"days": days, "jobs": total or 0, "failed": failed or 0, "saved_bytes": saved or 0, "people": people or 0,
-                "per_tool": [{"action": r["action"], "target": r["target"], "n": r["n"]} for r in per], "replaces": replaces}
+                "per_tool": [{"action": r["action"], "target": r["target"], "n": r["n"]} for r in per], "replaces": replaces,
+                "per_day": [{"day": r["day"], "n": r["n"]} for r in per_day], "people_top": [{"user": r["user"], "n": r["n"]} for r in top],
+                "hours_utc": [next((r["n"] for r in hours if r["h"] == h), 0) for h in range(24)]}
+
+    def last(self, action: str, target: str | None = None) -> dict | None:
+        """Who last did something, and when (e.g. saved the settings), for "Changed by Alex, 2 days ago"."""
+        sql, args = "SELECT user, ts FROM jobs WHERE action = ? AND result = 'ok'", [action]
+        if target:
+            sql, args = sql + " AND target = ?", [*args, target]
+        with self._db() as db:
+            r = db.execute(sql + " ORDER BY ts DESC, id DESC LIMIT 1", args).fetchone()
+        return {"user": r["user"], "ts": r["ts"]} if r else None

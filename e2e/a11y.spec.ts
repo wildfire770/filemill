@@ -180,12 +180,13 @@ test.describe('sign-in and admin', () => {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.locator('.who').click();
     expect(await audit(page)).toEqual([]);
-    await page.locator('.who-menu').getByRole('button', { name: 'Usage and audit log' }).click();
-    await expect(page.getByRole('heading', { name: 'Usage' })).toBeVisible();
+    await page.locator('.who-menu').getByRole('button', { name: 'Admin' }).click();
+    await expect(page.getByRole('heading', { name: 'Overview', level: 2 })).toBeVisible();
     expect(await audit(page)).toEqual([]);
-    for (const tab of ['Audit log', 'Branding', 'Settings', 'Your jobs']) {
-      await page.getByRole('group', { name: 'Activity' }).getByRole('button', { name: tab }).click();
-      await expect(page.locator('.activity')).not.toContainText('Loading…');
+    for (const tab of ['Tools & formats', 'Files & privacy', 'People & limits', 'AI assistants', 'Branding', 'Usage & savings', 'Audit log']) {
+      await page.getByRole('navigation', { name: 'Admin sections' }).getByRole('button', { name: tab }).click();
+      await expect(page.getByRole('heading', { name: tab, level: 2 })).toBeVisible();
+      await expect(page.locator('.adm-main')).not.toContainText('Loading…');
       expect(await audit(page), tab).toEqual([]);
     }
   });

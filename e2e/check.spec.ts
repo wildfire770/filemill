@@ -84,3 +84,21 @@ test('why won’t this file open: a PDF with the wrong ending, fixed with one cl
   await expect(card).toHaveClass(/is-dont/);
   await expect(card).toContainText('The file is empty.');
 });
+
+test('check a document before sending: a verdict, and a clean copy when there is something to remove', async ({ page }) => {
+  await page.getByRole('button', { name: /Check a document before sending/ }).click();
+  await expect(page.getByRole('heading', { name: 'The document' })).toBeVisible();
+  const path = await import('node:path');
+  await page.locator('#ck-file').setInputFiles(path.join(__dirname, '../tests/fixtures/agreement.pdf'));
+  const card = page.locator('.vd');
+  await expect(card).toBeVisible();
+  await shot(page, 'inspect');
+  const tone = await card.getAttribute('class');
+  if (/is-safe/.test(tone!)) {
+    await expect(card).toContainText('Safe to send');
+  } else {
+    const dl = page.waitForEvent('download');
+    await card.getByRole('button', { name: 'Remove them and save a copy' }).click();
+    expect((await dl).suggestedFilename()).toBe('agreement_clean.pdf');
+  }
+});

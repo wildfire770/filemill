@@ -252,4 +252,6 @@ The page shows the server's `detail` after "Didn't work." in the file's row.
 
 - `POST /api/check/open` (multipart `file`): "Why won't this file open?" Virus-scanned, then read in a worker; unknown, empty and broken files are checked, not refused. Returns a verdict `{tone: safe|careful|dont, label, reason, ev: [..3], next, fix}`; `fix` is `repair_pdf`, `rename:<ext>`, `convert:<format>` or null. Malware returns a `dont` verdict.
 - `POST /api/check/open/fix` (multipart `file`, `fix`): the repaired PDF (`{base}_repaired.pdf`) or the same file with the right ending.
+- `POST /api/check/inspect` (multipart `file`): "Check a document before sending" for .docx/.xlsx/.pptx, PDF and photos. A verdict as above; `fix` is `clean` when FileMill can make a clean copy.
+- `POST /api/check/inspect/clean` (multipart `file`): the clean copy (`{base}_clean.{ext}`).
 - `POST /api/check/report` (JSON `{check, label, reason, evidence}`, signed in): Report to IT. Admins read them at `GET /api/admin/reports`.

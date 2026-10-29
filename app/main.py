@@ -19,7 +19,7 @@ from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import admin_settings, assistants as assistants_mod, audit, auth, checks, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import admin_settings, assistants as assistants_mod, audit, auth, checks, inspect_doc, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -462,6 +462,23 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             shutil.rmtree(job, ignore_errors=True)
             raise
         return send(request, result, job)
+
+    @app.post("/api/check/inspect")
+    async def check_inspect(request: Request, file: UploadFile = File(...)):
+        """Check a document before sending (IK-126)."""
+        note(request, action="check", target="inspect")
+        allowed(tool="inspect")
+        job, src, kind = await accept(request, file)
+        try:
+            return await run_job(inspect_doc.inspect, src, kind, file.filename or "document")
+        finally:
+            shutil.rmtree(job, ignore_errors=True)
+
+    @app.post("/api/check/inspect/clean")
+    async def check_inspect_clean(request: Request, file: UploadFile = File(...)):
+        note(request, action="tool", target="inspect")
+        allowed(tool="inspect")
+        return await process(request, file, inspect_doc.clean_job, file.filename or "document")
 
     @app.get("/api/admin/reports")
     async def admin_reports(request: Request):

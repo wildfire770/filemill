@@ -114,7 +114,7 @@ const CHECKS = [
   { id: 'email', t: 'Is this email real?', rep: 'a suspicious email', job: 'Drag the email in from Outlook.', icon: 'M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8m10-13-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7m14 12 2 2 4-4', soon: true },
   { id: 'link', t: 'Check a link or file', rep: 'a suspicious link or file', job: 'Before you click it or open it.', icon: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71', soon: true },
   { id: 'open', t: 'Why won’t this file open?', rep: 'a file that won’t open', job: 'Drop it here. We’ll find out and fix it if we can.', icon: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM10 10.3c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2M12 17h.01', server: true },
-  { id: 'inspect', t: 'Check a document before sending', rep: 'a document check', job: 'Comments, hidden sheets and personal details.', icon: 'M14 2v4a2 2 0 0 0 2 2h4M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3M5 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM9 18l-1.5-1.5', soon: true },
+  { id: 'inspect', t: 'Check a document before sending', rep: 'a document check', job: 'Comments, hidden sheets and personal details.', icon: 'M14 2v4a2 2 0 0 0 2 2h4M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3M5 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM9 18l-1.5-1.5', server: true },
   { id: 'computer', t: 'About my computer', job: 'Updates, free space and backups.', icon: 'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 21h8M12 17v4', soon: true },
 ];
 const typingIn = t => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
@@ -154,7 +154,7 @@ class App extends Component {
     crTool: location.hash === '#create-password' ? 'password' : null, pwRules: null, pw: { mode: 'phrase', words: 5, sep: '-', caps: 'first', num: true, sym: false, len: 20, upper: true, lower: true, digits: true, symbols: true, look: false, excl: '', theme: 'space', tWords: 5, own: [] },
     pwTh: null, ownText: '', ownFocus: false,
     // Check: the open check, what was pasted, and the verdict.
-    ckTool: /^#check-(scam|open)$/.test(location.hash) ? location.hash.slice(7) : null, ckText: '', ckV: null, ckWhy: false, ckReported: false, ckFile: null, ckBusy: false,
+    ckTool: /^#check-(scam|open|inspect)$/.test(location.hash) ? location.hash.slice(7) : null, ckText: '', ckV: null, ckWhy: false, ckReported: false, ckFile: null, ckBusy: false,
     pwOut: null, pwWhy: false, pwSev: false, pwCount: 10, pwList: [], pwCopied: null, pwErr: '',
     notice: null, noticeHidden: null, lost: false, lostIn: 0,
   };
@@ -194,7 +194,7 @@ class App extends Component {
   onDrop = e => {
     if (!this.hasFiles(e)) return; e.preventDefault(); this.dc = 0; this.setState({ drag: false });
     if (this.state.busy) return;
-    if (this.state.active === 'check' && this.state.ckTool === 'open' && !this.state.view) { const f = (e.dataTransfer.files || [])[0]; if (f) this.runOpen(f); return; }
+    if (this.state.active === 'check' && ['open', 'inspect'].includes(this.state.ckTool) && !this.state.view) { const f = (e.dataTransfer.files || [])[0]; if (f) this.runOpen(f); return; }
     if (this.state.active === 'create' || this.state.active === 'check') this.goArea('convert', false);   // files dropped there are for converting
     const files = [...(e.dataTransfer.files || [])];
     if (files.length) return this.addFiles(files);
@@ -493,6 +493,7 @@ class App extends Component {
       { key: 'add', kind: 'add', icon: P.upload, label: 'Add files', sub: 'Choose files from this computer' },
       ...(s.off.tools.includes('scam') ? [] : [{ key: 'scam', kind: 'check', icon: P.help, label: 'Is this message a scam?', sub: 'Check a text, WhatsApp or Teams message', kw: ['scam', 'phishing', 'fraud', 'suspicious', 'text message', 'whatsapp', 'teams', 'fake', 'is this real'] }]),
       ...(s.off.tools.includes('open') || !server ? [] : [{ key: 'open', kind: 'check', icon: P.file, label: 'Why won’t this file open?', sub: 'Find out what’s wrong with a file, and fix it', kw: ['won’t open', 'wont open', 'cannot open', 'can’t open', 'broken', 'damaged', 'corrupt', 'corrupted', 'repair', 'fix a file'] }]),
+      ...(s.off.tools.includes('inspect') || !server ? [] : [{ key: 'inspect', kind: 'check', icon: P.file, label: 'Check a document before sending', sub: 'Comments, tracked changes, hidden sheets and personal details', kw: ['document inspector', 'before sending', 'tracked changes', 'comments', 'hidden sheet', 'metadata', 'author', 'personal details', 'gps', 'clean copy', 'remove comments'] }]),
       ...(s.off.tools.includes('password') ? [] : [{ key: 'password', kind: 'create', icon: P.key, label: 'Create a password', sub: 'A strong passphrase or password, made on this computer', kw: ['password', 'passphrase', 'new password', 'generate', 'random', 'login'] }]),
       ...(s.aiOn && s.user ? [{ key: 'assistants', kind: 'assistants', icon: P.external, label: 'AI assistants', sub: 'Connect Claude or Copilot with an access key' }] : []),
       ...(s.hasHistory && s.user ? [{ key: 'jobs', kind: 'jobs', icon: P.clock, label: 'Your recent jobs', sub: 'What you converted and edited' }] : []),
@@ -663,7 +664,7 @@ class App extends Component {
   onHash = () => {
     const h = location.hash, area = h === '#edit' ? 'edit' : h.startsWith('#create') ? 'create' : h.startsWith('#check') ? 'check' : 'convert';
     if (area !== this.state.active && !this.state.busy) this.goArea(area);
-    if (area === 'check') { const tool = /^#check-(scam|open)$/.test(h) ? h.slice(7) : null; if (tool !== this.state.ckTool) this.setState({ ckTool: tool, ckV: null }); }
+    if (area === 'check') { const tool = /^#check-(scam|open|inspect)$/.test(h) ? h.slice(7) : null; if (tool !== this.state.ckTool) this.setState({ ckTool: tool, ckV: null }); }
     if (area === 'create') { const tool = h === '#create-password' ? 'password' : null; if (tool !== this.state.crTool) { this.setState({ crTool: tool }); if (tool) this.pwMake(); } }
   };
   // Check (mock "FileMill Check and Fix").
@@ -683,12 +684,13 @@ class App extends Component {
     this.setState({ ckFile: file, ckBusy: true, ckV: null, ckWhy: false, ckReported: false });
     try {
       const fd = new FormData(); fd.append('file', file);
-      const r = await fetch(`${API}/api/check/open`, { method: 'POST', body: fd });
+      const check = this.state.ckTool === 'inspect' ? 'inspect' : 'open';
+      const r = await fetch(`${API}/api/check/${check}`, { method: 'POST', body: fd });
       const d = await r.json().catch(() => ({}));
       if (r.status === 401) E.signedOut();
       if (!r.ok) throw new Error(d.detail || `The server couldn't check this file (error ${r.status}).`);
-      this.setState({ ckV: { ...d, check: 'open', subject: `${file.name} · ${E.kb(file.size)}` } });
-    } catch (e) { this.setState({ ckV: { tone: 'careful', label: 'Couldn’t check it', reason: e.message, ev: [], next: '', check: 'open' } }); }
+      this.setState({ ckV: { ...d, check, subject: `${file.name} · ${E.kb(file.size)}` } });
+    } catch (e) { this.setState({ ckV: { tone: 'careful', label: 'Couldn’t check it', reason: e.message, ev: [], next: '', check: this.state.ckTool } }); }
     finally { this.setState({ ckBusy: false }); }
   }
   async openFix(fix) {
@@ -699,7 +701,7 @@ class App extends Component {
     this.setState({ ckBusy: true });
     try {
       const fd = new FormData(); fd.append('file', file); fd.append('fix', fix);
-      const r = await fetch(`${API}/api/check/open/fix`, { method: 'POST', body: fd });
+      const r = await fetch(`${API}/api/check/${this.state.ckTool === 'inspect' ? 'inspect/clean' : 'open/fix'}`, { method: 'POST', body: fd });
       if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.detail || `The server couldn't fix it (error ${r.status}).`); }
       const name = (/filename\*=UTF-8''([^;]+)/.exec(r.headers.get('content-disposition') || '') || [])[1];
       const blob = await r.blob(), u = URL.createObjectURL(blob), a = document.createElement('a');
@@ -2473,9 +2475,9 @@ class App extends Component {
     const verdictCard = v => { const icon = v.tone === 'safe' ? html`<${Icon} d="m8.5 12 2.5 2.5 4.5-5" size=${30} sw=${2.25}><circle cx="12" cy="12" r="10" /></${Icon}>`
         : v.tone === 'careful' ? html`<${Icon} d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" size=${30} sw=${2.25} />`
         : html`<${Icon} d="M2.6 16.7A2 2 0 0 1 2 15.3V8.7a2 2 0 0 1 .6-1.4l4.7-4.7A2 2 0 0 1 8.7 2h6.6a2 2 0 0 1 1.4.6l4.7 4.7a2 2 0 0 1 .6 1.4v6.6a2 2 0 0 1-.6 1.4l-4.7 4.7a2 2 0 0 1-1.4.6H8.7a2 2 0 0 1-1.4-.6zM15 9l-6 6M9 9l6 6" size=${30} sw=${2.25} />`;
-      const fix = v.fix && v.check === 'open' ? v.fix : null, again = v.check === 'open' ? 'Check another file' : 'Check another message';
+      const isFile = v.check === 'open' || v.check === 'inspect', fix = v.fix && isFile ? v.fix : null, again = isFile ? 'Check another file' : 'Check another message';
       const advice = !fix && v.next && !['Report to IT', 'Check another message', 'Check another file'].includes(v.next) ? v.next : '';
-      const report = !fix && v.tone !== 'safe' && canReport && !st.ckReported && v.check !== 'open' || (v.check === 'open' && v.next === 'Report to IT' && canReport && !st.ckReported);
+      const report = !fix && v.tone !== 'safe' && canReport && !st.ckReported && !isFile || (isFile && v.next === 'Report to IT' && canReport && !st.ckReported);
       return html`<article class=${`vd is-${v.tone}`} role="status" aria-label=${`${v.label}. ${v.reason}`}>
         <div class="vd-top">${icon}<div><strong>${v.label}</strong><p>${v.reason}</p></div></div>
         <div class="vd-body">
@@ -2486,7 +2488,7 @@ class App extends Component {
         </div>
         <div class="vd-btns">${fix ? html`<button type="button" class="btn-go" disabled=${st.ckBusy} onClick=${() => this.openFix(fix)}>${v.next}</button>`
           : report ? html`<button type="button" class="btn-go" onClick=${() => this.reportToIT(v)}>Report to IT</button>`
-          : html`<button type="button" class=${v.tone === 'safe' || st.ckReported ? 'btn-go' : 'btn-sec'} onClick=${() => { this.setState({ ckText: '', ckV: null, ckReported: false, ckFile: null }); setTimeout(() => { const t = document.getElementById(v.check === 'open' ? 'ck-file-btn' : 'ck-text'); if (t) t.focus(); }, 0); }}>${again}</button>`}
+          : html`<button type="button" class=${v.tone === 'safe' || st.ckReported ? 'btn-go' : 'btn-sec'} onClick=${() => { this.setState({ ckText: '', ckV: null, ckReported: false, ckFile: null }); setTimeout(() => { const t = document.getElementById(isFile ? 'ck-file-btn' : 'ck-text'); if (t) t.focus(); }, 0); }}>${again}</button>`}
           ${fix && html`<button type="button" class="link-btn" onClick=${() => this.setState({ ckV: null, ckFile: null })}>Check another file</button>`}
           ${st.ckReported && html`<span class="muted vd-done"><${Icon} d=${P.check} size=${16} sw=${2.5} />Reported. IT can see what you saw.</span>`}
           ${v.tone !== 'safe' && !canReport && !fix && html`<span class="muted vd-done">If you’re unsure, show this to IT.</span>`}</div>
@@ -2496,7 +2498,7 @@ class App extends Component {
   <div class="area-head"><div class="wrap area-head-in"><div>
     ${ckTool && html`<button type="button" class="area-back" onClick=${() => this.openCheck(null)}><${Icon} d="m12 19-7-7 7-7M19 12H5" size=${16} sw=${2.25} />All checks</button>`}
     <h1 id="ck-h">${ckTool ? ckTool.t : 'Check'}</h1>
-    <p>${ckTool ? (ckTool.id === 'scam' ? 'Paste it below. It stays on this computer: nothing is sent or saved.' : 'Drop the file below. FileMill finds out what’s wrong, and fixes it if it can.') : 'Not sure about a message, a link or a file? Pick a check. You’ll get a plain answer and one thing to do next.'}</p></div></div></div>
+    <p>${ckTool ? (ckTool.id === 'scam' ? 'Paste it below. It stays on this computer: nothing is sent or saved.' : ckTool.id === 'inspect' ? 'Drop a Word, Excel, PowerPoint or PDF file, or a photo. FileMill shows what the reader would find, and makes a clean copy.' : 'Drop the file below. FileMill finds out what’s wrong, and fixes it if it can.') : 'Not sure about a message, a link or a file? Pick a check. You’ll get a plain answer and one thing to do next.'}</p></div></div></div>
   <div class="wrap area-main">
     ${signInCard ? html`<div class="card cv-signin">${signInCard}</div>` : !ckTool ? html`<section class="ck-grid" aria-label="Checks">
       ${ckOn.map(c => c.soon ? html`<div key=${c.id} class="ck-tile is-soon" aria-disabled="true"><span class="ck-icon"><${Icon} d=${c.icon} size=${22} /></span>
@@ -2506,13 +2508,13 @@ class App extends Component {
         : html`<button key=${c.id} type="button" class="ck-tile" onClick=${() => this.openCheck(c.id)}><span class="ck-icon"><${Icon} d=${c.icon} size=${22} /></span>
           <span><strong>${c.t}</strong><span class="muted">${c.job}</span></span></button>`)}
     </section>`
-    : ckTool.id === 'open' ? html`<div class="ck-two">
+    : ckTool.id === 'open' || ckTool.id === 'inspect' ? html`<div class="ck-two">
       <section class="adm-panel ck-input" aria-labelledby="ck-in-h">
-        <h2 id="ck-in-h">The file</h2>
+        <h2 id="ck-in-h">${ckTool.id === 'inspect' ? 'The document' : 'The file'}</h2>
         <div class=${`cv-drop ck-drop${st.drag ? ' is-over' : ''}`}>
           <div class="cv-drop-label"><span class="cv-drop-icon"><${Icon} d=${P.upload} size=${28} /></span>
             <strong class="cv-drop-title">${st.ckFile ? st.ckFile.name : 'Drop the file here'}</strong>
-            <span class="muted">${st.ckFile ? `${E.kb(st.ckFile.size)}${st.ckBusy ? ' · checking…' : ''}` : 'Any file: a document, a picture, a PDF or something odd.'}</span></div>
+            <span class="muted">${st.ckFile ? `${E.kb(st.ckFile.size)}${st.ckBusy ? ' · checking…' : ''}` : ckTool.id === 'inspect' ? 'Word, Excel, PowerPoint, PDF or a photo.' : 'Any file: a document, a picture, a PDF or something odd.'}</span></div>
           <div class="cv-drop-btns"><button type="button" id="ck-file-btn" class=${st.ckFile ? 'btn-sec' : 'btn-go'} disabled=${st.ckBusy} onClick=${() => this.ckInput && this.ckInput.click()}>${st.ckFile ? 'Choose another file' : 'Choose a file'}</button></div>
           <input id="ck-file" ref=${el => (this.ckInput = el)} type="file" hidden onChange=${ev => { const f = ev.target.files[0]; ev.target.value = ''; this.runOpen(f); }} />
         </div>
@@ -2785,8 +2787,8 @@ class App extends Component {
         <div><h3>Most used tools</h3>${toolRows.length ? bars(toolRows.slice(0, 5), 'Most used tools') : html`<p class="muted">No jobs yet.</p>`}</div>
       </section>`}`
     : sec === 'tools' ? html`
-      ${[...ED_GROUPS, ['Check', '', ['scam', 'open']], ['Create', '', ['password']]].map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
-        ${ids.map(id => { const t = id === 'combine' ? { id, label: 'Images → one PDF' } : id === 'password' ? { id, label: 'Create a password', sub: 'Made in people’s browsers' } : id === 'scam' ? { id, label: 'Is this message a scam?', sub: 'Checked in people’s browsers' } : id === 'open' ? { id, label: 'Why won’t this file open?', sub: 'Finds out what’s wrong, and fixes what it can' } : TL.find(x => x.id === id); if (!t) return null;
+      ${[...ED_GROUPS, ['Check', '', ['scam', 'open', 'inspect']], ['Create', '', ['password']]].map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
+        ${ids.map(id => { const t = id === 'combine' ? { id, label: 'Images → one PDF' } : id === 'password' ? { id, label: 'Create a password', sub: 'Made in people’s browsers' } : id === 'scam' ? { id, label: 'Is this message a scam?', sub: 'Checked in people’s browsers' } : id === 'open' ? { id, label: 'Why won’t this file open?', sub: 'Finds out what’s wrong, and fixes what it can' } : id === 'inspect' ? { id, label: 'Check a document before sending', sub: 'Comments, hidden sheets, personal details; a clean copy' } : TL.find(x => x.id === id); if (!t) return null;
           const unset = t.engine && !st.engines[t.engine], on = !se.disabled_tools.includes(id), u = usesOf(id);
           return html`<div key=${id} class=${`adm-tool${unset ? ' is-unset' : ''}`}>
             <span class="adm-row-text"><span><strong>${t.label}</strong>${unset && html`<span class="adm-tag">Not set up on this server</span>`}</span><span class="muted">${ED_JOB[id] || t.sub}</span></span>

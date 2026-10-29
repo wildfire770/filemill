@@ -23,7 +23,7 @@ test('overview: health in plain words, then each section from the list', async (
   await expect(page.locator('.adm-card', { hasText: 'Engines' })).toContainText('running');
   await expect(page.locator('.adm-card', { hasText: 'Sign-in' })).toContainText('Trial');
   await shot(page, 'overview');
-  for (const [name, check] of [['Tools & formats', 'Convert to'], ['Files & privacy', 'Largest file'], ['People & limits', 'Jobs at the same time'],
+  for (const [name, check] of [['Tools & formats', 'Convert to'], ['Files & privacy', 'Largest file'], ['People & limits', 'Jobs at the same time'], ['Passwords', 'Example that meets these rules'],
     ['AI assistants', 'Let people connect AI assistants'], ['Usage & savings', 'Jobs over time'], ['Audit log', 'What happened']] as const) {
     await nav(page).getByRole('button', { name }).click();
     await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();

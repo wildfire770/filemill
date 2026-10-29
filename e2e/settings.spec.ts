@@ -203,3 +203,25 @@ test('AI assistants: off until an admin turns them on; people make a key, an ass
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Saved. The changes apply for everyone now.')).toBeVisible();
 });
+
+test('password rules: staff see the note, and what they make follows it (FM-121)', async ({ page, browser }) => {
+  await signIn(page, 'Sam Admin', 'admin-2026');
+  await openSettings(page, 'Passwords');
+  for (let i = 0; i < 12; i++) await page.getByRole('button', { name: 'One character more' }).click();
+  await page.getByRole('checkbox', { name: 'A symbol' }).check();
+  await page.getByRole('switch', { name: 'Allow passphrases' }).click();
+  await expect(page.locator('.adm-preview').last()).toContainText('at least 20 characters with a symbol, and passwords rather than passphrases');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Saved. The changes apply for everyone now.')).toBeVisible();
+
+  const { ctx, page: staff } = await staffPage(browser);
+  await staff.goto('/#create-password');
+  await expect(staff.locator('.pw-rules')).toContainText('at least 20 characters with a symbol');
+  await expect(staff.getByRole('radio', { name: 'Passphrase' })).toBeDisabled();
+  await expect(staff.locator('.pw-out')).toHaveText(/^(?=.*[!@#$%^&*\-_=+?]).{20,}$/);
+  await expect(staff.getByRole('switch', { name: 'Symbols' })).toBeDisabled();
+  await ctx.close();
+
+  await page.getByRole('button', { name: 'Reset all settings to the defaults IT set' }).click();
+  await expect(page.getByText('Back to the defaults IT set.')).toBeVisible();
+});

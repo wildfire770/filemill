@@ -7,6 +7,7 @@ import { saveAll } from './filemill-save.js';
 import * as Q from './filemill-search.js';
 import * as Recent from './filemill-recent.js';
 import * as M from './filemill-motion.js';
+import * as PW from './filemill-password.js';
 
 const API = '';
 const FORCE_BROWSER = new URLSearchParams(location.search).get('mode') === 'browser';
@@ -35,6 +36,7 @@ const P = {
   down: 'm6 9 6 6 6-6',
   search: 'm21 21-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z',
   help: 'M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z',
+  key: 'M15.5 7.5l3 3L22 7l-3-3M21 2l-9.6 9.6M7.5 21a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11Z',
   wifiOff: 'M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 11 5M5 12.9a10 10 0 0 1 3.6-2.2M19 12.9a10 10 0 0 0-1.4-1.1M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M2 2l20 20',
 };
 const Icon = ({ d, size = 18, sw = 2, children }) => html`
@@ -47,8 +49,8 @@ const Wordmark = ({ size = 30 }) => html`
   </span>`;
 
 const PLANNED = [];
-// The header's areas (mock "FileMill App Moments"). Check and Create join when they have tools (IK-150, FM-121).
-const AREAS = [['convert', 'Convert'], ['edit', 'Edit']];
+// The header's areas (mock "FileMill App Moments"). Check joins when it has tools.
+const AREAS = [['convert', 'Convert'], ['edit', 'Edit'], ['create', 'Create']];
 const SHORTCUTS = mac => [['Search tools, jobs and help', mac ? '⌘K' : 'Ctrl+K'], ['Show these shortcuts', '?'], ['Open a file', mac ? '⌘O' : 'Ctrl+O'],
   ['Save the results', mac ? '⌘S' : 'Ctrl+S'], ['Undo', mac ? '⌘Z' : 'Ctrl+Z'], [`Go to ${AREAS.map(a => a[1]).join(' · ')}`, `Alt+1–${AREAS.length}`],
   ['Switch light or dark', 'Alt+T'], ['Close a window', 'Esc']];
@@ -97,13 +99,14 @@ const ED_OPTS = { compress: 'How small?', pdfcompress: 'How small?', resize: 'Ho
 // Admin (mock "FileMill Admin"): one page, a section list on the left.
 const ADM = [['overview', 'Overview', 'Is FileMill healthy, and is it worth it?'], ['tools', 'Tools & formats', 'What staff can use.'],
   ['files', 'Files & privacy', 'How big files can be, and how long anything is kept.'], ['people', 'People & limits', 'Sign-in, fair use and notices.'],
-  ['ai', 'AI assistants', 'Off unless you turn it on.'], ['brand', 'Branding', 'How FileMill looks to your staff.'],
+  ['pw', 'Passwords', 'Rules for “Create a password”. Staff see them as a note above the options.'], ['ai', 'AI assistants', 'Off unless you turn it on.'], ['brand', 'Branding', 'How FileMill looks to your staff.'],
   ['usage', 'Usage & savings', 'Who uses what, and what it saves.'], ['audit', 'Audit log', 'Every job, in plain sentences. Files themselves aren’t kept.']];
-const ADM_SETTINGS = ['tools', 'files', 'people', 'ai', 'usage'];
+const ADM_SETTINGS = ['tools', 'files', 'people', 'pw', 'ai', 'usage'];
 const ago = ts => { const m = Math.max(0, (Date.now() - new Date(ts).getTime()) / 60000);
   return m < 2 ? 'just now' : m < 60 ? `${Math.round(m)} minutes ago` : m < 1440 ? `${Math.round(m / 60)} hour${Math.round(m / 60) === 1 ? '' : 's'} ago` : m < 2 * 1440 ? 'yesterday' : m < 60 * 1440 ? `${Math.round(m / 1440)} days ago` : `${Math.round(m / 43200)} months ago`; };
 // The settings form compared with what's saved, so the save bar knows what changed. Empty and null both mean "the default".
 const sameSetting = (a, b) => Array.isArray(a) || Array.isArray(b) ? [...(a || [])].sort().join() === [...(b || [])].sort().join() : String(a ?? '') === String(b ?? '');
+const EXCL_HINT = "e.g. \" ' \\ |"; // characters some websites refuse in passwords
 const typingIn = t => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 // Tools you work on the page or picture with open full screen in the workspace (FM-118, mock "FileMill Workspace").
 const CANVAS = ['sign', 'redact', 'pages', 'cutout', 'crop', 'blur'];
@@ -117,7 +120,7 @@ const Q_DEFAULT = { jpg: 90, webp: 85 }, DPIS = [[72, '72 · screen'], [200, '20
 
 class App extends Component {
   state = {
-    mode: 'checking', deployed: false, files: [], fmt: null, step: 1, busy: false, theme: null, drag: false, dragN: 0, active: location.hash === '#edit' ? 'edit' : 'convert',
+    mode: 'checking', deployed: false, files: [], fmt: null, step: 1, busy: false, theme: null, drag: false, dragN: 0, active: location.hash === '#edit' ? 'edit' : location.hash.startsWith('#create') ? 'create' : 'convert',
     act: location.hash === '#edit' ? 'edit' : 'convert', tool: null, crop: { ...T.DEFAULTS.crop }, max: T.DEFAULTS.resize.max, quality: T.DEFAULTS.compress.quality, prev: 0, cDrag: null,
     combine: false, merged: null, cropEach: false, cropFrames: {},
     moreOpen: false, cvQ: null, cvDpi: null, cvIco: [16, 32, 48, 256],
@@ -137,6 +140,9 @@ class App extends Component {
     off: { tools: [], formats: [] }, retention: { none: false, recent: true }, recent: [], stEdit: null, stBusy: false, stMsg: '',
     // App moments: the pop-up note (one at a time), the shortcuts overlay, the first-visit welcome.
     note: null, noteVis: false, srNote: '', help: null, welcome: false, retrying: false,
+    // Create a password (FM-121): options, the result, and "Make several".
+    crTool: location.hash === '#create-password' ? 'password' : null, pwRules: null, pw: { mode: 'phrase', words: 5, sep: '-', caps: 'first', num: true, sym: false, len: 20, upper: true, lower: true, digits: true, symbols: true, look: false, excl: '' },
+    pwOut: null, pwWhy: false, pwSev: false, pwCount: 10, pwList: [], pwCopied: null, pwErr: '',
     notice: null, noticeHidden: null, lost: false, lostIn: 0,
   };
   uid = 0; dc = 0; input = null; stage = null;
@@ -149,7 +155,8 @@ class App extends Component {
     this.setState({ engines: s.engines || {}, ocrLangsAll: s.ocrLangs || [], ocrLangs: (s.ocrLangs || []).includes('eng') ? ['eng'] : (s.ocrLangs || []).slice(0, 1) });
     let me = { user: null, history: false };
     if (s.auth !== 'off') { try { me = await E.getJSON(`${API}/api/auth/me`); } catch (e) {} }
-    this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants, notice: s.notice || null, scan: s.scan || null });
+    this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants, notice: s.notice || null, scan: s.scan || null, pwRules: s.passwordRules || null });
+    if (this.state.crTool === 'password') this.pwMake();
     try { this.setState({ noticeHidden: localStorage.getItem('filemill-notice-hidden') }); } catch (e) {}
     if (s.mode === 'server') this.watchServer();
     if (s.retention && !s.retention.recent) Recent.clear(); // IT switched it off: forget what this browser kept
@@ -174,6 +181,7 @@ class App extends Component {
   onDrop = e => {
     if (!this.hasFiles(e)) return; e.preventDefault(); this.dc = 0; this.setState({ drag: false });
     if (this.state.busy) return;
+    if (this.state.active === 'create') this.goArea('convert', false);   // files dropped on Create are for converting
     const files = [...(e.dataTransfer.files || [])];
     if (files.length) return this.addFiles(files);
     const url = E.droppedImageUrl(e.dataTransfer.getData('text/html'), e.dataTransfer.getData('text/uri-list'));
@@ -305,6 +313,7 @@ class App extends Component {
       if (['overview', 'tools', 'usage'].includes(sec) && st.hasHistory) jobs.push(get(`/api/admin/usage?days=${sec === 'usage' ? st.adDays : 30}`).then(d => req === this.adReq && this.setState({ admUse: d })));
       if (sec === 'audit') jobs.push(get('/api/admin/audit').then(d => req === this.adReq && this.setState({ admAudit: d.rows })));
       if (sec === 'brand') jobs.push(get('/api/admin/branding').then(d => { if (req === this.adReq) { this.setState({ adTab: 'branding' }); this.brandLoaded(d); } }));
+      if (sec === 'pw') jobs.push(PW.loadWords(API ? `${API}/` : '').then(() => this.forceUpdate()));
       if (sec === 'ai' && st.auth !== 'off') jobs.push(get('/api/admin/assistants').then(d => req === this.adReq && this.setState({ aiAll: d.keys, aiAllConfirm: false })));
       await Promise.all(jobs);
     } catch (e) { if (req === this.adReq) this.setState({ adErr: e.message }); }
@@ -370,7 +379,8 @@ class App extends Component {
     if (mod && k === 'k') { e.preventDefault(); this.openSearch(); }
     if (st.searchOpen || st.help) return;
     if (mod && k === 'z' && !typing && this.undoFn) { e.preventDefault(); this.undoNote(); }
-    else if (mod && k === 'o' && !st.busy && !st.view) { e.preventDefault(); this.goArea(st.active, false); this.setState({ step: 1 }); setTimeout(() => this.input && this.input.click(), 0); }
+    else if (k === 'r' && !mod && !e.altKey && !typing && st.active === 'create' && st.crTool === 'password' && !st.view) { e.preventDefault(); this.pwMake(); }
+    else if (mod && k === 'o' && !st.busy && !st.view) { e.preventDefault(); this.goArea(st.active === 'create' ? 'convert' : st.active, false); this.setState({ step: 1 }); setTimeout(() => this.input && this.input.click(), 0); }
     else if (mod && k === 's' && this.saveAllNow) { e.preventDefault(); this.saveAllNow(); }
     else if (e.key === '?' && !typing && !mod) { e.preventDefault(); this.setState({ help: 'keys', menu: false }); }
     else if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[1-9]$/.test(e.code) && AREAS[+e.code.slice(5) - 1]) { e.preventDefault(); this.goArea(AREAS[+e.code.slice(5) - 1][0]); }
@@ -403,7 +413,7 @@ class App extends Component {
     if (this.state.busy && id !== this.state.active) return;
     const was = this.state.active;
     this.setState({ view: null, menu: false, active: id, edAll: false, ...(id !== was ? { act: id === 'convert' ? 'convert' : 'edit', tool: null, ws: null, step: 1 } : {}) });
-    try { history.replaceState(null, '', id === 'edit' ? '#edit' : location.pathname + location.search); } catch (e) {}
+    if (!(id === 'create' && location.hash.startsWith('#create'))) { try { history.replaceState(null, '', id === 'edit' || id === 'create' ? `#${id}` : location.pathname + location.search); } catch (e) {} }
     if (scroll) toTop();
   }
   toggleTheme() {
@@ -467,6 +477,7 @@ class App extends Component {
         return { key: id, kind: 'fmt', icon: P.file, label: `Convert to ${f.label}`, sub: f.hint, off: !server && !E.BROWSER_OK.includes(id) }; }),
       ...(s.off.tools.includes('combine') || s.off.formats.includes('pdf') ? [] : [{ key: 'combine', kind: 'combine', icon: P.file, label: 'Images → one PDF', sub: 'Photos and PDFs as one document', off: !server }]),
       { key: 'add', kind: 'add', icon: P.upload, label: 'Add files', sub: 'Choose files from this computer' },
+      ...(s.off.tools.includes('password') ? [] : [{ key: 'password', kind: 'create', icon: P.key, label: 'Create a password', sub: 'A strong passphrase or password, made on this computer', kw: ['password', 'passphrase', 'new password', 'generate', 'random', 'login'] }]),
       ...(s.aiOn && s.user ? [{ key: 'assistants', kind: 'assistants', icon: P.external, label: 'AI assistants', sub: 'Connect Claude or Copilot with an access key' }] : []),
       ...(s.hasHistory && s.user ? [{ key: 'jobs', kind: 'jobs', icon: P.clock, label: 'Your recent jobs', sub: 'What you converted and edited' }] : []),
       ...(admin ? [{ key: 'usage', kind: 'usage', icon: P.clock, label: 'Usage and savings', sub: 'Admin' }, { key: 'branding', kind: 'branding', icon: P.external, label: 'Branding', sub: 'Admin: name, colour and logo' },
@@ -528,6 +539,7 @@ class App extends Component {
     else if (item.kind === 'fmt') this.setState({ act: 'convert', fmt: item.key, combine: false, step: go, view: null });
     else if (item.kind === 'combine') this.setState({ act: 'convert', fmt: 'pdf', combine: true, step: go, view: null });
     else if (item.kind === 'add') { this.setState({ step: 1, view: null }); setTimeout(() => this.input && this.input.click(), 0); }
+    else if (item.kind === 'create') return this.openCreate('password');
     else if (item.kind === 'jobs') return this.openActivity('mine');
     else if (item.kind === 'assistants') return this.openAssistants();
     else if (item.kind === 'usage') return this.openAdmin('usage');
@@ -559,6 +571,7 @@ class App extends Component {
     window.addEventListener('paste', this.onPaste);
     window.addEventListener('filemill-signed-out', this.onSignedOut);
     window.addEventListener('filemill-waiting', this.onWaiting);
+    window.addEventListener('hashchange', this.onHash);
     document.addEventListener('pointerdown', this.onOutside);
     document.addEventListener('keydown', this.onKey);
     this.mq = window.matchMedia && matchMedia('(prefers-color-scheme: dark)');
@@ -575,6 +588,7 @@ class App extends Component {
     window.removeEventListener('paste', this.onPaste);
     window.removeEventListener('filemill-signed-out', this.onSignedOut);
     window.removeEventListener('filemill-waiting', this.onWaiting);
+    window.removeEventListener('hashchange', this.onHash);
     this.clearNote(); clearInterval(this.watchT);
     document.removeEventListener('pointerdown', this.onOutside);
     document.removeEventListener('keydown', this.onKey);
@@ -628,6 +642,39 @@ class App extends Component {
   }
   // Common jobs: set the format, then ask for files.
   cvJob(j) { this.setState({ act: 'convert', fmt: j.fmt, combine: !!j.combine }); setTimeout(() => this.input && this.input.click(), 0); }
+  // The address names the area (#edit, #create, #create-password), so links and Back land in the right place.
+  onHash = () => {
+    const h = location.hash, area = h === '#edit' ? 'edit' : h.startsWith('#create') ? 'create' : 'convert';
+    if (area !== this.state.active && !this.state.busy) this.goArea(area);
+    if (area === 'create') { const tool = h === '#create-password' ? 'password' : null; if (tool !== this.state.crTool) { this.setState({ crTool: tool }); if (tool) this.pwMake(); } }
+  };
+  // Create a password (FM-121): a new one on every change; the company's rules switch options on, never off.
+  async pwMake(o = {}) {
+    const pw = { ...this.state.pw, ...o };
+    this.setState({ pw, pwCopied: null });
+    try {
+      await PW.loadWords(API ? `${API}/` : '');
+      const e = PW.effective(pw, this.state.pwRules), out = PW.make(e);
+      const list = this.state.pwSev ? Array.from({ length: this.state.pwCount }, () => (PW.make(e) || {}).value).filter(Boolean) : [];
+      this.setState({ pwOut: out, pwList: list, pwErr: out ? '' : 'Switch on at least one kind of character.' });
+    } catch (err) { this.setState({ pwErr: err.message }); }
+  }
+  pwCopy(text, which, what = 'Copied') {
+    try { navigator.clipboard.writeText(text); } catch (e) {}
+    this.setState({ pwCopied: which }); this.note(what);
+    clearTimeout(this.pwCt); this.pwCt = setTimeout(() => this.setState({ pwCopied: null }), 2000);
+  }
+  pwSave() {
+    const u = URL.createObjectURL(new Blob([this.state.pwList.join('\r\n') + '\r\n'], { type: 'text/plain' })), a = document.createElement('a');
+    a.href = u; a.download = this.state.pw.mode === 'password' ? 'passwords.txt' : 'passphrases.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+    this.note('Saved. Delete the file once you’ve handed them out.');
+  }
+  openCreate(tool = null) {
+    this.goArea('create');
+    this.setState({ crTool: tool });
+    try { history.replaceState(null, '', tool ? `#create-${tool}` : '#create'); } catch (e) {}
+    if (tool === 'password') this.pwMake();
+  }
   // Removing a file can be undone (IK-145) until its note goes; only then are its previews let go.
   removeFile(f, done) {
     const at = this.state.files.findIndex(x => x.id === f.id), gen = this.gen;
@@ -2338,6 +2385,113 @@ class App extends Component {
   </div>
 </div>`;
 
+
+    // ---- Create (mock "FileMill Create") ------------------------------------------------------------------------------
+    const createPage = (() => {
+    const pwOff = offT.includes('password'), pw = st.pw, R = st.pwRules, e = PW.effective(pw, R), out = st.pwOut, phrase = e.mode === 'phrase';
+    const bnd = out ? PW.band(out.bits) : null;
+    const pwSeg = (label, opts, cur, go, disabled = () => false, why = () => '') => html`<div role="radiogroup" aria-label=${label} class="cv-seg">${opts.map(([v, t]) => html`<button key=${v} type="button" role="radio" aria-checked=${cur === v} class=${cur === v ? 'is-on' : ''} disabled=${disabled(v)} title=${why(v) || undefined} onClick=${() => go(v)}>${t}</button>`)}</div>`;
+    const pwSw = (label, sub, on, go, dis) => html`<div key=${label} class="pw-sw"><span><span class="pw-sw-t">${label}</span><span class="muted">${sub}</span></span><button type="button" role="switch" class="adm-sw" aria-checked=${!!on} aria-label=${label} disabled=${dis} onClick=${go}><span aria-hidden="true"></span></button></div>`;
+    const need = 'Your company asks for this, so it stays on.';
+    const tokens = !out ? [] : phrase ? out.parts.flatMap((w, i) => [i ? html`<span key=${`s${i}`} class="tok-sep">${pw.sep === ' ' ? ' ' : pw.sep}</span>` : null, html`<span key=${`w${i}`} class=${i % 2 ? 'tok-b' : 'tok-a'}>${w}</span>`])
+      : out.parts.map((c, i) => html`<span key=${i} class=${/[0-9]/.test(c) ? 'tok-d' : /[A-Za-z]/.test(c) ? '' : 'tok-s'}>${c}</span>`);
+    const kinds = [['upper', 'Capital letters', 'A to Z', R && R.upper], ['lower', 'Small letters', 'a to z', R && R.lower], ['digits', 'Numbers', '0 to 9', R && R.number], ['symbols', 'Symbols', '! @ # $ % & * and more', R && R.symbol]];
+    const onKinds = kinds.filter(([k]) => e[k]).length;
+    return html`<div class="area-page">
+  <div class="area-head"><div class="wrap area-head-in"><div>
+    ${st.crTool && html`<button type="button" class="area-back" onClick=${() => this.openCreate(null)}><${Icon} d="m12 19-7-7 7-7M19 12H5" size=${16} sw=${2.25} />All Create tools</button>`}
+    <h1 id="cr-h">${st.crTool === 'password' ? 'Create a password' : 'Create'}</h1>
+    <p>${st.crTool === 'password' ? 'Every change makes a new one. Nothing leaves this computer.' : 'Make something new from scratch.'}</p></div></div></div>
+  <div class="wrap area-main">
+    ${!st.crTool || pwOff ? html`<section class="cr-grid" aria-label="Create tools">
+      ${pwOff ? html`<div class="cr-tile is-soon"><span class="cr-icon"><${Icon} d=${P.key} size=${26} /></span><span><strong>Create a password</strong><span class="muted">Switched off by your IT team.</span></span></div>`
+        : html`<button type="button" class="cr-tile" onClick=${() => this.openCreate('password')}><span class="cr-icon"><${Icon} d=${P.key} size=${26} /></span><span><strong>Create a password</strong><span class="muted">A strong passphrase or password, made on this computer.</span></span></button>`}
+      ${[['Diagram or org chart', 'Boxes and lines from a simple list.', 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4'], ['QR code', 'For a poster, a form or a Wi-Fi network.', 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3'],
+        ['Email signature', 'Your name, role and logo, the company way.', 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM6 15c2-3 3-3 4 0s2 3 4 0M16 15h2']].map(([t, job, d]) => html`<div key=${t} class="cr-tile is-soon" aria-disabled="true">
+          <span class="cr-tile-top"><span class="cr-icon"><${Icon} d=${d} size=${26} /></span><span class="adm-tag">Coming later</span></span><span><strong>${t}</strong><span class="muted">${job}</span></span></div>`)}
+    </section>` : html`
+    ${pwSeg('What to make', [['phrase', 'Passphrase'], ['password', 'Password']], e.mode, v => this.pwMake({ mode: v }), v => v === 'phrase' && R && !R.phrase, v => v === 'phrase' && R && !R.phrase ? 'Your company has turned passphrases off' : '')}
+    <div class="pw-two">
+      <div class="pw-col">
+        <section class="adm-panel pw-result" aria-labelledby="res-h">
+          <h2 id="res-h" class="pw-res-label">${phrase ? 'Your new passphrase' : 'Your new password'}</h2>
+          <output class=${`pw-out${phrase ? '' : ' is-pw'}`} tabindex="0" aria-label=${out ? `${phrase ? 'Passphrase' : 'Password'}: ${out.value}` : 'Making one…'}>${st.pwErr ? html`<span class="tok-err">${st.pwErr}</span>` : out ? tokens : '…'}</output>
+          <div class="pw-btns">
+            <button type="button" class=${`btn-go pw-copy${st.pwCopied === 'main' ? ' is-done' : ''}`} disabled=${!out} onClick=${() => this.pwCopy(out.value, 'main')}>${st.pwCopied === 'main' && html`<${Icon} d=${P.check} size=${18} sw=${2.5} />`}${st.pwCopied === 'main' ? 'Copied' : 'Copy'}</button>
+            <button type="button" class="btn-sec pw-again" aria-keyshortcuts="R" onClick=${() => this.pwMake()}><${Icon} d=${P.rotR} size=${18} sw=${2.25} />Make another<kbd>R</kbd></button>
+          </div>
+          ${bnd && html`<div class="pw-strength">
+            <div class="pw-str-row"><span class=${`pw-bars is-${bnd.tone}`} aria-hidden="true">${[1, 2, 3, 4].map(i => html`<span key=${i} class=${i <= bnd.n ? 'on' : ''}></span>`)}</span>
+              <strong class=${`pw-str is-${bnd.tone}`}>${bnd.label}</strong><span>${bnd.sub}</span></div>
+            <button type="button" class="cv-more-btn" aria-expanded=${st.pwWhy} onClick=${() => this.setState({ pwWhy: !st.pwWhy })}><${Icon} d=${P.down} size=${16} sw=${2.5} />Why?</button>
+            ${st.pwWhy && html`<ul class="pw-why">${(phrase ? [`${out.parts.length} words picked at random from a list of 7,776.`] : [`${out.parts.length} characters, each picked at random from ${out.pool}.`]).concat([
+              `That is about ${Math.round(out.bits)} bits of randomness${phrase && (e.num || e.sym) ? ', counting the number and symbol' : ''}.`,
+              `Someone with a stolen password file, trying a million guesses a second, would need ${PW.timeText(out.bits)}.`]).map(t => html`<li key=${t}>${t}</li>`)}</ul>`}
+          </div>`}
+          <span class="muted pw-private"><${Icon} d="M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM7 11V7a5 5 0 0 1 10 0v4" size=${16} sw=${2.25} />Made on this computer. Never sent or saved.</span>
+        </section>
+        <section class="adm-panel pw-sev" aria-labelledby="sev-h">
+          <button type="button" id="sev-h" class="cv-more-btn pw-sev-btn" aria-expanded=${st.pwSev} onClick=${() => this.setState({ pwSev: !st.pwSev }, () => this.pwMake())}><${Icon} d=${P.down} size=${16} sw=${2.5} />Make several<span class="muted">For new starters or shared devices</span></button>
+          ${st.pwSev && html`<div class="pw-sev-body">
+            <div class="pw-sev-top"><span class="cv-seg-label">How many</span>${pwSeg('How many', [[5, '5'], [10, '10'], [20, '20'], [50, '50']], st.pwCount, n => this.setState({ pwCount: n }, () => this.pwMake()))}
+              <span class="pw-sev-btns"><button type="button" class="btn-go small" onClick=${() => this.pwCopy(st.pwList.join('\n'), 'all', `Copied all ${st.pwList.length}`)}>${st.pwCopied === 'all' ? 'Copied all' : `Copy all ${st.pwList.length}`}</button>
+                <button type="button" class="btn-sec small" onClick=${() => this.pwSave()}>Save as .txt</button></span></div>
+            <ol class="pw-list">${st.pwList.map((v, i) => html`<li key=${i}><span class="muted tnum">${i + 1}.</span><span class="pw-list-v">${v}</span>
+              <button type="button" class=${`btn-sec small${st.pwCopied === i ? ' is-done' : ''}`} aria-label=${`Copy ${phrase ? 'passphrase' : 'password'} ${i + 1}`} onClick=${() => this.pwCopy(v, i)}>${st.pwCopied === i ? 'Copied' : 'Copy'}</button></li>`)}</ol>
+          </div>`}
+        </section>
+        <div class="pw-tip"><strong>Use a different one for every account.</strong><span class="muted">Already have one? Checking a password is coming to Check.</span></div>
+      </div>
+      <section class="adm-panel pw-opts" aria-labelledby="opt-h">
+        <h2 id="opt-h">Options</h2>
+        ${R && html`<div class="pw-rules"><${Icon} d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" size=${20} sw=${2.25} /><span>${PW.rulesNote(R, brand.name)}</span></div>`}
+        ${phrase ? html`
+          <div class="pw-opt"><span class="cv-seg-label" id="w-l">Number of words</span>
+            <div role="group" aria-labelledby="w-l" class="pw-step"><button type="button" class="pw-step-btn" aria-label="One word fewer" disabled=${pw.words <= 3} onClick=${() => this.pwMake({ words: pw.words - 1 })}>−</button>
+              <span class="tnum" aria-live="polite">${pw.words}</span><button type="button" class="pw-step-btn" aria-label="One word more" disabled=${pw.words >= 8} onClick=${() => this.pwMake({ words: pw.words + 1 })}>+</button><span class="muted">3 to 8</span></div></div>
+          <div class="pw-opt"><span class="cv-seg-label">Between words</span>
+            <div role="radiogroup" aria-label="Between words" class="pw-seps">${[['-', '-', 'Dash'], ['.', '.', 'Dot'], ['_', '_', 'Underscore'], [' ', 'Space', 'Space'], ['', 'None', 'None']].map(([v, t, a]) => html`<button key=${a} type="button" role="radio" aria-checked=${pw.sep === v} aria-label=${a} class=${pw.sep === v ? 'is-on' : ''} onClick=${() => this.pwMake({ sep: v })}>${t}</button>`)}</div></div>
+          <div class="pw-opt"><span class="cv-seg-label">Capitals</span>
+            ${pwSeg('Capitals', [['none', 'None'], ['first', 'First letters'], ['one', 'One word']], e.caps, v => this.pwMake({ caps: v }), v => v === 'none' && R && R.upper)}
+            ${R && R.upper && html`<span class="muted pw-small">“None” is off: your company needs a capital letter.</span>`}</div>
+          <div class="pw-switches">
+            ${pwSw('Add a number', R && R.number ? need : 'One digit after a word', e.num, () => this.pwMake({ num: !pw.num }), R && R.number)}
+            ${pwSw('Add a symbol', R && R.symbol ? need : 'For sites that insist on one', e.sym, () => this.pwMake({ sym: !pw.sym }), R && R.symbol)}</div>`
+        : html`
+          <div class="pw-opt"><span class="pw-len-top"><label for="pw-len" class="cv-seg-label">Length</label>
+            <input class="text-in pw-len-n" type="number" min=${R ? R.min : 8} max="64" value=${e.len} aria-label="Length in characters" onChange=${ev => { const v = Math.round(+ev.target.value); if (v >= 8 && v <= 64) this.pwMake({ len: v }); else ev.target.value = e.len; }} /></span>
+            <input id="pw-len" class="range" type="range" min=${R ? R.min : 8} max="64" value=${e.len} onInput=${ev => this.pwMake({ len: +ev.target.value })} />
+            <span class="muted pw-small">${R ? `Your company’s minimum is ${R.min}.` : '20 or more is a good habit.'}</span></div>
+          <div class="pw-switches">
+            ${kinds.map(([k, t, sub, req]) => pwSw(t, req ? need : e[k] && onKinds === 1 ? 'Keep at least one kind on.' : sub, e[k], () => this.pwMake({ [k]: !pw[k] }), req || (e[k] && onKinds === 1)))}
+            ${pwSw('Leave out look-alikes', '0 O l 1 I, which are easy to mix up when reading aloud', pw.look, () => this.pwMake({ look: !pw.look }))}</div>
+          <label class="ctl"><span class="cv-seg-label">Leave out these characters</span>
+            <input class="text-in pw-excl" type="text" maxlength="40" placeholder=${EXCL_HINT} value=${pw.excl} onInput=${ev => this.pwMake({ excl: ev.target.value })} />
+            <span class="muted pw-small">Useful when a website won’t accept some symbols.</span></label>`}
+      </section>
+    </div>`}
+  </div>
+</div>`;
+    })();
+    // Admin: Passwords (the rules above), with an example that follows them.
+    const pwRulesNow = se ? { min: +se.pw_min || 8, upper: !!se.pw_upper, lower: !!se.pw_lower, number: !!se.pw_number, symbol: !!se.pw_symbol, phrase: se.pw_phrase !== false } : null;
+    const pwExample = pwRulesNow && st.adSec === 'pw' ? (() => { try { const ex = PW.make(PW.effective({ ...st.pw, mode: pwRulesNow.phrase ? 'phrase' : 'password', words: 4, len: Math.max(pwRulesNow.min, 14) }, pwRulesNow)); return ex; } catch (err) { return null; } })() : null;
+    const pwAdmin = se && html`<section class="adm-panel adm-two" aria-label="Password rules">
+      <div class="adm-col">
+        <div class="pw-opt"><span class="cv-seg-label" id="ml-l">Shortest allowed</span>
+          <div role="group" aria-labelledby="ml-l" class="pw-step"><button type="button" class="pw-step-btn" aria-label="One character fewer" disabled=${(+se.pw_min || 8) <= 8} onClick=${() => setSE({ pw_min: Math.max(8, (+se.pw_min || 8) - 1) })}>−</button>
+            <span class="tnum" aria-live="polite">${+se.pw_min || 8}</span><button type="button" class="pw-step-btn" aria-label="One character more" disabled=${(+se.pw_min || 8) >= 64} onClick=${() => setSE({ pw_min: Math.min(64, (+se.pw_min || 8) + 1) })}>+</button><span class="muted">characters</span></div>
+          <span class="adm-def">Default: no rule (FileMill makes at least 8)${se.pw_min != null && se.pw_min !== '' && html`<button type="button" class="link-btn" onClick=${() => setSE({ pw_min: null })}>Reset to default</button>`}</span></div>
+        <fieldset class="pw-need"><legend class="cv-seg-label">Must include</legend>
+          ${[['pw_upper', 'A capital letter'], ['pw_lower', 'A small letter'], ['pw_number', 'A number'], ['pw_symbol', 'A symbol']].map(([k, t]) => html`<label key=${k}><input type="checkbox" checked=${!!se[k]} onChange=${() => setSE({ [k]: !se[k] })} />${t}</label>`)}</fieldset>
+        <div class="pw-sw"><span><span class="pw-sw-t">Allow passphrases</span><span class="muted">Words joined together. Easier to type, just as strong.</span></span><button type="button" role="switch" class="adm-sw" aria-checked=${se.pw_phrase !== false} aria-label="Allow passphrases" onClick=${() => setSE({ pw_phrase: se.pw_phrase === false })}><span aria-hidden="true"></span></button></div>
+      </div>
+      <div class="adm-col"><span class="cv-seg-label">Example that meets these rules</span>
+        <div class="adm-preview"><output class="pw-ex">${pwExample ? pwExample.value : 'Open this section again to see one.'}</output>
+          ${pwExample && html`<span class="muted pw-small">${PW.band(pwExample.bits).label} ${PW.band(pwExample.bits).sub}</span>`}</div>
+        <div class="adm-preview"><b>Staff will see:</b> ${PW.rulesNote(pwRulesNow, brand.name)}</div>
+      </div>
+    </section>`;
     // ---- Admin (mock "FileMill Admin") -------------------------------------------------------------------------------
     const AS = st.admSet, AU = st.admUse, sec = st.adSec || 'overview', secs = ADM.filter(([id]) => (id !== 'usage' && id !== 'audit') || (AS ? AS.history : true));
     const secInfo = ADM.find(x => x[0] === sec) || ADM[0];
@@ -2435,8 +2589,8 @@ class App extends Component {
         <div><h3>Most used tools</h3>${toolRows.length ? bars(toolRows.slice(0, 5), 'Most used tools') : html`<p class="muted">No jobs yet.</p>`}</div>
       </section>`}`
     : sec === 'tools' ? html`
-      ${ED_GROUPS.map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
-        ${ids.map(id => { const t = id === 'combine' ? { id, label: 'Images → one PDF' } : TL.find(x => x.id === id); if (!t) return null;
+      ${[...ED_GROUPS, ['Create', '', ['password']]].map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
+        ${ids.map(id => { const t = id === 'combine' ? { id, label: 'Images → one PDF' } : id === 'password' ? { id, label: 'Create a password', sub: 'Made in people’s browsers' } : TL.find(x => x.id === id); if (!t) return null;
           const unset = t.engine && !st.engines[t.engine], on = !se.disabled_tools.includes(id), u = usesOf(id);
           return html`<div key=${id} class=${`adm-tool${unset ? ' is-unset' : ''}`}>
             <span class="adm-row-text"><span><strong>${t.label}</strong>${unset && html`<span class="adm-tag">Not set up on this server</span>`}</span><span class="muted">${ED_JOB[id] || t.sub}</span></span>
@@ -2466,6 +2620,7 @@ class App extends Component {
         <div class="adm-row"><div class="adm-row-text"><label for="f-notice">Notice for everyone</label><span>${se.notice ? 'Shows at the top of every page until you clear it. People can hide it for themselves.' : 'No notice. Use it for things like an upgrade tonight.'}</span></div>
           <input id="f-notice" class="text-in adm-notice" type="text" maxlength="200" placeholder="e.g. FileMill is being upgraded tonight, 18:00 to 18:30." value=${se.notice ?? ''} onInput=${e => setSE({ notice: e.target.value })} /></div>
       </section>`
+    : sec === 'pw' ? pwAdmin
     : sec === 'ai' ? aiAdmin
     : sec === 'brand' ? (brandForm || html`<p class="muted">Loading…</p>`)
     : sec === 'usage' ? html`
@@ -2543,7 +2698,7 @@ class App extends Component {
           <span class="brand-text"><strong>${brand.name}</strong><span>${brand.strip || 'Files, with FileMill'}</span></span>`
         : html`${brand.logo && html`<img class="brand-logo" src=${`${API}/api/brand/logo?v=${brand.rev || 0}`} alt="" />`}<${Wordmark} size=${30} />`}</a>
     <nav aria-label="Main" class="nav">
-      ${AREAS.map(([id, label], i) => html`<a key=${id} href=${id === 'edit' ? '#edit' : './'} aria-current=${st.active === id ? 'page' : undefined} aria-keyshortcuts=${`Alt+${i + 1}`}
+      ${AREAS.map(([id, label], i) => html`<a key=${id} href=${id === 'convert' ? './' : `#${id}`} aria-current=${st.active === id && !st.view ? 'page' : undefined} aria-keyshortcuts=${`Alt+${i + 1}`}
         onClick=${e => { e.preventDefault(); this.goArea(id); }}>${label}${id === 'edit' && needsServer && st.mode !== 'checking' && html`<span class="nav-dot" title="Some tools need the server" aria-label="Some tools need the server"></span>`}</a>`)}
     </nav>
     <span class="nav-end">
@@ -2591,6 +2746,7 @@ ${activity || assistantsPage || adminPage || wsView}
 ${keyDialog}
 ${!activity && !assistantsPage && !adminPage && !wsView && st.active === 'convert' && convertPage}
 ${!activity && !assistantsPage && !adminPage && !wsView && st.active === 'edit' && editPage}
+${!activity && !assistantsPage && !adminPage && !wsView && st.active === 'create' && createPage}
 </main>
 
 <footer class="wrap foot">

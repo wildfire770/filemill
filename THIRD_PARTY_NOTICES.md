@@ -37,6 +37,11 @@ FileMill is licensed under the GNU Affero General Public License v3.0 (see `LICE
 | Uvicorn | BSD-3-Clause |
 | Pydantic, pydantic-core | MIT |
 | python-multipart | Apache-2.0 |
+| extract-msg (Outlook .msg in "Is this email real?") | GPL-3.0, compatible with FileMill's AGPL-3.0 |
+| pcodedmp (needed by extract-msg) | GPL-3.0 |
+| oletools, olefile, ebcdic, easygui (needed by extract-msg) | BSD |
+| msoffcrypto-tool, compressed-rtf, red-black-tree-mod, colorclass, lark, beautifulsoup4, soupsieve, tzlocal (needed by extract-msg) | MIT |
+| RTFDE (needed by extract-msg) | LGPL-3.0, used unmodified as a library |
 
 Development only (not in the image): pytest (MIT), httpx2 (BSD-3-Clause), Playwright (Apache-2.0).
 

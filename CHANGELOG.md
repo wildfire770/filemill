@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### 2026-10-29
+
+#### Added
+- **App moments** (FM-122, from the Claude Design mock): a new header with the company's mark, Convert and Edit, search and your account; a clearer sign-in; filters and "Do it again" on Your recent jobs; Ctrl+K that understands "under 2 MB" or "pages 3 to 5"; a card when the server can't be reached (it tries again by itself) or a job fails; a friendly page-not-found; a notice admins can show everyone; a first-visit welcome; `?` for keyboard shortcuts; Try a sample; and pop-up notes with Undo (Ctrl+Z) after removing a file, an AI key or saving settings.
+
 ### 2026-10-27
 
 #### Added

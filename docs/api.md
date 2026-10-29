@@ -8,8 +8,9 @@ Same-origin JSON and multipart. The front end depends on these paths and shapes,
 200 {"ok": true, "deployed": false,
      "engines": {"heic": true, "pdf": true, "office": false, "media": false},
      "editor": {"url": "https://pdf.corp.example.com/", "label": "Advanced editor"},
-     "limits": {"max_mb": 50, "max_pixels": 80000000, "ttl_min": 60},
+     "limits": {"max_mb": 50, "max_pixels": 80000000, "ttl_min": 60, "session_hours": null},   # session_hours when sign-in is on
      "scan": {"enabled": true, "ok": true},
+     "notice": null,   # the admin's notice for everyone (Settings), or null
      "ocr_langs": ["eng"]}   # engines also has "ocr": true when Tesseract and OCRmyPDF are installed (FM-059, FM-112)
 ```
 

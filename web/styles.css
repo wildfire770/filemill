@@ -924,3 +924,15 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .nf-code { font-size: 13px; font-weight: 700; }
 .nf-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .nf-btns a { text-decoration: none; }
+.welcome-btns { align-items: center; }
+.welcome-keys { font-size: 13px; }
+.welcome-keys kbd, .smp-ext { font-family: var(--mono); }
+.welcome-keys kbd { padding: 1px 6px; border-radius: 5px; background: var(--color-base-300); }
+.smp-lead { margin: 0; font-size: 13px; line-height: 1.45; }
+.smp { padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--color-base-100); color: var(--color-base-content); font: inherit; display: flex; gap: 12px; align-items: center; text-align: left; cursor: pointer; transition: background-color var(--dur-1); }
+.smp:hover { background: var(--color-base-200); }
+.smp-ext { flex: none; width: 56px; height: 56px; border-radius: 8px; background: repeating-linear-gradient(135deg, var(--color-base-300) 0 6px, var(--color-base-200) 6px 12px); display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--muted); }
+.smp-text { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.smp-text strong { font-size: 14px; }
+.smp-try { font-weight: 700; color: var(--brand); }
+.drop-sample { font-size: 14px; color: var(--color-base-content); } /* not the brand colour: a company colour may be too light on the drop zone */

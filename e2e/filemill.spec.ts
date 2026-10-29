@@ -1263,3 +1263,25 @@ test('an unknown address gets a friendly page', async ({ page }) => {
   await page.getByRole('link', { name: 'Go to FileMill' }).click();
   await expect(page.getByRole('heading', { name: /Convert work files/ })).toBeVisible();
 });
+
+test('try a sample: a made-up file opens in the tool it shows off', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('article', { name: 'Welcome to FileMill' }).getByRole('button', { name: 'Try a sample' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Try a sample' });
+  await expect(dlg).toBeVisible();
+  await shot(page, 'try-sample');
+  await dlg.getByRole('button', { name: /A contract/ }).click();
+  await expect(dlg).toHaveCount(0);
+  await expect(page.getByText('Sign a PDF opens in the editor')).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Welcome to FileMill' })).toHaveCount(0);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'No file to hand? Try a sample' }).click();
+  await page.getByRole('dialog', { name: 'Try a sample' }).getByRole('button', { name: /A photo/ }).click();
+  await expect(page.getByRole('button', { name: 'Convert 1 file to JPG' })).toBeVisible();
+});
+
+test('browser mode offers no samples (they need the server)', async ({ page }) => {
+  await page.goto('/?mode=browser');
+  await expect(page.getByRole('article', { name: 'Welcome to FileMill' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Try a sample/ })).toHaveCount(0);
+});

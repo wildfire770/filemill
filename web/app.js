@@ -60,6 +60,12 @@ const HELP = [
   { t: 'Why did my result disappear?', sub: 'Results are deleted from the server after a while. Save what you need, or do it again.', kw: ['gone', 'expired', 'deleted', 'disappeared', 'lost', 'save again'] },
   { t: 'Is my file kept or shared?', sub: 'No. Files are deleted after the job and never leave the company’s server.', kw: ['private', 'safe', 'kept', 'shared', 'privacy', 'secure'] },
 ];
+// "Try a sample" (mock "FileMill App Moments" §6): made-up files in web/samples (tests/fixtures/make_samples.py).
+const SAMPLES = [
+  { id: 'photo', t: 'A photo', f: 'Garden fence.heic', meta: 'Garden fence.heic · 480 KB', ext: 'HEIC', type: 'image/heic' },
+  { id: 'letter', t: 'A scanned letter', f: 'Letter from council.pdf', meta: 'Letter from council.pdf · 1 page', ext: 'PDF', type: 'application/pdf' },
+  { id: 'contract', t: 'A contract', f: 'Tenancy agreement.pdf', meta: 'Tenancy agreement.pdf · 6 pages', ext: 'PDF', type: 'application/pdf' },
+];
 const typingIn = t => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 // Tools you work on the page or picture with open full screen in the workspace (FM-118, mock "FileMill Workspace").
 const CANVAS = ['sign', 'redact', 'pages', 'cutout', 'crop', 'blur'];
@@ -334,6 +340,28 @@ class App extends Component {
     const t = (this.state.theme || (prefersDark() ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem('filemill-theme', t); } catch (e) {}
     M.swap(() => new Promise(r => this.setState({ theme: t }, r)), 'theme');
+  }
+  // What each sample opens, given what this server has: the letter goes to Copy text when there's text recognition.
+  samples() {
+    const s = this.state, off = id => s.off.tools.includes(id);
+    if (s.mode !== 'server') return [];
+    return SAMPLES.map(x => ({ ...x, go: x.id === 'photo' ? (s.off.formats.includes('jpg') ? null : { act: 'convert', fmt: 'jpg', combine: false, tool: null, label: 'Try HEIC → JPG' })
+      : x.id === 'letter' ? (s.engines.ocr && !off('text') ? { act: 'edit', tool: 'text', label: 'Try Copy text' } : !off('pdfcompress') ? { act: 'edit', tool: 'pdfcompress', label: 'Try Compress PDF' } : null)
+      : !off('sign') ? { act: 'edit', tool: 'sign', label: 'Try Sign a PDF' } : null })).filter(x => x.go);
+  }
+  async trySample(x) {
+    this.setState({ help: null }); this.dismissWelcome();
+    try {
+      const r = await fetch(`samples/${encodeURIComponent(x.f)}`);
+      if (!r.ok) throw new Error();
+      const file = new File([await r.blob()], x.f, { type: x.type, lastModified: Date.now() });
+      this.startOver();
+      const { label, ...go } = x.go;
+      this.setState({ ...go, view: null, active: 'convert' });
+      toTop();
+      await this.addFiles([file]);
+      this.setState({ step: 2 });
+    } catch (e) { this.note('Couldn’t load the sample. Try again.'); }
   }
   dismissWelcome() { try { localStorage.setItem('filemill-welcomed', '1'); } catch (e) {} this.setState({ welcome: false }); }
   async retryServer() {
@@ -1735,6 +1763,7 @@ class App extends Component {
     }
 
     const toggleTheme = () => this.toggleTheme();
+    const sampleList = this.samples();
     const next1Label = !n ? 'Add a file to continue' : isEdit && tool ? `Next: ${tool.pdf ? `${tool.want} the PDF` : (tool.lower || tool.label.toLowerCase())}` : 'Next: choose what to do';
     const runLabel = isEdit ? (!tool ? 'Pick a tool first' : tool.id === 'pages' ? (m > 1 ? `Save ${m} new PDFs` : 'Save as new PDF') : tool.id === 'blur' ? (blurFiles ? `${({ blur: 'Blur', pixelate: 'Pixelate', box: 'Cover' })[st.blurStyle]} ${blurFiles} picture${blurFiles === 1 ? '' : 's'}` : 'Mark something to hide') : tool.id === 'sign' ? (!st.sg.sig ? 'Make your signature first' : !sgFiles ? 'Place your signature first' : sgFiles === 1 ? 'Sign and save as new PDF' : `Sign ${sgFiles} PDFs`) : tool.id === 'redact' ? (redTotal ? `Redact ${redTotal} area${redTotal === 1 ? '' : 's'}` : 'Mark something to redact') : `${tool.verb} ${mPlural}`) : merging ? `Combine ${plural} into one PDF` : (fmt ? `Convert ${plural} to ${fmt.label}` : 'Pick a format first');
     const busyTitle = st.merged ? `Combining ${st.merged.count} files…` : `${isEdit && tool ? BUSY_VERB[tool.id] : 'Converting'} ${Math.min(settled + 1, jobsList.length)} of ${jobsList.length}…`;
@@ -1980,8 +2009,9 @@ ${!activity && !assistantsPage && !wsView && html`<section id="convert" class="h
         <li><span class="welcome-n">2</span><strong>Add your file</strong><span class="muted">Drop it in, or choose it from your computer.</span></li>
         <li><span class="welcome-n">3</span><strong>Save the result</strong><span class="muted">${noKeep ? 'Nothing is kept on the server.' : st.mode === 'server' ? `It’s deleted from FileMill after ${ttlText}.` : 'Nothing leaves this computer.'}</span></li>
       </ol>
-      <div class="welcome-btns"><button type="button" class="btn-go" onClick=${() => this.dismissWelcome()}>Got it</button>
-        <button type="button" class="btn-sec" onClick=${() => this.setState({ help: 'keys' })}>Keyboard shortcuts</button></div>
+      <div class="welcome-btns">${sampleList.length > 0 && html`<button type="button" class="btn-go" onClick=${() => this.setState({ help: 'samples' })}>Try a sample</button>`}
+        <button type="button" class=${sampleList.length ? 'btn-sec' : 'btn-go'} onClick=${() => this.dismissWelcome()}>Got it</button>
+        <span class="muted welcome-keys">Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
     </article>`}
 
     <div class="hero-copy">
@@ -2018,6 +2048,7 @@ ${!activity && !assistantsPage && !wsView && html`<section id="convert" class="h
             <span class="drop-title">${st.files.length ? 'Drop more files anywhere' : 'Drag files anywhere on this page'}</span>
             <button type="button" class="btn-pick" onClick=${() => this.input && this.input.click()}>${st.files.length ? 'Add more files' : 'Choose files'}</button>
             ${!st.files.length && html`<span class="drop-hint">HEIC (iPhone), PNG, JPG, WEBP, GIF, BMP, TIFF${st.mode === 'server' ? ', ICO or PDF' : ' or ICO'}. You can also paste with Ctrl+V.</span>`}
+            ${!st.files.length && sampleList.length > 0 && html`<button type="button" class="link-btn drop-sample" onClick=${() => this.setState({ help: 'samples' })}>No file to hand? Try a sample</button>`}
             <input ref=${el => (this.input = el)} type="file" multiple hidden onChange=${e => { this.addFiles([...e.target.files]); e.target.value = ''; }} />
           </div>
           <ul class="files" aria-live="polite">
@@ -2332,6 +2363,16 @@ ${!activity && !assistantsPage && !wsView && html`<section id="convert" class="h
 </footer>
 
 ${searchBox}
+${st.help === 'samples' && html`<div class="search-backdrop" onPointerDown=${e => { if (e.target === e.currentTarget) this.setState({ help: null }); }}>
+  <div class="keys-dlg" role="dialog" aria-modal="true" aria-labelledby="smp-h" tabindex="-1" ref=${el => { if (el && !el.contains(document.activeElement)) el.focus(); }}
+    onKeyDown=${e => { if (e.key === 'Escape') { e.stopPropagation(); this.setState({ help: null }); } }}>
+    <div class="keys-top"><h2 id="smp-h">Try a sample</h2><button type="button" class="keys-x" aria-label="Close" onClick=${() => this.setState({ help: null })}><kbd>Esc</kbd></button></div>
+    <p class="muted smp-lead">Made-up files, safe to play with. Nothing is shared.</p>
+    ${sampleList.map(x => html`<button key=${x.id} type="button" class="smp" onClick=${() => this.trySample(x)}>
+      <span class="smp-ext" aria-hidden="true">${x.ext}</span>
+      <span class="smp-text"><strong>${x.t}</strong><span class="muted">${x.meta}</span><span class="smp-try">${x.go.label}</span></span></button>`)}
+  </div>
+</div>`}
 ${st.help === 'keys' && html`<div class="search-backdrop" onPointerDown=${e => { if (e.target === e.currentTarget) this.setState({ help: null }); }}>
   <div class="keys-dlg" role="dialog" aria-modal="true" aria-labelledby="keys-h" tabindex="-1" ref=${el => { if (el && !el.contains(document.activeElement)) el.focus(); }}
     onKeyDown=${e => { if (e.key === 'Escape') { e.stopPropagation(); this.setState({ help: null }); } }}>

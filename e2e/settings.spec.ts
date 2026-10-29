@@ -97,7 +97,7 @@ test('recent results: after a reload they can be saved again, and signing out cl
   expect((await download).suggestedFilename()).toBe('photo_rotated.png');
   await page.locator('.who').click();
   await page.locator('.who-menu').getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByRole('heading', { name: 'Sign in to FileMill' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await signIn(page, 'Lee Recent', 'pilot-2026');
   await expect(page.locator('.recent')).toHaveCount(0);
 });
@@ -186,9 +186,10 @@ test('AI assistants: off until an admin turns them on; people make a key, an ass
   expect(names).toContain('convert');
   expect(names).not.toContain('trace');
 
-  await staff.locator('.ai-keys').getByRole('button', { name: 'Remove', exact: true }).click();
-  await staff.getByRole('alertdialog').getByRole('button', { name: 'Remove key' }).click();
-  await expect(staff.getByText('No keys yet')).toBeVisible();
+  await staff.locator('.ai-keys').getByRole('button', { name: /^Remove / }).click();
+  await expect(staff.locator('.note-pop')).toContainText('Key removed');
+  // The key stops working once the note (and its Undo) has gone.
+  await expect(staff.getByText('No keys yet')).toBeVisible({ timeout: 10_000 });
   expect((await call('ping')).status()).toBe(401);
   await ctx.close();
 

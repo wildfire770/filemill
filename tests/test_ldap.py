@@ -79,7 +79,7 @@ def test_refusals_look_the_same(directory, tmp_path, user, password):
     with app_with(tmp_path, **SEARCH) as c:
         r = login(c, user, password)
         assert r.status_code == 401
-        assert r.json()["detail"] == "That username or password isn't right."
+        assert r.json()["detail"] == "That username or password didn't work. Use the same ones as for your computer."
 
 
 def test_allowed_group(directory, tmp_path):

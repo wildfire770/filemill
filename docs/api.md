@@ -125,7 +125,7 @@ History routes return 404 when sign-in is off or `FILEMILL_HISTORY_DAYS=0`; bran
 
 | Sign-in case | Status | `detail` |
 | --- | --- | --- |
-| Wrong password (LDAP), unknown user, empty password or a username with other characters | 401 | `That username or password isn't right.` (the same text for all, so it doesn't reveal which usernames exist) |
+| Wrong password (LDAP), unknown user, empty password or a username with other characters | 401 | `That username or password didn't work. Use the same ones as for your computer.` (the same text for all, so it doesn't reveal which usernames exist) |
 | Wrong trial password | 401 | `That trial password isn't right.` |
 | Trial name under 2 or over 60 characters | 400 | `Type your name (2 to 60 characters).` |
 | Not in `FILEMILL_LDAP_ALLOWED_GROUP` | 403 | `Your account isn't set up to use FileMill. Ask IT to add you to the FileMill group.` |

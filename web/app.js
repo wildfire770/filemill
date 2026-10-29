@@ -137,11 +137,11 @@ class App extends Component {
       this.setState(s => ({ files: [...s.files, { id: ++this.uid, name: E.nameFromUrl(url), status: 'rejected', err: e.message, thumb: '' }] }));
     }
   }
-  onSignedOut = () => { if (this.state.user) this.setState({ user: null, view: null, menu: false, signIn: { u: this.state.user.name, p: '', err: 'Your session ended. Sign in again to carry on.', busy: false } }); };
+  onSignedOut = () => { if (this.state.user) this.setState({ user: null, view: null, menu: false, signIn: { u: this.state.user.name, p: '', err: '', ended: true, busy: false } }); };
   async signInNow(e) {
     e.preventDefault();
     const { u, p } = this.state.signIn;
-    this.setState(s => ({ signIn: { ...s.signIn, busy: true, err: '' } }));
+    this.setState(s => ({ signIn: { ...s.signIn, busy: true, err: '', ended: false } }));
     try {
       const me = await E.postJSON(`${API}/api/auth/login`, { username: u, password: p });
       this.setState({ user: me.user, hasHistory: !!me.history, signIn: { u: '', p: '', err: '', busy: false } });
@@ -211,6 +211,12 @@ class App extends Component {
         ai: { ...(s.ai || { enabled: true }), keys: [{ id: k.id, name: k.name, tail: k.tail, created: k.created, last_used: null }, ...((s.ai && s.ai.keys) || [])] } }));
     } catch (e) { this.setState({ aiErr: e.message }); }
     this.setState({ aiBusy: false });
+  }
+  // Removing a key (mock "FileMill App Moments" §3) takes effect when its note goes, so Undo can keep it.
+  aiRevoke(k) {
+    this.setState({ aiGone: k.id });
+    this.note('Key removed', () => this.setState({ aiGone: null }));
+    this.undoGone = () => this.aiRemove(`/api/assistants/keys/${k.id}/remove`).then(() => this.setState(s => s.aiGone === k.id ? { aiGone: null } : null));
   }
   closeKeyDialog() { this.aiFocused = false; this.setState({ aiDlg: null, aiCopied: null, aiErr: '' }); }
   async aiRemove(url, admin = false) {
@@ -1308,16 +1314,26 @@ class App extends Component {
     const needSignIn = st.mode === 'server' && st.auth !== 'off' && !st.user;
     const si = st.signIn, trialMode = st.auth === 'trial';
     const setSI = o => this.setState(s => ({ signIn: { ...s.signIn, ...o } }));
-    const signInCard = needSignIn && html`<form class="signin" onSubmit=${e => this.signInNow(e)}>
-      <div class="signin-head"><h2>Sign in to FileMill</h2>
-        <p>${trialMode ? 'This is a trial. Type your name and the trial password IT gave you.' : 'Use your usual work username and password.'}</p></div>
+    const capsCheck = e => { const c = !!(e.getModifierState && e.getModifierState('CapsLock')); if (c !== !!si.caps) setSI({ caps: c }); };
+    const hrs = st.limits && st.limits.session_hours;
+    // Sign-in (mock "FileMill App Moments" §2): errors and the signed-out notice say what to do next.
+    const signInCard = needSignIn && html`<form class="signin" id="signin" aria-labelledby="si-h" onSubmit=${e => this.signInNow(e)}>
+      <div class="signin-head">
+        ${brand.logo ? html`<img class="brand-logo" src=${`${API}/api/brand/logo?v=${brand.rev || 0}`} alt="" />` : html`<span class="brand-sq big" aria-hidden="true">${(brand.name || 'FileMill').trim()[0].toUpperCase()}</span>`}
+        <span><h2 id="si-h">Sign in</h2><span class="muted">${brand.name ? `${brand.name} · FileMill` : 'FileMill'}</span></span></div>
+      ${si.ended && html`<div role="status" class="si-ended"><b>${hrs ? `You were signed out after ${hrs} hour${hrs === 1 ? '' : 's'}.` : 'You were signed out.'}</b> This keeps your files safe on shared computers. Sign in to carry on.</div>`}
+      ${!si.ended && html`<p class="muted si-lead">${trialMode ? 'This is a trial. Type your name and the trial password IT gave you.' : 'Use your usual work username and password.'}</p>`}
+      ${si.err && html`<div role="alert" class="si-err"><${Icon} size=${20} sw=${2.25}><circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" /></${Icon}><span>${si.err}</span></div>`}
       <label class="ctl"><span class="field-label">${trialMode ? 'Your name' : 'Username'}</span>
-        <input class="text-in" type="text" name="username" autocomplete=${trialMode ? 'name' : 'username'} spellcheck="false" required value=${si.u} onInput=${e => setSI({ u: e.target.value })} /></label>
+        <input class="text-in" type="text" name="username" autocomplete=${trialMode ? 'name' : 'username'} spellcheck="false" required value=${si.u} onInput=${e => setSI({ u: e.target.value })} aria-describedby="si-u-hint" />
+        <span class="rd-hint" id="si-u-hint">${trialMode ? 'Your own name, so your jobs are yours.' : 'The name you use to log on to your computer.'}</span></label>
       <label class="ctl"><span class="field-label">${trialMode ? 'Trial password' : 'Password'}</span>
-        <input class="text-in" type="password" name="password" autocomplete="current-password" required value=${si.p} onInput=${e => setSI({ p: e.target.value })} /></label>
-      ${si.err && html`<div role="alert" class="rn-warn">${si.err}</div>`}
-      <button type="submit" class="btn-go" disabled=${si.busy || !si.u.trim() || !si.p}>${si.busy ? 'Signing in…' : 'Sign in'}</button>
-      <p class="signin-note">${trialMode ? 'Trial sign-in: FileMill takes your name on trust, so use it only for the pilot.' : 'FileMill checks your password with the company directory and never stores it.'}</p>
+        <span class="si-pw"><input class="text-in" type=${si.show ? 'text' : 'password'} name="password" autocomplete="current-password" required value=${si.p} aria-invalid=${si.err ? 'true' : undefined}
+          aria-describedby=${si.caps ? 'si-caps' : undefined} onInput=${e => setSI({ p: e.target.value })} onKeyUp=${capsCheck} onKeyDown=${capsCheck} />
+          <button type="button" class="btn-sec si-show" aria-pressed=${!!si.show} onClick=${() => setSI({ show: !si.show })}>${si.show ? 'Hide' : 'Show'}</button></span>
+        ${si.caps && html`<span class="si-caps" id="si-caps"><${Icon} d="m12 4-8 8h4v4h8v-4h4zM8 20h8" size=${16} sw=${2.25} />Caps Lock is on.</span>`}</label>
+      <button type="submit" class="btn-go si-go" disabled=${si.busy || !si.u.trim() || !si.p}>${si.busy ? 'Signing in…' : 'Sign in'}</button>
+      <p class="signin-note">${trialMode ? 'Trial sign-in: FileMill takes your name on trust, so use it only for the pilot.' : 'Forgotten your password? Change it the way you would for your computer, then come back. FileMill checks it with the company directory and never stores it.'}</p>
     </form>`;
     const initials = st.user ? st.user.display.split(/[\s.@_-]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') : '';
     const jobLabel = r => r.action === 'convert' ? `Convert to ${(r.target || '').toUpperCase()}` : r.action === 'tool' ? ((T.TOOLS.find(t => t.id === r.target) || {}).label || r.target)
@@ -1375,18 +1391,13 @@ class App extends Component {
             <p class="muted">Create a key, then paste it into your assistant's settings. FileMill walks you through it.</p>
             <button type="button" class="chip" disabled=${aiOff} onClick=${() => this.setState({ aiDlg: { stage: 'name', name: '', tab: 'claude' }, aiErr: '' })}>Create your first key</button>
           </div>`
-        : html`<ul class="ai-keys">${ai.keys.map(k => html`<li key=${k.id}>
+        : html`<ul class="ai-keys">${ai.keys.filter(k => k.id !== st.aiGone).map(k => html`<li key=${k.id}>
             <div class="ai-key">
               <span class="ai-icon small"><${Icon} d=${keyIcon} size=${19} /></span>
               <span class="ai-key-text"><span><strong>${k.name}</strong>${k.id === st.aiNew && html`<span class="ai-new">New</span>`}</span>
                 <span class="muted tnum">Created ${day(k.created)} · ${k.last_used ? `Last used ${day(k.last_used)}` : 'Not used yet'} · Ends in ${k.tail}</span></span>
-              ${st.aiConfirm !== k.id && html`<button type="button" class="chip" onClick=${() => this.setState({ aiConfirm: k.id })}>Remove</button>`}
+              <button type="button" class="chip is-danger" aria-label=${`Remove ${k.name}`} onClick=${() => this.aiRevoke(k)}>Remove</button>
             </div>
-            ${st.aiConfirm === k.id && html`<div role="alertdialog" aria-label=${`Remove ${k.name}`} class="ai-confirm">
-              <span>Remove this key? <strong>${k.name}</strong> will stop working right away.</span>
-              <span class="ai-confirm-btns"><button type="button" class="chip" onClick=${() => this.setState({ aiConfirm: null })}>Keep it</button>
-                <button type="button" class="chip is-danger-fill" onClick=${() => this.aiRemove(`/api/assistants/keys/${k.id}/remove`)}>Remove key</button></span>
-            </div>`}
           </li>`)}</ul>`}
       </section>
       <p class="muted ai-foot">Your assistant can only do what you can do in FileMill, and only with the tools your admin allows. Each job shows up in your recent jobs.</p>
@@ -1571,16 +1582,32 @@ class App extends Component {
       </div>
     </div>`;
     const rowsOf = (rows, who) => html`<div class="act-table" role="table" aria-label=${who ? 'Audit log' : 'Your recent jobs'}>
-      <div class=${`act-row act-head${who ? ' who' : ''}`} role="row"><span role="columnheader">Time</span>${who && html`<span role="columnheader">User</span>`}<span role="columnheader">Tool</span><span role="columnheader">In</span><span role="columnheader">Out</span><span role="columnheader">Result</span></div>
-      ${rows.length ? rows.map((r, i) => { const [a, b] = sizes(r); return html`<div key=${i} class=${`act-row${who ? ' who' : ''}`} role="row">
+      <div class=${`act-row act-head${who ? ' who' : ' mine'}`} role="row"><span role="columnheader">Time</span>${who && html`<span role="columnheader">User</span>`}<span role="columnheader">Tool</span><span role="columnheader">In</span><span role="columnheader">Out</span><span role="columnheader">Result</span>${!who && html`<span role="columnheader"><span class="sr-only">Again</span></span>`}</div>
+      ${rows.length ? rows.map((r, i) => { const [a, b] = sizes(r), go = !who && again(r); return html`<div key=${i} class=${`act-row${who ? ' who' : ' mine'}`} role="row">
         <span class="muted" role="cell">${when(r.ts)}</span>${who && html`<span role="cell">${r.user || '—'}</span>`}<span role="cell" class="act-tool">${jobLabel(r)}${r.via && html`<span class="via" title=${`Started by ${r.user || 'someone'}'s ${r.via} assistant`}>via ${r.via}</span>`}</span><span role="cell">${a}</span><span role="cell">${b}</span>
-        <strong role="cell" class=${r.result === 'ok' ? 'c-ok' : 'c-err'}>${result(r)}</strong></div>`; })
-        : html`<div class="act-empty">${who ? 'Nothing here yet.' : 'No jobs yet. Converted and edited files show up here.'}</div>`}
+        <strong role="cell" class=${r.result === 'ok' ? 'c-ok' : 'c-err'}>${result(r)}</strong>${!who && html`<span role="cell">${go && html`<button type="button" class="link-btn" aria-label=${`Do it again: ${jobLabel(r)}`} onClick=${go}>Do it again</button>`}</span>`}</div>`; })
+        : html`<div class="act-empty">${who ? 'Nothing here yet.' : jfOn ? html`No jobs match these filters. <button type="button" class="link-btn" onClick=${() => this.setState({ jobF: null })}>Clear filters</button>` : 'No jobs yet. Converted and edited files show up here.'}</div>`}
+    </div>`;
+    // Your recent jobs (mock "FileMill App Moments" §3): filter by tool and when; "Do it again" opens the same tool.
+    const mineTab = !isAdmin || st.adTab === 'mine', mineAll = mineTab && ad && ad.jobs ? ad.jobs.filter(r => r.action !== 'sign-in') : [];
+    const dayStart = new Date(new Date().toDateString()).getTime(), weekStart = dayStart - 6 * 864e5;
+    const jf = st.jobF || { tool: 'All tools', when: 'Any time' }, jfOn = jf.tool !== 'All tools' || jf.when !== 'Any time';
+    const mineRows = mineAll.filter(r => (jf.tool === 'All tools' || jobLabel(r) === jf.tool) && (jf.when === 'Any time' || new Date(r.ts).getTime() >= (jf.when === 'Today' ? dayStart : weekStart)));
+    const again = r => r.action === 'convert' ? () => { this.setState({ view: null, act: 'convert', fmt: r.target, combine: false, step: 1 }); toTop(); }
+      : r.action === 'tool' && T.TOOLS.some(t => t.id === r.target) && !st.off.tools.includes(r.target) ? () => { this.setState({ view: null, act: 'edit', tool: r.target, step: 1 }); toTop(); }
+      : r.action === 'combine' ? () => { this.setState({ view: null, act: 'convert', fmt: 'pdf', combine: true, step: 1 }); toTop(); } : null;
+    const jobFilters = mineTab && ad && html`<div class="job-filters">
+      <label class="jf">Tool <select class="text-in" value=${jf.tool} onChange=${e => this.setState({ jobF: { ...jf, tool: e.target.value } })}>
+        ${['All tools', ...new Set(mineAll.map(jobLabel))].map(o => html`<option key=${o} value=${o}>${o}</option>`)}</select></label>
+      <label class="jf">When <select class="text-in" value=${jf.when} onChange=${e => this.setState({ jobF: { ...jf, when: e.target.value } })}>
+        ${['Any time', 'Today', 'This week'].map(o => html`<option key=${o} value=${o}>${o}</option>`)}</select></label>
+      ${jfOn && html`<button type="button" class="link-btn" onClick=${() => this.setState({ jobF: null })}>Clear filters</button>`}
+      <span class="muted jf-count">${mineRows.length} of ${mineAll.length} job${mineAll.length === 1 ? '' : 's'}</span>
     </div>`;
     const activity = st.view === 'activity' && st.user && html`<section class="wrap section activity" aria-labelledby="act-h">
       <div class="act-top">
         <div><h1 id="act-h">${isAdmin ? ({ mine: 'Your recent jobs', usage: 'Usage', branding: 'Branding', settings: 'Settings', audit: 'Audit log' })[st.adTab] : 'Your recent jobs'}</h1>
-          <p class="muted">${!isAdmin || st.adTab === 'mine' ? 'Only your own jobs are shown.' : ({ usage: 'Jobs on this FileMill, from the job history.', settings: 'What people can use, and what FileMill keeps. Changes apply at once; the Docker settings are the defaults.', branding: 'Make FileMill look like your company\'s own tool. Colours are adjusted so text stays readable.', audit: 'Every job and sign-in, never file names or contents.' })[st.adTab]}</p></div>
+          <p class="muted">${!isAdmin || st.adTab === 'mine' ? `Only you can see these. FileMill keeps the tool and sizes, never file names.` : ({ usage: 'Jobs on this FileMill, from the job history.', settings: 'What people can use, and what FileMill keeps. Changes apply at once; the Docker settings are the defaults.', branding: 'Make FileMill look like your company\'s own tool. Colours are adjusted so text stays readable.', audit: 'Every job and sign-in, never file names or contents.' })[st.adTab]}</p></div>
         <button type="button" class="btn-sec" onClick=${() => this.setState({ view: null })}>Back to FileMill</button>
       </div>
       <div class="act-bar">
@@ -1599,7 +1626,7 @@ class App extends Component {
           ${ad.per_tool.length ? ad.per_tool.map(r => html`<div key=${r.action + r.target} class="bar-row"><span>${jobLabel(r)}</span><span class="ubar"><span style=${`width:${r.n / ad.per_tool[0].n * 100}%`}></span></span><strong class="tnum">${r.n}</strong></div>`)
             : html`<div class="act-empty">No jobs in this period.</div>`}
         </div>`
-        : rowsOf(st.adTab === 'audit' && isAdmin ? ad.rows : ad.jobs || [], st.adTab === 'audit' && isAdmin)}
+        : st.adTab === 'audit' && isAdmin ? rowsOf(ad.rows, true) : html`${jobFilters}${rowsOf(mineRows, false)}`}
     </section>`;
 
     const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');

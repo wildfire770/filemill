@@ -29,7 +29,7 @@ test('an admin changes the branding on the page and everyone sees it at once', a
   // A fresh visitor gets the new colours from the first paint.
   const other = await page.context().browser()!.newPage();
   await other.goto('http://localhost:8769/');
-  await expect(other.getByRole('heading', { name: 'Sign in to FileMill' })).toBeVisible();
+  await expect(other.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await other.getByLabel('Your name').fill('x');
   await other.getByLabel('Trial password').fill('y');
   await expect(other.getByRole('button', { name: 'Sign in', exact: true })).toHaveCSS('background-color', 'rgb(232, 185, 49)');

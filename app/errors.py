@@ -139,7 +139,7 @@ def sign_in_required() -> FileMillError:
 
 
 def sign_in_failed(mode: str) -> FileMillError:
-    return FileMillError(401, "That trial password isn't right." if mode == "trial" else "That username or password isn't right.")
+    return FileMillError(401, "That trial password isn't right." if mode == "trial" else "That username or password didn't work. Use the same ones as for your computer.")
 
 
 def trial_name() -> FileMillError:

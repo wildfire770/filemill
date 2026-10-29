@@ -17,12 +17,12 @@ const who = (base: string) => `${base} ${test.info().project.name}`;
 
 test('the sign-in card replaces the converter until you sign in', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Sign in to FileMill' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await expect(page.getByText('This is a trial.')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Steps' })).toHaveCount(0);
   await shot(page, 'signin');
   await signIn(page, who('Jo'), 'not-the-password');
-  await expect(page.getByRole('alert')).toHaveText("That trial password isn't right.");
+  await expect(page.getByRole('alert')).toContainText("That trial password isn't right.");
   await signIn(page, who('Jo'));
   await expect(page.getByRole('list', { name: 'Steps' })).toBeVisible();
   await page.locator('.who').click();
@@ -45,10 +45,17 @@ test('your recent jobs, then sign out', async ({ page }) => {
   await expect(table.getByRole('row')).toHaveCount(2);
   await expect(table).toContainText('Convert to PNG');
   await expect(table).not.toContainText('photo_rotated');
+  await expect(page.getByText('1 of 1 job')).toBeVisible();
+  await page.getByLabel('When').selectOption('Today');
+  await expect(table.getByRole('row')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Do it again: Convert to PNG' }).click();
+  await expect(page.getByRole('list', { name: 'Steps' })).toBeVisible();
+  await page.locator('.who').click();
+  await page.locator('.who-menu').getByRole('button', { name: 'Your recent jobs' }).click();
   await page.getByRole('button', { name: 'Back to FileMill' }).click();
   await page.locator('.who').click();
   await page.locator('.who-menu').getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByRole('heading', { name: 'Sign in to FileMill' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
 });
 
 test('admins see Usage and the Audit log', async ({ page }) => {
@@ -76,15 +83,15 @@ test('a session that ends sends you back to sign in', async ({ page, context }) 
   await expect(page.getByRole('list', { name: 'Steps' })).toBeVisible();
   await context.clearCookies();
   await page.locator('input[type=file]').setInputFiles([fx('photo.heic')]); // needs the server's preview
-  await expect(page.getByRole('heading', { name: 'Sign in to FileMill' })).toBeVisible();
-  await expect(page.getByRole('alert')).toHaveText('Your session ended. Sign in again to carry on.');
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^You were signed out after \d+ hours?\./ })).toContainText('Sign in to carry on.');
 });
 
 test('company branding: name, logo and a readable main colour', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle('FileMill · Acme Equipment');
   await expect(page.locator('.brand-text')).toContainText('Acme Equipment');
-  await expect(page.locator('.brand-logo')).toBeVisible();
+  await expect(page.locator('.hdr .brand-logo')).toBeVisible();
   await expect(page.getByRole('link', { name: 'FileMill for Acme Equipment, home' })).toBeVisible();
   await page.getByLabel('Your name').fill('x');
   await page.getByLabel('Trial password').fill('y');

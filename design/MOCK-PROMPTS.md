@@ -12,6 +12,7 @@ cards, notes) get built first so every area picks them up.
 | Create a password (Create area, FM-121) | done by owner (also drew its admin section) |
 | Admin | to do |
 | App shell, sign-in, account, Ctrl+K, status and help moments | to do |
+| Public site + live demo refresh (FM-119), to match the new look; starts from the landing prototype handoffs | later, after the app redesign |
 
 ## Shared preamble
 

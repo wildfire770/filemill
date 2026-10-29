@@ -17,7 +17,7 @@ log = logging.getLogger("filemill.settings")
 TOOLS = {
     "crop": "Crop & rotate", "resize": "Resize", "compress": "Compress", "clean": "Remove location", "trim": "Trim borders",
     "cutout": "Cut out", "trace": "Trace to SVG", "adjust": "Adjust photo", "blur": "Blur or pixelate", "rename": "Rename files",
-    "combine": "Images → one PDF", "pages": "PDF pages", "split": "Split PDF", "protect": "Protect PDF", "redact": "Redact PDF", "sign": "Sign a PDF", "ocr": "Searchable PDF", "text": "Copy text",
+    "combine": "Images → one PDF", "pages": "PDF pages", "split": "Split PDF", "protect": "Protect PDF", "redact": "Redact PDF", "sign": "Sign a PDF", "ocr": "Searchable PDF", "text": "Copy text", "password": "Create a password",
     "pdfcompress": "Compress PDF",
 }
 FORMATS = ["png", "jpg", "webp", "pdf", "tiff", "gif", "bmp", "ico"]
@@ -53,6 +53,14 @@ class Values:
     assistant_tools_off: tuple[str, ...] = ()
     # A notice for everyone at the top of the page (mock "FileMill App Moments" §5), e.g. an upgrade tonight.
     notice: str = ""
+    # Company rules for Create a password (FM-121). It runs in people's browsers, so these guide what it makes;
+    # nothing is checked on the server. None / False mean "no rule".
+    pw_min: int | None = None
+    pw_upper: bool = False
+    pw_lower: bool = False
+    pw_number: bool = False
+    pw_symbol: bool = False
+    pw_phrase: bool = True
 
 
 def check(raw: dict) -> Values:
@@ -114,6 +122,9 @@ def check(raw: dict) -> Values:
         seat_pdf=price("seat_pdf", "The PDF editor seat price"), seat_picture=price("seat_picture", "The picture editor seat price"),
         currency=currency,
         assistants=bool(raw.get("assistants")), assistant_tools_off=ai_off, notice=notice,
+        pw_min=ints("pw_min", 8, 64, "The shortest password allowed"),
+        pw_upper=bool(raw.get("pw_upper")), pw_lower=bool(raw.get("pw_lower")), pw_number=bool(raw.get("pw_number")),
+        pw_symbol=bool(raw.get("pw_symbol")), pw_phrase=bool(raw.get("pw_phrase", True)),
     )
 
 
@@ -178,6 +189,13 @@ class AdminSettings:
         v = self.values
         on = [t for t in AI_TOOLS if t not in v.assistant_tools_off and not self.tool_off(t)]
         return [t for t in on if t != "convert" or len(v.disabled_formats) < len(FORMATS)]
+
+    def password_rules(self) -> dict | None:
+        """The company's rules for Create a password, or None when an admin hasn't set any."""
+        v = self.values
+        if v.pw_min is None and not (v.pw_upper or v.pw_lower or v.pw_number or v.pw_symbol) and v.pw_phrase:
+            return None
+        return {"min": v.pw_min or 8, "upper": v.pw_upper, "lower": v.pw_lower, "number": v.pw_number, "symbol": v.pw_symbol, "phrase": v.pw_phrase}
 
     def public(self) -> dict:
         """What every page needs to know (in /api/health)."""

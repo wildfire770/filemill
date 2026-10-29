@@ -192,6 +192,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             "disabled": store.public(),
             "assistants": keys is not None and store.values.assistants,
             "notice": store.values.notice or None,
+            "password_rules": store.password_rules(),
             "ocr_langs": list(ocr.languages()),
             "scan": {"enabled": scanner is not None, "ok": await scanner.ping() if scanner else None},
             "auth": settings.auth,

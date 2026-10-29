@@ -181,3 +181,15 @@ def test_admin_page_extras_usage_charts_and_who_changed_settings(app):
     u = app.get("/api/admin/usage?days=7").json()
     assert sum(d["n"] for d in u["per_day"]) == 1 and u["people_top"] == [{"user": "Alex", "n": 1}]
     assert len(u["hours_utc"]) == 24 and sum(u["hours_utc"]) == 1
+
+
+def test_password_rules_reach_every_page(app):
+    """FM-121: admins set rules for Create a password; every page gets them in /api/health. No rules by default."""
+    as_(app, "admin-2026")
+    assert app.get("/api/health").json()["password_rules"] is None
+    assert save(app, pw_min=14, pw_number=True, pw_phrase=False).status_code == 200
+    assert app.get("/api/health").json()["password_rules"] == {"min": 14, "upper": False, "lower": False, "number": True, "symbol": False, "phrase": False}
+    r = save(app, pw_min=4)
+    assert (r.status_code, r.json()["detail"]) == (400, "The shortest password allowed must be between 8 and 64.")
+    assert save(app, disabled_tools=["password"]).status_code == 200
+    assert "password" in app.get("/api/health").json()["disabled"]["tools"]

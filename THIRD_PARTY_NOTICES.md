@@ -20,6 +20,13 @@ FileMill is licensed under the GNU Affero General Public License v3.0 (see `LICE
 | NumPy, NetworkX (needed by PyMuPDF) | BSD-3-Clause |
 | pillow-heif | BSD-3-Clause; its binary wheels bundle libheif and libde265 (LGPL-3.0) and the x265 HEVC encoder (GPL-2.0-or-later) |
 | img2pdf | LGPL-3.0 |
+| OCRmyPDF (Searchable PDF, Copy text), pikepdf | MPL-2.0 |
+| fpdf2 (needed by OCRmyPDF) | LGPL-3.0, used unmodified as a library |
+| pypdfium2 (needed by OCRmyPDF) | Apache-2.0 or BSD-3-Clause; its wheels bundle PDFium (BSD-3-Clause) |
+| uharfbuzz, cryptography, packaging (needed by OCRmyPDF) | Apache-2.0 (cryptography and packaging also BSD) |
+| pdfminer.six, fontTools, rich, pluggy, markdown-it-py, mdurl, jsonschema, attrs, cffi, charset-normalizer (needed by OCRmyPDF) | MIT |
+| lxml, Pygments, pycparser (needed by OCRmyPDF) | BSD |
+| defusedxml | PSF-2.0 |
 | Pillow | MIT-CMU (HPND) |
 | vtracer (Trace to SVG) | MIT, © Vision Cortex |
 | ldap3 (LDAP sign-in) | LGPL-3.0, used unmodified as a library |
@@ -34,7 +41,7 @@ Development only (not in the image): pytest (MIT), httpx2 (BSD-3-Clause), Playwr
 
 ## Docker image
 
-The image is based on the official `python:3.12-slim` image (Debian) and adds ImageMagick from Debian's packages (ImageMagick licence, Apache-2.0 style), Tesseract OCR with its English data (Apache-2.0) and OCRmyPDF (MPL-2.0) with the Ghostscript it uses (AGPL-3.0, the same licence as FileMill), plus the `uv` binary (MIT or Apache-2.0). Debian packages keep their own copyright files under `/usr/share/doc/*/copyright` inside the image.
+The image is based on the official `python:3.12-slim` image (Debian) and adds ImageMagick from Debian's packages (ImageMagick licence, Apache-2.0 style), Tesseract OCR with its English data (Apache-2.0), plus the `uv` binary (MIT or Apache-2.0). Debian packages keep their own copyright files under `/usr/share/doc/*/copyright` inside the image.
 
 ## Optional
 

@@ -1,11 +1,12 @@
 FROM python:3.12-slim
 
 # ImageMagick is the fallback for ICO and unusual TIFFs. HEIC support comes from the pillow-heif
-# wheel, which bundles libheif. Tesseract and OCRmyPDF do text recognition (FM-059, FM-112); add more
-# tesseract-ocr-<lang> packages (e.g. tesseract-ocr-deu, -fra, -spa) for other languages.
+# wheel, which bundles libheif. Tesseract does text recognition (FM-059, FM-112), driven by OCRmyPDF
+# from the Python dependencies; add more tesseract-ocr-<lang> packages (e.g. tesseract-ocr-deu, -fra,
+# -spa) for other languages.
 ARG OCR_LANGS="tesseract-ocr-eng"
 RUN apt-get update \
- && apt-get install -y --no-install-recommends imagemagick tesseract-ocr ${OCR_LANGS} ocrmypdf \
+ && apt-get install -y --no-install-recommends imagemagick tesseract-ocr ${OCR_LANGS} \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.6 /uv /usr/local/bin/uv
@@ -13,7 +14,8 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.6 /uv /usr/local/bin/uv
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+# --no-cache: uv's download cache would otherwise stay in the image (about 360 MB).
+RUN uv sync --frozen --no-dev --no-install-project --no-cache
 
 COPY app ./app
 COPY web ./web

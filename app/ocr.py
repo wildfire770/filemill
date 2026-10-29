@@ -1,7 +1,8 @@
 """Text recognition (FM-059 Searchable PDF, FM-112 Copy text from a picture or scan).
 
-Uses the Tesseract and OCRmyPDF programs from the Docker image (apt packages `tesseract-ocr` and `ocrmypdf`),
-called as programs, so there is no Python dependency to install. Without them, both tools say they aren't set up
+Uses Tesseract from the Docker image (apt package `tesseract-ocr`) and OCRmyPDF from the Python dependencies,
+both called as programs. OCRmyPDF 17 renders and writes pages with pypdfium2 and fpdf2, so no Ghostscript is
+needed for plain (non-PDF/A) output. Without them, both tools say they aren't set up
 (501) and the page shows them as "Not set up on this server". Runs inside the job's worker process (app/worker.py),
 so the same memory cap applies; OCR jobs get their own, longer time limit (FILEMILL_OCR_TIMEOUT_S)."""
 import shutil

@@ -58,6 +58,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Decisions: [ADR 0003](docs/decisions/0003-pdf-engine.md), the PDF tools are built on PyMuPDF rather than running Stirling-PDF behind FileMill (FM-091); [ADR 0004](docs/decisions/0004-licence.md), licensed under AGPL-3.0, with `THIRD_PARTY_NOTICES.md` (FM-095).
 
 #### Changed
+- **Smaller Docker image**: 1.53 GB down to 1.03 GB. OCRmyPDF now comes from the Python dependencies rather than Debian (no Ghostscript), and uv's download cache no longer stays in the image.
 - PyMuPDF's optional page-layout component (`onnxruntime`, with bundled telemetry) is no longer installed: FileMill never used it, and workers start lighter without it.
 - The formats catalog and tool cards say what works where: "Works here", "Needs the server", "Not set up on this server" or "Not yet". PDF no longer looks unbuilt in browser mode.
 - Jobs no longer wait a minimum of 0.45 s each: results appear as soon as they're ready.

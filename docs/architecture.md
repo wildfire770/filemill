@@ -75,7 +75,8 @@ The server adds browser security headers to every response (`SECURITY_HEADERS` i
 | PyMuPDF | PDF → pictures, combine, split, page organizer, compress, protect, redact, previews ([ADR 0003](decisions/0003-pdf-engine.md)) | `pdf` |
 | vtracer | Trace to SVG (pictures → SVG paths) | n/a (always installed) |
 | ImageMagick | Fallback for ICO and odd TIFFs | n/a |
-| LibreOffice, FFmpeg, OCRmyPDF, rembg | Planned (see [backlog](backlog.md)) | `office`, `media`, … |
+| Tesseract + OCRmyPDF | Searchable PDF, Copy text ([app/ocr.py](../app/ocr.py)) | `ocr` |
+| LibreOffice, FFmpeg, rembg | Planned (see [backlog](backlog.md)) | `office`, `media`, … |
 
 ## Invariants
 

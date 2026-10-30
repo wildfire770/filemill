@@ -104,3 +104,15 @@ test('your own words: chips, a count, and passphrases once there are eight', asy
   await page.getByRole('button', { name: 'Remove hoth' }).click();
   await expect(page.locator('#own-count')).toHaveText('7 words · add 1 more');
 });
+
+test('scrolling on Create or Check stays there (an old scroll handler used to jump to Edit)', async ({ page }) => {
+  for (const [hash, name] of [['#create-password', 'Create a password'], ['#check', 'Check']]) {
+    await page.goto(`/${hash}`);
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+    await page.mouse.move(600, 500);
+    await page.mouse.wheel(0, 600);
+    await page.evaluate(() => window.dispatchEvent(new Event('scroll')));
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+    await expect(page.locator('nav a[aria-current="page"], nav [aria-current="page"]').first()).not.toHaveText('Edit');
+  }
+});

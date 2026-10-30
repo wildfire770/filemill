@@ -574,7 +574,6 @@ class App extends Component {
     else if (item.kind === 'theme') { const t = (this.state.theme || (prefersDark() ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); }
     toTop();
   }
-  onScroll = () => { if (this.state.active === 'convert') return; let a = 'edit'; for (const id of ['tools']) { const el = document.getElementById(id); if (el && el.getClientRects().length /* hidden while the workspace is open */ && el.getBoundingClientRect().top < 160) a = id; } if (a === 'tools') a = 'edit'; if (a !== this.state.active) this.setState({ active: a }); };
   onScheme = () => { if (!this.state.theme) this.forceUpdate(); };
   // Ctrl+V / Cmd+V adds copied files and screenshots (FM-076). Typing fields keep their normal paste.
   onPaste = e => {
@@ -593,7 +592,6 @@ class App extends Component {
     window.addEventListener('dragenter', this.onEnter); window.addEventListener('dragover', this.onOver);
     window.addEventListener('dragleave', this.onLeave); window.addEventListener('drop', this.onDrop);
     window.addEventListener('dragstart', this.onDragStart); window.addEventListener('dragend', this.onDragEnd);
-    window.addEventListener('scroll', this.onScroll, { passive: true });
     window.addEventListener('paste', this.onPaste);
     window.addEventListener('filemill-signed-out', this.onSignedOut);
     window.addEventListener('filemill-waiting', this.onWaiting);
@@ -610,7 +608,6 @@ class App extends Component {
     window.removeEventListener('dragenter', this.onEnter); window.removeEventListener('dragover', this.onOver);
     window.removeEventListener('dragleave', this.onLeave); window.removeEventListener('drop', this.onDrop);
     window.removeEventListener('dragstart', this.onDragStart); window.removeEventListener('dragend', this.onDragEnd);
-    window.removeEventListener('scroll', this.onScroll);
     window.removeEventListener('paste', this.onPaste);
     window.removeEventListener('filemill-signed-out', this.onSignedOut);
     window.removeEventListener('filemill-waiting', this.onWaiting);

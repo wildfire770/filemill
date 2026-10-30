@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### 2026-10-29
 
+#### Fixed
+- Scrolling on the Create or Check page no longer jumps to Edit (a leftover scroll handler from the old single-page layout).
+
 #### Added
 - **QR codes** (FM-126, FM-127): **Create a QR code** makes a plain, permanent code for a link, the guest Wi-Fi, a contact card or text, saved as PNG or SVG, and warns while you type if the link looks wrong. **Check a QR code** reads a photo or screenshot (drop it or paste it) and says what scanning it would do: open a site (then the link check), join Wi-Fi, add a contact, start a text or a payment. Both run in the browser; nothing is sent.
 - **Public demo site, product page first** (FM-119): `scripts/build_demo_site.py` (run by the Pages workflow) puts the product page at the root and the browser-mode app at `/app/`. The product page now covers the four areas, the Check questions and Create a password, and "Check a link or file" works in the browser demo for links.
@@ -22,6 +25,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - **App moments** (FM-122, from the Claude Design mock): a new header with the company's mark, Convert and Edit, search and your account; a clearer sign-in; filters and "Do it again" on Your recent jobs; Ctrl+K that understands "under 2 MB" or "pages 3 to 5"; a card when the server can't be reached (it tries again by itself) or a job fails; a friendly page-not-found; a notice admins can show everyone; a first-visit welcome; `?` for keyboard shortcuts; Try a sample; and pop-up notes with Undo (Ctrl+Z) after removing a file, an AI key or saving settings.
 
 ### 2026-10-27
+
+#### Fixed
+- Scrolling on the Create or Check page no longer jumps to Edit (a leftover scroll handler from the old single-page layout).
 
 #### Added
 - **Searchable PDF** (FM-059): scans and photos of documents get an invisible text layer, so you can search, select and copy the text; the pages look the same.
@@ -102,6 +108,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Files added while an earlier batch was still being read could land in the middle of that batch (and so in the wrong place in a combined PDF). Each batch is now listed in order straight away.
 
 ### 2026-10-26
+
+#### Fixed
+- Scrolling on the Create or Check page no longer jumps to Edit (a leftover scroll handler from the old single-page layout).
 
 #### Added
 - `POST /api/preview`: HEIC, TIFF and PDF files now get a thumbnail, a crop preview and a suggested format in server mode. Disguised or unreadable files are turned away as soon as they're added, with the server's reason.

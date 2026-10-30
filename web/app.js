@@ -11,6 +11,7 @@ import * as PW from './filemill-password.js';
 import * as CK from './filemill-check.js';
 import * as QR from './filemill-qr.js';
 import * as CR from './filemill-create.js';
+import * as PIC from './filemill-picture.js';
 
 const API = '';
 const FORCE_BROWSER = new URLSearchParams(location.search).get('mode') === 'browser';
@@ -123,8 +124,16 @@ const CK_SAMPLES = {
 const CR_TOOLS = [
   { id: 'ooo', t: 'Write an out-of-office', job: 'Inside and outside versions, dates worked out.', icon: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM9 16l2 2 4-4' },
   { id: 'invite', t: 'Make a calendar invite', job: 'An .ics file for events, shown in every office\u2019s time.', icon: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM12 14v4M10 16h4' },
+  { id: 'chart', t: 'Make a chart', job: 'Paste numbers, get a clean chart for a slide.', icon: 'M3 3v18h18M7 16v-4M12 16V8M17 16v-7' },
+  { id: 'timeline', t: 'Make a timeline', job: 'Milestones or phases, as a picture for a slide.', icon: 'M2 12h20M6 12V7M12 12v6M18 12V8' },
+  { id: 'background', t: 'Meeting background', job: 'Your name on a Teams or Zoom background, and a matching profile photo.', icon: 'M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM6 16h6M6 13h9' },
   { id: 'fixtext', t: 'Fix copied text', job: 'Text from a PDF with broken lines, made tidy for a form or email.', icon: 'M4 7V4h16v3M9 20h6M12 4v16' },
 ];
+const CR_SAMPLES = {
+  chart: 'Month\tBristol\tLeeds\nMay\t412\t280\nJun\t388\t301\nJul\t301\t254\nAug\t276\t240\nSep\t455\t322\nOct\t498\t361',
+  milestones: '2026-09-01, Kick-off\n2026-10-06, Supplier chosen\n2026-11-17, Pilot in Bristol\n2027-01-12, All offices live\n2027-02-23, Old system off',
+  phases: 'Plan, 2026-09-01, 2026-10-06\nBuild, 2026-10-06, 2026-11-17\nPilot, 2026-11-17, 2027-01-12\nRoll out, 2027-01-12, 2027-02-23',
+};
 const CR_IDS = ['password', 'qr', ...CR_TOOLS.map(t => t.id)];
 const crFromHash = h => { const id = (h || '').startsWith('#create-') ? h.slice(8) : ''; return CR_IDS.includes(id) ? id : null; };
 const CHECKS = [
@@ -171,7 +180,9 @@ class App extends Component {
     note: null, noteVis: false, srNote: '', help: null, welcome: false, retrying: false,
     // Create a password (FM-121): options, the result, and "Make several".
     crTool: crFromHash(location.hash), offices: [], holidays: [],
-    oo: { from: '', to: '', why: 'holiday', cover: '', mail: '', noEmail: true }, inv: { title: '', date: '', time: '10:00', len: 60, tz: '', where: '', note: '' }, fxt: { raw: '', join: true, spaces: true, quotes: true, case: 'keep', limit: '' }, crCopied: null, qr: { kind: 'link', url: '', text: '', ssid: '', pass: '', sec: 'WPA', hidden: false, name: '', org: '', title: '', phone: '', email: '', web: '' }, pwRules: null, pw: { mode: 'phrase', words: 5, sep: '-', caps: 'first', num: true, sym: false, len: 20, upper: true, lower: true, digits: true, symbols: true, look: false, excl: '', theme: 'space', tWords: 5, own: [] },
+    oo: { from: '', to: '', why: 'holiday', cover: '', mail: '', noEmail: true }, inv: { title: '', date: '', time: '10:00', len: 60, tz: '', where: '', note: '' }, fxt: { raw: '', join: true, spaces: true, quotes: true, case: 'keep', limit: '' }, crCopied: null,
+    ch: { data: '', type: 'column', title: '', sub: '', src: '', fmt: 'num', sort: 'none', hi: 'none', target: '', nums: true, size: 'slide' },
+    tl: { title: '', mode: 'milestones', data: '', phases: '', today: true }, bg: { name: '', role: '', side: 'left' }, bgUrl: '', pfUrl: '', qr: { kind: 'link', url: '', text: '', ssid: '', pass: '', sec: 'WPA', hidden: false, name: '', org: '', title: '', phone: '', email: '', web: '' }, pwRules: null, pw: { mode: 'phrase', words: 5, sep: '-', caps: 'first', num: true, sym: false, len: 20, upper: true, lower: true, digits: true, symbols: true, look: false, excl: '', theme: 'space', tWords: 5, own: [] },
     pwTh: null, ownText: '', ownFocus: false,
     // Check: the open check, what was pasted, and the verdict.
     ckTool: /^#check-(scam|open|inspect|email|link|qr)$/.test(location.hash) ? location.hash.slice(7) : null, ckText: '', ckV: null, ckWhy: false, ckReported: false, ckFile: null, ckBusy: false,
@@ -188,8 +199,9 @@ class App extends Component {
     this.setState({ engines: s.engines || {}, ocrLangsAll: s.ocrLangs || [], ocrLangs: (s.ocrLangs || []).includes('eng') ? ['eng'] : (s.ocrLangs || []).slice(0, 1) });
     let me = { user: null, history: false };
     if (s.auth !== 'off') { try { me = await E.getJSON(`${API}/api/auth/me`); } catch (e) {} }
-    this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants, notice: s.notice || null, scan: s.scan || null, pwRules: s.passwordRules || null, offices: s.offices || [], holidays: s.holidays || [] });
+    this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants, notice: s.notice || null, scan: s.scan || null, pwRules: s.passwordRules || null, offices: s.offices || [], holidays: s.holidays || [], currency: s.currency || '$' });
     if (this.state.crTool === 'password') this.pwMake();
+    if (this.state.crTool === 'background') this.bgDraw();
     try { this.setState({ noticeHidden: localStorage.getItem('filemill-notice-hidden') }); } catch (e) {}
     if (s.mode === 'server') this.watchServer();
     if (s.retention && !s.retention.recent) Recent.clear(); // IT switched it off: forget what this browser kept
@@ -519,7 +531,7 @@ class App extends Component {
       ...(s.off.tools.includes('link') ? [] : [{ key: 'link', kind: 'check', icon: P.help, label: 'Check a link or file', sub: 'Before you click it or open it', kw: ['link', 'url', 'suspicious', 'attachment', 'virus', 'malware', 'is it safe', 'safe to open', 'safe to click', 'macro', 'download'] }]),
       ...(s.off.tools.includes('qr') ? [] : [{ key: 'qr', kind: 'check', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3', label: 'Check a QR code', sub: 'See where a QR code really goes', kw: ['qr', 'qr code', 'quishing', 'scan', 'poster', 'parking'] }]),
       ...(s.off.tools.includes('qrcode') ? [] : [{ key: 'qrcode', kind: 'create', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3', label: 'Create a QR code', sub: 'For a link, guest Wi-Fi or a contact card', kw: ['qr', 'qr code', 'make a qr', 'wifi', 'wi-fi', 'guest wifi', 'poster', 'vcard', 'contact card'] }]),
-      ...CR_TOOLS.filter(t => !s.off.tools.includes(t.id)).map(t => ({ key: t.id, kind: 'create', icon: t.icon, label: t.t, sub: t.job, kw: { ooo: ['out of office', 'away', 'holiday', 'automatic reply', 'auto reply', 'vacation'], invite: ['invite', 'calendar', 'ics', 'meeting', 'event', 'time zone', 'town hall'], fixtext: ['fix text', 'line breaks', 'copied text', 'pdf text', 'word count', 'character count', 'curly quotes'] }[t.id] })),
+      ...CR_TOOLS.filter(t => !s.off.tools.includes(t.id)).map(t => ({ key: t.id, kind: 'create', icon: t.icon, label: t.t, sub: t.job, kw: { chart: ['chart', 'graph', 'bar chart', 'pie', 'donut', 'excel chart', 'slide'], timeline: ['timeline', 'roadmap', 'gantt', 'milestones', 'phases', 'project plan'], background: ['teams background', 'zoom background', 'virtual background', 'profile photo', 'profile picture', 'avatar'], ooo: ['out of office', 'away', 'holiday', 'automatic reply', 'auto reply', 'vacation'], invite: ['invite', 'calendar', 'ics', 'meeting', 'event', 'time zone', 'town hall'], fixtext: ['fix text', 'line breaks', 'copied text', 'pdf text', 'word count', 'character count', 'curly quotes'] }[t.id] })),
       ...(s.off.tools.includes('password') ? [] : [{ key: 'password', kind: 'create', icon: P.key, label: 'Create a password', sub: 'A strong passphrase or password, made on this computer', kw: ['password', 'passphrase', 'new password', 'generate', 'random', 'login'] }]),
       ...(s.aiOn && s.user ? [{ key: 'assistants', kind: 'assistants', icon: P.external, label: 'AI assistants', sub: 'Connect Claude or Copilot with an access key' }] : []),
       ...(s.hasHistory && s.user ? [{ key: 'jobs', kind: 'jobs', icon: P.clock, label: 'Your recent jobs', sub: 'What you converted and edited' }] : []),
@@ -689,7 +701,7 @@ class App extends Component {
     const h = location.hash, area = h === '#edit' ? 'edit' : h.startsWith('#create') ? 'create' : h.startsWith('#check') ? 'check' : 'convert';
     if (area !== this.state.active && !this.state.busy) this.goArea(area);
     if (area === 'check') { const tool = /^#check-(scam|open|inspect|email|link|qr)$/.test(h) ? h.slice(7) : null; if (tool !== this.state.ckTool) this.setState({ ckTool: tool, ckV: null, ckFile: null, ckText: '', ckSample: false }); }
-    if (area === 'create') { const tool = crFromHash(h); if (tool !== this.state.crTool) { this.setState({ crTool: tool }); if (tool === 'password') this.pwMake(); } }
+    if (area === 'create') { const tool = crFromHash(h); if (tool !== this.state.crTool) { this.setState({ crTool: tool }, () => { if (tool === 'background') this.bgDraw(); }); if (tool === 'password') this.pwMake(); } }
   };
   // Check (mock "FileMill Check and Fix").
   openCheck(tool = null) {
@@ -741,6 +753,39 @@ class App extends Component {
   crCopy(text, key) {
     const done = () => { this.setState({ crCopied: key }); clearTimeout(this.crT); this.crT = setTimeout(() => this.setState({ crCopied: null }), 2000); };
     (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(done, () => this.note('Couldn’t copy. Select the text and press Ctrl+C.'));
+  }
+  // Pictures (batch 2): save as SVG or PNG, or copy the PNG.
+  async picSave(pic, name, kind) {
+    try {
+      const blob = kind === 'svg' ? new Blob([await PIC.svgFile(pic.svg)], { type: 'image/svg+xml' }) : await PIC.pngOf(pic.svg, pic.W, pic.H);
+      const u = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = u; a.download = `${name}.${kind}`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+    } catch (e) { this.note('Couldn’t make the picture. Try again, or use another browser.'); }
+  }
+  async picCopy(pic, key) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': PIC.pngOf(pic.svg, pic.W, pic.H) })]);
+      this.setState({ crCopied: key }); clearTimeout(this.crT); this.crT = setTimeout(() => this.setState({ crCopied: null }), 2000);
+    } catch (e) { this.note('This browser can’t copy pictures. Save it as a PNG instead.'); }
+  }
+  // Meeting background and profile photo, drawn on canvases; the previews are small JPEGs of the same drawing.
+  async bgDraw(save) {
+    const b = this.state.bg, brand = this.state.brand || {}, band = getComputedStyle(document.documentElement).getPropertyValue('--band').trim();
+    if (brand.logo && !this.bgLogo) { const im = new Image(); im.src = `${API}/api/brand/logo?v=${brand.rev || 0}`; try { await im.decode(); this.bgLogo = im; } catch (e) { this.bgLogo = null; } }
+    const o = { ...b, band, color: brand.color, company: brand.name || 'FileMill', logo: this.bgLogo, photo: this.bgPhoto };
+    const c1 = document.createElement('canvas'), c2 = document.createElement('canvas');
+    await PIC.background(c1, o); await PIC.profile(c2, o);
+    if (save) {
+      const blob = await new Promise(r => (save === 'bg' ? c1 : c2).toBlob(r, 'image/png')), u = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = u; a.download = save === 'bg' ? `${b.name.trim() || 'My'} meeting background.png` : `${b.name.trim() || 'My'} profile photo.png`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+      return;
+    }
+    this.setState({ bgUrl: c1.toDataURL('image/jpeg', 0.82), pfUrl: c2.toDataURL('image/png') });
+  }
+  async bgPhotoPick(file) {
+    if (!file) return;
+    try { this.bgPhoto = await createImageBitmap(file); } catch (e) { this.note('That picture couldn’t be opened. Try a JPG or PNG.'); return; }
+    this.bgDraw();
   }
   crSave(text, name, type) {
     const u = URL.createObjectURL(new Blob([text], { type })), a = document.createElement('a');
@@ -825,7 +870,7 @@ class App extends Component {
   }
   openCreate(tool = null) {
     this.goArea('create');
-    this.setState({ crTool: tool });
+    this.setState({ crTool: tool }, () => { if (tool === 'background') this.bgDraw(); });
     try { history.replaceState(null, '', tool ? `#create-${tool}` : '#create'); } catch (e) {}
     if (tool === 'password') this.pwMake();
   }
@@ -2740,6 +2785,76 @@ class App extends Component {
           : html`<div class="ck-wait"><span class="ck-icon"><${Icon} d=${crT.icon} size=${22} /></span><span class="muted">Give it a name, a day and a time, and each office’s time appears here.</span></div>`}
         ${!st.offices.length && html`<p class="muted pw-small">${st.user && st.user.admin ? 'Add your offices on the Admin page (People & limits) to see each one’s time here.' : 'Your IT team can add the company’s offices so each one’s time shows here.'}</p>`}
       </section></div>`;
+    } else if (crT && crT.id === 'chart') {
+      const v = st.ch, set = x => this.setState({ ch: { ...this.state.ch, ...x } }), brand = st.brand || {};
+      const pic = PIC.chart({ ...v, color: brand.color, company: brand.name || '', currency: st.currency || '$' });
+      const name = (v.title.trim() || 'Chart').replace(/[\\/:*?"<>|]+/g, '').slice(0, 60);
+      crPage = html`<div class="cr-pic">
+      <section class="adm-panel ck-input" aria-labelledby="cr-in-h">
+        <h2 id="cr-in-h">Your numbers</h2>
+        <div class="ctl"><span class="cv-seg-label">Kind of chart</span>${pwSeg('Kind of chart', [['column', 'Columns'], ['bar', 'Bars'], ['line', 'Line'], ['donut', 'Donut']], v.type, t => set({ type: t }))}</div>
+        ${crIn(v, set, 'title', 'Title', { placeholder: 'e.g. Helpdesk calls by month' })}
+        ${crIn(v, set, 'sub', 'Subtitle', { placeholder: 'Optional' })}
+        <label class="ctl"><span class="cv-seg-label">Paste from Excel</span><textarea id="cr-data" class="text-in ck-text cr-data" rows="7" placeholder=${'Month\tBristol\tLeeds\nMay\t412\t280'} value=${v.data} onInput=${ev => set({ data: ev.target.value })}></textarea>
+          <span class="muted pw-small">First row is the column names. Up to 4 columns of numbers.${!v.data.trim() ? html` <button type="button" class="link-btn" onClick=${() => set({ data: CR_SAMPLES.chart, title: v.title || 'Helpdesk calls by month', sub: v.sub || 'Calls logged, May to October' })}>Try a sample</button>` : ''}</span></label>
+        <div class="ctl"><span class="cv-seg-label">Numbers are</span>${pwSeg('Numbers are', [['num', 'Plain'], ['pct', 'Percent'], ['money', `Money (${st.currency || '$'})`]], v.fmt, t => set({ fmt: t }))}</div>
+        <div class="ctl"><span class="cv-seg-label">Order</span>${pwSeg('Order', [['none', 'As pasted'], ['desc', 'Biggest first'], ['asc', 'Smallest first']], v.sort, t => set({ sort: t }))}</div>
+        <div class="ctl"><span class="cv-seg-label">Highlight</span>${pwSeg('Highlight', [['none', 'Nothing'], ['last', 'The last one'], ['biggest', 'The biggest']], v.hi, t => set({ hi: t }))}</div>
+        <div class="cr-row">${crIn(v, set, 'target', 'Target line', { type: 'number', placeholder: 'Optional' })}${crIn(v, set, 'src', 'Source line', { placeholder: 'e.g. Source: helpdesk system' })}</div>
+        <label class="qr-check"><input type="checkbox" checked=${v.nums} onChange=${ev => set({ nums: ev.target.checked })} /> Show the numbers</label>
+        <div class="ctl"><span class="cv-seg-label">Size</span>${pwSeg('Size', [['slide', 'Slide 16:9'], ['email', 'Email'], ['square', 'Square']], v.size, t => set({ size: t }))}</div>
+      </section>
+      <section class="adm-panel cr-out" aria-labelledby="cr-out-h">
+        <h2 id="cr-out-h" class="pw-res-label">Your chart</h2>
+        <div class="cr-svg" style=${`max-width:${pic.W}px`} dangerouslySetInnerHTML=${{ __html: pic.svg }}></div>
+        <div class="pw-btns">${window.ClipboardItem && html`<button type="button" class=${`btn-go${st.crCopied === 'chart' ? ' is-done' : ''}`} disabled=${!pic.rows.length} onClick=${() => this.picCopy(pic, 'chart')}>${st.crCopied === 'chart' ? 'Copied' : 'Copy picture'}</button>`}
+          <button type="button" class="btn-sec" disabled=${!pic.rows.length} onClick=${() => this.picSave(pic, name, 'png')}>Save PNG</button><button type="button" class="btn-sec" disabled=${!pic.rows.length} onClick=${() => this.picSave(pic, name, 'svg')}>Save SVG</button></div>
+        <h3 class="cr-h3">Chart check</h3>
+        <ul class="cr-checks">${pic.checks.map(c => html`<li key=${c.t} class=${c.ok ? 'is-ok' : 'is-warn'}><span aria-hidden="true">${c.ok ? '✓' : '!'}</span>${c.t}</li>`)}</ul>
+        ${pic.rows.length > 0 && html`<h3 class="cr-h3">Description for screen readers</h3><p class="cr-msg-text">${pic.alt}</p>
+          <div class="cr-msg-top"><span class="muted pw-small">Paste it as the picture’s alt text in Outlook or PowerPoint (right-click → View Alt Text).</span>${crBtn(pic.alt, 'alt', 'Copy description')}</div>`}
+      </section></div>`;
+    } else if (crT && crT.id === 'timeline') {
+      const v = st.tl, set = x => this.setState({ tl: { ...this.state.tl, ...x } }), brand = st.brand || {}, isPh = v.mode === 'phases';
+      const pic = PIC.timeline({ ...v, color: brand.color, company: brand.name || '' }), name = (v.title.trim() || 'Timeline').replace(/[\\/:*?"<>|]+/g, '').slice(0, 60);
+      crPage = html`<div class="cr-pic">
+      <section class="adm-panel ck-input" aria-labelledby="cr-in-h">
+        <h2 id="cr-in-h">Your plan</h2>
+        ${crIn(v, set, 'title', 'Title', { placeholder: 'e.g. New phone system' })}
+        <div class="ctl"><span class="cv-seg-label">Show</span>${pwSeg('Show', [['milestones', 'Milestones'], ['phases', 'Phases']], v.mode, t => set({ mode: t }))}</div>
+        <label class="ctl"><span class="cv-seg-label">${isPh ? 'Phase, start, end (one per line)' : 'Date, milestone (one per line)'}</span>
+          <textarea id="cr-tl" class="text-in ck-text cr-data" rows="7" placeholder=${isPh ? 'Plan, 2026-09-01, 2026-10-06' : '2026-09-01, Kick-off'} value=${isPh ? v.phases : v.data} onInput=${ev => set(isPh ? { phases: ev.target.value } : { data: ev.target.value })}></textarea>
+          <span class="muted pw-small">Dates as year-month-day, like 2026-11-17.${!(isPh ? v.phases : v.data).trim() ? html` <button type="button" class="link-btn" onClick=${() => set(isPh ? { phases: CR_SAMPLES.phases, title: v.title || 'New phone system' } : { data: CR_SAMPLES.milestones, title: v.title || 'New phone system' })}>Try a sample</button>` : ''}</span></label>
+        <label class="qr-check"><input type="checkbox" checked=${v.today} onChange=${ev => set({ today: ev.target.checked })} /> Mark today, and show what’s done</label>
+      </section>
+      <section class="adm-panel cr-out" aria-labelledby="cr-out-h">
+        <h2 id="cr-out-h" class="pw-res-label">Your timeline${pic.count && v.today ? html` <span class="muted">· ${pic.done} of ${pic.count} done</span>` : ''}</h2>
+        <div class="cr-svg" dangerouslySetInnerHTML=${{ __html: pic.svg }}></div>
+        <div class="pw-btns">${window.ClipboardItem && html`<button type="button" class=${`btn-go${st.crCopied === 'tl' ? ' is-done' : ''}`} disabled=${!pic.count} onClick=${() => this.picCopy(pic, 'tl')}>${st.crCopied === 'tl' ? 'Copied' : 'Copy picture'}</button>`}
+          <button type="button" class="btn-sec" disabled=${!pic.count} onClick=${() => this.picSave(pic, name, 'png')}>Save PNG</button><button type="button" class="btn-sec" disabled=${!pic.count} onClick=${() => this.picSave(pic, name, 'svg')}>Save SVG</button></div>
+      </section></div>`;
+    } else if (crT && crT.id === 'background') {
+      const v = st.bg, set = x => this.setState({ bg: { ...this.state.bg, ...x } }, () => { clearTimeout(this.bgT); this.bgT = setTimeout(() => this.bgDraw(), 120); });
+      crPage = html`<div class="cr-pic">
+      <section class="adm-panel ck-input" aria-labelledby="cr-in-h">
+        <h2 id="cr-in-h">You</h2>
+        ${crIn(v, set, 'name', 'Name', { placeholder: 'e.g. Priya Raman' })}
+        ${crIn(v, set, 'role', 'Role', { placeholder: 'e.g. Customer Success · Bristol' })}
+        <div class="ctl"><span class="cv-seg-label">Name goes</span>${pwSeg('Name goes', [['left', 'Left'], ['right', 'Right']], v.side, t => set({ side: t }))}
+          <span class="muted pw-small">Teams mirrors your video for you, not for others. The preview shows what others see.</span></div>
+        <div class="ctl"><span class="cv-seg-label">Photo for the profile picture</span>
+          <div class="pw-btns"><button type="button" id="cr-photo-btn" class="btn-sec" onClick=${() => this.bgInput && this.bgInput.click()}>${this.bgPhoto ? 'Choose another photo' : 'Choose a photo'}</button>
+            ${this.bgPhoto && html`<button type="button" class="link-btn" onClick=${() => { this.bgPhoto = null; this.bgDraw(); }}>Use initials instead</button>`}</div>
+          <input id="cr-photo" ref=${el => (this.bgInput = el)} type="file" accept="image/*" hidden onChange=${ev => { const f = ev.target.files[0]; ev.target.value = ''; this.bgPhotoPick(f); }} />
+          <span class="muted pw-small">Your photo stays on this computer.</span></div>
+      </section>
+      <section class="adm-panel cr-out" aria-labelledby="cr-out-h">
+        <h2 id="cr-out-h" class="pw-res-label">What others see</h2>
+        <div class="cr-bg-row">${st.bgUrl ? html`<img class="cr-bg" src=${st.bgUrl} alt=${`Meeting background with ${v.name || 'your name'}${v.role ? `, ${v.role}` : ''}`} />` : html`<div class="cr-bg is-empty"></div>`}
+          ${st.pfUrl && html`<img class="cr-pf" src=${st.pfUrl} alt="Profile picture" />`}</div>
+        <div class="pw-btns"><button type="button" class="btn-go" disabled=${!v.name.trim()} onClick=${() => this.bgDraw('bg')}>Save background</button><button type="button" class="btn-sec" onClick=${() => this.bgDraw('pf')}>Save profile photo</button></div>
+        <p class="muted pw-small">In Teams: More → Video effects → Add new, then choose the saved picture. 1920 × 1080, the size Teams and Zoom expect.</p>
+      </section></div>`;
     } else if (crT && crT.id === 'fixtext') {
       const f = st.fxt, set = x => this.setState({ fxt: { ...this.state.fxt, ...x } }), out = CR.fixText(f.raw, f), n = CR.counts(out), lim = Number(f.limit) || 0;
       const joined = (f.raw.match(/\n/g) || []).length - (out.match(/\n/g) || []).length;
@@ -3004,7 +3119,7 @@ class App extends Component {
         <div><h3>Most used tools</h3>${toolRows.length ? bars(toolRows.slice(0, 5), 'Most used tools') : html`<p class="muted">No jobs yet.</p>`}</div>
       </section>`}`
     : sec === 'tools' ? html`
-      ${[...ED_GROUPS, ['Check', '', ['scam', 'email', 'link', 'qr', 'open', 'inspect']], ['Create', '', ['password', 'qrcode', 'ooo', 'invite', 'fixtext']]].map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
+      ${[...ED_GROUPS, ['Check', '', ['scam', 'email', 'link', 'qr', 'open', 'inspect']], ['Create', '', ['password', 'qrcode', 'ooo', 'invite', 'chart', 'timeline', 'background', 'fixtext']]].map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
         ${ids.map(id => { const t = id === 'combine' ? { id, label: 'Images → one PDF' } : id === 'password' ? { id, label: 'Create a password', sub: 'Made in people’s browsers' } : id === 'scam' ? { id, label: 'Is this message a scam?', sub: 'Checked in people’s browsers' } : id === 'open' ? { id, label: 'Why won’t this file open?', sub: 'Finds out what’s wrong, and fixes what it can' } : id === 'inspect' ? { id, label: 'Check a document before sending', sub: 'Comments, hidden sheets, personal details; a clean copy' } : id === 'email' ? { id, label: 'Is this email real?', sub: 'Reads the sender checks; no outbound calls' } : id === 'link' ? { id, label: 'Check a link or file', sub: 'Look-alike links, disguised programs, macros; virus scan' } : id === 'qr' ? { id, label: 'Check a QR code', sub: 'Read in the browser; what scanning it would do' } : id === 'qrcode' ? { id, label: 'Create a QR code', sub: 'Links, Wi-Fi, contacts; made in the browser' } : CR_TOOLS.some(t => t.id === id) ? { id, label: CR_TOOLS.find(t => t.id === id).t, sub: 'Made in the browser' } : TL.find(x => x.id === id); if (!t) return null;
           const unset = t.engine && !st.engines[t.engine], on = !se.disabled_tools.includes(id), u = usesOf(id);
           return html`<div key=${id} class=${`adm-tool${unset ? ' is-unset' : ''}`}>

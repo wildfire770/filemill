@@ -61,3 +61,53 @@ test('fix copied text: joins broken lines, keeps paragraphs, counts against a li
   await expect(page.locator('.cr-over')).toContainText('over the limit');
   await shot(page, 'fixtext');
 });
+
+test('make a chart: a sample, the chart check, a description, and SVG with the font inside', async ({ page }) => {
+  await page.goto('/#create-chart');
+  await page.getByRole('button', { name: 'Try a sample' }).click();
+  const svg = page.locator('.cr-svg svg');
+  await expect(svg.locator('rect').nth(5)).toBeAttached();
+  await expect(page.locator('.cr-checks')).toContainText('6 rows and 2 columns of numbers read');
+  await expect(page.locator('.cr-out')).toContainText('Bristol: highest Oct (498)');
+  await page.getByRole('radio', { name: 'Donut' }).click();
+  await expect(page.locator('.cr-checks')).toContainText('A donut shows one column only, so Leeds is left out');
+  const dl = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save SVG' }).click();
+  const d = await dl;
+  expect(d.suggestedFilename()).toBe('Helpdesk calls by month.svg');
+  const fs = await import('node:fs');
+  const text = fs.readFileSync(await d.path(), 'utf8');
+  expect(text).toContain('@font-face{font-family:Sora');
+  const png = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save PNG' }).click();
+  expect((await png).suggestedFilename()).toBe('Helpdesk calls by month.png');
+  await shot(page, 'chart');
+});
+
+test('make a timeline: milestones and phases from a sample', async ({ page }) => {
+  await page.goto('/#create-timeline');
+  await page.getByRole('button', { name: 'Try a sample' }).click();
+  await expect(page.locator('.cr-svg svg')).toContainText('Kick-off');
+  await page.getByRole('radio', { name: 'Phases' }).click();
+  await page.getByRole('button', { name: 'Try a sample' }).click();
+  await expect(page.locator('.cr-svg svg')).toContainText('Roll out');
+  await shot(page, 'timeline');
+});
+
+test('meeting background: your name on the picture, saved at Teams size, and a profile photo', async ({ page }) => {
+  await page.goto('/#create-background');
+  await page.locator('#cr-name').fill('Priya Raman');
+  await page.locator('#cr-role').fill('Customer Success · Bristol');
+  await expect(page.locator('img.cr-bg')).toHaveAttribute('alt', 'Meeting background with Priya Raman, Customer Success · Bristol');
+  const dl = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save background' }).click();
+  const d = await dl;
+  expect(d.suggestedFilename()).toBe('Priya Raman meeting background.png');
+  const fs = await import('node:fs');
+  const buf = fs.readFileSync(await d.path());
+  expect([buf.readUInt32BE(16), buf.readUInt32BE(20)]).toEqual([1920, 1080]);
+  const pf = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save profile photo' }).click();
+  expect((await pf).suggestedFilename()).toBe('Priya Raman profile photo.png');
+  await shot(page, 'background');
+});

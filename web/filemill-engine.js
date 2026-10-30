@@ -78,7 +78,7 @@ export function parseHealth(h) {
     disabled: { tools: (h.disabled && h.disabled.tools) || [], formats: (h.disabled && h.disabled.formats) || [] },
     retention: { none: !!(h.retention && h.retention.none), recent: !h.retention || h.retention.recent_in_browser !== false }, assistants: !!h.assistants, ocrLangs: h.ocr_langs || [], notice: typeof h.notice === 'string' ? h.notice.slice(0, 200) : null, scan: h.scan && typeof h.scan === 'object' ? { enabled: !!h.scan.enabled, ok: h.scan.ok === true } : null,
     passwordRules: h.password_rules && typeof h.password_rules === 'object' ? h.password_rules : null,
-    offices: Array.isArray(h.offices) ? h.offices : [], holidays: Array.isArray(h.holidays) ? h.holidays : [] };
+    offices: Array.isArray(h.offices) ? h.offices : [], holidays: Array.isArray(h.holidays) ? h.holidays : [], currency: typeof h.currency === 'string' && h.currency ? h.currency : '$' };
 }
 export async function detectServer(base) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), HEALTH_TIMEOUT_MS);

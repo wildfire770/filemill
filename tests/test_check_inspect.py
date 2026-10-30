@@ -18,9 +18,9 @@ def docx(comments=True, changes=True, author=True) -> bytes:
         body += '<w:commentRangeStart w:id="0"/>'
     body += '<w:r><w:t>Our price is </w:t></w:r>'
     if changes:
-        body += '<w:del w:id="1" w:author="Jane"><w:r><w:delText>£9,000</w:delText></w:r></w:del><w:ins w:id="2" w:author="Jane"><w:r><w:t>£12,000</w:t></w:r></w:ins>'
+        body += '<w:del w:id="1" w:author="Jane"><w:r><w:delText>$9,000</w:delText></w:r></w:del><w:ins w:id="2" w:author="Jane"><w:r><w:t>$12,000</w:t></w:r></w:ins>'
     else:
-        body += '<w:r><w:t>£12,000</w:t></w:r>'
+        body += '<w:r><w:t>$12,000</w:t></w:r>'
     if comments:
         body += '<w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r>'
     body += '</w:p></w:body></w:document>'
@@ -50,7 +50,7 @@ def test_a_word_file_with_comments_and_changes_then_a_clean_copy(client):
     assert r.status_code == 200 and "Tender response v6_clean.docx" in r.headers["content-disposition"]
     with zipfile.ZipFile(io.BytesIO(r.content)) as z:
         doc = z.read("word/document.xml").decode()
-        assert "£12,000" in doc and "£9,000" not in doc and "w:ins" not in doc and "commentReference" not in doc
+        assert "$12,000" in doc and "$9,000" not in doc and "w:ins" not in doc and "commentReference" not in doc
         assert "word/comments.xml" not in z.namelist() and "Jane Okafor" not in z.read("docProps/core.xml").decode()
         assert "comments.xml" not in z.read("word/_rels/document.xml.rels").decode()
     assert check(client, "clean.docx", r.content)["tone"] == "safe"

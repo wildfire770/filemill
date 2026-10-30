@@ -79,7 +79,7 @@ With sign-in on, admins have **Settings** in the user menu (FM-102, FM-104, FM-1
 | Advanced editor link and name | `FILEMILL_EDITOR_URL`, `FILEMILL_EDITOR_LABEL` | http(s) only |
 | Jobs at once / a minute, per person | `FILEMILL_USER_JOBS_AT_ONCE`, `FILEMILL_USER_JOBS_PER_MIN` | 1–10 and 10–1000 ([fair use](#fair-use)) |
 | AI assistants on or off, and which tools they may use | none: page only | Off by default ([ADR 0006](decisions/0006-mcp.md)); needs sign-in on |
-| Seat prices for "Licences saved" (PDF editor, picture editor, currency) | none: page only | 0–10000 a person a month; empty means no estimate in money (FM-109) |
+| Seat prices for "Licences saved" (PDF editor, picture editor, currency) | none: page only | 0–10000 a person a month; empty means no estimate in money; the currency defaults to `$` (FM-109) |
 
 Not on the page, on purpose: the secret key, directory and trial passwords, ClamAV, and deployed mode stay in the environment.
 

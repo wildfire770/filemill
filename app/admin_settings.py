@@ -48,7 +48,7 @@ class Values:
     # "What FileMill replaces" (FM-109): monthly seat prices the admin enters, for an estimate in money. No defaults.
     seat_pdf: float | None = None
     seat_picture: float | None = None
-    currency: str = ""
+    currency: str = "$"
     # AI assistants (FM-101): off until an admin turns them on; tools listed here are kept from assistants.
     assistants: bool = False
     assistant_tools_off: tuple[str, ...] = ()
@@ -108,7 +108,7 @@ def check(raw: dict) -> Values:
             raise SettingsError(f"{what} must be between 0 and 10000.")
         return v
 
-    currency = (raw.get("currency") or "").strip()
+    currency = (raw.get("currency") or "").strip() or "$"
     if len(currency) > 4:
         raise SettingsError("The currency should be a symbol or short code, like $, £, € or USD.")
     url = (raw.get("editor_url") or "").strip() or None

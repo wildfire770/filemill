@@ -1707,7 +1707,7 @@ class App extends Component {
     const ad = st.adData, isAdmin = !!(st.user && st.user.admin), tabs = [];
     // "What FileMill replaces" (FM-109): real counts from the job history, and money only from prices an admin entered.
     const money = (n, cur) => `${cur || ''}${n.toLocaleString(undefined, { maximumFractionDigits: n < 100 ? 2 : 0 })}`;
-    const replaces = d => { if (!d.replaces) return null; const r = d.replaces, pr = d.prices || {}, cur = pr.currency || '';
+    const replaces = d => { if (!d.replaces) return null; const r = d.replaces, pr = d.prices || {}, cur = pr.currency || '$';
       const est = [[r.pdf.people, pr.pdf, 'PDF editor'], [r.picture.people, pr.picture, 'picture editor']].filter(([n, p]) => n && p);
       const total = est.reduce((a, [n, p]) => a + n * p, 0);
       return html`<div class="replaces" aria-labelledby="rep-h">
@@ -2764,7 +2764,7 @@ class App extends Component {
       return html`<ol class="adm-bars" aria-label=${label}>${rows.map(r => html`<li key=${r.t}><span class="adm-bar-t">${r.t}</span><span class="adm-bar"><span style=${`width:${r.n / max * 100}%`}></span></span><span class="tnum muted">${r.n.toLocaleString()}</span></li>`)}</ol>`; };
     const toolRows = AU ? AU.per_tool.map(r => ({ t: jobLabel(r), n: r.n })) : [];
     const usesOf = id => { if (!AU) return null; const r = AU.per_tool.find(x => id === 'combine' ? x.action === 'combine' : x.action === 'tool' && x.target === id); return r ? r.n : 0; };
-    const est = AU && AU.replaces ? (() => { const r = AU.replaces, pr = AU.prices || {}, cur = pr.currency || '';
+    const est = AU && AU.replaces ? (() => { const r = AU.replaces, pr = AU.prices || {}, cur = pr.currency || '$';
       const parts = [[r.pdf.people, pr.pdf, 'PDF editor'], [r.picture.people, pr.picture, 'picture editor']].filter(([n, p]) => n && p);
       return { cur, parts, total: parts.reduce((a, [n, p]) => a + n * p, 0) }; })() : null;
     const scan = st.scan || {}, eng = st.engines || {};
@@ -2893,7 +2893,7 @@ class App extends Component {
           <div class="adm-col"><h3 id="ls-h">Licences saved</h3>
             <label class="adm-inline"><span>PDF editor, per person a month</span><input class="text-in" type="number" min="0" step="0.01" placeholder="e.g. 20" value=${se.seat_pdf ?? ''} onInput=${e => setSE({ seat_pdf: e.target.value })} /></label>
             <label class="adm-inline"><span>Picture editor, per person a month</span><input class="text-in" type="number" min="0" step="0.01" placeholder="e.g. 23" value=${se.seat_picture ?? ''} onInput=${e => setSE({ seat_picture: e.target.value })} /></label>
-            <label class="adm-inline"><span>Currency</span><input class="text-in" type="text" maxlength="4" placeholder="£" value=${se.currency ?? ''} onInput=${e => setSE({ currency: e.target.value })} /></label></div>
+            <label class="adm-inline"><span>Currency</span><input class="text-in" type="text" maxlength="4" placeholder="$" value=${se.currency ?? '$'} onInput=${e => setSE({ currency: e.target.value })} /></label></div>
           <div class="adm-save-box big">${replaces(AU)}</div>
         </section>`}`
     : sec === 'audit' ? html`

@@ -163,7 +163,7 @@ def test_what_filemill_replaces_counts_and_estimate(app):
     as_(app, "admin-2026")
     u = app.get("/api/admin/usage?days=7").json()
     assert u["replaces"] == {"pdf": {"jobs": 2, "people": 2}, "picture": {"jobs": 1, "people": 1}, "convert": {"jobs": 1, "people": 1}}
-    assert u["prices"] == {"pdf": None, "picture": None, "currency": ""}  # no invented defaults
+    assert u["prices"] == {"pdf": None, "picture": None, "currency": "$"}  # no invented prices; dollars by default
     assert save(app, seat_pdf="19.99", seat_picture=23, currency="$").status_code == 200
     assert app.get("/api/admin/usage?days=7").json()["prices"] == {"pdf": 19.99, "picture": 23.0, "currency": "$"}
     r = save(app, seat_pdf="lots")

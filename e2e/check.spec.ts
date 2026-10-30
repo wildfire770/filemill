@@ -24,7 +24,7 @@ test('the Check area: questions as tiles, the unbuilt ones marked', async ({ pag
 test('a scam message gets a calm Don’t, with the reasons under Why?', async ({ page }) => {
   await page.getByRole('button', { name: /Is this message a scam\?/ }).click();
   const box = page.getByLabel('Paste the message');
-  await box.fill('Royal Mail: your parcel could not be delivered. Pay the £1.45 redelivery fee at https://royalmail-redelivery.top/track');
+  await box.fill('Royal Mail: your parcel could not be delivered. Pay the $1.45 redelivery fee at https://royalmail-redelivery.top/track');
   await page.getByRole('button', { name: 'Check it' }).click();
   const card = page.locator('.vd');
   await expect(card).toHaveClass(/is-dont/);

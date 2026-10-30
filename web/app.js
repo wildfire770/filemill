@@ -10,6 +10,7 @@ import * as M from './filemill-motion.js';
 import * as PW from './filemill-password.js';
 import * as CK from './filemill-check.js';
 import * as QR from './filemill-qr.js';
+import * as CR from './filemill-create.js';
 
 const API = '';
 const FORCE_BROWSER = new URLSearchParams(location.search).get('mode') === 'browser';
@@ -108,7 +109,7 @@ const ago = ts => { const m = Math.max(0, (Date.now() - new Date(ts).getTime()) 
   return m < 2 ? 'just now' : m < 60 ? `${Math.round(m)} minutes ago` : m < 1440 ? `${Math.round(m / 60)} hour${Math.round(m / 60) === 1 ? '' : 's'} ago` : m < 2 * 1440 ? 'yesterday' : m < 60 * 1440 ? `${Math.round(m / 1440)} days ago` : `${Math.round(m / 43200)} months ago`; };
 // The settings form compared with what's saved, so the save bar knows what changed. Empty and null both mean "the default".
 // A list setting (company domains) is a list from the server but text while it's being typed: compare them as lists.
-const asList = v => (Array.isArray(v) ? v : String(v ?? '').split(/[\s,;]+/)).map(x => String(x).trim().toLowerCase().replace(/^@/, '')).filter(Boolean).sort().join();
+const asList = v => (Array.isArray(v) ? v : String(v ?? '').split(/[\n,;]+/).flatMap(x => x.includes('=') ? [x] : x.split(/\s+/))).map(x => String(x).trim().toLowerCase().replace(/^@/, '').replace(/\s*=\s*/, '=')).filter(Boolean).sort().join('\n');
 const sameSetting = (a, b) => Array.isArray(a) || Array.isArray(b) ? asList(a) === asList(b) : String(a ?? '') === String(b ?? '');
 const EXCL_HINT = "e.g. \" ' \\ |"; // characters some websites refuse in passwords
 // Check (mock "FileMill Check and Fix"): questions staff otherwise send to IT. Each ends in the same verdict card.
@@ -118,6 +119,14 @@ const CK_SAMPLES = {
   link: 'https://microsoft-login.secure-verify.top/office365',
   email: 'Authentication-Results: spf=pass smtp.mailfrom=secure-o365.net; dkim=none; dmarc=none\nReceived: from mail.secure-o365.net by mx.example.org\nFrom: Microsoft 365 <alert@secure-o365.net>\nReply-To: it-support@secure-o365.net\nSubject: Your password expires today',
 };
+// The Create tools (docs/plans/create-ideas.md) beyond the password and QR code: made in the browser, nothing sent.
+const CR_TOOLS = [
+  { id: 'ooo', t: 'Write an out-of-office', job: 'Inside and outside versions, dates worked out.', icon: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM9 16l2 2 4-4' },
+  { id: 'invite', t: 'Make a calendar invite', job: 'An .ics file for events, shown in every office\u2019s time.', icon: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM12 14v4M10 16h4' },
+  { id: 'fixtext', t: 'Fix copied text', job: 'Text from a PDF with broken lines, made tidy for a form or email.', icon: 'M4 7V4h16v3M9 20h6M12 4v16' },
+];
+const CR_IDS = ['password', 'qr', ...CR_TOOLS.map(t => t.id)];
+const crFromHash = h => { const id = (h || '').startsWith('#create-') ? h.slice(8) : ''; return CR_IDS.includes(id) ? id : null; };
 const CHECKS = [
   { id: 'scam', t: 'Is this message a scam?', rep: 'a suspicious message', job: 'Paste a text, WhatsApp or Teams message.', icon: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM12 7v3M12 13.5h.01' },
   { id: 'email', t: 'Is this email real?', rep: 'a suspicious email', job: 'Drag the email in from Outlook.', icon: 'M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8m10-13-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7m14 12 2 2 4-4', server: true },
@@ -161,7 +170,8 @@ class App extends Component {
     // App moments: the pop-up note (one at a time), the shortcuts overlay, the first-visit welcome.
     note: null, noteVis: false, srNote: '', help: null, welcome: false, retrying: false,
     // Create a password (FM-121): options, the result, and "Make several".
-    crTool: location.hash === '#create-password' ? 'password' : location.hash === '#create-qr' ? 'qr' : null, qr: { kind: 'link', url: '', text: '', ssid: '', pass: '', sec: 'WPA', hidden: false, name: '', org: '', title: '', phone: '', email: '', web: '' }, pwRules: null, pw: { mode: 'phrase', words: 5, sep: '-', caps: 'first', num: true, sym: false, len: 20, upper: true, lower: true, digits: true, symbols: true, look: false, excl: '', theme: 'space', tWords: 5, own: [] },
+    crTool: crFromHash(location.hash), offices: [], holidays: [],
+    oo: { from: '', to: '', why: 'holiday', cover: '', mail: '', noEmail: true }, inv: { title: '', date: '', time: '10:00', len: 60, tz: '', where: '', note: '' }, fxt: { raw: '', join: true, spaces: true, quotes: true, case: 'keep', limit: '' }, crCopied: null, qr: { kind: 'link', url: '', text: '', ssid: '', pass: '', sec: 'WPA', hidden: false, name: '', org: '', title: '', phone: '', email: '', web: '' }, pwRules: null, pw: { mode: 'phrase', words: 5, sep: '-', caps: 'first', num: true, sym: false, len: 20, upper: true, lower: true, digits: true, symbols: true, look: false, excl: '', theme: 'space', tWords: 5, own: [] },
     pwTh: null, ownText: '', ownFocus: false,
     // Check: the open check, what was pasted, and the verdict.
     ckTool: /^#check-(scam|open|inspect|email|link|qr)$/.test(location.hash) ? location.hash.slice(7) : null, ckText: '', ckV: null, ckWhy: false, ckReported: false, ckFile: null, ckBusy: false,
@@ -178,7 +188,7 @@ class App extends Component {
     this.setState({ engines: s.engines || {}, ocrLangsAll: s.ocrLangs || [], ocrLangs: (s.ocrLangs || []).includes('eng') ? ['eng'] : (s.ocrLangs || []).slice(0, 1) });
     let me = { user: null, history: false };
     if (s.auth !== 'off') { try { me = await E.getJSON(`${API}/api/auth/me`); } catch (e) {} }
-    this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants, notice: s.notice || null, scan: s.scan || null, pwRules: s.passwordRules || null });
+    this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants, notice: s.notice || null, scan: s.scan || null, pwRules: s.passwordRules || null, offices: s.offices || [], holidays: s.holidays || [] });
     if (this.state.crTool === 'password') this.pwMake();
     try { this.setState({ noticeHidden: localStorage.getItem('filemill-notice-hidden') }); } catch (e) {}
     if (s.mode === 'server') this.watchServer();
@@ -509,6 +519,7 @@ class App extends Component {
       ...(s.off.tools.includes('link') ? [] : [{ key: 'link', kind: 'check', icon: P.help, label: 'Check a link or file', sub: 'Before you click it or open it', kw: ['link', 'url', 'suspicious', 'attachment', 'virus', 'malware', 'is it safe', 'safe to open', 'safe to click', 'macro', 'download'] }]),
       ...(s.off.tools.includes('qr') ? [] : [{ key: 'qr', kind: 'check', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3', label: 'Check a QR code', sub: 'See where a QR code really goes', kw: ['qr', 'qr code', 'quishing', 'scan', 'poster', 'parking'] }]),
       ...(s.off.tools.includes('qrcode') ? [] : [{ key: 'qrcode', kind: 'create', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3', label: 'Create a QR code', sub: 'For a link, guest Wi-Fi or a contact card', kw: ['qr', 'qr code', 'make a qr', 'wifi', 'wi-fi', 'guest wifi', 'poster', 'vcard', 'contact card'] }]),
+      ...CR_TOOLS.filter(t => !s.off.tools.includes(t.id)).map(t => ({ key: t.id, kind: 'create', icon: t.icon, label: t.t, sub: t.job, kw: { ooo: ['out of office', 'away', 'holiday', 'automatic reply', 'auto reply', 'vacation'], invite: ['invite', 'calendar', 'ics', 'meeting', 'event', 'time zone', 'town hall'], fixtext: ['fix text', 'line breaks', 'copied text', 'pdf text', 'word count', 'character count', 'curly quotes'] }[t.id] })),
       ...(s.off.tools.includes('password') ? [] : [{ key: 'password', kind: 'create', icon: P.key, label: 'Create a password', sub: 'A strong passphrase or password, made on this computer', kw: ['password', 'passphrase', 'new password', 'generate', 'random', 'login'] }]),
       ...(s.aiOn && s.user ? [{ key: 'assistants', kind: 'assistants', icon: P.external, label: 'AI assistants', sub: 'Connect Claude or Copilot with an access key' }] : []),
       ...(s.hasHistory && s.user ? [{ key: 'jobs', kind: 'jobs', icon: P.clock, label: 'Your recent jobs', sub: 'What you converted and edited' }] : []),
@@ -571,7 +582,7 @@ class App extends Component {
     else if (item.kind === 'fmt') this.setState({ act: 'convert', fmt: item.key, combine: false, step: go, view: null });
     else if (item.kind === 'combine') this.setState({ act: 'convert', fmt: 'pdf', combine: true, step: go, view: null });
     else if (item.kind === 'add') { this.setState({ step: 1, view: null }); setTimeout(() => this.input && this.input.click(), 0); }
-    else if (item.kind === 'create') return this.openCreate(item.key === 'qrcode' ? 'qr' : 'password');
+    else if (item.kind === 'create') return this.openCreate(item.key === 'qrcode' ? 'qr' : item.key);
     else if (item.kind === 'check') return this.openCheck(item.key);
     else if (item.kind === 'jobs') return this.openActivity('mine');
     else if (item.kind === 'assistants') return this.openAssistants();
@@ -678,7 +689,7 @@ class App extends Component {
     const h = location.hash, area = h === '#edit' ? 'edit' : h.startsWith('#create') ? 'create' : h.startsWith('#check') ? 'check' : 'convert';
     if (area !== this.state.active && !this.state.busy) this.goArea(area);
     if (area === 'check') { const tool = /^#check-(scam|open|inspect|email|link|qr)$/.test(h) ? h.slice(7) : null; if (tool !== this.state.ckTool) this.setState({ ckTool: tool, ckV: null, ckFile: null, ckText: '', ckSample: false }); }
-    if (area === 'create') { const tool = h === '#create-password' ? 'password' : h === '#create-qr' ? 'qr' : null; if (tool !== this.state.crTool) { this.setState({ crTool: tool }); if (tool === 'password') this.pwMake(); } }
+    if (area === 'create') { const tool = crFromHash(h); if (tool !== this.state.crTool) { this.setState({ crTool: tool }); if (tool === 'password') this.pwMake(); } }
   };
   // Check (mock "FileMill Check and Fix").
   openCheck(tool = null) {
@@ -726,6 +737,14 @@ class App extends Component {
       v = text === null ? { tone: 'careful', label: 'No QR code found', reason: 'FileMill couldn’t find a QR code in this picture. Try a closer, straighter photo, or a screenshot.', ev: [], next: '' } : QR.qrVerdict(text);
     } catch (e) { v = { tone: 'careful', label: 'Couldn’t read the picture', reason: 'This browser couldn’t open that picture. Try a screenshot (PNG or JPG).', ev: [], next: '' }; }
     this.setState({ ckBusy: false, ckV: { ...v, check: 'qr' } });
+  }
+  crCopy(text, key) {
+    const done = () => { this.setState({ crCopied: key }); clearTimeout(this.crT); this.crT = setTimeout(() => this.setState({ crCopied: null }), 2000); };
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(done, () => this.note('Couldn’t copy. Select the text and press Ctrl+C.'));
+  }
+  crSave(text, name, type) {
+    const u = URL.createObjectURL(new Blob([text], { type })), a = document.createElement('a');
+    a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
   }
   async qrSave(kind) {
     const q = QR.make(QR.payload(this.state.qr.kind, this.state.qr)); if (!q) return;
@@ -2639,7 +2658,7 @@ class App extends Component {
 </div>`;
     // ---- Create (mock "FileMill Create") ------------------------------------------------------------------------------
     const createPage = (() => {
-    const qrOff = offT.includes('qrcode'), pwOff = offT.includes('password'), pw = st.pw, R = st.pwRules, e = PW.effective(pw, R), out = st.pwOut, phrase = e.mode === 'phrase';
+    const crT = CR_TOOLS.find(t => t.id === st.crTool && !offT.includes(t.id)), qrOff = offT.includes('qrcode'), pwOff = offT.includes('password'), pw = st.pw, R = st.pwRules, e = PW.effective(pw, R), out = st.pwOut, phrase = e.mode === 'phrase';
     const bnd = out ? PW.band(out.bits) : null, isTheme = e.mode === 'theme', th = st.pwTh || { ready: false, need: PW.OWN_MIN, rows: [], L: 0 }, thB = th.ready ? PW.band(th.bits) : null;
     const pwSeg = (label, opts, cur, go, disabled = () => false, why = () => '') => html`<div role="radiogroup" aria-label=${label} class="cv-seg">${opts.map(([v, t]) => html`<button key=${v} type="button" role="radio" aria-checked=${cur === v} class=${cur === v ? 'is-on' : ''} disabled=${disabled(v)} title=${why(v) || undefined} onClick=${() => go(v)}>${t}</button>`)}</div>`;
     const pwSw = (label, sub, on, go, dis) => html`<div key=${label} class="pw-sw"><span><span class="pw-sw-t">${label}</span><span class="muted">${sub}</span></span><button type="button" role="switch" class="adm-sw" aria-checked=${!!on} aria-label=${label} disabled=${dis} onClick=${go}><span aria-hidden="true"></span></button></div>`;
@@ -2674,21 +2693,90 @@ class App extends Component {
         : html`<div class="ck-wait"><span class="ck-icon"><${Icon} d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" size=${22} /></span><span class="muted">${qText ? 'That’s too long for a QR code. Shorten it, or link to a page instead.' : qf.kind === 'link' ? 'Type the link and your code appears here.' : qf.kind === 'wifi' ? 'Type the network name and your code appears here.' : qf.kind === 'contact' ? 'Type a name and your code appears here.' : 'Type the text and your code appears here.'}</span></div>`}
       </section>
     </div>`;
+    // The Create tools made in the browser (IK-158, IK-161, IK-154): options on the left, the result on the right.
+    const crIn = (obj, set, key, label, attrs = {}) => html`<label key=${key} class="ctl"><span class="cv-seg-label">${label}</span><input id=${`cr-${key}`} class="text-in" autocomplete="off" value=${obj[key]} onInput=${ev => set({ [key]: ev.target.value })} ...${attrs} /></label>`;
+    const crBtn = (text, key, label = 'Copy') => html`<button type="button" class=${`btn-go${st.crCopied === key ? ' is-done' : ''}`} onClick=${() => this.crCopy(text, key)}>${st.crCopied === key && html`<${Icon} d=${P.check} size=${16} sw=${2.5} />`}${st.crCopied === key ? 'Copied' : label}</button>`;
+    let crPage = null;
+    if (crT && crT.id === 'ooo') {
+      const o = st.oo, set = x => this.setState({ oo: { ...this.state.oo, ...x } }), r = CR.outOfOffice(o, st.holidays);
+      crPage = html`<div class="ck-two">
+      <section class="adm-panel ck-input" aria-labelledby="cr-in-h">
+        <h2 id="cr-in-h">You’re away</h2>
+        <div class="cr-row">${crIn(o, set, 'from', 'First day away', { type: 'date' })}${crIn(o, set, 'to', 'Last day away', { type: 'date', min: o.from || undefined })}</div>
+        <div class="ctl"><span class="cv-seg-label">Why (optional)</span>${pwSeg('Why you’re away', CR.WHY.map(([v, t]) => [v, t]), o.why, v => set({ why: v }))}</div>
+        <div class="cr-row">${crIn(o, set, 'cover', 'Who covers for you', { placeholder: 'e.g. Sam Lee' })}${crIn(o, set, 'mail', 'Their email', { type: 'email', placeholder: 'sam.lee@company.com' })}</div>
+        <label class="qr-check"><input type="checkbox" checked=${o.noEmail} onChange=${ev => set({ noEmail: ev.target.checked })} /> I won’t be reading email</label>
+        ${r.back && html`<p class="cr-back" role="status">You come back on <strong>${CR.longDate(r.back)}</strong>. Weekends are skipped${st.holidays.length ? ', and so are the company’s holidays' : ''}.</p>`}
+      </section>
+      <section class="cr-out" aria-label="Your automatic replies">
+        ${r.error ? html`<div class="ck-wait"><span class="ck-icon"><${Icon} d=${crT.icon} size=${22} /></span><span class="muted">${o.from || o.to ? r.error : 'Pick your days away and your replies appear here.'}</span></div>`
+          : html`${[['Inside the company', 'Says why, and the day you’re back', r.inside, 'in'], ['Outside the company', 'Says less: no reason, no return day', r.outside, 'out']].map(([label, note, text, key]) => html`<article key=${key} class="adm-panel cr-msg">
+            <div class="cr-msg-top"><span><strong>${label}</strong><span class="muted">${note}</span></span>${crBtn(text, key)}</div>
+            <p class="cr-msg-text">${text}</p></article>`)}
+          <p class="muted pw-small">Then in Outlook: File → Automatic Replies. Paste the first into “Inside My Organization” and the second into “Outside My Organization”.</p>`}
+      </section></div>`;
+    } else if (crT && crT.id === 'invite') {
+      const v = st.inv, set = x => this.setState({ inv: { ...this.state.inv, ...x } });
+      const local = Intl.DateTimeFormat().resolvedOptions().timeZone, offices = st.offices.length ? st.offices : [{ city: 'Your time zone', tz: local }];
+      const tz = v.tz && offices.some(o => o.tz === v.tz) ? v.tz : offices[0].tz;
+      const ok = /^\d{4}-\d{2}-\d{2}$/.test(v.date) && /^\d{1,2}:\d{2}$/.test(v.time) && v.title.trim();
+      const startMs = ok ? CR.zonedToUtc(v.date, v.time, tz) : 0, endMs = startMs + v.len * 60000;
+      crPage = html`<div class="ck-two">
+      <section class="adm-panel ck-input" aria-labelledby="cr-in-h">
+        <h2 id="cr-in-h">The event</h2>
+        ${crIn(v, set, 'title', 'What', { placeholder: 'e.g. Autumn town hall' })}
+        <div class="cr-row">${crIn(v, set, 'date', 'Day', { type: 'date' })}${crIn(v, set, 'time', 'Starts', { type: 'time' })}</div>
+        <div class="ctl"><span class="cv-seg-label">How long</span>${pwSeg('How long', [[30, '30 minutes'], [60, '1 hour'], [90, '1½ hours'], [120, '2 hours']], v.len, n => set({ len: n }))}</div>
+        ${offices.length > 1 && html`<div class="ctl"><span class="cv-seg-label">Time is in</span>${pwSeg('Time is in', offices.map(o => [o.tz, o.city]), tz, z => set({ tz: z }))}</div>`}
+        ${crIn(v, set, 'where', 'Where', { placeholder: 'e.g. Teams, and the Bristol atrium' })}
+        <label class="ctl"><span class="cv-seg-label">Details (optional)</span><textarea id="cr-note" class="text-in" rows="3" value=${v.note} onInput=${ev => set({ note: ev.target.value })}></textarea></label>
+        <p class="muted pw-small">An .ics file opens in Outlook, Google Calendar and on phones. Good for all-staff events, training and town halls, where nobody wants 400 people on one meeting request.</p>
+      </section>
+      <section class="adm-panel cr-out" aria-labelledby="cr-out-h">
+        <h2 id="cr-out-h" class="pw-res-label">The same moment in each office</h2>
+        ${ok ? html`<ul class="cr-zones">${offices.map(o => { const z = CR.inOffice(startMs, endMs, o.tz); return html`<li key=${o.tz + o.city} class=${o.tz === tz ? 'is-on' : ''}><strong>${o.city}</strong><span>${z.when}</span><span class=${`adm-tag cr-tag is-${z.tag === 'Working hours' ? 'ok' : 'warn'}`}>${z.tag}</span></li>`; })}</ul>
+          <div class="pw-btns"><button type="button" class="btn-go" onClick=${() => this.crSave(CR.icsFile({ title: v.title.trim(), where: v.where.trim(), note: v.note.trim(), startMs, endMs }), `${v.title.trim().replace(/[\\/:*?"<>|]+/g, '').slice(0, 60) || 'Invite'}.ics`, 'text/calendar')}>Save invite (.ics)</button>
+            ${!offT.includes('qrcode') && html`<button type="button" class="btn-sec" onClick=${() => { this.setState({ qr: { ...this.state.qr, kind: 'text', text: `${v.title.trim()}\n${CR.inOffice(startMs, endMs, tz).when}${v.where.trim() ? `\n${v.where.trim()}` : ''}` } }); this.openCreate('qr'); }}>Make a QR for a poster</button>`}</div>`
+          : html`<div class="ck-wait"><span class="ck-icon"><${Icon} d=${crT.icon} size=${22} /></span><span class="muted">Give it a name, a day and a time, and each office’s time appears here.</span></div>`}
+        ${!st.offices.length && html`<p class="muted pw-small">${st.user && st.user.admin ? 'Add your offices on the Admin page (People & limits) to see each one’s time here.' : 'Your IT team can add the company’s offices so each one’s time shows here.'}</p>`}
+      </section></div>`;
+    } else if (crT && crT.id === 'fixtext') {
+      const f = st.fxt, set = x => this.setState({ fxt: { ...this.state.fxt, ...x } }), out = CR.fixText(f.raw, f), n = CR.counts(out), lim = Number(f.limit) || 0;
+      const joined = (f.raw.match(/\n/g) || []).length - (out.match(/\n/g) || []).length;
+      crPage = html`<div class="ck-two">
+      <section class="adm-panel ck-input" aria-labelledby="cr-in-h">
+        <h2 id="cr-in-h">Pasted text</h2>
+        <textarea id="cr-raw" class="text-in ck-text" rows="9" placeholder="Paste text copied out of a PDF, a web page or an email" value=${f.raw} onInput=${ev => set({ raw: ev.target.value })}></textarea>
+        <div role="group" aria-label="What to fix" class="cr-fixes">
+          ${[['join', 'Join broken lines (keep paragraphs)'], ['spaces', 'Remove extra spaces'], ['quotes', 'Straight quotes and dashes, for web forms']].map(([k, label]) => html`<label key=${k} class="qr-check"><input type="checkbox" checked=${f[k]} onChange=${ev => set({ [k]: ev.target.checked })} /> ${label}</label>`)}
+          <div class="ctl"><span class="cv-seg-label">Letters</span>${pwSeg('Letters', [['keep', 'Leave as they are'], ['sentence', 'Sentence case'], ['upper', 'ALL CAPITALS'], ['lower', 'all lower case']], f.case, v => set({ case: v }))}</div>
+        </div>
+      </section>
+      <section class="adm-panel cr-out" aria-labelledby="cr-out-h">
+        <div class="cr-msg-top"><h2 id="cr-out-h" class="pw-res-label">Fixed</h2><span class="muted">${f.raw && f.join ? (joined > 0 ? `${joined} line break${joined === 1 ? '' : 's'} removed` : 'Nothing to join') : ''}</span></div>
+        <p class="cr-msg-text cr-fixed" aria-live="polite">${out || html`<span class="muted">The tidy text appears here.</span>`}</p>
+        <div class="cr-counts"><span><strong>${n.words}</strong> words</span><span><strong>${n.chars}</strong> characters</span>
+          <label class="cr-limit">Limit <input class="text-in" type="number" min="0" value=${f.limit} onInput=${ev => set({ limit: ev.target.value })} aria-label="Character limit" /></label>
+          ${lim > 0 && html`<strong class=${n.chars > lim ? 'cr-over' : 'cr-left'}>${n.chars > lim ? `${n.chars - lim} over the limit` : `${lim - n.chars} left`}</strong>`}</div>
+        <div class="pw-btns">${crBtn(out, 'fixed', 'Copy fixed text')}</div>
+      </section></div>`;
+    }
     return html`<div class="area-page">
   <div class="area-head"><div class="wrap area-head-in"><div>
     ${st.crTool && html`<button type="button" class="area-back" onClick=${() => this.openCreate(null)}><${Icon} d="m12 19-7-7 7-7M19 12H5" size=${16} sw=${2.25} />All Create tools</button>`}
-    <h1 id="cr-h">${st.crTool === 'password' ? 'Create a password' : st.crTool === 'qr' ? 'Create a QR code' : 'Create'}</h1>
-    <p>${st.crTool === 'password' ? 'Every change makes a new one. Nothing leaves this computer.' : st.crTool === 'qr' ? 'Made on this computer. A plain code that works for good, with no website in between.' : 'Make something new from scratch.'}</p></div></div></div>
+    <h1 id="cr-h">${st.crTool === 'password' ? 'Create a password' : st.crTool === 'qr' ? 'Create a QR code' : crT ? crT.t : 'Create'}</h1>
+    <p>${st.crTool === 'password' ? 'Every change makes a new one. Nothing leaves this computer.' : st.crTool === 'qr' ? 'Made on this computer. A plain code that works for good, with no website in between.' : crT ? `${crT.job} Made on this computer; nothing is sent.` : 'Make something new from scratch.'}</p></div></div></div>
   <div class="wrap area-main">
-    ${signInCard ? html`<div class="card cv-signin">${signInCard}</div>` : !st.crTool || (st.crTool === 'password' && pwOff) || (st.crTool === 'qr' && qrOff) ? html`<section class="cr-grid" aria-label="Create tools">
+    ${signInCard ? html`<div class="card cv-signin">${signInCard}</div>` : !st.crTool || (st.crTool === 'password' && pwOff) || (st.crTool === 'qr' && qrOff) || (CR_TOOLS.some(t => t.id === st.crTool) && !crT) ? html`<section class="cr-grid" aria-label="Create tools">
       ${pwOff ? html`<div class="cr-tile is-soon"><span class="cr-icon"><${Icon} d=${P.key} size=${26} /></span><span><strong>Create a password</strong><span class="muted">Switched off by your IT team.</span></span></div>`
         : html`<button type="button" class="cr-tile" onClick=${() => this.openCreate('password')}><span class="cr-icon"><${Icon} d=${P.key} size=${26} /></span><span><strong>Create a password</strong><span class="muted">A strong passphrase or password, made on this computer.</span></span></button>`}
       ${qrOff ? html`<div class="cr-tile is-soon"><span class="cr-icon"><${Icon} d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" size=${26} /></span><span><strong>Create a QR code</strong><span class="muted">Switched off by your IT team.</span></span></div>`
         : html`<button type="button" class="cr-tile" onClick=${() => this.openCreate('qr')}><span class="cr-icon"><${Icon} d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" size=${26} /></span><span><strong>Create a QR code</strong><span class="muted">For a poster, a form or the guest Wi-Fi.</span></span></button>`}
+      ${CR_TOOLS.filter(t => !offT.includes(t.id)).map(t => html`<button key=${t.id} type="button" class="cr-tile" onClick=${() => this.openCreate(t.id)}><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">${t.job}</span></span></button>`)}
       ${[['Diagram or org chart', 'Boxes and lines from a simple list.', 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4'],
         ['Email signature', 'Your name, role and logo, the company way.', 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM6 15c2-3 3-3 4 0s2 3 4 0M16 15h2']].map(([t, job, d]) => html`<div key=${t} class="cr-tile is-soon" aria-disabled="true">
           <span class="cr-tile-top"><span class="cr-icon"><${Icon} d=${d} size=${26} /></span><span class="adm-tag">Coming later</span></span><span><strong>${t}</strong><span class="muted">${job}</span></span></div>`)}
-    </section>` : st.crTool === 'qr' ? qrPage : html`
+    </section>` : st.crTool === 'qr' ? qrPage : crT ? crPage : html`
     ${pwSeg('What to make', [['phrase', 'Passphrase'], ['password', 'Password'], ['theme', 'Themed passphrase']], e.mode, v => this.pwMake({ mode: v }), v => v !== 'password' && R && !R.phrase, v => v !== 'password' && R && !R.phrase ? 'Your company has turned passphrases off' : '')}
     <div class="pw-two">
       <div class="pw-col">
@@ -2916,8 +3004,8 @@ class App extends Component {
         <div><h3>Most used tools</h3>${toolRows.length ? bars(toolRows.slice(0, 5), 'Most used tools') : html`<p class="muted">No jobs yet.</p>`}</div>
       </section>`}`
     : sec === 'tools' ? html`
-      ${[...ED_GROUPS, ['Check', '', ['scam', 'email', 'link', 'qr', 'open', 'inspect']], ['Create', '', ['password', 'qrcode']]].map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
-        ${ids.map(id => { const t = id === 'combine' ? { id, label: 'Images → one PDF' } : id === 'password' ? { id, label: 'Create a password', sub: 'Made in people’s browsers' } : id === 'scam' ? { id, label: 'Is this message a scam?', sub: 'Checked in people’s browsers' } : id === 'open' ? { id, label: 'Why won’t this file open?', sub: 'Finds out what’s wrong, and fixes what it can' } : id === 'inspect' ? { id, label: 'Check a document before sending', sub: 'Comments, hidden sheets, personal details; a clean copy' } : id === 'email' ? { id, label: 'Is this email real?', sub: 'Reads the sender checks; no outbound calls' } : id === 'link' ? { id, label: 'Check a link or file', sub: 'Look-alike links, disguised programs, macros; virus scan' } : id === 'qr' ? { id, label: 'Check a QR code', sub: 'Read in the browser; what scanning it would do' } : id === 'qrcode' ? { id, label: 'Create a QR code', sub: 'Links, Wi-Fi, contacts; made in the browser' } : TL.find(x => x.id === id); if (!t) return null;
+      ${[...ED_GROUPS, ['Check', '', ['scam', 'email', 'link', 'qr', 'open', 'inspect']], ['Create', '', ['password', 'qrcode', 'ooo', 'invite', 'fixtext']]].map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
+        ${ids.map(id => { const t = id === 'combine' ? { id, label: 'Images → one PDF' } : id === 'password' ? { id, label: 'Create a password', sub: 'Made in people’s browsers' } : id === 'scam' ? { id, label: 'Is this message a scam?', sub: 'Checked in people’s browsers' } : id === 'open' ? { id, label: 'Why won’t this file open?', sub: 'Finds out what’s wrong, and fixes what it can' } : id === 'inspect' ? { id, label: 'Check a document before sending', sub: 'Comments, hidden sheets, personal details; a clean copy' } : id === 'email' ? { id, label: 'Is this email real?', sub: 'Reads the sender checks; no outbound calls' } : id === 'link' ? { id, label: 'Check a link or file', sub: 'Look-alike links, disguised programs, macros; virus scan' } : id === 'qr' ? { id, label: 'Check a QR code', sub: 'Read in the browser; what scanning it would do' } : id === 'qrcode' ? { id, label: 'Create a QR code', sub: 'Links, Wi-Fi, contacts; made in the browser' } : CR_TOOLS.some(t => t.id === id) ? { id, label: CR_TOOLS.find(t => t.id === id).t, sub: 'Made in the browser' } : TL.find(x => x.id === id); if (!t) return null;
           const unset = t.engine && !st.engines[t.engine], on = !se.disabled_tools.includes(id), u = usesOf(id);
           return html`<div key=${id} class=${`adm-tool${unset ? ' is-unset' : ''}`}>
             <span class="adm-row-text"><span><strong>${t.label}</strong>${unset && html`<span class="adm-tag">Not set up on this server</span>`}</span><span class="muted">${ED_JOB[id] || t.sub}</span></span>
@@ -2946,6 +3034,10 @@ class App extends Component {
         ${numRow('user_jobs_per_min', 'New jobs a minute', 'per person', 10, 1000, n => `Each person can start up to ${n} jobs a minute. Enough for normal work, not for a script.`)}
         <div class="adm-row"><div class="adm-row-text"><label for="f-domains">Your company’s email domains</label><span>${(se.company_domains || []).length ? '“Is this email real?” warns when a colleague’s name comes from any other address.' : 'Optional. Lets “Is this email real?” spot a colleague’s name on a personal address.'}</span></div>
           <input id="f-domains" class="text-in adm-notice" type="text" placeholder="e.g. northfield.co.uk, nf-housing.org" value=${Array.isArray(se.company_domains) ? se.company_domains.join(', ') : se.company_domains || ''} onInput=${e => setSE({ company_domains: e.target.value })} /></div>
+        <div class="adm-row"><div class="adm-row-text"><label for="f-offices">Your offices</label><span>One per line, as City=Time zone (London=Europe/London). “Make a calendar invite” shows the time in each.</span></div>
+          <textarea id="f-offices" class="text-in adm-notice" rows="3" placeholder=${'London=Europe/London\nNew York=America/New_York'} value=${Array.isArray(se.offices) ? se.offices.join('\n') : se.offices || ''} onInput=${e => setSE({ offices: e.target.value })}></textarea></div>
+        <div class="adm-row"><div class="adm-row-text"><label for="f-holidays">Company holidays</label><span>Dates like 2026-12-25, separated by commas. “Write an out-of-office” skips them when it works out the day someone is back.</span></div>
+          <input id="f-holidays" class="text-in adm-notice" type="text" placeholder="2026-12-25, 2026-12-26, 2027-01-01" value=${Array.isArray(se.holidays) ? se.holidays.join(', ') : se.holidays || ''} onInput=${e => setSE({ holidays: e.target.value })} /></div>
         <div class="adm-row"><div class="adm-row-text"><label for="f-notice">Notice for everyone</label><span>${se.notice ? 'Shows at the top of every page until you clear it. People can hide it for themselves.' : 'No notice. Use it for things like an upgrade tonight.'}</span></div>
           <input id="f-notice" class="text-in adm-notice" type="text" maxlength="200" placeholder="e.g. FileMill is being upgraded tonight, 18:00 to 18:30." value=${se.notice ?? ''} onInput=${e => setSE({ notice: e.target.value })} /></div>
       </section>`

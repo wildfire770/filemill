@@ -1257,3 +1257,20 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .qr-check { display: flex; gap: 8px; align-items: center; }
 .ck-try { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
 .ck-slow { animation: fadeIn var(--dur-2) var(--ease-enter) 400ms both; }
+/* Create tools made in the browser (docs/plans/create-ideas.md) */
+.cr-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.cr-out { display: flex; flex-direction: column; gap: 14px; }
+.cr-msg { display: flex; flex-direction: column; gap: 10px; }
+.cr-msg-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cr-msg-top > span { display: flex; flex-direction: column; gap: 2px; }
+.cr-msg-text { margin: 0; padding: 14px; border-radius: 10px; background: var(--color-base-200); font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cr-fixed { min-height: 200px; }
+.cr-back { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--tint); font-size: 14px; }
+.cr-zones { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.cr-zones li { display: grid; grid-template-columns: minmax(110px, auto) 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 10px; background: var(--color-base-200); font-size: 14px; }
+.cr-zones li.is-on { box-shadow: inset 0 0 0 2px var(--color-primary); }
+.cr-tag.is-ok { background: var(--okTint); color: var(--color-success); } .cr-tag.is-warn { background: var(--color-warning); color: var(--color-warning-content); }
+.cr-fixes { display: flex; flex-direction: column; gap: 8px; }
+.cr-counts { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+.cr-limit { display: inline-flex; gap: 6px; align-items: center; } .cr-limit input { width: 90px; min-height: 36px; }
+.cr-over { color: var(--color-error); } .cr-left { color: var(--color-success); }

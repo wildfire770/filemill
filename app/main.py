@@ -193,6 +193,8 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             "assistants": keys is not None and store.values.assistants,
             "notice": store.values.notice or None,
             "password_rules": store.password_rules(),
+            "offices": [dict(zip(("city", "tz"), o.split("=", 1))) for o in store.values.offices],
+            "holidays": list(store.values.holidays),
             "ocr_langs": list(ocr.languages()),
             "scan": {"enabled": scanner is not None, "ok": await scanner.ping() if scanner else None},
             "auth": settings.auth,

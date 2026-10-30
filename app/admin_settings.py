@@ -64,6 +64,10 @@ class Values:
     pw_phrase: bool = True
     # "Is this email real?": the company's own email domains, so a colleague's name on an outside address stands out.
     company_domains: tuple[str, ...] = ()
+    # Create tools (IK-158, IK-161): the company's offices as "City=Area/Zone" (a calendar invite shows each office's
+    # time) and its holidays as dates (an out-of-office skips them when working out the day you're back).
+    offices: tuple[str, ...] = ()
+    holidays: tuple[str, ...] = ()
 
 
 def check(raw: dict) -> Values:
@@ -95,6 +99,39 @@ def check(raw: dict) -> Values:
         if len(out) > 20 or any(not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", d) for d in out):
             raise SettingsError("List the company's email domains like northfield.co.uk, separated by commas.")
         return out
+
+    def offices(v) -> tuple[str, ...]:
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+        items = v if isinstance(v, list) else re.split(r"[\n;]+", str(v or ""))
+        out = []
+        for item in (i.strip() for i in items):
+            if not item:
+                continue
+            city, _, tz = item.partition("=")
+            city, tz = city.strip(), tz.strip()
+            try:
+                if not city or len(city) > 40 or not tz:
+                    raise ValueError
+                ZoneInfo(tz)
+            except (ValueError, ZoneInfoNotFoundError):
+                raise SettingsError(f"Write each office as City=Time zone, like London=Europe/London. “{item[:60]}” isn’t one.")
+            out.append(f"{city}={tz}")
+        if len(out) > 12:
+            raise SettingsError("List up to 12 offices.")
+        return tuple(dict.fromkeys(out))
+
+    def holidays(v) -> tuple[str, ...]:
+        import datetime
+        items = v if isinstance(v, list) else re.split(r"[\s,;]+", str(v or ""))
+        out = []
+        for item in (i.strip() for i in items if i.strip()):
+            try:
+                out.append(datetime.date.fromisoformat(item).isoformat())
+            except ValueError:
+                raise SettingsError(f"Write each holiday as a date like 2026-12-25. “{item[:30]}” isn’t one.")
+        if len(out) > 100:
+            raise SettingsError("List up to 100 holidays.")
+        return tuple(sorted(set(out)))
 
     def price(key: str, what: str) -> float | None:
         v = raw.get(key)
@@ -136,6 +173,7 @@ def check(raw: dict) -> Values:
         pw_upper=bool(raw.get("pw_upper")), pw_lower=bool(raw.get("pw_lower")), pw_number=bool(raw.get("pw_number")),
         pw_symbol=bool(raw.get("pw_symbol")), pw_phrase=bool(raw.get("pw_phrase", True)),
         company_domains=domains(raw.get("company_domains")),
+        offices=offices(raw.get("offices")), holidays=holidays(raw.get("holidays")),
     )
 
 

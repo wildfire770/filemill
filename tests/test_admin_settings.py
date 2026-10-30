@@ -205,3 +205,17 @@ def test_report_to_it_is_logged_for_admins(app):
     as_(app, "admin-2026")
     rows = app.get("/api/admin/reports").json()["reports"]
     assert rows[0]["user"] == "Jo" and rows[0]["check_id"] == "scam" and rows[0]["evidence"] == ["Asks for a fee"]
+
+
+def test_offices_and_holidays_for_the_create_tools(app):
+    """Offices (for a calendar invite's times) and company holidays (for an out-of-office's return day)."""
+    as_(app, "admin-2026")
+    r = save(app, offices="London = Europe/London\nNew York=America/New_York", holidays="2026-12-25, 2026-12-26 2027-01-01")
+    assert r.status_code == 200, r.text
+    h = app.get("/api/health").json()
+    assert h["offices"] == [{"city": "London", "tz": "Europe/London"}, {"city": "New York", "tz": "America/New_York"}]
+    assert h["holidays"] == ["2026-12-25", "2026-12-26", "2027-01-01"]
+    bad = save(app, offices="Mars=Olympus/Mons")
+    assert bad.status_code == 400 and "City=Time zone" in bad.json()["detail"]
+    bad = save(app, holidays="Christmas")
+    assert bad.status_code == 400 and "2026-12-25" in bad.json()["detail"]

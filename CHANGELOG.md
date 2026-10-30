@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### 2026-10-30
+
+#### Added
+- **Three new Create tools** (from the owner's “Create Ideas” and “New Ideas” mocks; plan in docs/plans/create-ideas.md), all made in the browser with nothing sent: **Write an out-of-office** (FM-128) works out the day you're back and writes the inside and outside replies for Outlook; **Make a calendar invite** (FM-129) saves an .ics file and shows the time in each office; **Fix copied text** (FM-130) tidies text copied out of a PDF and counts it against a limit.
+- Admin page (People & limits): **your offices** (City=Time zone, for calendar invites) and **company holidays** (for out-of-office replies).
+- Fourteen new ideas from the owner's mocks (IK-152 to IK-165) in the idea kit.
+
 ### 2026-10-29
 
 #### Fixed

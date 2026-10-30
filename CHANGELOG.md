@@ -26,9 +26,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### 2026-10-27
 
-#### Fixed
-- Scrolling on the Create or Check page no longer jumps to Edit (a leftover scroll handler from the old single-page layout).
-
 #### Added
 - **Searchable PDF** (FM-059): scans and photos of documents get an invisible text layer, so you can search, select and copy the text; the pages look the same.
 - **Copy text** (FM-112): the text of a picture or scan, right on the page to copy, or as a .txt. Pick the languages the server has.
@@ -108,9 +105,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Files added while an earlier batch was still being read could land in the middle of that batch (and so in the wrong place in a combined PDF). Each batch is now listed in order straight away.
 
 ### 2026-10-26
-
-#### Fixed
-- Scrolling on the Create or Check page no longer jumps to Edit (a leftover scroll handler from the old single-page layout).
 
 #### Added
 - `POST /api/preview`: HEIC, TIFF and PDF files now get a thumbnail, a crop preview and a suggested format in server mode. Disguised or unreadable files are turned away as soon as they're added, with the server's reason.

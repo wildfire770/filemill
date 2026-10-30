@@ -248,7 +248,7 @@ Design the remaining FileMill screens in the same language as the Convert / Edit
 Show light and dark for each.
 ```
 
-## Themed passphrases (IK-151, add-on to Create a password)
+## Themed passphrases (IK-151, add-on to Create a password) · DONE: mocked by owner and built (c6f5d89), do not mock again
 
 ```
 Add a "Theme" option to the existing "Create a password" screen in FileMill (keep its layout, options panel and

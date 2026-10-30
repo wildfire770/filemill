@@ -127,6 +127,11 @@ const CR_TOOLS = [
   { id: 'chart', t: 'Make a chart', job: 'Paste numbers, get a clean chart for a slide.', icon: 'M3 3v18h18M7 16v-4M12 16V8M17 16v-7' },
   { id: 'timeline', t: 'Make a timeline', job: 'Milestones or phases, as a picture for a slide.', icon: 'M2 12h20M6 12V7M12 12v6M18 12V8' },
   { id: 'background', t: 'Meeting background', job: 'Your name on a Teams or Zoom background, and a matching profile photo.', icon: 'M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM6 16h6M6 13h9' },
+  { id: 'notice', t: 'Make a notice', job: 'Out of order, wet floor, meeting in progress.', icon: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM12 9v4M12 17h.01', server: true },
+  { id: 'sheet', t: 'Sign-in and sign-up sheets', job: 'For training, visitors and booking slots.', icon: 'M9 2h6v4H9zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M8 12h8M8 16h8', server: true },
+  { id: 'cert', t: 'Certificates', job: 'For a course or an award, one per person.', icon: 'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.2 13.9 7 22l5-3 5 3-1.2-8.1', server: true },
+  { id: 'cards', t: 'Name cards and badges', job: 'Folded desk cards or lanyard badges from a list.', icon: 'M16 10h2M16 14h2M6.17 15a3 3 0 0 1 5.66 0M9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', server: true },
+  { id: 'labels', t: 'Asset and stock labels', job: 'Numbered barcode labels on Avery sheets.', icon: 'M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14', server: true },
   { id: 'fixtext', t: 'Fix copied text', job: 'Text from a PDF with broken lines, made tidy for a form or email.', icon: 'M4 7V4h16v3M9 20h6M12 4v16' },
 ];
 const CR_SAMPLES = {
@@ -134,7 +139,15 @@ const CR_SAMPLES = {
   milestones: '2026-09-01, Kick-off\n2026-10-06, Supplier chosen\n2026-11-17, Pilot in Bristol\n2027-01-12, All offices live\n2027-02-23, Old system off',
   phases: 'Plan, 2026-09-01, 2026-10-06\nBuild, 2026-10-06, 2026-11-17\nPilot, 2026-11-17, 2027-01-12\nRoll out, 2027-01-12, 2027-02-23',
 };
+// Make a notice: where to start (mock "FileMill Create Ideas").
+const NOTICES = [['Out of order', 'Out of order', 'We know, and an engineer is booked for Thursday. Please use the printer on the second floor.', 'warn'],
+  ['Wet floor', 'Wet floor', 'Cleaning in progress. Please use the other stairs.', 'warn'],
+  ['Meeting in progress', 'Meeting in progress', 'Please knock if it can’t wait. Room free from 2 pm.', 'brand'],
+  ['Keep door closed', 'Please keep this door closed', 'It’s a fire door, and the heating thanks you.', 'plain'],
+  ['Kitchen', 'Fridge clear-out Friday', 'Anything without a name and date goes at 4 pm.', 'brand']];
+const SHEET_COLS = ['Name', 'Team', 'Signature', 'Time in', 'Time out', 'Email', 'Dietary needs'];
 const CR_IDS = ['password', 'qr', ...CR_TOOLS.map(t => t.id)];
+const CR_PDF = ['notice', 'sheet', 'cert', 'cards', 'labels'];
 const crFromHash = h => { const id = (h || '').startsWith('#create-') ? h.slice(8) : ''; return CR_IDS.includes(id) ? id : null; };
 const CHECKS = [
   { id: 'scam', t: 'Is this message a scam?', rep: 'a suspicious message', job: 'Paste a text, WhatsApp or Teams message.', icon: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM12 7v3M12 13.5h.01' },
@@ -182,7 +195,14 @@ class App extends Component {
     crTool: crFromHash(location.hash), offices: [], holidays: [],
     oo: { from: '', to: '', why: 'holiday', cover: '', mail: '', noEmail: true }, inv: { title: '', date: '', time: '10:00', len: 60, tz: '', where: '', note: '' }, fxt: { raw: '', join: true, spaces: true, quotes: true, case: 'keep', limit: '' }, crCopied: null,
     ch: { data: '', type: 'column', title: '', sub: '', src: '', fmt: 'num', sort: 'none', hi: 'none', target: '', nums: true, size: 'slide' },
-    tl: { title: '', mode: 'milestones', data: '', phases: '', today: true }, bg: { name: '', role: '', side: 'left' }, bgUrl: '', pfUrl: '', qr: { kind: 'link', url: '', text: '', ssid: '', pass: '', sec: 'WPA', hidden: false, name: '', org: '', title: '', phone: '', email: '', web: '' }, pwRules: null, pw: { mode: 'phrase', words: 5, sep: '-', caps: 'first', num: true, sym: false, len: 20, upper: true, lower: true, digits: true, symbols: true, look: false, excl: '', theme: 'space', tWords: 5, own: [] },
+    tl: { title: '', mode: 'milestones', data: '', phases: '', today: true },
+    pdf: {
+      notice: { head: NOTICES[0][1], body: NOTICES[0][2], foot: '', style: NOTICES[0][3], paper: 'letter' },
+      sheet: { type: 'signin', title: '', date: '', cols: ['Name', 'Team', 'Signature'], rows: 15, start: '09:00', every: 15, slots: 16, privacy_on: false, privacy: '', paper: 'letter' },
+      cert: { names: '', course: '', date: '', length: '', by: '', role: '', style: 'classic', each: false, paper: 'letter' },
+      cards: { type: 'tent', people: '', event: '', paper: 'letter' },
+      labels: { prefix: 'IT-', start: 1, count: 30, line: '', sheet: '5160', qr: false },
+    }, pdfPrev: null, bg: { name: '', role: '', side: 'left' }, bgUrl: '', pfUrl: '', qr: { kind: 'link', url: '', text: '', ssid: '', pass: '', sec: 'WPA', hidden: false, name: '', org: '', title: '', phone: '', email: '', web: '' }, pwRules: null, pw: { mode: 'phrase', words: 5, sep: '-', caps: 'first', num: true, sym: false, len: 20, upper: true, lower: true, digits: true, symbols: true, look: false, excl: '', theme: 'space', tWords: 5, own: [] },
     pwTh: null, ownText: '', ownFocus: false,
     // Check: the open check, what was pasted, and the verdict.
     ckTool: /^#check-(scam|open|inspect|email|link|qr)$/.test(location.hash) ? location.hash.slice(7) : null, ckText: '', ckV: null, ckWhy: false, ckReported: false, ckFile: null, ckBusy: false,
@@ -202,6 +222,7 @@ class App extends Component {
     this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants, notice: s.notice || null, scan: s.scan || null, pwRules: s.passwordRules || null, offices: s.offices || [], holidays: s.holidays || [], currency: s.currency || '$' });
     if (this.state.crTool === 'password') this.pwMake();
     if (this.state.crTool === 'background') this.bgDraw();
+    if (CR_PDF.includes(this.state.crTool) && this.state.mode === 'server') this.pdfPreview(this.state.crTool);
     try { this.setState({ noticeHidden: localStorage.getItem('filemill-notice-hidden') }); } catch (e) {}
     if (s.mode === 'server') this.watchServer();
     if (s.retention && !s.retention.recent) Recent.clear(); // IT switched it off: forget what this browser kept
@@ -531,7 +552,7 @@ class App extends Component {
       ...(s.off.tools.includes('link') ? [] : [{ key: 'link', kind: 'check', icon: P.help, label: 'Check a link or file', sub: 'Before you click it or open it', kw: ['link', 'url', 'suspicious', 'attachment', 'virus', 'malware', 'is it safe', 'safe to open', 'safe to click', 'macro', 'download'] }]),
       ...(s.off.tools.includes('qr') ? [] : [{ key: 'qr', kind: 'check', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3', label: 'Check a QR code', sub: 'See where a QR code really goes', kw: ['qr', 'qr code', 'quishing', 'scan', 'poster', 'parking'] }]),
       ...(s.off.tools.includes('qrcode') ? [] : [{ key: 'qrcode', kind: 'create', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3', label: 'Create a QR code', sub: 'For a link, guest Wi-Fi or a contact card', kw: ['qr', 'qr code', 'make a qr', 'wifi', 'wi-fi', 'guest wifi', 'poster', 'vcard', 'contact card'] }]),
-      ...CR_TOOLS.filter(t => !s.off.tools.includes(t.id)).map(t => ({ key: t.id, kind: 'create', icon: t.icon, label: t.t, sub: t.job, kw: { chart: ['chart', 'graph', 'bar chart', 'pie', 'donut', 'excel chart', 'slide'], timeline: ['timeline', 'roadmap', 'gantt', 'milestones', 'phases', 'project plan'], background: ['teams background', 'zoom background', 'virtual background', 'profile photo', 'profile picture', 'avatar'], ooo: ['out of office', 'away', 'holiday', 'automatic reply', 'auto reply', 'vacation'], invite: ['invite', 'calendar', 'ics', 'meeting', 'event', 'time zone', 'town hall'], fixtext: ['fix text', 'line breaks', 'copied text', 'pdf text', 'word count', 'character count', 'curly quotes'] }[t.id] })),
+      ...CR_TOOLS.filter(t => !s.off.tools.includes(t.id) && (!t.server || server)).map(t => ({ key: t.id, kind: 'create', icon: t.icon, label: t.t, sub: t.job, kw: { notice: ['notice', 'sign', 'out of order', 'wet floor', 'poster', 'meeting in progress'], sheet: ['sign in sheet', 'sign-in', 'attendance', 'register', 'sign up', 'booking slots', 'visitors'], cert: ['certificate', 'award', 'course', 'training certificate'], cards: ['name card', 'badge', 'lanyard', 'desk card', 'place card', 'name tag'], labels: ['label', 'barcode', 'asset tag', 'avery', 'stock', 'inventory'], chart: ['chart', 'graph', 'bar chart', 'pie', 'donut', 'excel chart', 'slide'], timeline: ['timeline', 'roadmap', 'gantt', 'milestones', 'phases', 'project plan'], background: ['teams background', 'zoom background', 'virtual background', 'profile photo', 'profile picture', 'avatar'], ooo: ['out of office', 'away', 'holiday', 'automatic reply', 'auto reply', 'vacation'], invite: ['invite', 'calendar', 'ics', 'meeting', 'event', 'time zone', 'town hall'], fixtext: ['fix text', 'line breaks', 'copied text', 'pdf text', 'word count', 'character count', 'curly quotes'] }[t.id] })),
       ...(s.off.tools.includes('password') ? [] : [{ key: 'password', kind: 'create', icon: P.key, label: 'Create a password', sub: 'A strong passphrase or password, made on this computer', kw: ['password', 'passphrase', 'new password', 'generate', 'random', 'login'] }]),
       ...(s.aiOn && s.user ? [{ key: 'assistants', kind: 'assistants', icon: P.external, label: 'AI assistants', sub: 'Connect Claude or Copilot with an access key' }] : []),
       ...(s.hasHistory && s.user ? [{ key: 'jobs', kind: 'jobs', icon: P.clock, label: 'Your recent jobs', sub: 'What you converted and edited' }] : []),
@@ -701,7 +722,7 @@ class App extends Component {
     const h = location.hash, area = h === '#edit' ? 'edit' : h.startsWith('#create') ? 'create' : h.startsWith('#check') ? 'check' : 'convert';
     if (area !== this.state.active && !this.state.busy) this.goArea(area);
     if (area === 'check') { const tool = /^#check-(scam|open|inspect|email|link|qr)$/.test(h) ? h.slice(7) : null; if (tool !== this.state.ckTool) this.setState({ ckTool: tool, ckV: null, ckFile: null, ckText: '', ckSample: false }); }
-    if (area === 'create') { const tool = crFromHash(h); if (tool !== this.state.crTool) { this.setState({ crTool: tool }, () => { if (tool === 'background') this.bgDraw(); }); if (tool === 'password') this.pwMake(); } }
+    if (area === 'create') { const tool = crFromHash(h); if (tool !== this.state.crTool) { this.setState({ crTool: tool, pdfPrev: null }, () => { if (tool === 'background') this.bgDraw(); if (CR_PDF.includes(tool)) this.pdfPreview(tool); }); if (tool === 'password') this.pwMake(); } }
   };
   // Check (mock "FileMill Check and Fix").
   openCheck(tool = null) {
@@ -767,6 +788,43 @@ class App extends Component {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': PIC.pngOf(pic.svg, pic.W, pic.H) })]);
       this.setState({ crCopied: key }); clearTimeout(this.crT); this.crT = setTimeout(() => this.setState({ crCopied: null }), 2000);
     } catch (e) { this.note('This browser can’t copy pictures. Save it as a PNG instead.'); }
+  }
+  // The Create PDFs (batch 3) are drawn on the server; the preview is a picture of page 1, a moment after typing stops.
+  pdfBody(kind) {
+    const o = { kind, ...this.state.pdf[kind] };
+    if (kind === 'labels' && o.qr) {
+      const n = Math.max(0, Math.min(Number(o.count) || 0, 1000)), start = Number(o.start) || 0;
+      o.qr = Array.from({ length: n }, (_, i) => { const q = QR.make(`${o.prefix}${String(start + i).padStart(5, '0')}`); return q ? Array.from({ length: q.n }, (_, r) => Array.from({ length: q.n }, (_, c) => (q.dark(r, c) ? '1' : '0')).join('')).join('|') : ''; });
+    } else delete o.qr;
+    return JSON.stringify(o);
+  }
+  pdfSet(kind, x) {
+    this.setState({ pdf: { ...this.state.pdf, [kind]: { ...this.state.pdf[kind], ...x } } });
+    clearTimeout(this.pdfT); this.pdfT = setTimeout(() => this.pdfPreview(kind), 500);
+  }
+  async pdfPreview(kind) {
+    const ask = (this.pdfAsk = (this.pdfAsk || 0) + 1);
+    try {
+      const r = await fetch(`${API}/api/create/pdf?preview=1`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: this.pdfBody(kind) });
+      if (ask !== this.pdfAsk) return;
+      if (r.status === 401) E.signedOut();
+      if (!r.ok) { const d = await r.json().catch(() => ({})); this.setState({ pdfPrev: { kind, err: d.detail || `The server couldn't make it (error ${r.status}).` } }); return; }
+      const old = this.state.pdfPrev && this.state.pdfPrev.url;
+      this.setState({ pdfPrev: { kind, url: URL.createObjectURL(await r.blob()), pages: Number(r.headers.get('X-FileMill-Pages')) || 1 } });
+      if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
+    } catch (e) { if (ask === this.pdfAsk) this.setState({ pdfPrev: { kind, err: 'The FileMill server didn’t answer. Try again in a moment.' } }); }
+  }
+  async pdfSave(kind) {
+    this.setState({ pdfBusy: true });
+    try {
+      const r = await fetch(`${API}/api/create/pdf`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: this.pdfBody(kind) });
+      if (r.status === 401) E.signedOut();
+      if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.detail || `error ${r.status}`); }
+      const name = decodeURIComponent(((r.headers.get('Content-Disposition') || '').match(/filename\*=UTF-8''([^;]+)/) || [])[1] || 'FileMill.pdf');
+      const u = URL.createObjectURL(await r.blob()), a = document.createElement('a');
+      a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+    } catch (e) { this.note(`Couldn’t make it: ${e.message}`); }
+    finally { this.setState({ pdfBusy: false }); }
   }
   // Meeting background and profile photo, drawn on canvases; the previews are small JPEGs of the same drawing.
   async bgDraw(save) {
@@ -870,7 +928,7 @@ class App extends Component {
   }
   openCreate(tool = null) {
     this.goArea('create');
-    this.setState({ crTool: tool }, () => { if (tool === 'background') this.bgDraw(); });
+    this.setState({ crTool: tool, pdfPrev: null }, () => { if (tool === 'background') this.bgDraw(); if (CR_PDF.includes(tool)) this.pdfPreview(tool); });
     try { history.replaceState(null, '', tool ? `#create-${tool}` : '#create'); } catch (e) {}
     if (tool === 'password') this.pwMake();
   }
@@ -2703,7 +2761,7 @@ class App extends Component {
 </div>`;
     // ---- Create (mock "FileMill Create") ------------------------------------------------------------------------------
     const createPage = (() => {
-    const crT = CR_TOOLS.find(t => t.id === st.crTool && !offT.includes(t.id)), qrOff = offT.includes('qrcode'), pwOff = offT.includes('password'), pw = st.pw, R = st.pwRules, e = PW.effective(pw, R), out = st.pwOut, phrase = e.mode === 'phrase';
+    const crT = CR_TOOLS.find(t => t.id === st.crTool && !offT.includes(t.id) && (!t.server || st.mode === 'server')), qrOff = offT.includes('qrcode'), pwOff = offT.includes('password'), pw = st.pw, R = st.pwRules, e = PW.effective(pw, R), out = st.pwOut, phrase = e.mode === 'phrase';
     const bnd = out ? PW.band(out.bits) : null, isTheme = e.mode === 'theme', th = st.pwTh || { ready: false, need: PW.OWN_MIN, rows: [], L: 0 }, thB = th.ready ? PW.band(th.bits) : null;
     const pwSeg = (label, opts, cur, go, disabled = () => false, why = () => '') => html`<div role="radiogroup" aria-label=${label} class="cv-seg">${opts.map(([v, t]) => html`<button key=${v} type="button" role="radio" aria-checked=${cur === v} class=${cur === v ? 'is-on' : ''} disabled=${disabled(v)} title=${why(v) || undefined} onClick=${() => go(v)}>${t}</button>`)}</div>`;
     const pwSw = (label, sub, on, go, dis) => html`<div key=${label} class="pw-sw"><span><span class="pw-sw-t">${label}</span><span class="muted">${sub}</span></span><button type="button" role="switch" class="adm-sw" aria-checked=${!!on} aria-label=${label} disabled=${dis} onClick=${go}><span aria-hidden="true"></span></button></div>`;
@@ -2855,6 +2913,53 @@ class App extends Component {
         <div class="pw-btns"><button type="button" class="btn-go" disabled=${!v.name.trim()} onClick=${() => this.bgDraw('bg')}>Save background</button><button type="button" class="btn-sec" onClick=${() => this.bgDraw('pf')}>Save profile photo</button></div>
         <p class="muted pw-small">In Teams: More → Video effects → Add new, then choose the saved picture. 1920 × 1080, the size Teams and Zoom expect.</p>
       </section></div>`;
+    } else if (crT && CR_PDF.includes(crT.id)) {
+      const k = crT.id, v = st.pdf[k], set = x => this.pdfSet(k, x), pv = st.pdfPrev && st.pdfPrev.kind === k ? st.pdfPrev : null;
+      const paper = html`<div class="ctl"><span class="cv-seg-label">Paper</span>${pwSeg('Paper', [['letter', 'Letter'], ['a4', 'A4']], v.paper, t => set({ paper: t }))}</div>`;
+      const area = (key, label, ph, rows = 5) => html`<label class="ctl"><span class="cv-seg-label">${label}</span><textarea id=${`cr-${key}`} class="text-in ck-text cr-data" rows=${rows} placeholder=${ph} value=${v[key]} onInput=${ev => set({ [key]: ev.target.value })}></textarea></label>`;
+      const n = s2 => s2.split('\n').filter(x => x.trim()).length;
+      const opts = k === 'notice' ? html`
+          <div class="ctl"><span class="cv-seg-label">Start from</span><div class="cr-chips">${NOTICES.map(([label, head, body, style]) => html`<button key=${label} type="button" class=${`chip${v.head === head ? ' is-on' : ''}`} onClick=${() => set({ head, body, style })}>${label}</button>`)}</div></div>
+          ${crIn(v, set, 'head', 'Big words', { maxLength: 80 })}
+          ${area('body', 'Smaller line', 'Optional', 3)}
+          ${crIn(v, set, 'foot', 'Who to contact', { placeholder: 'e.g. Facilities · ext 4400' })}
+          <div class="ctl"><span class="cv-seg-label">Style</span>${pwSeg('Style', [['brand', 'Company'], ['warn', 'Warning'], ['plain', 'Plain']], v.style, t => set({ style: t }))}</div>${paper}`
+        : k === 'sheet' ? html`
+          <div class="ctl"><span class="cv-seg-label">Kind of sheet</span>${pwSeg('Kind of sheet', [['signin', 'Sign in'], ['signup', 'Sign up for a slot']], v.type, t => set({ type: t }))}</div>
+          ${crIn(v, set, 'title', 'Title', { placeholder: 'e.g. Fire warden training' })}${crIn(v, set, 'date', 'Date', { type: 'date' })}
+          ${v.type === 'signin' ? html`<div class="ctl"><span class="cv-seg-label">Columns</span><div class="cr-chips">${SHEET_COLS.map(c => html`<label key=${c} class="qr-check"><input type="checkbox" checked=${v.cols.includes(c)} onChange=${ev => set({ cols: ev.target.checked ? SHEET_COLS.filter(x => x === c || v.cols.includes(x)) : v.cols.filter(x => x !== c) })} /> ${c}</label>`)}</div></div>
+              ${crIn(v, set, 'rows', 'Rows', { type: 'number', min: 1, max: 60 })}`
+            : html`<div class="cr-row">${crIn(v, set, 'start', 'First slot', { type: 'time' })}${crIn(v, set, 'slots', 'Slots', { type: 'number', min: 1, max: 60 })}</div>
+              <div class="ctl"><span class="cv-seg-label">Each</span>${pwSeg('Each slot', [[10, '10 min'], [15, '15 min'], [20, '20 min'], [30, '30 min']], v.every, t => set({ every: t }))}</div>`}
+          <label class="qr-check"><input type="checkbox" checked=${v.privacy_on} onChange=${ev => set({ privacy_on: ev.target.checked, privacy: v.privacy || 'We keep this sheet for 30 days as a record of who attended, then shred it.' })} /> Add a privacy line</label>
+          ${v.privacy_on && area('privacy', 'Privacy line', '', 2)}${paper}`
+        : k === 'cert' ? html`
+          ${area('names', 'Names, one per line', 'Priya Raman\nTom Haddad', 5)}
+          ${crIn(v, set, 'course', 'Course or award', { placeholder: 'e.g. First aid at work' })}
+          <div class="cr-row">${crIn(v, set, 'date', 'Date', { type: 'date' })}${crIn(v, set, 'length', 'Length (optional)', { placeholder: 'e.g. 6 hours' })}</div>
+          <div class="cr-row">${crIn(v, set, 'by', 'Signed by', { placeholder: 'e.g. Helen Marsh' })}${crIn(v, set, 'role', 'Their role', { placeholder: 'e.g. Head of Health and Safety' })}</div>
+          <div class="ctl"><span class="cv-seg-label">Style</span>${pwSeg('Style', [['classic', 'Classic'], ['modern', 'Modern']], v.style, t => set({ style: t }))}</div>
+          <label class="qr-check"><input type="checkbox" checked=${v.each} onChange=${ev => set({ each: ev.target.checked })} /> One file each (a ZIP, to email people their own)</label>${paper}`
+        : k === 'cards' ? html`
+          <div class="ctl"><span class="cv-seg-label">Make</span>${pwSeg('Make', [['tent', 'Folded desk cards'], ['badge', 'Lanyard badges']], v.type, t => set({ type: t }))}</div>
+          ${area('people', 'Names, one per line (name, role)', 'Priya Raman, Customer Success\nTom Haddad, Finance', 6)}
+          ${crIn(v, set, 'event', 'Event', { placeholder: 'e.g. Supplier day 2026' })}${paper}
+          <p class="muted pw-small">${v.type === 'badge' ? 'Eight to a page, 3½ × 2¼ in, the usual lanyard insert. Long names get smaller to fit.' : 'Two to a page. Fold along the dotted line: the name reads from both sides of the desk.'}</p>`
+        : html`
+          <div class="cr-row">${crIn(v, set, 'prefix', 'Prefix', { maxLength: 12 })}${crIn(v, set, 'start', 'From', { type: 'number', min: 0 })}${crIn(v, set, 'count', 'How many', { type: 'number', min: 1, max: 1000 })}</div>
+          ${crIn(v, set, 'line', 'Line under the code', { placeholder: 'e.g. Property of Northwind IT · ext 4400' })}
+          <div class="ctl"><span class="cv-seg-label">Label sheet</span>${pwSeg('Label sheet', [['5160', 'Avery 5160 · 30 per Letter sheet'], ['L7160', 'Avery L7160 · 21 per A4 sheet'], ['L7651', 'Avery L7651 · 65 per A4 sheet']], v.sheet, t => set({ sheet: t }))}</div>
+          <label class="qr-check"><input type="checkbox" checked=${v.qr} onChange=${ev => set({ qr: ev.target.checked })} /> Add a QR code (scans with a phone camera)</label>
+          <p class="muted pw-small">Code 128 barcodes, which every USB scanner reads. Print at 100% (“Actual size”), not “Fit to page”.</p>`;
+      const count = k === 'cert' ? n(v.names) : k === 'cards' ? n(v.people) : 0;
+      crPage = html`<div class="cr-pic">
+      <section class="adm-panel ck-input" aria-labelledby="cr-in-h"><h2 id="cr-in-h">${{ notice: 'The notice', sheet: 'The sheet', cert: 'The certificates', cards: 'The cards', labels: 'The labels' }[k]}</h2>${opts}</section>
+      <section class="adm-panel cr-out" aria-labelledby="cr-out-h">
+        <h2 id="cr-out-h" class="pw-res-label">Preview${pv && pv.pages > 1 ? html` <span class="muted">· page 1 of ${pv.pages}${k === 'cert' && v.each ? ' files' : ''}</span>` : ''}</h2>
+        ${pv && pv.url ? html`<img class="cr-pdf" src=${pv.url} alt=${`Preview of the first page of the ${crT.t.toLowerCase()}`} />` : pv && pv.err ? html`<div class="ck-wait"><span class="muted">${pv.err}</span></div>` : html`<div class="ck-wait"><span class="muted">Making the preview…</span></div>`}
+        <div class="pw-btns"><button type="button" class="btn-go" disabled=${st.pdfBusy || (pv && pv.err) || ((k === 'cert' || k === 'cards') && !count)} onClick=${() => this.pdfSave(k)}>${st.pdfBusy ? 'Making it…' : k === 'cert' && v.each ? 'Save ZIP of PDFs' : k === 'labels' ? 'Save labels PDF' : 'Save PDF'}</button></div>
+        <p class="muted pw-small">Made on your FileMill server in the company’s colours. Nothing is kept: the file comes straight back.</p>
+      </section></div>`;
     } else if (crT && crT.id === 'fixtext') {
       const f = st.fxt, set = x => this.setState({ fxt: { ...this.state.fxt, ...x } }), out = CR.fixText(f.raw, f), n = CR.counts(out), lim = Number(f.limit) || 0;
       const joined = (f.raw.match(/\n/g) || []).length - (out.match(/\n/g) || []).length;
@@ -2880,14 +2985,15 @@ class App extends Component {
   <div class="area-head"><div class="wrap area-head-in"><div>
     ${st.crTool && html`<button type="button" class="area-back" onClick=${() => this.openCreate(null)}><${Icon} d="m12 19-7-7 7-7M19 12H5" size=${16} sw=${2.25} />All Create tools</button>`}
     <h1 id="cr-h">${st.crTool === 'password' ? 'Create a password' : st.crTool === 'qr' ? 'Create a QR code' : crT ? crT.t : 'Create'}</h1>
-    <p>${st.crTool === 'password' ? 'Every change makes a new one. Nothing leaves this computer.' : st.crTool === 'qr' ? 'Made on this computer. A plain code that works for good, with no website in between.' : crT ? `${crT.job} Made on this computer; nothing is sent.` : 'Make something new from scratch.'}</p></div></div></div>
+    <p>${st.crTool === 'password' ? 'Every change makes a new one. Nothing leaves this computer.' : st.crTool === 'qr' ? 'Made on this computer. A plain code that works for good, with no website in between.' : crT ? `${crT.job} ${crT.server ? 'Made on your FileMill server; nothing is kept.' : 'Made on this computer; nothing is sent.'}` : 'Make something new from scratch.'}</p></div></div></div>
   <div class="wrap area-main">
     ${signInCard ? html`<div class="card cv-signin">${signInCard}</div>` : !st.crTool || (st.crTool === 'password' && pwOff) || (st.crTool === 'qr' && qrOff) || (CR_TOOLS.some(t => t.id === st.crTool) && !crT) ? html`<section class="cr-grid" aria-label="Create tools">
       ${pwOff ? html`<div class="cr-tile is-soon"><span class="cr-icon"><${Icon} d=${P.key} size=${26} /></span><span><strong>Create a password</strong><span class="muted">Switched off by your IT team.</span></span></div>`
         : html`<button type="button" class="cr-tile" onClick=${() => this.openCreate('password')}><span class="cr-icon"><${Icon} d=${P.key} size=${26} /></span><span><strong>Create a password</strong><span class="muted">A strong passphrase or password, made on this computer.</span></span></button>`}
       ${qrOff ? html`<div class="cr-tile is-soon"><span class="cr-icon"><${Icon} d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" size=${26} /></span><span><strong>Create a QR code</strong><span class="muted">Switched off by your IT team.</span></span></div>`
         : html`<button type="button" class="cr-tile" onClick=${() => this.openCreate('qr')}><span class="cr-icon"><${Icon} d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" size=${26} /></span><span><strong>Create a QR code</strong><span class="muted">For a poster, a form or the guest Wi-Fi.</span></span></button>`}
-      ${CR_TOOLS.filter(t => !offT.includes(t.id)).map(t => html`<button key=${t.id} type="button" class="cr-tile" onClick=${() => this.openCreate(t.id)}><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">${t.job}</span></span></button>`)}
+      ${CR_TOOLS.filter(t => !offT.includes(t.id)).map(t => t.server && st.mode !== 'server' ? html`<div key=${t.id} class="cr-tile is-soon" aria-disabled="true"><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">Needs the server · ${t.job}</span></span></div>`
+        : html`<button key=${t.id} type="button" class="cr-tile" onClick=${() => this.openCreate(t.id)}><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">${t.job}</span></span></button>`)}
       ${[['Diagram or org chart', 'Boxes and lines from a simple list.', 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4'],
         ['Email signature', 'Your name, role and logo, the company way.', 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM6 15c2-3 3-3 4 0s2 3 4 0M16 15h2']].map(([t, job, d]) => html`<div key=${t} class="cr-tile is-soon" aria-disabled="true">
           <span class="cr-tile-top"><span class="cr-icon"><${Icon} d=${d} size=${26} /></span><span class="adm-tag">Coming later</span></span><span><strong>${t}</strong><span class="muted">${job}</span></span></div>`)}
@@ -3119,7 +3225,7 @@ class App extends Component {
         <div><h3>Most used tools</h3>${toolRows.length ? bars(toolRows.slice(0, 5), 'Most used tools') : html`<p class="muted">No jobs yet.</p>`}</div>
       </section>`}`
     : sec === 'tools' ? html`
-      ${[...ED_GROUPS, ['Check', '', ['scam', 'email', 'link', 'qr', 'open', 'inspect']], ['Create', '', ['password', 'qrcode', 'ooo', 'invite', 'chart', 'timeline', 'background', 'fixtext']]].map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
+      ${[...ED_GROUPS, ['Check', '', ['scam', 'email', 'link', 'qr', 'open', 'inspect']], ['Create', '', ['password', 'qrcode', 'ooo', 'invite', 'chart', 'timeline', 'background', 'notice', 'sheet', 'cert', 'cards', 'labels', 'fixtext']]].map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
         ${ids.map(id => { const t = id === 'combine' ? { id, label: 'Images → one PDF' } : id === 'password' ? { id, label: 'Create a password', sub: 'Made in people’s browsers' } : id === 'scam' ? { id, label: 'Is this message a scam?', sub: 'Checked in people’s browsers' } : id === 'open' ? { id, label: 'Why won’t this file open?', sub: 'Finds out what’s wrong, and fixes what it can' } : id === 'inspect' ? { id, label: 'Check a document before sending', sub: 'Comments, hidden sheets, personal details; a clean copy' } : id === 'email' ? { id, label: 'Is this email real?', sub: 'Reads the sender checks; no outbound calls' } : id === 'link' ? { id, label: 'Check a link or file', sub: 'Look-alike links, disguised programs, macros; virus scan' } : id === 'qr' ? { id, label: 'Check a QR code', sub: 'Read in the browser; what scanning it would do' } : id === 'qrcode' ? { id, label: 'Create a QR code', sub: 'Links, Wi-Fi, contacts; made in the browser' } : CR_TOOLS.some(t => t.id === id) ? { id, label: CR_TOOLS.find(t => t.id === id).t, sub: 'Made in the browser' } : TL.find(x => x.id === id); if (!t) return null;
           const unset = t.engine && !st.engines[t.engine], on = !se.disabled_tools.includes(id), u = usesOf(id);
           return html`<div key=${id} class=${`adm-tool${unset ? ' is-unset' : ''}`}>

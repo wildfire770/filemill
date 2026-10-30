@@ -111,3 +111,39 @@ test('meeting background: your name on the picture, saved at Teams size, and a p
   expect((await pf).suggestedFilename()).toBe('Priya Raman profile photo.png');
   await shot(page, 'background');
 });
+
+// Batch 3: PDFs made on the server, with a live preview of page 1.
+for (const [id, title, fill, file] of [
+  ['notice', 'Make a notice', async (p: Page) => { await p.getByRole('button', { name: 'Wet floor' }).click(); }, 'Wet floor.pdf'],
+  ['sheet', 'Sign-in and sign-up sheets', async (p: Page) => { await p.locator('#cr-title').fill('Fire warden training'); await p.getByRole('radio', { name: 'Sign up for a slot' }).click(); }, 'Fire warden training.pdf'],
+  ['cert', 'Certificates', async (p: Page) => { await p.locator('#cr-names').fill('Priya Raman\nTom Haddad'); await p.locator('#cr-course').fill('First aid at work'); }, 'First aid at work.pdf'],
+  ['cards', 'Name cards and badges', async (p: Page) => { await p.locator('#cr-people').fill('Priya Raman, Customer Success\nTom Haddad, Finance'); await p.locator('#cr-event').fill('Supplier day'); }, 'Supplier day.pdf'],
+  ['labels', 'Asset and stock labels', async (p: Page) => { await p.locator('#cr-count').fill('40'); await p.getByLabel('Add a QR code').check(); }, 'Labels.pdf'],
+] as const) {
+  test(`${title}: a preview of page 1, then the PDF`, async ({ page }) => {
+    await page.goto(`/#create-${id}`);
+    await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+    await fill(page);
+    const prev = page.locator('img.cr-pdf');
+    await expect(prev).toBeVisible();
+    await expect.poll(() => prev.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBeGreaterThan(100);
+    const dl = page.waitForEvent('download');
+    await page.getByRole('button', { name: /^Save (labels )?PDF$/ }).click();
+    const d = await dl;
+    expect(d.suggestedFilename()).toBe(file);
+    const fs = await import('node:fs');
+    expect(fs.readFileSync(await d.path()).subarray(0, 5).toString()).toBe('%PDF-');
+    if (id === 'labels') await expect(page.locator('.cr-out')).toContainText('page 1 of 2');
+    await shot(page, id);
+  });
+}
+
+test('certificates can come as one file each, in a ZIP', async ({ page }) => {
+  await page.goto('/#create-cert');
+  await page.locator('#cr-names').fill('Priya Raman\nTom Haddad');
+  await page.locator('#cr-course').fill('First aid');
+  await page.getByLabel(/One file each/).check();
+  const dl = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save ZIP of PDFs' }).click();
+  expect((await dl).suggestedFilename()).toBe('First aid.zip');
+});

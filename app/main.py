@@ -19,7 +19,7 @@ from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import admin_settings, assistants as assistants_mod, audit, auth, checks, email_check, file_check, inspect_doc, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import admin_settings, assistants as assistants_mod, audit, auth, checks, create_pdf, email_check, file_check, inspect_doc, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -81,7 +81,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
 
     if settings.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["GET", "POST"],
-                           allow_headers=["*"], expose_headers=["X-FileMill-Note", "Content-Disposition"])
+                           allow_headers=["*"], expose_headers=["X-FileMill-Note", "Content-Disposition", "X-FileMill-Pages"])
 
     @app.middleware("http")
     async def request_id(request: Request, call_next):
@@ -451,6 +451,34 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             return await run_job(checks.open_check, src, file.filename or "file")
         finally:
             shutil.rmtree(job, ignore_errors=True)
+
+    @app.post("/api/create/pdf")
+    async def create_pdf_route(request: Request):
+        """Create tools that make a PDF (docs/plans/create-ideas.md, batch 3): the words in, a PDF out. Nothing is
+        kept: the file goes straight back, and the audit records only which kind was made."""
+        raw = await request.body()
+        if len(raw) > 2_000_000:
+            raise errors.FileMillError(413, "That's too much to put on one set of pages. Split the list and make two.")
+        try:
+            o = json.loads(raw)
+            assert isinstance(o, dict)
+        except (ValueError, AssertionError):
+            raise errors.bad_params("create")
+        kind = o.get("kind")
+        if kind not in create_pdf.KINDS:
+            raise errors.FileMillError(400, "That isn't something FileMill can make.")
+        live = request.query_params.get("preview") == "1"
+        note(request, action="preview" if live else "create", target=kind)
+        allowed(tool=kind)
+        b = brands.brand
+        o["company"], o["color"] = b.name or "", b.color or ""
+        o["logo"], o["logo_kind"] = (b.logo.read_bytes(), b.logo.suffix.lower()) if b.logo is not None and b.logo.exists() else (None, None)
+        if live:
+            png, count = await run_job(create_pdf.preview, o)
+            return Response(png, media_type="image/png", headers={"X-FileMill-Pages": str(count), "Cache-Control": "no-store"})
+        data, ext, name = await run_job(create_pdf.make, o)
+        return Response(data, media_type="application/zip" if ext == "zip" else "application/pdf",
+                        headers={"Content-Disposition": content_disposition(name), "Cache-Control": "no-store"})
 
     @app.post("/api/check/link")
     async def check_link_file(request: Request, file: UploadFile = File(...)):

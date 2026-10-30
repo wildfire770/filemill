@@ -45,20 +45,44 @@ def _lookalike(a: str, b: str) -> bool:
     return x[i + 1:] == y[i + 1:] or x[i:] == y[i + 1:] or x[i + 1:] == y[i:]
 
 
+def _trusted_results(msg) -> str | None:
+    """The top Authentication-Results header, if the receiving mail server plausibly added it.
+
+    A sender can write their own "dmarc=pass" into the email. Servers add theirs on the way in, so it must either
+    name a server that also appears in a Received line (Google, Postfix and most others), or, with no server name
+    (Microsoft 365's style), sit above at least one Received line. A forged one sits below every Received line."""
+    order = [(k.lower(), str(v)) for k, v in msg.items()]
+    tops = [i for i, (k, _) in enumerate(order) if k == "authentication-results"]
+    if not tops:
+        return None
+    i = tops[0]
+    text = order[i][1].strip()
+    by = {base_domain(m) for k, v in order if k == "received" for m in re.findall(r"\bby\s+([\w.-]+\.[a-z]{2,})", v, re.I)}
+    sid = re.match(r"([\w.-]+\.[a-z]{2,})\s*(?:\d+\s*)?;", text, re.I)
+    if sid:
+        return text if base_domain(sid.group(1)) in by else None
+    return text if any(k == "received" for k, _ in order[i + 1:]) else None
+
+
+def _domain(value: str) -> str:
+    return base_domain(value.rsplit("@", 1)[-1]) if value else ""
+
+
 def _auth(msg) -> dict:
-    """The results the receiving mail server recorded: the top Authentication-Results header is ours."""
+    """The sender checks the receiving mail server recorded, with the domains each one was about."""
     out = {}
-    headers = msg.get_all("Authentication-Results") or []
-    if headers:
-        text = str(headers[0]).lower()
+    text = _trusted_results(msg)
+    if text:
+        text = text.lower()
         for check in ("spf", "dkim", "dmarc"):
             m = re.search(rf"\b{check}=(\w+)", text)
             if m:
                 out[check] = m.group(1)
-        m = re.search(r"header\.from=([\w.-]+)", text)
-        if m:
-            out["header_from"] = m.group(1)
-    elif msg.get("Received-SPF"):
+        for key, field in (("header_from", r"header\.from"), ("mailfrom", r"smtp\.mailfrom"), ("dkim_d", r"header\.d")):
+            m = re.search(rf"{field}=([\w.@+-]+)", text)
+            if m:
+                out[key] = m.group(1)
+    elif msg.get("Received-SPF") and not msg.get_all("Authentication-Results"):
         m = re.match(r"\s*(\w+)", str(msg.get("Received-SPF")).lower())
         if m:
             out["spf"] = m.group(1)
@@ -145,7 +169,11 @@ def check_email(src: Path | None, headers: str, filename: str, company: list[str
         if re.search(r"\b(sign ?in|log ?in|verify|review document|view document|open)\b", shown, re.I) and base_domain(host) not in (base, *company) and any(base_domain(host) != r and _lookalike(base_domain(host), r) for r in [d for ds in BRANDS.values() for d in ds]):
             bad.append(f"The “{shown}” button goes to a look-alike page ({base_domain(host)})")
             break
-    passed = auth.get("dmarc") == "pass" or (auth.get("spf") == "pass" and auth.get("dkim") == "pass")
+    # A pass only counts for the domain in From: DMARC checks that itself; SPF and DKIM pass for whichever domain they
+    # name, which a scammer can make their own.
+    aligned = lambda key: not auth.get(key) or _domain(auth[key]) == base
+    passed = (auth.get("dmarc") == "pass" and aligned("header_from")) or (
+        auth.get("spf") == "pass" and auth.get("dkim") == "pass" and auth.get("mailfrom") and auth.get("dkim_d") and aligned("mailfrom") and aligned("dkim_d"))
     if bad:
         return verdict("dont", "Don’t trust it", f"{bad[0]}.", bad + warn, "Report to IT") | {"subject": subject}
     if warn:

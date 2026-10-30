@@ -21,6 +21,13 @@ NS = {"w": W, "s": S, "p": P, "dc": "http://purl.org/dc/elements/1.1/", "cp": "h
       "ep": "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"}
 MAX_PART = 64 * 1024 * 1024
 PARSER = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=False, remove_blank_text=False)
+# Word parts that hold text, so comments, tracked changes and hidden text can be in any of them.
+WORD_TEXT = re.compile(r"word/(document|header\d*|footer\d*|footnotes|endnotes)\.xml")
+
+
+def _vanished(root) -> list:
+    """Hidden-text marks that are on (<w:vanish/> or val=1/true), not ones switched off with val=0/false."""
+    return [el for el in root.findall(".//w:vanish", NS) if (el.get(f"{{{W}}}val") or "true").lower() not in ("0", "false", "off")]
 
 
 def _xml(z: zipfile.ZipFile, name: str):
@@ -57,7 +64,7 @@ def _office(src: Path) -> tuple[str, list[tuple[int, str]]]:
             doc = _xml(z, "word/document.xml")
             ins, dels = len(doc.findall(".//w:ins", NS)), len(doc.findall(".//w:del", NS))
             comments = len(_xml(z, "word/comments.xml").findall("w:comment", NS)) if "word/comments.xml" in names else 0
-            hidden = len(doc.findall(".//w:vanish", NS))
+            hidden = sum(len(_vanished(_xml(z, n))) for n in names if WORD_TEXT.fullmatch(n))
             if comments:
                 found.append((1, f"{comments} comment{'s' if comments != 1 else ''} the reader will see"))
             if ins or dels:
@@ -106,7 +113,8 @@ def _pdf(src: Path) -> list[tuple[int, str]]:
     with imaging.fitz.open(src) as doc:
         if doc.needs_pass:
             raise errors.pdf_locked()
-        notes = sum(1 for page in doc for a in (page.annots() or []) if a.type[1] not in ("Link", "Widget"))
+        # A sticky note's pop-up is its own annotation; count the note once.
+        notes = sum(1 for page in doc for a in (page.annots() or []) if a.type[1] not in ("Link", "Widget", "Popup"))
         if notes:
             found.append((1, f"{notes} comment{'s' if notes != 1 else ''} or highlight{'s' if notes != 1 else ''} on the pages"))
         if doc.embfile_count():
@@ -173,8 +181,14 @@ def _accept_and_strip(doc) -> None:
             for child in reversed(list(el)):
                 parent.insert(i, child)
             parent.remove(el)
-    for el in doc.findall(".//w:vanish", NS):
-        el.getparent().remove(el)
+    # Hidden text is deleted, not unhidden: a run marked hidden goes, and so does the paragraph mark's own flag.
+    for el in _vanished(doc):
+        rpr = el.getparent()
+        holder = rpr.getparent() if rpr is not None else None
+        if holder is not None and holder.tag == f"{{{W}}}r" and holder.getparent() is not None:
+            holder.getparent().remove(holder)
+        elif rpr is not None:
+            rpr.remove(el)
 
 
 def _blank_props(data: bytes, core: bool) -> bytes:
@@ -196,7 +210,7 @@ def _clean_office(src: Path, out: Path) -> None:
             if comment_parts.match(name):
                 continue
             data = zin.read(name)
-            if name in ("word/document.xml",) or re.fullmatch(r"word/(header|footer)\d*\.xml", name):
+            if WORD_TEXT.fullmatch(name):
                 root = etree.fromstring(data, PARSER)
                 _accept_and_strip(root)
                 data = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
@@ -244,7 +258,9 @@ def clean(src: Path, kind, filename: str, job: Path) -> Result:
             fmt = {"jpg": "JPEG", "png": "PNG", "webp": "WEBP", "tiff": "TIFF"}.get(kind.id)
             if not fmt:
                 raise errors.FileMillError(415, "FileMill can't clean this kind of picture. Convert it to JPG first.")
-            im.save(out, fmt, **({"quality": 95} if fmt in ("JPEG", "WEBP") else {}))
+            # Keep the colour profile (colours, not personal details) so the picture really does look the same.
+            keep = {"icc_profile": im.info["icc_profile"]} if im.info.get("icc_profile") else {}
+            im.save(out, fmt, **keep, **({"quality": 95} if fmt in ("JPEG", "WEBP") else {}))
         return Result(out, {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "tiff": "image/tiff"}[kind.id], f"{stem}_clean{ext}", "Location and camera details removed. The picture looks the same.")
     out = job / f"clean{ext}"
     _clean_office(src, out)

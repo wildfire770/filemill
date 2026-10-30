@@ -147,3 +147,15 @@ test('in the browser demo the link check still works; only files need the server
   await expect(page.locator('.vd')).toHaveClass(/is-careful/);
   await expect(page.locator('.vd')).toContainText('shortened');
 });
+
+test('every typed check offers a labelled sample; the person still presses Check', async ({ page }) => {
+  for (const [hash, button] of [['#check-scam', 'Check it'], ['#check-link', 'Check the link'], ['#check-email', 'Check the headers']]) {
+    await page.goto(`/${hash}`);
+    await page.getByRole('button', { name: 'Try a sample' }).click();
+    await expect(page.locator('.ck-in-foot')).toContainText('Sample');
+    await expect(page.getByRole('button', { name: button })).toBeFocused();
+    await expect(page.locator('.vd')).toHaveCount(0);
+    await page.getByRole('button', { name: button }).click();
+    await expect(page.locator('.vd')).toHaveClass(/is-dont/);
+  }
+});

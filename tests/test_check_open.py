@@ -74,3 +74,31 @@ def test_an_iphone_photo_is_offered_as_a_jpg(client):
 def test_unknown_files_are_checked_not_refused(client):
     v = check(client, "data.bin", bytes(range(256)) * 4)
     assert v["tone"] == "careful" and v["next"] == "Report to IT"
+
+
+def _zip(entries: dict[str, bytes]) -> bytes:
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for n, d in entries.items():
+            z.writestr(n, d)
+    return buf.getvalue()
+
+
+def test_opendocument_and_other_packages_are_not_renamed_to_zip(client):
+    for name, entries in (("Minutes.odt", {"mimetype": b"application/vnd.oasis.opendocument.text", "content.xml": b"<x/>"}),
+                          ("Handbook.epub", {"mimetype": b"application/epub+zip", "OEBPS/a.xhtml": b"<x/>"})):
+        v = client.post("/api/check/open", files={"file": (name, _zip(entries))}).json()
+        assert (v["tone"], v["fix"]) == ("safe", None), (name, v)
+    assert "OpenDocument" in client.post("/api/check/open", files={"file": ("Minutes.odt", _zip({"mimetype": b"x"}))}).json()["reason"]
+
+
+def test_a_web_page_saved_as_a_pdf(client):
+    v = client.post("/api/check/open", files={"file": ("Report.pdf", b"<!DOCTYPE html><html><head><title>Sign in</title></head></html>")}).json()
+    assert (v["tone"], v["label"]) == ("careful", "It isn’t really a .pdf file") and "sign-in or error page" in v["reason"]
+
+
+def test_the_rename_fix_only_offers_known_endings(client):
+    r = client.post("/api/check/open/fix", files={"file": ("x.pdf", b"%PDF-1.4")}, data={"fix": "rename:exe"})
+    assert r.status_code == 400

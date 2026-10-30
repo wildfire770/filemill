@@ -107,9 +107,17 @@ const ADM_SETTINGS = ['tools', 'files', 'people', 'pw', 'ai', 'usage'];
 const ago = ts => { const m = Math.max(0, (Date.now() - new Date(ts).getTime()) / 60000);
   return m < 2 ? 'just now' : m < 60 ? `${Math.round(m)} minutes ago` : m < 1440 ? `${Math.round(m / 60)} hour${Math.round(m / 60) === 1 ? '' : 's'} ago` : m < 2 * 1440 ? 'yesterday' : m < 60 * 1440 ? `${Math.round(m / 1440)} days ago` : `${Math.round(m / 43200)} months ago`; };
 // The settings form compared with what's saved, so the save bar knows what changed. Empty and null both mean "the default".
-const sameSetting = (a, b) => Array.isArray(a) || Array.isArray(b) ? [...(a || [])].sort().join() === [...(b || [])].sort().join() : String(a ?? '') === String(b ?? '');
+// A list setting (company domains) is a list from the server but text while it's being typed: compare them as lists.
+const asList = v => (Array.isArray(v) ? v : String(v ?? '').split(/[\s,;]+/)).map(x => String(x).trim().toLowerCase().replace(/^@/, '')).filter(Boolean).sort().join();
+const sameSetting = (a, b) => Array.isArray(a) || Array.isArray(b) ? asList(a) === asList(b) : String(a ?? '') === String(b ?? '');
 const EXCL_HINT = "e.g. \" ' \\ |"; // characters some websites refuse in passwords
 // Check (mock "FileMill Check and Fix"): questions staff otherwise send to IT. Each ends in the same verdict card.
+// "Try a sample" for the checks you type into: labelled, and the person still presses Check.
+const CK_SAMPLES = {
+  scam: 'Royal Mail: your parcel could not be delivered due to an unpaid fee of $1.99. Pay within 24 hours at https://royalmail-redelivery.top/track or it will be returned to the sender.',
+  link: 'https://microsoft-login.secure-verify.top/office365',
+  email: 'Authentication-Results: spf=pass smtp.mailfrom=secure-o365.net; dkim=none; dmarc=none\nReceived: from mail.secure-o365.net by mx.example.org\nFrom: Microsoft 365 <alert@secure-o365.net>\nReply-To: it-support@secure-o365.net\nSubject: Your password expires today',
+};
 const CHECKS = [
   { id: 'scam', t: 'Is this message a scam?', rep: 'a suspicious message', job: 'Paste a text, WhatsApp or Teams message.', icon: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM12 7v3M12 13.5h.01' },
   { id: 'email', t: 'Is this email real?', rep: 'a suspicious email', job: 'Drag the email in from Outlook.', icon: 'M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8m10-13-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7m14 12 2 2 4-4', server: true },
@@ -669,15 +677,19 @@ class App extends Component {
   onHash = () => {
     const h = location.hash, area = h === '#edit' ? 'edit' : h.startsWith('#create') ? 'create' : h.startsWith('#check') ? 'check' : 'convert';
     if (area !== this.state.active && !this.state.busy) this.goArea(area);
-    if (area === 'check') { const tool = /^#check-(scam|open|inspect|email|link|qr)$/.test(h) ? h.slice(7) : null; if (tool !== this.state.ckTool) this.setState({ ckTool: tool, ckV: null }); }
+    if (area === 'check') { const tool = /^#check-(scam|open|inspect|email|link|qr)$/.test(h) ? h.slice(7) : null; if (tool !== this.state.ckTool) this.setState({ ckTool: tool, ckV: null, ckFile: null, ckText: '', ckSample: false }); }
     if (area === 'create') { const tool = h === '#create-password' ? 'password' : h === '#create-qr' ? 'qr' : null; if (tool !== this.state.crTool) { this.setState({ crTool: tool }); if (tool === 'password') this.pwMake(); } }
   };
   // Check (mock "FileMill Check and Fix").
   openCheck(tool = null) {
     this.goArea('check');
-    this.setState({ ckTool: tool, ckV: null, ckWhy: false, ckReported: false, ckFile: null });
+    this.setState({ ckTool: tool, ckV: null, ckWhy: false, ckReported: false, ckFile: null, ckText: '', ckSample: false });
     try { history.replaceState(null, '', tool ? `#check-${tool}` : '#check'); } catch (e) {}
     toTop();
+  }
+  ckTry() {
+    this.setState({ ckText: CK_SAMPLES[this.state.ckTool] || '', ckSample: true, ckV: null });
+    setTimeout(() => { const b = document.getElementById('ck-go'); if (b) b.focus(); }, 0);
   }
   runScam() {
     const v = CK.scamCheck(this.state.ckText);
@@ -2569,8 +2581,8 @@ class App extends Component {
         <h2 id="ck-in-h">The link or file</h2>
         <label class="ctl"><span class="cv-seg-label">A link</span>
           <input id="ck-text" class="text-in" type="text" spellcheck="false" autocomplete="off" placeholder="Paste it here: right-click the link, Copy link" value=${st.ckText}
-            onInput=${ev => this.setState({ ckText: ev.target.value })} onKeyDown=${ev => { if (ev.key === 'Enter') { ev.preventDefault(); this.runLink(); } }} /></label>
-        <div class="ck-in-foot"><button type="button" class="btn-go" disabled=${st.ckText.trim().length < 4} onClick=${() => this.runLink()}>Check the link</button></div>
+            onInput=${ev => this.setState({ ckText: ev.target.value, ckSample: false })} onKeyDown=${ev => { if (ev.key === 'Enter') { ev.preventDefault(); this.runLink(); } }} /></label>
+        <div class="ck-in-foot"><button type="button" id="ck-go" class="btn-go" disabled=${st.ckText.trim().length < 4} onClick=${() => this.runLink()}>Check the link</button>${!st.ckText.trim() ? html`<span class="muted ck-try">${{ scam: 'No message to hand?', link: 'No link to hand?', email: 'No email to hand?' }[ckTool.id]}<button type="button" class="link-btn" onClick=${() => this.ckTry()}>Try a sample</button></span>` : st.ckSample && html`<span class="adm-tag">Sample</span>`}</div>
         ${st.mode !== 'server' ? html`<p class="muted">Checking files needs the FileMill server; this browser demo checks links only.</p>` : html`<div class=${`cv-drop ck-drop small${st.drag ? ' is-over' : ''}`}>
           <div class="cv-drop-label"><strong class="cv-drop-title">${st.ckFile ? st.ckFile.name : 'Or drop a file here'}</strong>
             <span class="muted">${st.ckFile ? `${E.kb(st.ckFile.size)}${st.ckBusy ? ' · checking…' : ''}` : 'An attachment, a download, anything you’re not sure about.'}</span></div>
@@ -2579,7 +2591,7 @@ class App extends Component {
         </div>`}
         <p class="muted pw-small">Links are checked on this computer and never opened. Files are virus-scanned, then read in a locked-down worker and deleted.</p>
       </section>
-      <section class="ck-result" aria-label="Verdict" aria-busy=${st.ckBusy}>${st.ckV ? verdictCard(st.ckV) : html`<div class="ck-wait"><span class="ck-icon"><${Icon} d=${ckTool.icon} size=${22} /></span><span class="muted">${st.ckBusy ? 'Checking…' : 'Your answer appears here.'}</span></div>`}</section>
+      <section class="ck-result" aria-label="Verdict" aria-busy=${st.ckBusy}>${st.ckV ? verdictCard(st.ckV) : html`<div class="ck-wait"><span class="ck-icon"><${Icon} d=${ckTool.icon} size=${22} /></span><span class="muted">${st.ckBusy ? html`<span class="ck-slow">Checking…</span>` : 'Your answer appears here.'}</span></div>`}</section>
     </div>`
     : ckTool.id === 'email' ? html`<div class="ck-two">
       <section class="adm-panel ck-input" aria-labelledby="ck-in-h">
@@ -2591,11 +2603,11 @@ class App extends Component {
           <input id="ck-file" ref=${el => (this.ckInput = el)} type="file" accept=".eml,.msg,message/rfc822" hidden onChange=${ev => { const f = ev.target.files[0]; ev.target.value = ''; this.runOpen(f); }} />
         </div>
         <label class="ctl"><span class="cv-seg-label">Or paste the headers</span>
-          <textarea id="ck-text" class="text-in ck-text ck-headers" rows="6" placeholder="In Outlook: open the email, File → Properties, copy “Internet headers” and paste them here" value=${st.ckText} onInput=${ev => this.setState({ ckText: ev.target.value })}></textarea></label>
-        <div class="ck-in-foot"><button type="button" class="btn-go" disabled=${st.ckBusy || st.ckText.trim().length < 10} onClick=${() => this.runHeaders()}>Check the headers</button></div>
+          <textarea id="ck-text" class="text-in ck-text ck-headers" rows="6" placeholder="In Outlook: open the email, File → Properties, copy “Internet headers” and paste them here" value=${st.ckText} onInput=${ev => this.setState({ ckText: ev.target.value, ckSample: false })}></textarea></label>
+        <div class="ck-in-foot"><button type="button" id="ck-go" class="btn-go" disabled=${st.ckBusy || st.ckText.trim().length < 10} onClick=${() => this.runHeaders()}>Check the headers</button>${!st.ckText.trim() ? html`<span class="muted ck-try">${{ scam: 'No message to hand?', link: 'No link to hand?', email: 'No email to hand?' }[ckTool.id]}<button type="button" class="link-btn" onClick=${() => this.ckTry()}>Try a sample</button></span>` : st.ckSample && html`<span class="adm-tag">Sample</span>`}</div>
         <p class="muted pw-small">FileMill doesn’t contact anyone: it reads the sender checks your mail server already did, and looks for look-alike addresses and links.</p>
       </section>
-      <section class="ck-result" aria-label="Verdict" aria-busy=${st.ckBusy}>${st.ckV ? verdictCard(st.ckV) : html`<div class="ck-wait"><span class="ck-icon"><${Icon} d=${ckTool.icon} size=${22} /></span><span class="muted">${st.ckBusy ? 'Checking…' : 'Your answer appears here.'}</span></div>`}</section>
+      <section class="ck-result" aria-label="Verdict" aria-busy=${st.ckBusy}>${st.ckV ? verdictCard(st.ckV) : html`<div class="ck-wait"><span class="ck-icon"><${Icon} d=${ckTool.icon} size=${22} /></span><span class="muted">${st.ckBusy ? html`<span class="ck-slow">Checking…</span>` : 'Your answer appears here.'}</span></div>`}</section>
     </div>`
     : ckTool.id === 'open' || ckTool.id === 'inspect' ? html`<div class="ck-two">
       <section class="adm-panel ck-input" aria-labelledby="ck-in-h">
@@ -2609,15 +2621,15 @@ class App extends Component {
         </div>
         <p class="muted pw-small">FileMill scans it for viruses first, then reads it in a locked-down worker. Nothing is kept after the check.</p>
       </section>
-      <section class="ck-result" aria-label="Verdict" aria-busy=${st.ckBusy}>${st.ckV ? verdictCard(st.ckV) : html`<div class="ck-wait"><span class="ck-icon"><${Icon} d=${ckTool.icon} size=${22} /></span><span class="muted">${st.ckBusy ? 'Checking…' : 'Your answer appears here.'}</span></div>`}</section>
+      <section class="ck-result" aria-label="Verdict" aria-busy=${st.ckBusy}>${st.ckV ? verdictCard(st.ckV) : html`<div class="ck-wait"><span class="ck-icon"><${Icon} d=${ckTool.icon} size=${22} /></span><span class="muted">${st.ckBusy ? html`<span class="ck-slow">Checking…</span>` : 'Your answer appears here.'}</span></div>`}</section>
     </div>`
     : html`<div class="ck-two">
       <section class="adm-panel ck-input" aria-labelledby="ck-in-h">
         <h2 id="ck-in-h">The message</h2>
         <label class="ctl"><span class="sr-only">Paste the message</span>
-          <textarea id="ck-text" class="text-in ck-text" rows="9" placeholder="Paste the text, WhatsApp, Teams or email message here" value=${st.ckText} onInput=${ev => this.setState({ ckText: ev.target.value, ckV: null })}
+          <textarea id="ck-text" class="text-in ck-text" rows="9" placeholder="Paste the text, WhatsApp, Teams or email message here" value=${st.ckText} onInput=${ev => this.setState({ ckText: ev.target.value, ckV: null, ckSample: false })}
             onKeyDown=${ev => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); this.runScam(); } }}></textarea></label>
-        <div class="ck-in-foot"><button type="button" class="btn-go" disabled=${st.ckText.trim().length < 8} onClick=${() => this.runScam()}>Check it</button>
+        <div class="ck-in-foot"><button type="button" id="ck-go" class="btn-go" disabled=${st.ckText.trim().length < 8} onClick=${() => this.runScam()}>Check it</button>${!st.ckText.trim() ? html`<span class="muted ck-try">${{ scam: 'No message to hand?', link: 'No link to hand?', email: 'No email to hand?' }[ckTool.id]}<button type="button" class="link-btn" onClick=${() => this.ckTry()}>Try a sample</button></span>` : st.ckSample && html`<span class="adm-tag">Sample</span>`}
           <span class="muted pw-private"><${Icon} d="M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM7 11V7a5 5 0 0 1 10 0v4" size=${16} sw=${2.25} />Checked on this computer. Never sent or saved.</span></div>
         <p class="muted pw-small">FileMill looks for the tricks behind most scams: changed bank details, gift cards, codes, fake fees and look-alike links. It can’t know everything, so if something feels wrong, ask.</p>
       </section>

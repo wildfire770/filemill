@@ -68,6 +68,7 @@ export async function readFile(file) {
 
 // ---- What a scanned code would do ------------------------------------------------------------------------------------
 // The answer for "Check a QR code": what the phone would do, then the link check for links. Never "Safe" (as for links).
+const safeDecode = t => { try { return decodeURIComponent(t); } catch (e) { return t; } };
 function wifiField(t, k) { const m = new RegExp(`(?:^|;)${k}:((?:\\\\.|[^;])*)`).exec(t.slice(5)); return m ? m[1].replace(/\\(.)/g, '$1') : ''; }
 
 export function qrVerdict(text) {
@@ -87,7 +88,7 @@ export function qrVerdict(text) {
   }
   if (/^(smsto?|mmsto?):/i.test(t)) {
     const [, num = '', body = ''] = /^[a-z]+:([^:?]*)[:?]?(?:body=)?(.*)$/i.exec(t) || [];
-    return { tone: 'careful', label: 'Be careful', reason: `Scanning it starts a text message to ${num || 'a number'}${body ? ` saying “${decodeURIComponent(body).slice(0, 60)}”` : ''}. Scam codes use this to sign you up to paid text services.`,
+    return { tone: 'careful', label: 'Be careful', reason: `Scanning it starts a text message to ${num || 'a number'}${body ? ` saying “${safeDecode(body).slice(0, 60)}”` : ''}. Scam codes use this to sign you up to paid text services.`,
       ev: ['It sends a text from your phone', 'Texts to short numbers can cost money'], next: 'Don’t send it unless you know who the number belongs to', subject };
   }
   if (/^tel:/i.test(t)) return { tone: 'none', label: 'It calls a number', reason: `Scanning it offers to call ${t.slice(4)}. Your phone asks first.`, ev: ['It doesn’t open a website'], next: '', subject };

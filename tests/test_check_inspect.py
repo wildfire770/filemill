@@ -99,3 +99,20 @@ def test_photo_location(client):
     assert v["tone"] == "careful" and "GPS" in v["reason"]
     r = client.post("/api/check/inspect/clean", files={"file": ("Garden.jpg", buf.getvalue())})
     assert check(client, "Garden_clean.jpg", r.content)["tone"] == "safe"
+
+
+def test_hidden_text_is_deleted_from_the_clean_copy_not_revealed(client):
+    body = (f'<w:document {W}><w:body><w:p><w:r><w:t>Our price is $12,000. </w:t></w:r>'
+            '<w:r><w:rPr><w:vanish/></w:rPr><w:t>Our floor is $9,000.</w:t></w:r>'
+            '<w:r><w:rPr><w:vanish w:val="0"/></w:rPr><w:t>Visible.</w:t></w:r></w:p></w:body></w:document>')
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("word/document.xml", body)
+        z.writestr("word/footnotes.xml", f'<w:footnotes {W}><w:footnote><w:p><w:del w:id="9" w:author="J"><w:r><w:delText>old note</w:delText></w:r></w:del></w:p></w:footnote></w:footnotes>')
+    v = check(client, "Quote.docx", buf.getvalue())
+    assert any("Hidden text in 1 place" in e for e in v["ev"]), v["ev"]
+    r = client.post("/api/check/inspect/clean", files={"file": ("Quote.docx", buf.getvalue())})
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        doc, notes = z.read("word/document.xml").decode(), z.read("word/footnotes.xml").decode()
+    assert "$9,000" not in doc and "$12,000" in doc and "Visible." in doc
+    assert "old note" not in notes

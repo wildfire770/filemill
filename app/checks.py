@@ -22,6 +22,12 @@ NAME = {"pdf": "a PDF", "zip": "a ZIP archive", "ole": "an older Office file", "
         "webp": "a WEBP picture", "heic": "an iPhone photo (HEIC)", "tiff": "a TIFF picture", "bmp": "a BMP picture", "exe": "a program", "text": "plain text"}
 ENDING = {"pdf": "pdf", "zip": "zip", "jpg": "jpg", "png": "png", "gif": "gif", "webp": "webp", "heic": "heic", "tiff": "tif", "bmp": "bmp"}
 APPLE = {"pages": "Apple Pages document", "numbers": "Apple Numbers spreadsheet", "key": "Apple Keynote presentation"}
+# OpenDocument files, and other formats that are ZIP packages inside: never "rename it to .zip".
+ODF = {"odt": ("OpenDocument text file", "Word"), "ods": ("OpenDocument spreadsheet", "Excel"), "odp": ("OpenDocument presentation", "PowerPoint"), "odg": ("OpenDocument drawing", "LibreOffice")}
+ZIP_BASED = {"epub", "jar", "apk", "xpi", "vsix", "msix", "appx", "nupkg", "kmz", "3mf", "whl", "cbz", "ipa", "xps", "oxps", "sketch", "dwfx", "aab", "crx"}
+# Endings people expect to be documents or pictures: text inside one is usually a web page saved by mistake.
+NOT_TEXT = {"pdf", "docx", "xlsx", "pptx", "doc", "xls", "ppt", "jpg", "jpeg", "png", "gif", "zip", "heic", "tif", "tiff", "webp", "bmp", "odt", "ods", "odp"}
+RENAME_TO = {"pdf", "zip", "jpg", "png", "gif", "webp", "tif", "bmp", "heic", "docx", "xlsx", "pptx"}
 
 
 def verdict(tone: str, label: str, reason: str, ev: list[str], next_: str, fix: str | None = None) -> dict:
@@ -101,6 +107,13 @@ def _zip(src: Path, ending: str) -> dict:
         what = APPLE.get(ending, "file from an Apple app (Pages, Numbers or Keynote)")
         return verdict("careful", "It’s from a Mac app", f"It’s an {what}. Windows doesn’t have that app, so it won’t open here.",
                        [f"It’s an {what}", "Nothing in it is damaged", "On a Mac, File → Export To → Word, Excel or PowerPoint"], "Ask the sender for a Word, Excel or PDF copy")
+    if ending in ZIP_BASED:
+        return verdict("safe", "The file is fine", f"It’s a .{ending} file, which is a kind of package. Nothing in it is damaged.",
+                       ["The file is complete", f"It needs the app that makes .{ending} files", "IT can tell you which app that is"], "Ask IT which app opens it")
+    if ending in ODF or ("mimetype" in names and not office):
+        what, app = ODF.get(ending, ("OpenDocument file", "Word, Excel or PowerPoint"))
+        return verdict("safe", "The file is fine", f"It’s an {what}, from LibreOffice or a similar app. Nothing in it is damaged.",
+                       [f"It’s an {what}", f"{app} can open it (File → Open)", "LibreOffice opens it too"], f"Open it in {app}")
     if office:
         want = {"Word document": "docx", "Excel spreadsheet": "xlsx", "PowerPoint presentation": "pptx"}[office]
         if ending != want:
@@ -160,6 +173,12 @@ def open_check(src: Path, filename: str) -> dict:
             return verdict("careful", f"It’s {NAME[real]} with the wrong ending", f"It’s really {NAME[real]}, but its name ends in .{ending or 'nothing'}.",
                            [f"The name ends in .{ending}" if ending else "The name has no ending", f"The contents are {NAME[real]}", "Nothing in it is damaged"], f"Save it as a .{want}", f"rename:{want}")
         return verdict("safe", "The file is fine", f"It’s {NAME[real]} and nothing in it is damaged.", ["The picture is complete", "It opens here without problems", "Try another app, like your web browser"], "Open it in a browser")
+    if real == "text" and ending in NOT_TEXT:
+        page = re.search(rb"<(!doctype html|html|head|body)\b", head, re.I)
+        return verdict("careful", f"It isn’t really a .{ending} file", f"It’s {'a web page' if page else 'plain text'} saved with a .{ending} name, so the app can’t read it."
+                       + (" The download probably went to a sign-in or error page instead of the file." if page else ""),
+                       [f"The name ends in .{ending}", f"Inside, it’s {'a web page (HTML)' if page else 'text'}", "Nothing can turn it back into the real file"],
+                       "Sign in to the site and download it again")
     if real == "text":
         return verdict("safe", "It’s plain text", "It’s a text file. Notepad or any text app opens it.", ["The contents are readable text", f"Its name ends in .{ending}" if ending else "It has no ending", "Nothing in it is damaged"], "Open it in Notepad")
     return verdict("careful", "FileMill doesn’t know this kind of file", "It isn’t a document, picture, PDF or archive that FileMill recognises.",
@@ -184,7 +203,7 @@ def open_fix(src: Path, filename: str, fix: str, job: Path) -> Result:
             good.save(out, garbage=4, deflate=True)
         return Result(out, "application/pdf", f"{base}_repaired.pdf", "A repaired copy. Check it before you rely on it.")
     m = re.fullmatch(r"rename:([a-z]{2,4})", fix or "")
-    if m:
+    if m and m.group(1) in RENAME_TO:
         out = job / "renamed"
         shutil.copyfile(src, out)
         types = {"pdf": "application/pdf", "zip": "application/zip", "jpg": "image/jpeg", "png": "image/png", "gif": "image/gif", "webp": "image/webp",

@@ -7,7 +7,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-10-29
 
 #### Fixed
+- **Is this email real?** could be fooled into "Really from …": a pass for the scammer's own domain (SPF/DKIM not aligned with From) counted, and so did sender checks the sender wrote into the email themselves. Now a pass must be for the From domain, and results count only when the receiving mail server added them; otherwise "Can't tell".
+- **Check a document before sending:** the clean copy revealed hidden Word text instead of deleting it; footnotes and endnotes weren't cleaned; a PDF sticky note counted twice; cleaned photos lost their colour profile.
+- **Why won't this file open?** offered to rename OpenDocument and other package files (.odt, .epub) to .zip; a web page saved as a .pdf (a download that hit a sign-in page) was called plain text; the rename fix accepted any ending.
+- Admin: retyping the same company email domains no longer leaves the save bar showing a change.
+- Check: moving between checks by Back/Forward no longer carries the last check's text over; a malformed SMS QR code no longer shows the wrong error.
 - Scrolling on the Create or Check page no longer jumps to Edit (a leftover scroll handler from the old single-page layout).
+- Removed about 10 KB of styles left over from the old three-step layout.
+
+#### Added (from the Check mock)
+- Each typed check (scam, link, email headers) offers "Try a sample", labelled, so people can see what it does without real data. "Checking…" appears only when a check takes more than 400 ms.
 
 #### Added
 - **QR codes** (FM-126, FM-127): **Create a QR code** makes a plain, permanent code for a link, the guest Wi-Fi, a contact card or text, saved as PNG or SVG, and warns while you type if the link looks wrong. **Check a QR code** reads a photo or screenshot (drop it or paste it) and says what scanning it would do: open a site (then the link check), join Wi-Fi, add a contact, start a text or a payment. Both run in the browser; nothing is sent.

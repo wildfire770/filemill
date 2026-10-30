@@ -4,8 +4,8 @@ from app.admin_settings import AdminSettings  # noqa: F401  (the store the endpo
 
 def eml(frm: str, auth: str = "", reply: str = "", html: str = "") -> bytes:
     head = f"From: {frm}\r\nTo: you@northfield.co.uk\r\nSubject: Hello\r\n"
-    if auth:
-        head = f"Authentication-Results: mx.northfield.co.uk; {auth}\r\n" + head
+    if auth:  # added by our mail server on the way in, so a Received line names it
+        head = f"Authentication-Results: mx.northfield.co.uk; {auth}\r\nReceived: from mail.sender.example by mx.northfield.co.uk\r\n" + head
     if reply:
         head += f"Reply-To: {reply}\r\n"
     body = html or "Hi"
@@ -68,3 +68,25 @@ def test_a_colleague_on_gmail_when_the_company_domains_are_set(tmp_path):
         assert v["tone"] == "careful" and "personal gmail.com account, not @northfield.co.uk" in v["reason"]
         v = c.post("/api/check/email", files={"file": ("m.eml", eml("IT <it@northfie1d.co.uk>", "dmarc=none"))}).json()
         assert v["tone"] == "dont" and "look-alike of northfield.co.uk" in v["reason"]
+
+
+def test_a_pass_for_the_scammers_own_domain_does_not_count(client):
+    # SPF and DKIM pass, but for evil.example; From shows brightline.co.uk, which has no DMARC.
+    v = post(client, eml("CEO <ceo@brightline.co.uk>", "spf=pass smtp.mailfrom=evil.example; dkim=pass header.d=evil.example; dmarc=none"))
+    assert v["label"] != "Really from brightline.co.uk" and v["tone"] != "safe"
+    v = post(client, eml("CEO <ceo@brightline.co.uk>", "spf=pass smtp.mailfrom=bounce@brightline.co.uk; dkim=pass header.d=brightline.co.uk; dmarc=none"))
+    assert v["label"] == "Really from brightline.co.uk"
+
+
+def test_results_the_sender_wrote_themselves_are_ignored(client):
+    forged = ("Received: by mx.northfield.co.uk\r\nReceived: from evil-host by relay.evil.example\r\n"
+              "Authentication-Results: spf=pass; dkim=pass; dmarc=pass header.from=brightline.co.uk\r\n"
+              "From: Accounts <accounts@brightline.co.uk>\r\nSubject: hi\r\n\r\nhi").encode()
+    assert (post(client, forged)["tone"], post(client, forged)["label"]) == ("careful", "Can’t tell")
+    named = forged.replace(b"Authentication-Results: spf", b"Authentication-Results: mx.made-up.example; spf")
+    assert post(client, named)["label"] == "Can’t tell"
+    # Microsoft 365 style (no server name), added in transit above the sender's Received line: trusted.
+    m365 = ("Received: from x.outlook.com by y.outlook.com\r\nAuthentication-Results: spf=pass (sender IP is 1.2.3.4) smtp.mailfrom=brightline.co.uk; "
+            "dkim=pass header.d=brightline.co.uk; dmarc=pass action=none header.from=brightline.co.uk;compauth=pass\r\n"
+            "Received: from mail.brightline.co.uk by x.outlook.com\r\nFrom: Accounts <accounts@brightline.co.uk>\r\nSubject: hi\r\n\r\nhi").encode()
+    assert post(client, m365)["label"] == "Really from brightline.co.uk"

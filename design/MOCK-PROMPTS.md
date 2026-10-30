@@ -6,13 +6,14 @@ cards, notes) get built first so every area picks them up.
 
 | Mock | Status |
 | --- | --- |
-| Check (was "Check & fix") | done by owner |
-| Convert | in progress |
-| Edit | in progress |
-| Create a password (Create area, FM-121) | done by owner (also drew its admin section) |
-| Admin | to do |
-| App shell, sign-in, account, Ctrl+K, status and help moments | to do |
-| Public site + live demo refresh (FM-119), to match the new look; starts from the landing prototype handoffs | later, after the app redesign |
+| Check (was "Check & fix") | mocked by owner; built 2026-10-29 |
+| Convert | mocked by owner; built 2026-10-29 (FM-123) |
+| Edit | mocked by owner; built 2026-10-29 (FM-124) |
+| Create a password (Create area, FM-121) | mocked by owner (also drew its admin section); built |
+| Admin | mocked by owner; built 2026-10-29 (FM-125) |
+| App shell, sign-in, account, Ctrl+K, status and help moments | mocked by owner; built 2026-10-29 (FM-122) |
+| Public site + live demo refresh (FM-119) | content refreshed in the existing landing design without a new mock (2026-10-29) |
+| Follow-ups from the mock review (A–G) | see the last section |
 
 ## Shared preamble
 
@@ -267,4 +268,151 @@ world they love (e.g. a film saga, a sport, a hobby).
 6. A short tip: "Don't use words from your public profile, your pet's name, or the team you post about."
 States: built-in theme chosen; own words with too few words (button disabled, "Add 5 more words"); own words enough;
 the "we added a word" note; Copied; dark mode. Desktop only, plain words, keyboard friendly.
+```
+
+## Follow-ups from the mock review (2026-10-29)
+
+Gaps found by comparing every mock with the built app (the 2026-10-29 bug sweep). The four areas, the Admin page and
+the app moments are all built, so these prompts ask for **additions to the existing mocks**, not new pages. Paste the
+shared preamble above first, then the **follow-up preamble** below, then one prompt.
+
+| Mock | Status |
+| --- | --- |
+| A. Edit: Copy text result, and Shrink when it can't get small enough | to do |
+| B. Failed job: locked PDF, type the password and try again | to do |
+| C. Upgrade in progress | to do |
+| D. Convert: keep or remove photo details | to do |
+| E. Admin: find a setting, version line, welcome line | to do |
+| F. Check: "Is this password safe to use?" | needs an owner decision first (see the prompt) |
+| G. Workspace leftovers: Redact finds more, plain background, exact crop size, 100% zoom, picture strip | to do |
+
+### Follow-up preamble
+
+```
+FileMill is built: four areas (Convert · Edit · Check · Create), an Admin page, and the app moments. Design ONLY the
+addition described below, inside the existing FileMill mock it belongs to, so it reads as part of the same screen
+(same header, panels, verdict card, pop-up notes, buttons, motion tokens). Show light and dark. Desktop only
+(1280–1920, survives 200% zoom and keyboard-only use). Plain words for office staff, no jargon. Rules that now
+apply everywhere:
+- FileMill never contacts the internet. Nothing may need an outside service, lookup or download.
+- Files are deleted after 60 minutes (admins can change it). Job history never keeps file names.
+- For links, files and QR codes the best answer is "No known problems found" on a grey card, never "Safe" or a
+  green tick, because no check can prove that.
+- Money is in US dollars by default ($).
+```
+
+### A. Edit: Copy text result, and Shrink when it can't get small enough
+
+```
+In the "FileMill Edit" mock, add two result screens.
+
+1. Copy text (reads the words in a photo or scan). Today the result is only a download. Design an in-page result:
+   - The words in a readable panel beside a small preview of the scan, with Copy all and "Save as text file".
+   - Words the reader wasn't sure of are marked (dotted underline and a quiet "?" chip), with one line explaining
+     why: "Reading a scan can mix up 0 and O, or 1 and l. Two words were hard to read and are marked."
+   - A calm reminder: "Check names and numbers before you use them."
+   - States: clear scan (nothing marked); several unsure words; no text found ("FileMill found no words in this
+     picture. Is it a photo of a document? Try a straighter, brighter one."); a multi-page PDF (page headings,
+     Copy per page).
+   Example scan: a letter from "Northfield Housing" about a damp survey on 4 November.
+2. Shrink to a size (compress a PDF or photo to "under 2 MB"). Design the moment it can't get there:
+   - Headline "It can't get under 2 MB", then the honest reason in one line: "The smallest it can make is 6.1 MB,
+     because 24 pages of photos are a lot for one email."
+   - What was done: "18.4 MB → 6.1 MB, 67% smaller. Photos were shrunk as far as they can go and still be readable."
+   - Next steps as buttons: "Save the 6.1 MB copy" and "Split it into 2 PDFs" (with "two files of 12 pages each
+     would be about 3 MB each"), plus "Back to Edit".
+   - The split result: two files with their sizes, Save all.
+```
+
+### B. Failed job: locked PDF, type the password and try again
+
+```
+In the "FileMill App Moments" mock's "a job failed" card, design the locked-PDF case end to end.
+
+- The card: "The PDF has a password, so FileMill can't open it. Your original file hasn't changed."
+- Inside the card: a password field (show/hide), "Try again", and a quiet line "The password is used once for
+  this job and not kept."
+- States: typing; wrong password ("That password didn't open it. Check with whoever sent it."); success (the card
+  gives way to the normal result, with a pop-up note "Unlocked and done"); several files where only one is locked
+  (the others finish; the card names the locked one).
+- Keyboard: Enter tries again; focus lands in the password field when the card appears.
+```
+
+### C. Upgrade in progress
+
+```
+In the "FileMill App Moments" mock, the admin's notice ("FileMill will be updated tonight at 18:00. Save anything
+you need before then.") is built. Design what staff see DURING the upgrade, while the server is briefly away:
+
+- A calm full-width card (not an error): "FileMill is being updated. Back by 18:30. This page will reload by
+  itself." with who said so ("From Alex Morgan, IT") and when it started.
+- What still works: "Browser tools still work: convert pictures, crop, resize, make a password, check a message,"
+  with those tools usable and server-only tools marked "Back after the update".
+- When it returns: the card goes, a pop-up note "FileMill is back", nothing lost.
+- Show it beside the existing "server unreachable" card (unplanned) so the difference is obvious.
+```
+
+### D. Convert: keep or remove photo details
+
+```
+In the "FileMill Convert" mock, add the photo-details choice the mock showed but the app doesn't have yet.
+
+- Today conversions keep each photo's date, camera and place (GPS). Add one control in Convert's options:
+  "Keep photo details (date, camera, place)". Show the default, and recommend OFF when the files include a
+  location, with a one-line reason ("These photos record where they were taken").
+- Files with a location get a gentle chip in the file list: "Has location".
+- After converting with details removed, the result card says "Location and camera details removed".
+- One control, not a settings panel. Show: no photos; photos without location; photos with location.
+```
+
+### E. Admin: find a setting, version line, welcome line
+
+```
+In the "FileMill Admin" mock, add three small things the mock showed but the app doesn't have yet:
+
+1. "Find a tool or setting" search at the top of the section list: typing "size" or "logo" filters to matching
+   settings across all sections, highlights the match, and Enter jumps to it. Empty result: "Nothing matches. Try
+   other words, like 'size' or 'logo'."
+2. A version line in Overview: "FileMill 3.4.0". FileMill can't check the internet for updates, so show only the
+   installed version, when it was installed, and a link to the release notes. No "up to date" claim.
+3. Branding: a "Welcome line" (the sentence under the company name on the start screen, e.g. "Files, with
+   FileMill") with a live "Start screen preview" beside it, light and dark.
+Also: in "What FileMill replaces" the licence prices are entered per person per MONTH in the app (the mock said per
+year). Label the fields "a month" and show the estimate as "about $X a year".
+```
+
+### F. Check: "Is this password safe to use?"
+
+```
+OWNER DECISION FIRST: FileMill can't contact the internet, so it cannot ask a breached-password service. This check
+can only judge strength and compare against a list of common and leaked passwords shipped inside FileMill (a large
+offline list, refreshed with each FileMill release). Confirm that's acceptable before mocking.
+
+In the "FileMill Check and Fix" mock, add a tile "Is this password safe to use?" and its screen, linked from Create
+a password's "Already have one? Check a password".
+- A password box (hidden by default, show/hide) and a strong privacy line: "Checked on this computer. Never sent or
+  saved." Nothing is logged, and there is no Report to IT on this card.
+- The verdict card: Don't ("It's one of the most common passwords. It would be guessed in seconds."), Be careful
+  ("It's short, and uses a name and a year"), or a modest positive ("Strong: it would take centuries to guess").
+  Never claim it "hasn't been leaked".
+- Under "Why?": plain reasons (length, a dictionary word, a keyboard pattern like "qwerty", a year).
+- One next step: "Make a stronger one" (opens Create a password with the company's rules).
+```
+
+### G. Workspace leftovers
+
+```
+In the "FileMill Workspace" mock (the full-screen tools), these were shown but aren't built. Design each as a small
+addition to the existing tool, not a new screen:
+
+1. Redact: "Find" adds Names, Postal addresses and Dates beside the existing phone numbers, emails and ID numbers.
+   Matches are suggestions to confirm one by one (they will sometimes be wrong), with Skip and "Mark all of this
+   kind".
+2. Cut out: "Remove a plain background" for logos and product photos on white, black or one colour: one click on
+   the background colour, a tolerance slider, the preview on a checkerboard.
+3. Crop: output size as fields ("Width 1200 px, height 630 px", lock ratio), with the existing presets kept (Email
+   signature, LinkedIn, Slides 16:9).
+4. Zoom: a true "100%" (actual pixels) beside Fit, with the current zoom shown and +/− keys.
+5. A picture strip under the canvas when several files are open: thumbnails to switch between them, the current
+   one marked, finished ones ticked.
 ```

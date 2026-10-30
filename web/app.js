@@ -9,6 +9,7 @@ import * as Recent from './filemill-recent.js';
 import * as M from './filemill-motion.js';
 import * as PW from './filemill-password.js';
 import * as CK from './filemill-check.js';
+import * as QR from './filemill-qr.js';
 
 const API = '';
 const FORCE_BROWSER = new URLSearchParams(location.search).get('mode') === 'browser';
@@ -115,6 +116,7 @@ const CHECKS = [
   { id: 'link', t: 'Check a link or file', rep: 'a suspicious link or file', job: 'Before you click it or open it.', icon: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71' },
   { id: 'open', t: 'Why won’t this file open?', rep: 'a file that won’t open', job: 'Drop it here. We’ll find out and fix it if we can.', icon: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM10 10.3c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2M12 17h.01', server: true },
   { id: 'inspect', t: 'Check a document before sending', rep: 'a document check', job: 'Comments, hidden sheets and personal details.', icon: 'M14 2v4a2 2 0 0 0 2 2h4M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3M5 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM9 18l-1.5-1.5', server: true },
+  { id: 'qr', t: 'Check a QR code', rep: 'a QR code', job: 'Before you scan it with your phone.', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3' },
   { id: 'computer', t: 'About my computer', job: 'Updates, free space and backups.', icon: 'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 21h8M12 17v4', soon: true },
 ];
 const typingIn = t => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
@@ -151,10 +153,10 @@ class App extends Component {
     // App moments: the pop-up note (one at a time), the shortcuts overlay, the first-visit welcome.
     note: null, noteVis: false, srNote: '', help: null, welcome: false, retrying: false,
     // Create a password (FM-121): options, the result, and "Make several".
-    crTool: location.hash === '#create-password' ? 'password' : null, pwRules: null, pw: { mode: 'phrase', words: 5, sep: '-', caps: 'first', num: true, sym: false, len: 20, upper: true, lower: true, digits: true, symbols: true, look: false, excl: '', theme: 'space', tWords: 5, own: [] },
+    crTool: location.hash === '#create-password' ? 'password' : location.hash === '#create-qr' ? 'qr' : null, qr: { kind: 'link', url: '', text: '', ssid: '', pass: '', sec: 'WPA', hidden: false, name: '', org: '', title: '', phone: '', email: '', web: '' }, pwRules: null, pw: { mode: 'phrase', words: 5, sep: '-', caps: 'first', num: true, sym: false, len: 20, upper: true, lower: true, digits: true, symbols: true, look: false, excl: '', theme: 'space', tWords: 5, own: [] },
     pwTh: null, ownText: '', ownFocus: false,
     // Check: the open check, what was pasted, and the verdict.
-    ckTool: /^#check-(scam|open|inspect|email|link)$/.test(location.hash) ? location.hash.slice(7) : null, ckText: '', ckV: null, ckWhy: false, ckReported: false, ckFile: null, ckBusy: false,
+    ckTool: /^#check-(scam|open|inspect|email|link|qr)$/.test(location.hash) ? location.hash.slice(7) : null, ckText: '', ckV: null, ckWhy: false, ckReported: false, ckFile: null, ckBusy: false,
     pwOut: null, pwWhy: false, pwSev: false, pwCount: 10, pwList: [], pwCopied: null, pwErr: '',
     notice: null, noticeHidden: null, lost: false, lostIn: 0,
   };
@@ -194,6 +196,7 @@ class App extends Component {
   onDrop = e => {
     if (!this.hasFiles(e)) return; e.preventDefault(); this.dc = 0; this.setState({ drag: false });
     if (this.state.busy) return;
+    if (this.state.active === 'check' && this.state.ckTool === 'qr' && !this.state.view) { const f = (e.dataTransfer.files || [])[0]; if (f) this.runQr(f); return; }
     if (this.state.active === 'check' && ['open', 'inspect', 'email', 'link'].includes(this.state.ckTool) && !this.state.view) { const f = (e.dataTransfer.files || [])[0]; if (f) this.runOpen(f); return; }
     if (this.state.active === 'create' || this.state.active === 'check') this.goArea('convert', false);   // files dropped there are for converting
     const files = [...(e.dataTransfer.files || [])];
@@ -496,6 +499,8 @@ class App extends Component {
       ...(s.off.tools.includes('inspect') || !server ? [] : [{ key: 'inspect', kind: 'check', icon: P.file, label: 'Check a document before sending', sub: 'Comments, tracked changes, hidden sheets and personal details', kw: ['document inspector', 'before sending', 'tracked changes', 'comments', 'hidden sheet', 'metadata', 'author', 'personal details', 'gps', 'clean copy', 'remove comments'] }]),
       ...(s.off.tools.includes('email') || !server ? [] : [{ key: 'email', kind: 'check', icon: P.help, label: 'Is this email real?', sub: 'Check who really sent an email', kw: ['phishing', 'email', 'fake email', 'sender', 'spoof', 'headers', 'is this real', 'outlook'] }]),
       ...(s.off.tools.includes('link') ? [] : [{ key: 'link', kind: 'check', icon: P.help, label: 'Check a link or file', sub: 'Before you click it or open it', kw: ['link', 'url', 'suspicious', 'attachment', 'virus', 'malware', 'is it safe', 'safe to open', 'safe to click', 'macro', 'download'] }]),
+      ...(s.off.tools.includes('qr') ? [] : [{ key: 'qr', kind: 'check', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3', label: 'Check a QR code', sub: 'See where a QR code really goes', kw: ['qr', 'qr code', 'quishing', 'scan', 'poster', 'parking'] }]),
+      ...(s.off.tools.includes('qrcode') ? [] : [{ key: 'qrcode', kind: 'create', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3', label: 'Create a QR code', sub: 'For a link, guest Wi-Fi or a contact card', kw: ['qr', 'qr code', 'make a qr', 'wifi', 'wi-fi', 'guest wifi', 'poster', 'vcard', 'contact card'] }]),
       ...(s.off.tools.includes('password') ? [] : [{ key: 'password', kind: 'create', icon: P.key, label: 'Create a password', sub: 'A strong passphrase or password, made on this computer', kw: ['password', 'passphrase', 'new password', 'generate', 'random', 'login'] }]),
       ...(s.aiOn && s.user ? [{ key: 'assistants', kind: 'assistants', icon: P.external, label: 'AI assistants', sub: 'Connect Claude or Copilot with an access key' }] : []),
       ...(s.hasHistory && s.user ? [{ key: 'jobs', kind: 'jobs', icon: P.clock, label: 'Your recent jobs', sub: 'What you converted and edited' }] : []),
@@ -558,7 +563,7 @@ class App extends Component {
     else if (item.kind === 'fmt') this.setState({ act: 'convert', fmt: item.key, combine: false, step: go, view: null });
     else if (item.kind === 'combine') this.setState({ act: 'convert', fmt: 'pdf', combine: true, step: go, view: null });
     else if (item.kind === 'add') { this.setState({ step: 1, view: null }); setTimeout(() => this.input && this.input.click(), 0); }
-    else if (item.kind === 'create') return this.openCreate('password');
+    else if (item.kind === 'create') return this.openCreate(item.key === 'qrcode' ? 'qr' : 'password');
     else if (item.kind === 'check') return this.openCheck(item.key);
     else if (item.kind === 'jobs') return this.openActivity('mine');
     else if (item.kind === 'assistants') return this.openAssistants();
@@ -577,6 +582,7 @@ class App extends Component {
     const files = [...((e.clipboardData && e.clipboardData.files) || [])];
     if (typing || !files.length || this.state.busy) return;
     e.preventDefault();
+    if (this.state.active === 'check' && this.state.ckTool === 'qr') return this.runQr(files[0]);
     const d = new Date(), pad = n => String(n).padStart(2, '0');
     const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
     // Screenshots arrive as "image.png"; give them a name people can find later.
@@ -666,8 +672,8 @@ class App extends Component {
   onHash = () => {
     const h = location.hash, area = h === '#edit' ? 'edit' : h.startsWith('#create') ? 'create' : h.startsWith('#check') ? 'check' : 'convert';
     if (area !== this.state.active && !this.state.busy) this.goArea(area);
-    if (area === 'check') { const tool = /^#check-(scam|open|inspect|email|link)$/.test(h) ? h.slice(7) : null; if (tool !== this.state.ckTool) this.setState({ ckTool: tool, ckV: null }); }
-    if (area === 'create') { const tool = h === '#create-password' ? 'password' : null; if (tool !== this.state.crTool) { this.setState({ crTool: tool }); if (tool) this.pwMake(); } }
+    if (area === 'check') { const tool = /^#check-(scam|open|inspect|email|link|qr)$/.test(h) ? h.slice(7) : null; if (tool !== this.state.ckTool) this.setState({ ckTool: tool, ckV: null }); }
+    if (area === 'create') { const tool = h === '#create-password' ? 'password' : h === '#create-qr' ? 'qr' : null; if (tool !== this.state.crTool) { this.setState({ crTool: tool }); if (tool === 'password') this.pwMake(); } }
   };
   // Check (mock "FileMill Check and Fix").
   openCheck(tool = null) {
@@ -700,6 +706,24 @@ class App extends Component {
   runLink() {
     const v = CK.linkCheck(this.state.ckText);
     this.setState({ ckFile: null, ckWhy: false, ckReported: false, ckV: v ? { ...v, check: 'link' } : { tone: 'careful', label: 'That isn’t a link', reason: 'Paste the whole address, like www.example.com/page. To copy a link, right-click it and choose Copy link.', ev: [], next: '', check: 'link' } });
+  }
+  // Check a QR code (IK-133): read in the browser, then say what scanning it would do.
+  async runQr(file) {
+    if (!file) return;
+    this.setState({ ckFile: file, ckBusy: true, ckV: null, ckWhy: false, ckReported: false });
+    let v;
+    try {
+      const text = await QR.readFile(file);
+      v = text === null ? { tone: 'careful', label: 'No QR code found', reason: 'FileMill couldn’t find a QR code in this picture. Try a closer, straighter photo, or a screenshot.', ev: [], next: '' } : QR.qrVerdict(text);
+    } catch (e) { v = { tone: 'careful', label: 'Couldn’t read the picture', reason: 'This browser couldn’t open that picture. Try a screenshot (PNG or JPG).', ev: [], next: '' }; }
+    this.setState({ ckBusy: false, ckV: { ...v, check: 'qr' } });
+  }
+  async qrSave(kind) {
+    const q = QR.make(QR.payload(this.state.qr.kind, this.state.qr)); if (!q) return;
+    const name = { link: 'Link', wifi: 'Wi-Fi', contact: 'Contact', text: 'Text' }[this.state.qr.kind] + ' QR code';
+    const blob = kind === 'svg' ? new Blob([QR.svg(q)], { type: 'image/svg+xml' }) : await QR.png(q);
+    const u = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = u; a.download = `${name}.${kind}`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
   }
   // Is this email real? from pasted headers.
   async runHeaders() {
@@ -2496,7 +2520,7 @@ class App extends Component {
     const verdictCard = v => { const icon = v.tone === 'none' ? html`<${Icon} d="M12 16v-4M12 8h.01" size=${30} sw=${2.25}><circle cx="12" cy="12" r="10" /></${Icon}>` : v.tone === 'safe' ? html`<${Icon} d="m8.5 12 2.5 2.5 4.5-5" size=${30} sw=${2.25}><circle cx="12" cy="12" r="10" /></${Icon}>`
         : v.tone === 'careful' ? html`<${Icon} d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" size=${30} sw=${2.25} />`
         : html`<${Icon} d="M2.6 16.7A2 2 0 0 1 2 15.3V8.7a2 2 0 0 1 .6-1.4l4.7-4.7A2 2 0 0 1 8.7 2h6.6a2 2 0 0 1 1.4.6l4.7 4.7a2 2 0 0 1 .6 1.4v6.6a2 2 0 0 1-.6 1.4l-4.7 4.7a2 2 0 0 1-1.4.6H8.7a2 2 0 0 1-1.4-.6zM15 9l-6 6M9 9l6 6" size=${30} sw=${2.25} />`;
-      const isFile = v.check === 'open' || v.check === 'inspect', fix = v.fix && isFile ? v.fix : null, again = isFile ? 'Check another file' : v.check === 'email' ? 'Check another email' : v.check === 'link' ? 'Check something else' : 'Check another message';
+      const isFile = v.check === 'open' || v.check === 'inspect', fix = v.fix && isFile ? v.fix : null, again = isFile ? 'Check another file' : v.check === 'email' ? 'Check another email' : v.check === 'link' ? 'Check something else' : v.check === 'qr' ? 'Check another code' : 'Check another message';
       const advice = !fix && v.next && !['Report to IT', 'Check another message', 'Check another file', 'Check another email'].includes(v.next) ? v.next : '';
       const report = !fix && !['safe', 'none'].includes(v.tone) && canReport && !st.ckReported && !isFile || (isFile && v.next === 'Report to IT' && canReport && !st.ckReported);
       return html`<article class=${`vd is-${v.tone}`} role="status" aria-label=${`${v.label}. ${v.reason}`}>
@@ -2509,7 +2533,7 @@ class App extends Component {
         </div>
         <div class="vd-btns">${fix ? html`<button type="button" class="btn-go" disabled=${st.ckBusy} onClick=${() => this.openFix(fix)}>${v.next}</button>`
           : report ? html`<button type="button" class="btn-go" onClick=${() => this.reportToIT(v)}>Report to IT</button>`
-          : html`<button type="button" class=${v.tone === 'safe' || st.ckReported ? 'btn-go' : 'btn-sec'} onClick=${() => { this.setState({ ckText: '', ckV: null, ckReported: false, ckFile: null }); setTimeout(() => { const t = document.getElementById(isFile ? 'ck-file-btn' : 'ck-text'); if (t) t.focus(); }, 0); }}>${again}</button>`}
+          : html`<button type="button" class=${v.tone === 'safe' || st.ckReported ? 'btn-go' : 'btn-sec'} onClick=${() => { this.setState({ ckText: '', ckV: null, ckReported: false, ckFile: null }); setTimeout(() => { const t = document.getElementById(isFile || v.check === 'qr' ? 'ck-file-btn' : 'ck-text'); if (t) t.focus(); }, 0); }}>${again}</button>`}
           ${fix && html`<button type="button" class="link-btn" onClick=${() => this.setState({ ckV: null, ckFile: null })}>Check another file</button>`}
           ${st.ckReported && html`<span class="muted vd-done"><${Icon} d=${P.check} size=${16} sw=${2.5} />Reported. IT can see what you saw.</span>`}
           ${v.tone !== 'safe' && !canReport && !fix && html`<span class="muted vd-done">If you’re unsure, show this to IT.</span>`}</div>
@@ -2519,7 +2543,7 @@ class App extends Component {
   <div class="area-head"><div class="wrap area-head-in"><div>
     ${ckTool && html`<button type="button" class="area-back" onClick=${() => this.openCheck(null)}><${Icon} d="m12 19-7-7 7-7M19 12H5" size=${16} sw=${2.25} />All checks</button>`}
     <h1 id="ck-h">${ckTool ? ckTool.t : 'Check'}</h1>
-    <p>${ckTool ? (ckTool.id === 'link' ? 'Paste the link, or drop the file. FileMill looks for the tricks scammers use; it never opens the link.' : ckTool.id === 'email' ? 'Drop the email file, or paste its headers. FileMill reads what the mail servers recorded about who sent it.' : ckTool.id === 'scam' ? 'Paste it below. It stays on this computer: nothing is sent or saved.' : ckTool.id === 'inspect' ? 'Drop a Word, Excel, PowerPoint or PDF file, or a photo. FileMill shows what the reader would find, and makes a clean copy.' : 'Drop the file below. FileMill finds out what’s wrong, and fixes it if it can.') : 'Not sure about a message, a link or a file? Pick a check. You’ll get a plain answer and one thing to do next.'}</p></div></div></div>
+    <p>${ckTool ? (ckTool.id === 'qr' ? 'A photo or screenshot of the code. FileMill reads it on this computer and says what scanning it would do.' : ckTool.id === 'link' ? 'Paste the link, or drop the file. FileMill looks for the tricks scammers use; it never opens the link.' : ckTool.id === 'email' ? 'Drop the email file, or paste its headers. FileMill reads what the mail servers recorded about who sent it.' : ckTool.id === 'scam' ? 'Paste it below. It stays on this computer: nothing is sent or saved.' : ckTool.id === 'inspect' ? 'Drop a Word, Excel, PowerPoint or PDF file, or a photo. FileMill shows what the reader would find, and makes a clean copy.' : 'Drop the file below. FileMill finds out what’s wrong, and fixes it if it can.') : 'Not sure about a message, a link or a file? Pick a check. You’ll get a plain answer and one thing to do next.'}</p></div></div></div>
   <div class="wrap area-main">
     ${signInCard ? html`<div class="card cv-signin">${signInCard}</div>` : !ckTool ? html`<section class="ck-grid" aria-label="Checks">
       ${ckOn.map(c => c.soon ? html`<div key=${c.id} class="ck-tile is-soon" aria-disabled="true"><span class="ck-icon"><${Icon} d=${c.icon} size=${22} /></span>
@@ -2529,6 +2553,20 @@ class App extends Component {
         : html`<button key=${c.id} type="button" class="ck-tile" onClick=${() => this.openCheck(c.id)}><span class="ck-icon"><${Icon} d=${c.icon} size=${22} /></span>
           <span><strong>${c.t}</strong><span class="muted">${c.job}</span></span></button>`)}
     </section>`
+    : ckTool.id === 'qr' ? html`<div class="ck-two">
+      <section class="adm-panel ck-input" aria-labelledby="ck-in-h">
+        <h2 id="ck-in-h">The QR code</h2>
+        <div class=${`cv-drop ck-drop${st.drag ? ' is-over' : ''}`}>
+          <div class="cv-drop-label"><span class="cv-drop-icon"><${Icon} d=${ckTool.icon} size=${28} /></span>
+            <strong class="cv-drop-title">${st.ckFile ? st.ckFile.name : 'Drop a photo or screenshot of it'}</strong>
+            <span class="muted">${st.ckFile ? (st.ckBusy ? 'reading\u2026' : E.kb(st.ckFile.size)) : 'Or paste a screenshot with Ctrl+V. On a poster? Take a photo with your phone and email it to yourself.'}</span></div>
+          <div class="cv-drop-btns"><button type="button" id="ck-file-btn" class=${st.ckFile ? 'btn-sec' : 'btn-go'} disabled=${st.ckBusy} onClick=${() => this.ckInput && this.ckInput.click()}>${st.ckFile ? 'Choose another picture' : 'Choose a picture'}</button></div>
+          <input id="ck-file" ref=${el => (this.ckInput = el)} type="file" accept="image/*" hidden onChange=${ev => { const f = ev.target.files[0]; ev.target.value = ''; this.runQr(f); }} />
+        </div>
+        <p class="muted pw-small">The picture stays on this computer. FileMill never opens what the code points to.</p>
+      </section>
+      <section class="ck-result" aria-label="Verdict" aria-busy=${st.ckBusy}>${st.ckV ? verdictCard(st.ckV) : html`<div class="ck-wait"><span class="ck-icon"><${Icon} d=${ckTool.icon} size=${22} /></span><span class="muted">${st.ckBusy ? 'Reading\u2026' : 'Your answer appears here.'}</span></div>`}</section>
+    </div>`
     : ckTool.id === 'link' ? html`<div class="ck-two">
       <section class="adm-panel ck-input" aria-labelledby="ck-in-h">
         <h2 id="ck-in-h">The link or file</h2>
@@ -2592,7 +2630,7 @@ class App extends Component {
 </div>`;
     // ---- Create (mock "FileMill Create") ------------------------------------------------------------------------------
     const createPage = (() => {
-    const pwOff = offT.includes('password'), pw = st.pw, R = st.pwRules, e = PW.effective(pw, R), out = st.pwOut, phrase = e.mode === 'phrase';
+    const qrOff = offT.includes('qrcode'), pwOff = offT.includes('password'), pw = st.pw, R = st.pwRules, e = PW.effective(pw, R), out = st.pwOut, phrase = e.mode === 'phrase';
     const bnd = out ? PW.band(out.bits) : null, isTheme = e.mode === 'theme', th = st.pwTh || { ready: false, need: PW.OWN_MIN, rows: [], L: 0 }, thB = th.ready ? PW.band(th.bits) : null;
     const pwSeg = (label, opts, cur, go, disabled = () => false, why = () => '') => html`<div role="radiogroup" aria-label=${label} class="cv-seg">${opts.map(([v, t]) => html`<button key=${v} type="button" role="radio" aria-checked=${cur === v} class=${cur === v ? 'is-on' : ''} disabled=${disabled(v)} title=${why(v) || undefined} onClick=${() => go(v)}>${t}</button>`)}</div>`;
     const pwSw = (label, sub, on, go, dis) => html`<div key=${label} class="pw-sw"><span><span class="pw-sw-t">${label}</span><span class="muted">${sub}</span></span><button type="button" role="switch" class="adm-sw" aria-checked=${!!on} aria-label=${label} disabled=${dis} onClick=${go}><span aria-hidden="true"></span></button></div>`;
@@ -2601,19 +2639,47 @@ class App extends Component {
       : out.parts.map((c, i) => html`<span key=${i} class=${/[0-9]/.test(c) ? 'tok-d' : /[A-Za-z]/.test(c) ? '' : 'tok-s'}>${c}</span>`);
     const kinds = [['upper', 'Capital letters', 'A to Z', R && R.upper], ['lower', 'Small letters', 'a to z', R && R.lower], ['digits', 'Numbers', '0 to 9', R && R.number], ['symbols', 'Symbols', '! @ # $ % & * and more', R && R.symbol]];
     const onKinds = kinds.filter(([k]) => e[k]).length;
+    // Create a QR code (IK-131): the code redraws as you type; the link check warns about a link that looks wrong.
+    const qf = st.qr, qText = QR.payload(qf.kind, qf), qCode = QR.make(qText), qLink = qf.kind === 'link' && qText ? CK.linkCheck(qText) : null;
+    const setQ = o => this.setState({ qr: { ...this.state.qr, ...o } });
+    const qIn = (key, label, ph, type = 'text') => html`<label key=${key} class="ctl"><span class="cv-seg-label">${label}</span><input id=${`qr-${key}`} class="text-in" type=${type} autocomplete="off" spellcheck="false" placeholder=${ph} value=${qf[key]} onInput=${ev => setQ({ [key]: ev.target.value })} /></label>`;
+    const qrPage = html`<div class="ck-two">
+      <section class="adm-panel ck-input" aria-labelledby="qr-in-h">
+        <h2 id="qr-in-h">When someone scans it</h2>
+        ${pwSeg('What the code does', [['link', 'Opens a link'], ['wifi', 'Joins Wi-Fi'], ['contact', 'Adds a contact'], ['text', 'Shows text']], qf.kind, v => setQ({ kind: v }))}
+        ${qf.kind === 'link' ? qIn('url', 'The link', 'www.example.com/page')
+          : qf.kind === 'wifi' ? html`${qIn('ssid', 'Network name', 'e.g. Northfield-Guest')}
+            ${qf.sec !== 'none' && qIn('pass', 'Password', 'The Wi-Fi password')}
+            <div class="ctl"><span class="cv-seg-label">Security</span>${pwSeg('Security', [['WPA', 'WPA / WPA2 / WPA3'], ['WEP', 'WEP (old)'], ['none', 'No password']], qf.sec, v => setQ({ sec: v }))}</div>
+            <label class="qr-check"><input type="checkbox" checked=${qf.hidden} onChange=${ev => setQ({ hidden: ev.target.checked })} /> The network is hidden</label>`
+          : qf.kind === 'contact' ? html`${qIn('name', 'Name', 'e.g. Sam Patel')}${qIn('title', 'Job title', 'Optional')}${qIn('org', 'Company', 'Optional')}${qIn('phone', 'Phone', 'Optional', 'tel')}${qIn('email', 'Email', 'Optional', 'email')}${qIn('web', 'Website', 'Optional')}`
+          : html`<label class="ctl"><span class="cv-seg-label">The text</span><textarea id="qr-text" class="text-in ck-text" rows="4" placeholder="Anything people should see when they scan it" value=${qf.text} onInput=${ev => setQ({ text: ev.target.value })}></textarea></label>`}
+        <p class="muted pw-small">${qf.kind === 'wifi' ? 'Anyone who sees the code can join, so put it where you’d put the password.' : 'A plain code: it works for good and doesn’t go through any website, so it can’t stop working or show ads.'}</p>
+      </section>
+      <section class="adm-panel qr-out" aria-labelledby="qr-out-h">
+        <h2 id="qr-out-h" class="pw-res-label">Your QR code</h2>
+        ${qCode ? html`<img class="qr-img" src=${'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(QR.svg(qCode))} alt=${`QR code: ${qf.kind === 'wifi' ? `joins ${qf.ssid}` : qf.kind === 'contact' ? `contact card for ${qf.name}` : qText}`} />
+          ${qLink && qLink.tone !== 'none' && html`<p class="qr-warn" role="status"><${Icon} d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" size=${18} sw=${2.25} />${qLink.reason} People who scan it may be warned too.</p>`}
+          <div class="pw-btns"><button type="button" class="btn-go" onClick=${() => this.qrSave('png')}>Save as PNG</button><button type="button" class="btn-sec" onClick=${() => this.qrSave('svg')}>Save as SVG</button></div>
+          <p class="muted pw-small">PNG for documents and emails; SVG stays sharp at any size, for posters and print. Test it with your phone before you print lots.</p>`
+        : html`<div class="ck-wait"><span class="ck-icon"><${Icon} d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" size=${22} /></span><span class="muted">${qText ? 'That’s too long for a QR code. Shorten it, or link to a page instead.' : qf.kind === 'link' ? 'Type the link and your code appears here.' : qf.kind === 'wifi' ? 'Type the network name and your code appears here.' : qf.kind === 'contact' ? 'Type a name and your code appears here.' : 'Type the text and your code appears here.'}</span></div>`}
+      </section>
+    </div>`;
     return html`<div class="area-page">
   <div class="area-head"><div class="wrap area-head-in"><div>
     ${st.crTool && html`<button type="button" class="area-back" onClick=${() => this.openCreate(null)}><${Icon} d="m12 19-7-7 7-7M19 12H5" size=${16} sw=${2.25} />All Create tools</button>`}
-    <h1 id="cr-h">${st.crTool === 'password' ? 'Create a password' : 'Create'}</h1>
-    <p>${st.crTool === 'password' ? 'Every change makes a new one. Nothing leaves this computer.' : 'Make something new from scratch.'}</p></div></div></div>
+    <h1 id="cr-h">${st.crTool === 'password' ? 'Create a password' : st.crTool === 'qr' ? 'Create a QR code' : 'Create'}</h1>
+    <p>${st.crTool === 'password' ? 'Every change makes a new one. Nothing leaves this computer.' : st.crTool === 'qr' ? 'Made on this computer. A plain code that works for good, with no website in between.' : 'Make something new from scratch.'}</p></div></div></div>
   <div class="wrap area-main">
-    ${signInCard ? html`<div class="card cv-signin">${signInCard}</div>` : !st.crTool || pwOff ? html`<section class="cr-grid" aria-label="Create tools">
+    ${signInCard ? html`<div class="card cv-signin">${signInCard}</div>` : !st.crTool || (st.crTool === 'password' && pwOff) || (st.crTool === 'qr' && qrOff) ? html`<section class="cr-grid" aria-label="Create tools">
       ${pwOff ? html`<div class="cr-tile is-soon"><span class="cr-icon"><${Icon} d=${P.key} size=${26} /></span><span><strong>Create a password</strong><span class="muted">Switched off by your IT team.</span></span></div>`
         : html`<button type="button" class="cr-tile" onClick=${() => this.openCreate('password')}><span class="cr-icon"><${Icon} d=${P.key} size=${26} /></span><span><strong>Create a password</strong><span class="muted">A strong passphrase or password, made on this computer.</span></span></button>`}
-      ${[['Diagram or org chart', 'Boxes and lines from a simple list.', 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4'], ['QR code', 'For a poster, a form or a Wi-Fi network.', 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3'],
+      ${qrOff ? html`<div class="cr-tile is-soon"><span class="cr-icon"><${Icon} d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" size=${26} /></span><span><strong>Create a QR code</strong><span class="muted">Switched off by your IT team.</span></span></div>`
+        : html`<button type="button" class="cr-tile" onClick=${() => this.openCreate('qr')}><span class="cr-icon"><${Icon} d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" size=${26} /></span><span><strong>Create a QR code</strong><span class="muted">For a poster, a form or the guest Wi-Fi.</span></span></button>`}
+      ${[['Diagram or org chart', 'Boxes and lines from a simple list.', 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4'],
         ['Email signature', 'Your name, role and logo, the company way.', 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM6 15c2-3 3-3 4 0s2 3 4 0M16 15h2']].map(([t, job, d]) => html`<div key=${t} class="cr-tile is-soon" aria-disabled="true">
           <span class="cr-tile-top"><span class="cr-icon"><${Icon} d=${d} size=${26} /></span><span class="adm-tag">Coming later</span></span><span><strong>${t}</strong><span class="muted">${job}</span></span></div>`)}
-    </section>` : html`
+    </section>` : st.crTool === 'qr' ? qrPage : html`
     ${pwSeg('What to make', [['phrase', 'Passphrase'], ['password', 'Password'], ['theme', 'Themed passphrase']], e.mode, v => this.pwMake({ mode: v }), v => v !== 'password' && R && !R.phrase, v => v !== 'password' && R && !R.phrase ? 'Your company has turned passphrases off' : '')}
     <div class="pw-two">
       <div class="pw-col">
@@ -2841,8 +2907,8 @@ class App extends Component {
         <div><h3>Most used tools</h3>${toolRows.length ? bars(toolRows.slice(0, 5), 'Most used tools') : html`<p class="muted">No jobs yet.</p>`}</div>
       </section>`}`
     : sec === 'tools' ? html`
-      ${[...ED_GROUPS, ['Check', '', ['scam', 'email', 'link', 'open', 'inspect']], ['Create', '', ['password']]].map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
-        ${ids.map(id => { const t = id === 'combine' ? { id, label: 'Images → one PDF' } : id === 'password' ? { id, label: 'Create a password', sub: 'Made in people’s browsers' } : id === 'scam' ? { id, label: 'Is this message a scam?', sub: 'Checked in people’s browsers' } : id === 'open' ? { id, label: 'Why won’t this file open?', sub: 'Finds out what’s wrong, and fixes what it can' } : id === 'inspect' ? { id, label: 'Check a document before sending', sub: 'Comments, hidden sheets, personal details; a clean copy' } : id === 'email' ? { id, label: 'Is this email real?', sub: 'Reads the sender checks; no outbound calls' } : id === 'link' ? { id, label: 'Check a link or file', sub: 'Look-alike links, disguised programs, macros; virus scan' } : TL.find(x => x.id === id); if (!t) return null;
+      ${[...ED_GROUPS, ['Check', '', ['scam', 'email', 'link', 'qr', 'open', 'inspect']], ['Create', '', ['password', 'qrcode']]].map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
+        ${ids.map(id => { const t = id === 'combine' ? { id, label: 'Images → one PDF' } : id === 'password' ? { id, label: 'Create a password', sub: 'Made in people’s browsers' } : id === 'scam' ? { id, label: 'Is this message a scam?', sub: 'Checked in people’s browsers' } : id === 'open' ? { id, label: 'Why won’t this file open?', sub: 'Finds out what’s wrong, and fixes what it can' } : id === 'inspect' ? { id, label: 'Check a document before sending', sub: 'Comments, hidden sheets, personal details; a clean copy' } : id === 'email' ? { id, label: 'Is this email real?', sub: 'Reads the sender checks; no outbound calls' } : id === 'link' ? { id, label: 'Check a link or file', sub: 'Look-alike links, disguised programs, macros; virus scan' } : id === 'qr' ? { id, label: 'Check a QR code', sub: 'Read in the browser; what scanning it would do' } : id === 'qrcode' ? { id, label: 'Create a QR code', sub: 'Links, Wi-Fi, contacts; made in the browser' } : TL.find(x => x.id === id); if (!t) return null;
           const unset = t.engine && !st.engines[t.engine], on = !se.disabled_tools.includes(id), u = usesOf(id);
           return html`<div key=${id} class=${`adm-tool${unset ? ' is-unset' : ''}`}>
             <span class="adm-row-text"><span><strong>${t.label}</strong>${unset && html`<span class="adm-tag">Not set up on this server</span>`}</span><span class="muted">${ED_JOB[id] || t.sub}</span></span>

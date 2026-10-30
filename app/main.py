@@ -395,7 +395,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         return JSONResponse({"jobs": rows}, headers={"Cache-Control": "no-store"})
 
     # --- Check area (mock "FileMill Check and Fix"): "Report to IT" is logged here for admins -----------------------
-    CHECKS = {"scam", "email", "link", "open", "inspect"}
+    CHECKS = {"scam", "email", "link", "qr", "open", "inspect"}
 
     @app.post("/api/check/report")
     async def check_report(request: Request):

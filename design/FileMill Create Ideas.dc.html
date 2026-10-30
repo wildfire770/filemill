@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face { font-family: 'Sora'; font-weight: 400; font-display: swap; src: url(web/fonts/sora-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 600; font-display: swap; src: url(web/fonts/sora-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 700; font-display: swap; src: url(web/fonts/sora-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 800; font-display: swap; src: url(web/fonts/sora-latin-800-normal.woff2) format('woff2'); }
+html, body { margin: 0; background: #F6F6FB; color: #15132E; font-family: 'Sora', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+*, *::before, *::after { box-sizing: border-box; }
+a { color: #4B3FD6; text-underline-offset: 3px; }
+a:hover { color: #15132E; }
+button, input, textarea, select { font-family: inherit; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid #4B3FD6; outline-offset: 2px; }
+</style>
+</helmet>
+<div style="max-width:1240px; margin:0 auto; padding:40px 32px 80px; display:flex; flex-direction:column; gap:40px;">
+
+  <header style="display:flex; flex-direction:column; gap:14px;">
+    <div style="display:flex; align-items:center; gap:14px;">
+      <span style="display:inline-flex; font-weight:800; letter-spacing:-.03em; line-height:1; font-size:25px; color:#15132E;"><span>F</span><span style="position:relative;" style-after="content:''; position:absolute; left:50%; top:.02em; width:.2em; height:.2em; border-radius:.04em; background:#C6F24E; transform:translateX(-50%);">ı</span><span>leM</span><span style="position:relative;" style-after="content:''; position:absolute; left:50%; top:.02em; width:.2em; height:.2em; border-radius:.04em; background:#C6F24E; transform:translateX(-50%);">ı</span><span>ll</span></span>
+      <span style="width:1px; height:24px; background:#DCDBEC;"></span>
+      <span style="font-size:15px; font-weight:700; color:#575573;">Create · nine new tools · IK-157 to IK-165</span>
+    </div>
+    <h1 style="margin:0; font-size:44px; line-height:1.05; font-weight:800; letter-spacing:-.02em; max-width:24ch; text-wrap:balance;">Things staff make in Word every week, done properly.</h1>
+    <p style="margin:0; font-size:17px; line-height:1.55; color:#575573; max-width:72ch; text-wrap:pretty;">Create has Create a password and Create a QR code. Each of these nine makes a small, finished thing in the browser, in the company's colours, with nothing sent to the server. None of them is in ideas.md yet. Pick a tile to try its mock.</p>
+  </header>
+
+  <div style="border-radius:12px; overflow:hidden; background:#F6F6FB; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18);">
+    <div style="background:#221E5C; color:#FFFFFF; padding:18px 28px 72px; display:flex; flex-direction:column; gap:28px;">
+      <div style="display:flex; align-items:center; gap:28px;">
+        <span style="display:inline-flex; font-weight:800; letter-spacing:-.03em; line-height:1; font-size:21px; color:#FFFFFF;"><span>F</span><span style="position:relative;" style-after="content:''; position:absolute; left:50%; top:.02em; width:.2em; height:.2em; border-radius:.04em; background:#C6F24E; transform:translateX(-50%);">ı</span><span>leM</span><span style="position:relative;" style-after="content:''; position:absolute; left:50%; top:.02em; width:.2em; height:.2em; border-radius:.04em; background:#C6F24E; transform:translateX(-50%);">ı</span><span>ll</span></span>
+        <div role="tablist" style="display:flex; gap:4px; font-size:15px; font-weight:700;">
+          <span style="padding:10px 14px; border-radius:10px; color:#CFCCF2;">Convert</span>
+          <span style="padding:10px 14px; border-radius:10px; color:#CFCCF2;">Edit</span>
+          <span style="padding:10px 14px; border-radius:10px; color:#CFCCF2;">Check</span>
+          <span style="padding:10px 14px; border-radius:10px; background:rgba(255,255,255,.09); color:#FFFFFF; box-shadow:inset 0 -3px 0 #C6F24E;">Create</span>
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <h2 style="margin:0; font-size:34px; font-weight:800; letter-spacing:-.02em;">Create</h2>
+        <p style="margin:0; font-size:16px; line-height:1.5; color:#CFCCF2; max-width:60ch;">Make something new. It's made on this computer, in the company's colours.</p>
+      </div>
+    </div>
+    <div style="margin:-48px 28px 28px; padding:20px; border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18); display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px;">
+      <sc-for list="{{ tiles }}" as="t" hint-placeholder-count="8">
+        <button type="button" onClick="{{ t.go }}" aria-pressed="{{ t.on }}" disabled="{{ t.existing }}" style="text-align:left; padding:18px; border-radius:12px; border:0; background:{{ t.bg }}; box-shadow:{{ t.ring }}; color:#15132E; display:flex; gap:14px; align-items:flex-start; cursor:{{ t.cursor }};">
+          <span style="width:44px; height:44px; flex:none; border-radius:12px; background:#E6E3FB; color:#4B3FD6; display:grid; place-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ t.icon }}"></path></svg></span>
+          <span style="display:flex; flex-direction:column; gap:4px; min-width:0;">
+            <span style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;"><strong style="font-size:16px;">{{ t.label }}</strong><span style="font-size:11px; font-weight:800; padding:2px 7px; border-radius:999px; background:{{ t.tagBg }}; color:#15132E;">{{ t.tag }}</span></span>
+            <span style="font-size:13px; line-height:1.45; color:#575573;">{{ t.sub }}</span>
+          </span>
+        </button>
+      </sc-for>
+    </div>
+  </div>
+
+  <section style="display:flex; flex-direction:column; gap:18px;">
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <span style="font-size:13px; font-weight:700; color:#4B3FD6;">{{ cur.meta }}</span>
+      <h2 style="margin:0; font-size:30px; font-weight:800; letter-spacing:-.01em;">{{ cur.label }}</h2>
+      <p style="margin:0; font-size:16px; line-height:1.55; color:#575573; max-width:74ch; text-wrap:pretty;">{{ cur.why }}</p>
+    </div>
+
+    <!-- NOTICE -->
+    <sc-if value="{{ isNotice }}" hint-placeholder-val="{{ true }}">
+      <div style="border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18); padding:24px 28px; display:grid; grid-template-columns:minmax(0,340px) minmax(0,1fr); gap:32px; align-items:start;">
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <span style="font-size:14px; font-weight:700;">Start from</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <sc-for list="{{ noticePresets }}" as="p" hint-placeholder-count="5">
+                <button type="button" onClick="{{ p.go }}" aria-pressed="{{ p.on }}" style="min-height:36px; padding:0 12px; border-radius:999px; border:0; background:{{ p.bg }}; color:{{ p.c }}; font-size:13px; font-weight:700; cursor:pointer;">{{ p.label }}</button>
+              </sc-for>
+            </div>
+          </div>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Big words
+            <input value="{{ nHead }}" onChange="{{ setNHead }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input>
+          </label>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Smaller line
+            <textarea rows="2" value="{{ nBody }}" onChange="{{ setNBody }}" style="padding:10px 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; line-height:1.45; color:#15132E; resize:vertical;"></textarea>
+          </label>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Who to contact
+            <input value="{{ nFoot }}" onChange="{{ setNFoot }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input>
+          </label>
+          <div role="radiogroup" aria-label="Style" style="display:flex; flex-direction:column; gap:8px;">
+            <span style="font-size:14px; font-weight:700;">Style</span>
+            <div style="display:flex; gap:6px;">
+              <sc-for list="{{ noticeStyles }}" as="ns" hint-placeholder-count="3">
+                <button type="button" role="radio" aria-checked="{{ ns.on }}" onClick="{{ ns.go }}" style="flex:1; min-height:40px; border-radius:10px; border:0; background:{{ ns.bg }}; color:{{ ns.c }}; font-size:14px; font-weight:700; cursor:pointer;">{{ ns.label }}</button>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <span style="min-height:44px; padding:0 18px; border-radius:10px; background:#4B3FD6; color:#FFFFFF; font-size:14px; font-weight:700; display:inline-flex; align-items:center;">Save PDF</span>
+            <span style="min-height:44px; padding:0 18px; border-radius:10px; background:#ECECF6; font-size:14px; font-weight:700; display:inline-flex; align-items:center;">Print</span>
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px; align-items:center;">
+          <div style="width:min(100%,380px); aspect-ratio:210/297; background:{{ nv.bg }}; box-shadow:0 0 0 1px #DCDBEC, 0 12px 30px -14px rgba(16,24,32,.35); display:flex; flex-direction:column; padding:8%; gap:6%; color:{{ nv.ink }}; position:relative;">
+            <span style="height:14px; margin:-8.6% -8.6% 0; background:{{ nv.band }};"></span>
+            <span style="width:84px; height:84px; border-radius:{{ nv.iconRadius }}; background:{{ nv.iconBg }}; color:{{ nv.iconInk }}; display:grid; place-items:center; font-size:52px; font-weight:800; line-height:1;">!</span>
+            <strong style="font-size:{{ nSize }}; line-height:1.02; font-weight:800; letter-spacing:-.02em; text-wrap:balance; overflow-wrap:anywhere;">{{ nHead }}</strong>
+            <span style="font-size:17px; line-height:1.45; text-wrap:pretty;">{{ nBody }}</span>
+            <span style="margin-top:auto; display:flex; justify-content:space-between; align-items:flex-end; gap:12px; font-size:12px; font-weight:600; border-top:2px solid {{ nv.rule }}; padding-top:10px;">
+              <span>{{ nFoot }}</span><strong style="font-size:15px; font-weight:800; letter-spacing:-.03em;">Northwind</strong>
+            </span>
+          </div>
+          <span style="font-size:13px; color:#575573;">A4 · the big words shrink to fit on one line or two</span>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- OUT OF OFFICE -->
+    <sc-if value="{{ isOoo }}" hint-placeholder-val="{{ false }}">
+      <div style="border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18); padding:24px 28px; display:grid; grid-template-columns:minmax(0,320px) minmax(0,1fr); gap:32px; align-items:start;">
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;">
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">First day away
+              <input type="date" value="{{ oFrom }}" onChange="{{ setOFrom }}" style="width:100%; min-width:0; min-height:42px; padding:0 8px; border-radius:8px; border:1px solid #DCDBEC; font-size:14px; color:#15132E;"></input>
+            </label>
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Last day away
+              <input type="date" value="{{ oTo }}" onChange="{{ setOTo }}" style="width:100%; min-width:0; min-height:42px; padding:0 8px; border-radius:8px; border:1px solid #DCDBEC; font-size:14px; color:#15132E;"></input>
+            </label>
+          </div>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Why (optional)
+            <select value="{{ oWhy }}" onChange="{{ setOWhy }}" style="width:100%; min-width:0; min-height:42px; padding:0 8px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; background:#FFFFFF; color:#15132E;">
+              <option value="none">Don't say</option>
+              <option value="holiday">On holiday</option>
+              <option value="training">On a training course</option>
+              <option value="conf">At a conference</option>
+              <option value="leave">On leave</option>
+            </select>
+          </label>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Who covers for you
+            <input value="{{ oCover }}" onChange="{{ setOCover }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input>
+          </label>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Their email
+            <input value="{{ oMail }}" onChange="{{ setOMail }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input>
+          </label>
+          <label style="display:flex; gap:10px; align-items:center; font-size:15px; cursor:pointer;">
+            <input type="checkbox" checked="{{ oChecking }}" onChange="{{ toggleOChecking }}" style="width:20px; height:20px; accent-color:#4B3FD6;"></input>
+            <span>I won't be reading email</span>
+          </label>
+          <span style="font-size:13px; line-height:1.5; color:#575573;">You come back on <strong style="color:#15132E;">{{ oBack }}</strong>. Weekends are skipped; the company's holidays come from Settings.</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <sc-for list="{{ oooMsgs }}" as="m" hint-placeholder-count="2">
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px;">
+                <span style="font-size:14px; font-weight:700;">{{ m.label }}</span>
+                <span style="font-size:13px; color:#575573;">{{ m.note }}</span>
+              </div>
+              <div style="padding:16px 18px; border-radius:10px; background:#F6F6FB; font-size:15px; line-height:1.6; white-space:pre-wrap; text-wrap:pretty;">{{ m.text }}</div>
+              <button type="button" onClick="{{ m.copy }}" style="align-self:flex-start; min-height:40px; padding:0 16px; border-radius:10px; border:0; background:{{ m.btnBg }}; color:{{ m.btnC }}; font-size:14px; font-weight:700; cursor:pointer;">{{ m.btn }}</button>
+            </div>
+          </sc-for>
+          <span style="font-size:13px; line-height:1.5; color:#575573;">Then in Outlook: File → Automatic Replies. Paste the first into "Inside my organisation" and the second into "Outside".</span>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- CHART -->
+    <sc-if value="{{ isChart }}" hint-placeholder-val="{{ false }}">
+      <div style="border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18); padding:24px 28px; display:grid; grid-template-columns:minmax(0,320px) minmax(0,1fr); gap:32px; align-items:start;">
+        <div style="display:flex; flex-direction:column; gap:14px; min-width:0;">
+          <div style="display:flex; flex-direction:column; gap:8px;"><span style="font-size:14px; font-weight:700;">Kind of chart</span><div role="radiogroup" style="display:flex; gap:6px; flex-wrap:wrap;"><sc-for list="{{ chartTypes }}" as="ct" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{ ct.on }}" onClick="{{ ct.go }}" style="flex:1; min-height:40px; padding:0 10px; border-radius:10px; border:0; background:{{ ct.bg }}; color:{{ ct.c }}; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap;">{{ ct.label }}</button></sc-for></div></div>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Title<input  value="{{ cTitle }}" onChange="{{ setCTitle }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input></label>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Subtitle<input  value="{{ cSub }}" onChange="{{ setCSub }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input></label>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Paste from Excel
+            <textarea rows="8" value="{{ cData }}" onChange="{{ setCData }}" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:14px; font-weight:400; line-height:1.5; font-family:ui-monospace,Consolas,monospace; color:#15132E; resize:vertical;"></textarea>
+            <span style="font-size:13px; font-weight:400; color:#575573;">First row is the column names. Up to 4 columns of numbers.</span>
+          </label>
+          <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;">
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Numbers are
+              <select value="{{ cFmt }}" onChange="{{ setCFmt }}" style="width:100%; min-width:0; min-height:42px; padding:0 8px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; background:#FFFFFF; color:#15132E;"><option value="num">Plain</option><option value="pct">Percent</option><option value="gbp">Pounds</option></select>
+            </label>
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Order
+              <select value="{{ cSort }}" onChange="{{ setCSort }}" style="width:100%; min-width:0; min-height:42px; padding:0 8px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; background:#FFFFFF; color:#15132E;"><option value="none">As pasted</option><option value="desc">Biggest first</option><option value="asc">Smallest first</option></select>
+            </label>
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Highlight
+              <select value="{{ cHi }}" onChange="{{ setCHi }}" style="width:100%; min-width:0; min-height:42px; padding:0 8px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; background:#FFFFFF; color:#15132E;"><option value="none">Nothing</option><option value="last">The last one</option><option value="biggest">The biggest</option></select>
+            </label>
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Target line
+              <input type="number" placeholder="None" value="{{ cTarget }}" onChange="{{ setCTarget }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input>
+            </label>
+          </div>
+          <label style="display:flex; gap:10px; align-items:center; font-size:15px; cursor:pointer;"><input type="checkbox" checked="{{ cNums }}" onChange="{{ toggleCNums }}" style="width:20px; height:20px; accent-color:#4B3FD6;"></input><span>Show the numbers</span></label>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Source line<input  value="{{ cSrc }}" onChange="{{ setCSrc }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input></label>
+          <div style="display:flex; flex-direction:column; gap:8px;"><span style="font-size:14px; font-weight:700;">Size</span><div role="radiogroup" style="display:flex; gap:6px; flex-wrap:wrap;"><sc-for list="{{ chartSizes }}" as="cz" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{ cz.on }}" onClick="{{ cz.go }}" style="flex:1; min-height:40px; padding:0 10px; border-radius:10px; border:0; background:{{ cz.bg }}; color:{{ cz.c }}; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap;">{{ cz.label }}</button></sc-for></div></div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;"><span style="min-height:44px; padding:0 18px; border-radius:10px; background:#4B3FD6; color:#FFFFFF; font-size:14px; font-weight:700; display:inline-flex; align-items:center;">Copy picture</span><span style="min-height:44px; padding:0 18px; border-radius:10px; background:#ECECF6; font-size:14px; font-weight:700; display:inline-flex; align-items:center;">Save PNG or SVG</span></div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:18px; min-width:0;">
+          <div style="width:100%; max-width:{{ cMaxW }}; border-radius:10px; box-shadow:inset 0 0 0 1px #DCDBEC; padding:22px 24px 16px; display:flex; flex-direction:column; gap:12px; background:#FFFFFF;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+              <span style="display:flex; flex-direction:column; gap:4px; min-width:0;"><strong style="font-size:20px; font-weight:800; text-wrap:balance;">{{ cTitle }}</strong><span style="font-size:14px; color:#575573;">{{ cSub }}</span></span>
+              <span style="font-size:13px; font-weight:800; letter-spacing:-.03em;">Northwind</span>
+            </div>
+            <sc-if value="{{ hasLegend }}">
+              <div style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px; font-weight:600;">
+                <sc-for list="{{ legend }}" as="lg" hint-placeholder-count="2"><span style="display:flex; gap:6px; align-items:center;"><span style="width:12px; height:12px; border-radius:3px; background:{{ lg.c }};"></span>{{ lg.n }}</span></sc-for>
+              </div>
+            </sc-if>
+            <div ref="{{ chartRef }}" style="width:100%;">{{ chartSvg }}</div>
+            <span style="font-size:12px; color:#575573;">{{ cSrc }}</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <span style="font-size:14px; font-weight:700;">Chart check</span>
+            <sc-for list="{{ checks }}" as="ck" hint-placeholder-count="2">
+              <div style="display:flex; gap:10px; align-items:flex-start; font-size:14px; line-height:1.45;">
+                <span style="width:22px; height:22px; flex:none; border-radius:999px; background:{{ ck.bg }}; color:{{ ck.c }}; font-size:12px; font-weight:800; display:grid; place-items:center;">{{ ck.mark }}</span>
+                <span>{{ ck.t }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <span style="font-size:14px; font-weight:700;">Description for screen readers</span>
+            <div style="padding:14px 16px; border-radius:10px; background:#F6F6FB; font-size:14px; line-height:1.55; text-wrap:pretty;">{{ alt }}</div>
+            <button type="button" onClick="{{ copyAlt }}" style="align-self:flex-start; min-height:40px; padding:0 16px; border-radius:10px; border:0; background:#ECECF6; color:#15132E; font-size:14px; font-weight:700; cursor:pointer;">{{ altBtn }}</button>
+            <span style="font-size:13px; color:#575573;">Paste it as the picture's alt text in Outlook or PowerPoint (right-click → View Alt Text).</span>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- LABELS -->
+    <sc-if value="{{ isLabels }}" hint-placeholder-val="{{ false }}">
+      <div style="border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18); padding:24px 28px; display:grid; grid-template-columns:minmax(0,300px) minmax(0,1fr); gap:32px; align-items:start;">
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px;">
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Prefix
+              <input value="{{ lPre }}" onChange="{{ setLPre }}" style="width:100%; min-width:0; min-height:42px; padding:0 10px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input>
+            </label>
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">From
+              <input type="number" value="{{ lStart }}" onChange="{{ setLStart }}" style="width:100%; min-width:0; min-height:42px; padding:0 10px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input>
+            </label>
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">How many
+              <input type="number" value="{{ lCount }}" onChange="{{ setLCount }}" style="width:100%; min-width:0; min-height:42px; padding:0 10px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input>
+            </label>
+          </div>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Line under the code
+            <input value="{{ lLine }}" onChange="{{ setLLine }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input>
+          </label>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Label sheet
+            <select value="{{ lSheet }}" onChange="{{ setLSheet }}" style="width:100%; min-width:0; min-height:42px; padding:0 8px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; background:#FFFFFF; color:#15132E;">
+              <option value="L7651">Avery L7651 · 65 per A4 sheet</option>
+              <option value="L7160">Avery L7160 · 21 per A4 sheet</option>
+              <option value="5160">Avery 5160 · 30 per Letter sheet</option>
+            </select>
+          </label>
+          <label style="display:flex; gap:10px; align-items:center; font-size:15px; cursor:pointer;">
+            <input type="checkbox" checked="{{ lQr }}" onChange="{{ toggleLQr }}" style="width:20px; height:20px; accent-color:#4B3FD6;"></input>
+            <span>Add a QR code (scans with a phone camera)</span>
+          </label>
+          <span style="font-size:13px; line-height:1.5; color:#575573;">{{ lNote }}</span>
+          <span style="align-self:flex-start; min-height:44px; padding:0 18px; border-radius:10px; background:#4B3FD6; color:#FFFFFF; font-size:14px; font-weight:700; display:inline-flex; align-items:center;">Save labels PDF</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div style="padding:18px; border-radius:10px; background:#ECECF6; display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px;">
+            <sc-for list="{{ labels }}" as="lb" hint-placeholder-count="6">
+              <div style="padding:12px 14px; border-radius:6px; background:#FFFFFF; display:flex; gap:12px; align-items:center; min-width:0;">
+                <div style="flex:1; display:flex; flex-direction:column; gap:6px; min-width:0;">
+                  <div aria-hidden="true" style="height:38px; display:flex; align-items:stretch; overflow:hidden;">
+                    <sc-for list="{{ lb.bars }}" as="w" hint-placeholder-count="20">
+                      <span style="width:{{ w.w }}; margin-right:{{ w.gap }}; background:#15132E; flex:none;"></span>
+                    </sc-for>
+                  </div>
+                  <strong style="font-size:14px; font-family:ui-monospace,Consolas,monospace; letter-spacing:.06em;">{{ lb.code }}</strong>
+                  <span style="font-size:11px; color:#575573; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ lLine }}</span>
+                </div>
+                <sc-if value="{{ lQr }}"><span aria-hidden="true" style="width:48px; height:48px; flex:none; background:conic-gradient(#15132E 25%, #FFFFFF 0 50%, #15132E 0 75%, #FFFFFF 0) 0 0/12px 12px; box-shadow:0 0 0 3px #FFFFFF, 0 0 0 4px #15132E;"></span></sc-if>
+              </div>
+            </sc-for>
+          </div>
+          <span style="font-size:13px; color:#575573;">Bars and QR in this mock are stand-ins. The real tool draws Code 128, which every USB scanner reads.</span>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- INVITE -->
+    <sc-if value="{{ isInvite }}" hint-placeholder-val="{{ false }}">
+      <div style="border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18); padding:24px 28px; display:grid; grid-template-columns:minmax(0,320px) minmax(0,1fr); gap:32px; align-items:start;">
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">What
+            <input value="{{ iTitle }}" onChange="{{ setITitle }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input>
+          </label>
+          <div style="display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:10px;">
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Day
+              <input type="date" value="{{ iDate }}" onChange="{{ setIDate }}" style="width:100%; min-width:0; min-height:42px; padding:0 8px; border-radius:8px; border:1px solid #DCDBEC; font-size:14px; color:#15132E;"></input>
+            </label>
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Starts
+              <input type="time" value="{{ iTime }}" onChange="{{ setITime }}" style="width:100%; min-width:0; min-height:42px; padding:0 8px; border-radius:8px; border:1px solid #DCDBEC; font-size:14px; color:#15132E;"></input>
+            </label>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;">
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">How long
+              <select value="{{ iLen }}" onChange="{{ setILen }}" style="width:100%; min-width:0; min-height:42px; padding:0 8px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; background:#FFFFFF; color:#15132E;">
+                <option value="30">30 minutes</option>
+                <option value="60">1 hour</option>
+                <option value="90">1½ hours</option>
+                <option value="120">2 hours</option>
+              </select>
+            </label>
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Time is in
+              <select value="{{ iZone }}" onChange="{{ setIZone }}" style="width:100%; min-width:0; min-height:42px; padding:0 8px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; background:#FFFFFF; color:#15132E;">
+                <option value="Europe/London">London</option>
+                <option value="America/New_York">New York</option>
+                <option value="Asia/Singapore">Singapore</option>
+              </select>
+            </label>
+          </div>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Where
+            <input value="{{ iWhere }}" onChange="{{ setIWhere }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input>
+          </label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button type="button" onClick="{{ saveIcs }}" style="min-height:44px; padding:0 18px; border-radius:10px; border:0; background:#4B3FD6; color:#FFFFFF; font-size:14px; font-weight:700; cursor:pointer;">Save invite (.ics)</button>
+            <span style="min-height:44px; padding:0 18px; border-radius:10px; background:#ECECF6; font-size:14px; font-weight:700; display:inline-flex; align-items:center;">Make a QR for a poster</span>
+          </div>
+          <span role="status" style="font-size:13px; font-weight:600; color:#3D4A17;">{{ icsNote }}</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div style="padding:20px 22px; border-radius:12px; background:#F6F6FB; display:flex; gap:18px; align-items:flex-start;">
+            <span style="width:64px; flex:none; border-radius:10px; overflow:hidden; background:#FFFFFF; box-shadow:0 0 0 1px #DCDBEC; display:flex; flex-direction:column; align-items:center;">
+              <span style="width:100%; background:#221E5C; color:#FFFFFF; font-size:12px; font-weight:800; text-align:center; padding:4px 0;">{{ iMon }}</span>
+              <span style="font-size:26px; font-weight:800; padding:6px 0;">{{ iDay }}</span>
+            </span>
+            <span style="display:flex; flex-direction:column; gap:4px; min-width:0;">
+              <strong style="font-size:18px;">{{ iTitle }}</strong>
+              <span style="font-size:14px; color:#575573;">{{ iWhen }}</span>
+              <span style="font-size:14px; color:#575573;">{{ iWhere }}</span>
+            </span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <span style="font-size:14px; font-weight:700;">The same moment in each office</span>
+            <sc-for list="{{ zones }}" as="z" hint-placeholder-count="3">
+              <div style="display:grid; grid-template-columns:120px minmax(0,1fr) auto; gap:12px; align-items:center; padding:12px 14px; border-radius:10px; background:{{ z.bg }};">
+                <strong style="font-size:15px;">{{ z.city }}</strong>
+                <span style="font-size:15px;">{{ z.time }}</span>
+                <span style="font-size:12px; font-weight:700; padding:3px 8px; border-radius:999px; background:{{ z.tagBg }}; color:{{ z.tagC }};">{{ z.tag }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <span style="font-size:13px; line-height:1.5; color:#575573;">An .ics file opens in Outlook, Google Calendar and on phones. Good for all-staff events, training and town halls, where nobody wants 400 people on one meeting request.</span>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- CERT -->
+    <sc-if value="{{ isCert }}" hint-placeholder-val="{{ false }}">
+      <div style="border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18); padding:24px 28px; display:grid; grid-template-columns:minmax(0,320px) minmax(0,1fr); gap:32px; align-items:start;">
+        <div style="display:flex; flex-direction:column; gap:14px; min-width:0;">
+          <div style="display:flex; flex-direction:column; gap:8px;"><span style="font-size:14px; font-weight:700;">Style</span><div role="radiogroup" style="display:flex; gap:6px; flex-wrap:wrap;"><sc-for list="{{ certStyles }}" as="cs" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{ cs.on }}" onClick="{{ cs.go }}" style="flex:1; min-height:40px; padding:0 10px; border-radius:10px; border:0; background:{{ cs.bg }}; color:{{ cs.c }}; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap;">{{ cs.label }}</button></sc-for></div></div>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Names, one per line
+            <textarea rows="5" value="{{ certNames }}" onChange="{{ setCertNames }}" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:14px; font-weight:400; line-height:1.5; color:#15132E; resize:vertical;"></textarea>
+          </label>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Course or award<input  value="{{ certCourse }}" onChange="{{ setCertCourse }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input></label>
+          <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;">
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Date<input type="date" value="{{ certDate }}" onChange="{{ setCertDate }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input></label>
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Length (optional)<input  value="{{ certHours }}" onChange="{{ setCertHours }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input></label>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;">
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Signed by<input  value="{{ certBy }}" onChange="{{ setCertBy }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input></label>
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Their role<input  value="{{ certByRole }}" onChange="{{ setCertByRole }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input></label>
+          </div>
+          <span style="font-size:13px; line-height:1.5; color:#575573;">{{ certNote }}</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;"><span style="min-height:44px; padding:0 18px; border-radius:10px; background:#4B3FD6; color:#FFFFFF; font-size:14px; font-weight:700; display:inline-flex; align-items:center;">Save PDF</span><span style="min-height:44px; padding:0 18px; border-radius:10px; background:#ECECF6; font-size:14px; font-weight:700; display:inline-flex; align-items:center;">One file each</span></div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:12px; min-width:0;">
+          <sc-if value="{{ certClassic }}">
+            <div style="width:100%; aspect-ratio:297/210; background:#FFFFFF; box-shadow:0 0 0 1px #DCDBEC, 0 12px 30px -14px rgba(16,24,32,.35); padding:3%;">
+              <div style="height:100%; box-shadow:inset 0 0 0 3px #221E5C, inset 0 0 0 9px #FFFFFF, inset 0 0 0 10px #221E5C; display:flex; flex-direction:column; align-items:center; text-align:center; padding:7% 8% 5%; gap:12px;">
+                <span style="font-size:12px; font-weight:800; letter-spacing:.24em; text-transform:uppercase; color:#4B3FD6;">Certificate of completion</span>
+                <span style="font-size:14px; color:#575573;">This is to certify that</span>
+                <strong style="font-size:clamp(24px,3.2vw,40px); font-weight:800; letter-spacing:-.02em; border-bottom:3px solid #C6F24E; padding:0 14px 6px;">{{ certName }}</strong>
+                <span style="font-size:15px; line-height:1.5; max-width:46ch; text-wrap:balance;">has completed <strong>{{ certCourse }}</strong> {{ certHoursT }} on {{ certDateT }}.</span>
+                <div style="margin-top:auto; width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:end; gap:16px; font-size:12px;">
+                  <span style="display:flex; flex-direction:column; gap:2px; text-align:left; border-top:1px solid #15132E; padding-top:6px;"><strong>{{ certBy }}</strong><span style="color:#575573;">{{ certByRole }}</span></span>
+                  <strong style="font-size:18px; font-weight:800; letter-spacing:-.03em;">Northwind</strong>
+                  <span style="display:flex; flex-direction:column; gap:2px; text-align:right; color:#575573;">Certificate no.<strong style="color:#15132E; font-family:ui-monospace,Consolas,monospace;">{{ certNo }}</strong></span>
+                </div>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ certModern }}">
+            <div style="width:100%; aspect-ratio:297/210; background:#FFFFFF; box-shadow:0 0 0 1px #DCDBEC, 0 12px 30px -14px rgba(16,24,32,.35); display:grid; grid-template-columns:30% minmax(0,1fr);">
+              <div style="background:#221E5C; color:#FFFFFF; padding:12% 10%; display:flex; flex-direction:column; justify-content:space-between; position:relative;">
+                <strong style="font-size:20px; font-weight:800; letter-spacing:-.03em;">Northwind</strong>
+                <span style="font-size:clamp(20px,2.4vw,30px); font-weight:800; line-height:1.05;">Certificate of completion</span>
+                <span style="font-size:11px; color:#CFCCF2; font-family:ui-monospace,Consolas,monospace;">No. {{ certNo }}</span>
+                <span style="position:absolute; top:0; bottom:0; right:0; width:6px; background:#C6F24E;"></span>
+              </div>
+              <div style="padding:10% 8% 7%; display:flex; flex-direction:column; gap:12px;">
+                <span style="font-size:14px; color:#575573;">Awarded to</span>
+                <strong style="font-size:clamp(26px,3.4vw,44px); font-weight:800; letter-spacing:-.02em; line-height:1.05;">{{ certName }}</strong>
+                <span style="font-size:15px; line-height:1.5; max-width:40ch;">for completing <strong>{{ certCourse }}</strong> {{ certHoursT }}.</span>
+                <div style="margin-top:auto; display:flex; gap:28px; font-size:12px;">
+                  <span style="display:flex; flex-direction:column; gap:2px; border-top:1px solid #15132E; padding-top:6px; min-width:40%;"><strong>{{ certBy }}</strong><span style="color:#575573;">{{ certByRole }}</span></span>
+                  <span style="display:flex; flex-direction:column; gap:2px; border-top:1px solid #15132E; padding-top:6px;"><strong>{{ certDateT }}</strong><span style="color:#575573;">Date</span></span>
+                </div>
+              </div>
+            </div>
+          </sc-if>
+          <div style="display:flex; gap:8px; align-items:center; justify-content:center;">
+            <button type="button" onClick="{{ certPrev }}" aria-label="Previous certificate" style="width:40px; height:40px; border-radius:10px; border:0; background:#ECECF6; color:#15132E; font-size:16px; font-weight:800; cursor:pointer;">‹</button>
+            <span style="font-size:14px; font-weight:700; min-width:64px; text-align:center;">{{ certPos }}</span>
+            <button type="button" onClick="{{ certNext }}" aria-label="Next certificate" style="width:40px; height:40px; border-radius:10px; border:0; background:#ECECF6; color:#15132E; font-size:16px; font-weight:800; cursor:pointer;">›</button>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- SHEET -->
+    <sc-if value="{{ isSheet }}" hint-placeholder-val="{{ false }}">
+      <div style="border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18); padding:24px 28px; display:grid; grid-template-columns:minmax(0,320px) minmax(0,1fr); gap:32px; align-items:start;">
+        <div style="display:flex; flex-direction:column; gap:14px; min-width:0;">
+          <div role="radiogroup" style="display:flex; gap:6px; flex-wrap:wrap;"><sc-for list="{{ shKinds }}" as="sk" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{ sk.on }}" onClick="{{ sk.go }}" style="flex:1; min-height:40px; padding:0 10px; border-radius:10px; border:0; background:{{ sk.bg }}; color:{{ sk.c }}; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap;">{{ sk.label }}</button></sc-for></div>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Title<input  value="{{ shTitle }}" onChange="{{ setShTitle }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input></label>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Date<input type="date" value="{{ shDate }}" onChange="{{ setShDate }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input></label>
+          <sc-if value="{{ isSignin }}">
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <span style="font-size:14px; font-weight:700;">Columns</span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <sc-for list="{{ shColsList }}" as="c" hint-placeholder-count="7">
+                  <button type="button" aria-pressed="{{ c.on }}" onClick="{{ c.go }}" style="min-height:36px; padding:0 12px; border-radius:999px; border:0; background:{{ c.bg }}; color:{{ c.c }}; font-size:13px; font-weight:700; cursor:pointer;">{{ c.label }}</button>
+                </sc-for>
+              </div>
+            </div>
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Rows<input type="number" value="{{ shRows }}" onChange="{{ setShRows }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input></label>
+          </sc-if>
+          <sc-if value="{{ isSignup }}">
+            <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px;">
+              <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">First slot<input type="time" value="{{ slStart }}" onChange="{{ setSlStart }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input></label>
+              <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Each
+                <select value="{{ slLen }}" onChange="{{ setSlLen }}" style="width:100%; min-width:0; min-height:42px; padding:0 8px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; background:#FFFFFF; color:#15132E;"><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option></select>
+              </label>
+              <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Slots<input type="number" value="{{ slCount }}" onChange="{{ setSlCount }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input></label>
+            </div>
+          </sc-if>
+          <label style="display:flex; gap:10px; align-items:center; font-size:15px; cursor:pointer;"><input type="checkbox" checked="{{ shPrivOn }}" onChange="{{ toggleShPriv }}" style="width:20px; height:20px; accent-color:#4B3FD6;"></input><span>Add a privacy line</span></label>
+          <sc-if value="{{ shPrivOn }}">
+            <textarea rows="2" aria-label="Privacy line" value="{{ shPriv }}" onChange="{{ setShPriv }}" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:14px; line-height:1.45; color:#15132E; resize:vertical;"></textarea>
+          </sc-if>
+          <span style="font-size:13px; line-height:1.5; color:#575573;">{{ shNote }}</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;"><span style="min-height:44px; padding:0 18px; border-radius:10px; background:#4B3FD6; color:#FFFFFF; font-size:14px; font-weight:700; display:inline-flex; align-items:center;">Save PDF</span><span style="min-height:44px; padding:0 18px; border-radius:10px; background:#ECECF6; font-size:14px; font-weight:700; display:inline-flex; align-items:center;">Print</span></div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px; align-items:center; min-width:0;">
+          <div style="width:min(100%,440px); aspect-ratio:210/297; background:#FFFFFF; box-shadow:0 0 0 1px #DCDBEC, 0 12px 30px -14px rgba(16,24,32,.35); padding:7% 6%; display:flex; flex-direction:column; gap:12px; overflow:hidden;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+              <span style="display:flex; flex-direction:column; gap:2px; min-width:0;"><strong style="font-size:20px; font-weight:800; line-height:1.15;">{{ shTitle }}</strong><span style="font-size:12px; color:#575573;">{{ shDateT }}</span></span>
+              <strong style="font-size:13px; font-weight:800; letter-spacing:-.03em;">Northwind</strong>
+            </div>
+            <div style="display:flex; flex-direction:column; font-size:10px;">
+              <div style="display:grid; grid-template-columns:{{ shGrid }}; background:#221E5C; color:#FFFFFF; font-weight:700;">
+                <sc-for list="{{ shHead }}" as="hd" hint-placeholder-count="3"><span style="padding:6px 6px; border-right:1px solid rgba(255,255,255,.25); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ hd.t }}</span></sc-for>
+              </div>
+              <sc-for list="{{ shRowsList }}" as="r" hint-placeholder-count="10">
+                <div style="display:grid; grid-template-columns:{{ shGrid }}; border-bottom:1px solid #DCDBEC; min-height:21px;">
+                  <sc-for list="{{ r.cells }}" as="cell" hint-placeholder-count="3"><span style="padding:4px 6px; border-left:1px solid #ECECF6; color:#575573; white-space:nowrap; overflow:hidden;">{{ cell.v }}</span></sc-for>
+                </div>
+              </sc-for>
+            </div>
+            <span style="font-size:10px; color:#575573;">{{ shMore }}</span>
+            <sc-if value="{{ shPrivOn }}"><span style="margin-top:auto; font-size:10px; line-height:1.45; color:#575573; border-top:1px solid #DCDBEC; padding-top:8px;">{{ shPriv }}</span></sc-if>
+          </div>
+          <span style="font-size:13px; color:#575573;">A4 · rows are tall enough to write in by hand</span>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- TIMELINE -->
+    <sc-if value="{{ isTimeline }}" hint-placeholder-val="{{ false }}">
+      <div style="border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18); padding:24px 28px; display:grid; grid-template-columns:minmax(0,320px) minmax(0,1fr); gap:32px; align-items:start;">
+        <div style="display:flex; flex-direction:column; gap:14px; min-width:0;">
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Title<input  value="{{ tlTitle }}" onChange="{{ setTlTitle }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input></label>
+          <div role="radiogroup" style="display:flex; gap:6px; flex-wrap:wrap;"><sc-for list="{{ tlModes }}" as="tm" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{ tm.on }}" onClick="{{ tm.go }}" style="flex:1; min-height:40px; padding:0 10px; border-radius:10px; border:0; background:{{ tm.bg }}; color:{{ tm.c }}; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap;">{{ tm.label }}</button></sc-for></div>
+          <sc-if value="{{ isMs }}">
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Date, milestone (one per line)
+              <textarea rows="7" value="{{ tlData }}" onChange="{{ setTlData }}" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:13px; font-weight:400; line-height:1.5; font-family:ui-monospace,Consolas,monospace; color:#15132E; resize:vertical;"></textarea>
+            </label>
+          </sc-if>
+          <sc-if value="{{ isPh }}">
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0;">Phase, start, end (one per line)
+              <textarea rows="7" value="{{ tlPhases }}" onChange="{{ setTlPhases }}" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:13px; font-weight:400; line-height:1.5; font-family:ui-monospace,Consolas,monospace; color:#15132E; resize:vertical;"></textarea>
+            </label>
+          </sc-if>
+          <label style="display:flex; gap:10px; align-items:center; font-size:15px; cursor:pointer;"><input type="checkbox" checked="{{ tlToday }}" onChange="{{ toggleTlToday }}" style="width:20px; height:20px; accent-color:#4B3FD6;"></input><span>Mark today, and show what's done</span></label>
+          <span style="font-size:13px; line-height:1.5; color:#575573;">{{ tlNote }}</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;"><span style="min-height:44px; padding:0 18px; border-radius:10px; background:#4B3FD6; color:#FFFFFF; font-size:14px; font-weight:700; display:inline-flex; align-items:center;">Copy picture</span><span style="min-height:44px; padding:0 18px; border-radius:10px; background:#ECECF6; font-size:14px; font-weight:700; display:inline-flex; align-items:center;">Save PNG or SVG</span></div>
+        </div>
+        <div style="border-radius:10px; box-shadow:inset 0 0 0 1px #DCDBEC; padding:22px 24px; display:flex; flex-direction:column; gap:16px; min-width:0; overflow:hidden;">
+          <div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px;">
+            <strong style="font-size:20px; font-weight:800;">{{ tlTitle }}</strong>
+            <span style="font-size:13px; font-weight:800; letter-spacing:-.03em;">Northwind</span>
+          </div>
+          <sc-if value="{{ isMs }}">
+            <div style="position:relative; height:300px; margin:0 64px;">
+              <span style="position:absolute; left:-64px; right:-64px; top:50%; height:3px; margin-top:-1.5px; background:#15132E; border-radius:2px;"></span>
+              <sc-for list="{{ tlTicks }}" as="tk" hint-placeholder-count="5">
+                <span style="position:absolute; left:{{ tk.left }}; top:calc(50% + 4px); width:1px; height:8px; background:#15132E;"></span>
+                <span style="position:absolute; left:{{ tk.left }}; bottom:0; transform:translateX(-50%); font-size:12px; color:#575573; white-space:nowrap;">{{ tk.label }}</span>
+              </sc-for>
+              <sc-if value="{{ showToday }}">
+                <span style="position:absolute; left:{{ todayLeft }}; top:calc(50% - 16px); height:30px; border-left:2px dashed #B07A1A;"></span>
+                <span style="position:absolute; left:{{ todayLeft }}; top:calc(50% + 16px); transform:translateX(-50%); font-size:12px; font-weight:800; color:#7A4A00; background:#FFFFFF; padding:0 4px;">Today</span>
+              </sc-if>
+              <sc-for list="{{ tlMs }}" as="m" hint-placeholder-count="5">
+                <div style="position:absolute; left:{{ m.left }}; top:{{ m.top }}; bottom:{{ m.bottom }}; transform:translateX(-50%); width:128px; display:flex; flex-direction:{{ m.dir }}; align-items:center; text-align:center;">
+                  <span style="display:flex; flex-direction:column; gap:2px; color:{{ m.ink }};"><strong style="font-size:14px; line-height:1.25; text-wrap:balance;">{{ m.label }}</strong><span style="font-size:12px; color:#575573;">{{ m.date }}</span></span>
+                  <span style="width:2px; height:26px; background:#DCDBEC;"></span>
+                  <span style="width:16px; height:16px; border-radius:999px; background:{{ m.dotBg }}; box-shadow:inset 0 0 0 3px {{ m.dotRing }}; flex:none;"></span>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+          <sc-if value="{{ isPh }}">
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <div style="display:grid; grid-template-columns:120px minmax(0,1fr); gap:12px;">
+                <span></span>
+                <div style="position:relative; height:18px;">
+                  <sc-for list="{{ tlTicks }}" as="tk" hint-placeholder-count="5"><span style="position:absolute; left:{{ tk.left }}; transform:translateX(-50%); font-size:12px; color:#575573; white-space:nowrap;">{{ tk.label }}</span></sc-for>
+                </div>
+              </div>
+              <div style="position:relative; display:flex; flex-direction:column; gap:10px;">
+                <sc-for list="{{ tlPh }}" as="ph" hint-placeholder-count="4">
+                  <div style="display:grid; grid-template-columns:120px minmax(0,1fr); gap:12px; align-items:center;">
+                    <span style="display:flex; flex-direction:column; gap:2px; min-width:0;"><strong style="font-size:14px;">{{ ph.label }}</strong><span style="font-size:12px; color:#575573; white-space:nowrap;">{{ ph.dates }}</span></span>
+                    <div style="position:relative; height:40px; border-radius:8px; background:#F6F6FB;">
+                      <span style="position:absolute; top:0; bottom:0; left:{{ ph.left }}; width:{{ ph.width }}; border-radius:8px; background:{{ ph.bg }}; box-shadow:{{ ph.ring }}; "></span>
+                    </div>
+                  </div>
+                </sc-for>
+                <sc-if value="{{ showToday }}">
+                  <span style="position:absolute; top:-6px; bottom:-6px; left:calc(132px + (100% - 132px) * {{ todayFrac }}); border-left:2px dashed #B07A1A;"></span>
+                </sc-if>
+              </div>
+              <sc-if value="{{ showToday }}">
+                <div style="display:flex; gap:16px; flex-wrap:wrap; font-size:12px; color:#575573; padding-top:4px;">
+                  <span style="display:flex; gap:6px; align-items:center;"><span style="width:12px; height:12px; border-radius:3px; background:#8A80E6;"></span>Done</span>
+                  <span style="display:flex; gap:6px; align-items:center;"><span style="width:12px; height:12px; border-radius:3px; background:#4B3FD6;"></span>Now</span>
+                  <span style="display:flex; gap:6px; align-items:center;"><span style="width:12px; height:12px; border-radius:3px; box-shadow:inset 0 0 0 2px #4B3FD6;"></span>Next</span>
+                  <span style="display:flex; gap:6px; align-items:center; color:#7A4A00; font-weight:700;"><span style="width:0; height:12px; border-left:2px dashed #B07A1A;"></span>Today</span>
+                </div>
+              </sc-if>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- NAME CARDS -->
+    <sc-if value="{{ isCards }}" hint-placeholder-val="{{ false }}">
+      <div style="border-radius:12px; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18); padding:24px 28px; display:grid; grid-template-columns:minmax(0,320px) minmax(0,1fr); gap:32px; align-items:start;">
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div role="radiogroup" aria-label="Kind" style="display:flex; gap:6px;">
+            <sc-for list="{{ cardKinds }}" as="ck" hint-placeholder-count="2">
+              <button type="button" role="radio" aria-checked="{{ ck.on }}" onClick="{{ ck.go }}" style="flex:1; min-height:40px; border-radius:10px; border:0; background:{{ ck.bg }}; color:{{ ck.c }}; font-size:14px; font-weight:700; cursor:pointer;">{{ ck.label }}</button>
+            </sc-for>
+          </div>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Names, one per line (name, role)
+            <textarea rows="7" value="{{ ppl }}" onChange="{{ setPpl }}" style="padding:10px 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:14px; font-weight:400; line-height:1.5; color:#15132E; resize:vertical;"></textarea>
+          </label>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700;">Event
+            <input value="{{ ev }}" onChange="{{ setEv }}" style="width:100%; min-width:0; min-height:42px; padding:0 12px; border-radius:8px; border:1px solid #DCDBEC; font-size:15px; font-weight:400; color:#15132E;"></input>
+          </label>
+          <span style="font-size:13px; color:#575573;">{{ pplNote }}</span>
+          <span style="align-self:flex-start; min-height:44px; padding:0 18px; border-radius:10px; background:#4B3FD6; color:#FFFFFF; font-size:14px; font-weight:700; display:inline-flex; align-items:center;">Save PDF to print</span>
+        </div>
+        <div style="padding:18px; border-radius:10px; background:#ECECF6; display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px;">
+          <sc-for list="{{ people }}" as="pp" hint-placeholder-count="4">
+            <div style="display:flex; flex-direction:column; align-items:stretch;">
+              <sc-if value="{{ isTent }}">
+                <div style="background:#FFFFFF; border-radius:4px; display:flex; flex-direction:column;">
+                  <div style="height:90px; display:flex; flex-direction:column; align-items:center; justify-content:center; transform:rotate(180deg); border-bottom:1px dashed #B9B7CF; gap:2px;">
+                    <strong style="font-size:18px; font-weight:800;">{{ pp.name }}</strong><span style="font-size:12px; color:#575573;">{{ pp.role }}</span>
+                  </div>
+                  <div style="height:90px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; position:relative;">
+                    <strong style="font-size:18px; font-weight:800;">{{ pp.name }}</strong><span style="font-size:12px; color:#575573;">{{ pp.role }}</span>
+                    <span style="position:absolute; left:0; right:0; bottom:0; height:5px; background:#C6F24E;"></span>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ isBadge }}">
+                <div style="background:#FFFFFF; border-radius:8px; overflow:hidden; display:flex; flex-direction:column; aspect-ratio:86/120;">
+                  <div style="background:#221E5C; color:#FFFFFF; padding:12px 14px; display:flex; flex-direction:column; gap:2px; position:relative;">
+                    <span style="width:28px; height:6px; border-radius:3px; background:#F6F6FB; align-self:center; margin-bottom:8px;"></span>
+                    <strong style="font-size:14px; font-weight:800; letter-spacing:-.03em;">Northwind</strong>
+                    <span style="font-size:11px; color:#CFCCF2;">{{ ev }}</span>
+                    <span style="position:absolute; left:0; right:0; bottom:0; height:4px; background:#C6F24E;"></span>
+                  </div>
+                  <div style="flex:1; padding:14px; display:flex; flex-direction:column; justify-content:center; gap:4px;">
+                    <strong style="font-size:22px; font-weight:800; line-height:1.1; text-wrap:balance;">{{ pp.first }}</strong>
+                    <span style="font-size:13px; font-weight:600;">{{ pp.name }}</span>
+                    <span style="font-size:12px; color:#575573;">{{ pp.role }}</span>
+                  </div>
+                </div>
+              </sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+  </section>
+
+  <section style="display:flex; flex-direction:column; gap:12px; padding-top:8px; border-top:1px solid #DCDBEC;">
+    <h2 style="margin:0; font-size:20px; font-weight:800;">How they fit the 10% rule</h2>
+    <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:10px;">
+      <sc-for list="{{ fitRows }}" as="fr" hint-placeholder-count="6">
+        <div style="padding:14px 16px; border-radius:10px; background:#FFFFFF; box-shadow:inset 0 0 0 1px #ECECF6; display:flex; flex-direction:column; gap:4px;">
+          <strong style="font-size:14px;">{{ fr.label }}</strong>
+          <span style="font-size:13px; line-height:1.5; color:#575573;">{{ fr.fit }}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;showExisting&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Mock&quot;},&quot;startTool&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;notice&quot;,&quot;ooo&quot;,&quot;chart&quot;,&quot;labels&quot;,&quot;invite&quot;,&quot;cards&quot;,&quot;cert&quot;,&quot;sheet&quot;,&quot;timeline&quot;],&quot;default&quot;:&quot;notice&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Mock&quot;}}">
+class Component extends DCLogic {
+  state = {
+    tool: this.props.startTool ?? 'notice',
+    np: 0, nHead: 'Out of order', nBody: 'We know, and an engineer is booked for Thursday. Please use the printer on the second floor.', nFoot: 'Facilities · ext 4400', nStyle: 'brand',
+    oFrom: '2026-11-03', oTo: '2026-11-14', oWhy: 'holiday', oCover: 'Sam Lee', oMail: 'sam.lee@northwind.example', oChecking: true, copied: -1,
+    cTitle: 'Helpdesk calls by month', cSub: 'Calls logged, May to October 2026', cSrc: 'Source: helpdesk system, 1 November 2026', cData: 'Month, Bristol, Leeds\nMay, 412, 280\nJun, 388, 301\nJul, 301, 254\nAug, 276, 240\nSep, 455, 322\nOct, 498, 361', cType: 'column', cHi: 'none', cNums: true, cTarget: '', cFmt: 'num', cSort: 'none', cSize: 'slide', altCopied: false,
+    certNames: 'Priya Raman\nTom Haddad\nAiko Sato\nLeon Brandt\nMaya Okonkwo', certCourse: 'First aid at work', certDate: '2026-10-22', certHours: '6 hours', certBy: 'Helen Marsh', certByRole: 'Head of Health and Safety', certStyle: 'classic', certI: 0,
+    shKind: 'signin', shTitle: 'Fire warden training', shDate: '2026-11-12', shCols: { Name: true, Team: true, Signature: true, 'Time in': false, 'Time out': false, Email: false, 'Dietary needs': false }, shRows: 15, slStart: '09:00', slLen: '15', slCount: 16, shPrivOn: true, shPriv: 'We keep this sheet for 30 days as a record of who attended, then shred it. Questions: privacy@northwind.example',
+    tlTitle: 'New phone system', tlMode: 'milestones', tlToday: true, tlData: '2026-09-01, Kick-off\n2026-10-06, Supplier chosen\n2026-11-17, Pilot in Bristol\n2027-01-12, All offices live\n2027-02-23, Old system off', tlPhases: 'Plan, 2026-09-01, 2026-10-06\nBuild, 2026-10-06, 2026-11-17\nPilot, 2026-11-17, 2027-01-12\nRoll out, 2027-01-12, 2027-02-23',
+    lPre: 'IT-', lStart: 412, lCount: 6, lLine: 'Property of Northwind · IT 0117 496 0100', lSheet: 'L7651', lQr: true,
+    iTitle: 'Autumn town hall', iDate: '2026-11-19', iTime: '15:00', iLen: '60', iZone: 'Europe/London', iWhere: 'Teams, and the Bristol atrium', icsNote: '',
+    kind: 'tent', ppl: 'Priya Raman, Customer Success\nTom Haddad, Finance\nAiko Sato, Operations\nLeon Brandt, IT', ev: 'Supplier day 2026'
+  };
+  tools = [
+    { key: 'password', existing: true, label: 'Create a password', sub: 'A strong passphrase or password, made on this computer.', icon: 'M2.6 18.4 9.4 11.6A5.5 5.5 0 1 1 12.4 14.6L12 15h-2v2H8v2H5.6l-1 1H2.6z' },
+    { key: 'qr', existing: true, label: 'Create a QR code', sub: 'For a poster, a form or the guest Wi-Fi.', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3' },
+    { key: 'notice', id: 'IK-157', size: 'S', label: 'Make a notice', sub: 'Out of order, wet floor, meeting in progress.', icon: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM12 9v4M12 17h.01',
+      why: 'Facilities, reception and office managers make the same A4 signs in Word, in a different font every time, and tape them up. Pick a starting point, change the words, print. The big words resize themselves so they always fill the page and stay readable from across a room.' },
+    { key: 'ooo', id: 'IK-158', size: 'S', label: 'Write an out-of-office', sub: 'Inside and outside versions, dates worked out.', icon: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 15l6 0',
+      why: 'Out-of-office replies go out with the wrong return date, a back-on day that falls on a Saturday, or the cover person\u2019s phone number to every supplier. Pick your dates and who covers; FileMill writes two versions, a friendly one for colleagues and a shorter one for outside, and works out the day you\u2019re back.' },
+    { key: 'chart', id: 'IK-159', size: 'S', label: 'Make a chart', sub: 'Paste numbers, get a clean chart for a slide.', icon: 'M3 3v18h18M7 16v-4M12 16V8M17 16v-7',
+      why: 'Making a simple chart in Excel takes six menus and still comes out in Office colours. Paste from Excel and get columns, bars, a line or a donut in company colours, with a title, a target line and a source line. A chart check warns about the usual mistakes (too many slices, percentages that don\u2019t add up), and FileMill writes the description for screen readers. Scatter, stacked and dual-axis charts stay in Excel.' },
+    { key: 'labels', id: 'IK-160', size: 'S', label: 'Asset and stock labels', sub: 'Numbered barcode labels on Avery sheets.', icon: 'M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14',
+      why: 'IT tags laptops, facilities tags furniture and the stores room tags shelves, usually with a label printer app on one PC or an online barcode site. Type a prefix and a range, choose the Avery sheet you already buy, print. Sits beside Create a QR code, which already has the drawing code.' },
+    { key: 'invite', id: 'IK-161', size: 'S', label: 'Make a calendar invite', sub: 'An .ics file for events, shown in every office\u2019s time.', icon: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM12 14v4M10 16h4',
+      why: 'For town halls, training sessions and open days, a meeting request to hundreds of people floods the organiser\u2019s inbox with replies. An .ics file can go in a newsletter, on the intranet or on a poster through a QR code, and it adds the event in each person\u2019s own time zone. Time zone sums are done here so the email can say \u201c3 pm London, 10 am New York\u201d correctly.' },
+    { key: 'cards', id: 'IK-162', size: 'S', label: 'Name cards and badges', sub: 'Folded desk cards or lanyard badges from a list.', icon: 'M16 10h2M16 14h2M6.17 15a3 3 0 0 1 5.66 0M9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
+      why: 'For training days, board meetings and visitor days, someone spends an afternoon in Word lining up names on folded cards. Paste the list from the attendee spreadsheet and choose folded desk cards (the back half printed upside down so it reads right when folded) or lanyard badges with the first name large.' },
+    { key: 'cert', id: 'IK-163', size: 'S', label: 'Certificates', sub: 'For a course or an award, one per person.', icon: 'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.2 13.9 7 22l5-3 5 3-1.2-8.1',
+      why: 'Trainers, health and safety, and HR make certificates for courses and awards in Word templates, then retype every name. Type the course once, paste the names, and get one certificate per person. Each gets its own number, and the numbers are saved as a list so HR can check a certificate later.' },
+    { key: 'sheet', id: 'IK-164', size: 'S', label: 'Sign-in and sign-up sheets', sub: 'For training, visitors and booking slots.', icon: 'M9 2h6v4H9zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M8 12h8M8 16h8',
+      why: 'Sign-in sheets for training, fire drills and visitors, and sign-up sheets for flu jabs or one-to-one slots, are tables drawn in Word every time. Pick the columns; for sign-ups the times are filled in for you. A short privacy line says how long the sheet is kept, which a sheet of names usually needs.' },
+    { key: 'timeline', id: 'IK-165', size: 'S', label: 'Make a timeline', sub: 'Milestones or phases, as a picture for a slide.', icon: 'M2 12h20M6 12V7M12 12v6M18 12V8',
+      why: 'Project timelines for a slide are built from PowerPoint shapes or Visio and redrawn every time a date moves. Paste dates and names (milestones) or each phase\u2019s start and end, and get a clean picture with today marked. Change a date and paste again; the picture redraws.' }
+  ];
+  presets = [
+    ['Out of order', 'Out of order', 'We know, and an engineer is booked for Thursday. Please use the printer on the second floor.', 'warn'],
+    ['Wet floor', 'Wet floor', 'Cleaning in progress. Please use the other stairs.', 'warn'],
+    ['Meeting in progress', 'Meeting in progress', 'Please knock if it can\u2019t wait. Room free from 2 pm.', 'brand'],
+    ['Keep door closed', 'Please keep this door closed', 'It\u2019s a fire door, and the heating thanks you.', 'plain'],
+    ['Kitchen', 'Fridge clear-out Friday', 'Anything without a name and date goes at 4 pm.', 'brand']
+  ];
+  componentWillUnmount() { clearTimeout(this.ct); clearTimeout(this.at); this.ro && this.ro.disconnect(); }
+  chartRef = el => { if (!el || el === this._cel || typeof ResizeObserver === 'undefined') return; this._cel = el; this.ro && this.ro.disconnect(); this.ro = new ResizeObserver(en => { const w = Math.round(en[0].contentRect.width); if (w && w !== this.state.cw) this.setState({ cw: w }); }); this.ro.observe(el); };
+  set = k => e => this.setState({ [k]: e.target.value });
+  tog = k => () => this.setState(p => ({ [k]: !p[k] }));
+  d(s) { return new Date(s + 'T12:00:00'); }
+  fmt(dt) { return dt.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); }
+  tzOff(ms, tz) {
+    const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(ms)).forEach(x => p[x.type] = x.value);
+    return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - ms;
+  }
+  startUtc() {
+    const s = this.state, [y, m, dd] = s.iDate.split('-').map(Number), [h, mi] = (s.iTime || '00:00').split(':').map(Number);
+    const g = Date.UTC(y, m - 1, dd, h, mi); return g - this.tzOff(g, s.iZone);
+  }
+  copy(i, text) { navigator.clipboard && navigator.clipboard.writeText(text).catch(() => {}); this.setState({ copied: i }); clearTimeout(this.ct); this.ct = setTimeout(() => this.setState({ copied: -1 }), 2000); }
+  saveIcs = () => {
+    const s = this.state, st = this.startUtc(), en = st + Number(s.iLen) * 60000;
+    const z = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const esc = t => String(t).replace(/([,;\\])/g, '\\$1');
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//FileMill//Create//EN', 'BEGIN:VEVENT', 'UID:' + st + '@filemill', 'DTSTAMP:' + z(Date.now()), 'DTSTART:' + z(st), 'DTEND:' + z(en), 'SUMMARY:' + esc(s.iTitle), 'LOCATION:' + esc(s.iWhere), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const name = (s.iTitle || 'event').replace(/[^\w ]+/g, '').trim().replace(/\s+/g, ' ') + '.ics';
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    this.setState({ icsNote: 'Saved ' + name });
+  };
+  chartSvg(c) {
+    const e = React.createElement, W = c.W, H = c.H, rows = c.rows, ser = c.ser, fmtV = c.fmtV, colour = c.colour;
+    const kk = Math.max(1, W / (c.cw || W)), fs = Math.round(13 * kk), ink = '#15132E', mut = '#575573', kids = [];
+    const T = (x, y, t, o) => { o = o || {}; return e('text', { key: 't' + kids.length, x: x, y: y, fill: o.fill || mut, fontSize: o.fs || fs, fontWeight: o.fw || 400, textAnchor: o.a || 'middle', dominantBaseline: o.b || 'auto' }, t); };
+    const svg = k => e('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': c.alt, style: { display: 'block', fontFamily: 'Sora, system-ui, sans-serif' } }, k);
+    if (!rows.length) return svg([T(W / 2, H / 2, 'Paste some numbers to see a chart', {})]);
+    if (c.type === 'donut') {
+      const tot = rows.reduce((a, r) => a + Math.max(0, r.vals[0]), 0) || 1;
+      const cx = W * 0.3, cy = H / 2, R = Math.min(W * 0.24, H * 0.42), r = R * 0.62; let a0 = -Math.PI / 2;
+      const P = (a, rad) => (cx + rad * Math.cos(a)).toFixed(2) + ' ' + (cy + rad * Math.sin(a)).toFixed(2);
+      rows.forEach((row, i) => {
+        const f = Math.max(0, row.vals[0]) / tot; if (f <= 0) return;
+        const a1 = a0 + Math.min(f, 0.9999) * 2 * Math.PI, lg = a1 - a0 > Math.PI ? 1 : 0;
+        kids.push(e('path', { key: 'p' + i, d: 'M ' + P(a0, R) + ' A ' + R + ' ' + R + ' 0 ' + lg + ' 1 ' + P(a1, R) + ' L ' + P(a1, r) + ' A ' + r + ' ' + r + ' 0 ' + lg + ' 0 ' + P(a0, r) + ' Z', fill: colour(0, i), stroke: '#FFFFFF', strokeWidth: 2 }));
+        a0 = a1;
+      });
+      kids.push(T(cx, cy, fmtV(tot), { fill: ink, fs: fs + 10, fw: 800 }));
+      kids.push(T(cx, cy + fs + 8, 'in total', {}));
+      const lx = W * 0.6, lh = Math.min(fs * 2.4, (H - 40) / rows.length), ly = H / 2 - lh * rows.length / 2 + lh / 2;
+      rows.forEach((row, i) => {
+        const y = ly + i * lh, pct = Math.round(Math.max(0, row.vals[0]) / tot * 100);
+        kids.push(e('rect', { key: 'l' + i, x: lx, y: y - fs * .55, width: fs * 1.1, height: fs * 1.1, rx: 3, fill: colour(0, i) }));
+        kids.push(T(lx + fs * 1.8, y, row.k, { a: 'start', b: 'middle', fill: ink, fw: 600 }));
+        kids.push(T(W - 16, y, pct + '%' + (c.nums ? ' \u00b7 ' + fmtV(row.vals[0]) : ''), { a: 'end', b: 'middle' }));
+      });
+      return svg(kids);
+    }
+    const horiz = c.type === 'bar', n = rows.length, ns = ser.length, top = c.top, step = c.step, target = c.target;
+    const tickW = Math.max.apply(null, [0, step, top].map(v => fmtV(v).length)) * fs * 0.62;
+    const padL = horiz ? Math.min(W * 0.35, fs * 1.6 + Math.max.apply(null, rows.map(r => r.k.length)) * fs * 0.6) : fs + tickW, padR = horiz ? fs * 4.5 : fs, padT = fs * 2, padB = fs * 2.8;
+    const pw = W - padL - padR, ph = H - padT - padB, ticks = [];
+    for (let v = 0; v <= top + 1e-9; v += step) ticks.push(+v.toFixed(6));
+    if (!horiz) {
+      const y = v => padT + ph * (1 - v / top), gw = pw / n;
+      ticks.forEach((v, i) => { kids.push(e('line', { key: 'g' + i, x1: padL, x2: W - padR, y1: y(v), y2: y(v), stroke: '#ECECF6' })); kids.push(T(padL - fs * .7, y(v), fmtV(v), { a: 'end', b: 'middle', fs: fs })); });
+      rows.forEach((row, i) => kids.push(T(padL + gw * (i + .5), H - padB + fs * 1.7, row.k, { fs: fs })));
+      if (c.type === 'column') {
+        const inner = gw * (ns > 1 ? .78 : .62), bw = inner / ns;
+        rows.forEach((row, i) => row.vals.forEach((v, j) => {
+          const x = padL + gw * i + (gw - inner) / 2 + bw * j, yy = y(Math.max(0, v));
+          kids.push(e('rect', { key: 'b' + i + '-' + j, x: x + (ns > 1 ? 1 : 0), y: yy, width: Math.max(1, bw - (ns > 1 ? 2 : 0)), height: Math.max(0, padT + ph - yy), rx: 3, fill: colour(j, i) }));
+          if (c.nums && (ns === 1 || n * ns <= 12)) kids.push(T(x + bw / 2, yy - fs * .5, fmtV(v), { fill: ink, fw: 700, fs: fs }));
+        }));
+      } else {
+        const X = i => padL + gw * (i + .5);
+        ser.forEach((sn, j) => {
+          kids.push(e('polyline', { key: 'pl' + j, points: rows.map((r, i) => X(i) + ',' + y(Math.max(0, r.vals[j]))).join(' '), fill: 'none', stroke: colour(j, -1), strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' }));
+          rows.forEach((r, i) => {
+            const hl = c.hiIdx === i && ns === 1, yy = y(Math.max(0, r.vals[j]));
+            kids.push(e('circle', { key: 'c' + j + '-' + i, cx: X(i), cy: yy, r: hl ? 7 : 4.5, fill: hl ? '#221E5C' : '#FFFFFF', stroke: hl ? '#221E5C' : colour(j, -1), strokeWidth: 2.5 }));
+            if (c.nums && (i === n - 1 || (ns === 1 && n <= 8))) kids.push(T(X(i), yy - fs, fmtV(r.vals[j]), { fill: ink, fw: 700, fs: fs }));
+          });
+        });
+      }
+      kids.push(e('line', { key: 'base', x1: padL, x2: W - padR, y1: y(0), y2: y(0), stroke: ink, strokeWidth: 1.5 }));
+      if (target != null) { const ty = y(target); kids.push(e('line', { key: 'tg', x1: padL, x2: W - padR, y1: ty, y2: ty, stroke: ink, strokeWidth: 2, strokeDasharray: '6 5' })); kids.push(T(W - padR, ty - fs * .5, 'Target ' + fmtV(target), { a: 'end', fill: ink, fw: 700, fs: fs })); }
+    } else {
+      const x = v => padL + pw * v / top, gh = ph / n, inner = gh * (ns > 1 ? .8 : .64), bh = inner / ns;
+      ticks.forEach((v, i) => { kids.push(e('line', { key: 'g' + i, x1: x(v), x2: x(v), y1: padT, y2: padT + ph, stroke: '#ECECF6' })); kids.push(T(x(v), H - padB + fs * 1.6, fmtV(v), { fs: fs })); });
+      rows.forEach((row, i) => {
+        kids.push(T(padL - fs * .8, padT + gh * (i + .5), row.k, { a: 'end', b: 'middle', fill: ink, fs: fs }));
+        row.vals.forEach((v, j) => {
+          const yy = padT + gh * i + (gh - inner) / 2 + bh * j, w = x(Math.max(0, v)) - padL;
+          kids.push(e('rect', { key: 'b' + i + '-' + j, x: padL, y: yy + (ns > 1 ? 1 : 0), width: Math.max(0, w), height: Math.max(1, bh - (ns > 1 ? 2 : 0)), rx: 3, fill: colour(j, i) }));
+          if (c.nums) kids.push(T(padL + w + fs * .5, yy + bh / 2, fmtV(v), { a: 'start', b: 'middle', fill: ink, fw: 700, fs: fs }));
+        });
+      });
+      kids.push(e('line', { key: 'base', x1: padL, x2: padL, y1: padT, y2: padT + ph, stroke: ink, strokeWidth: 1.5 }));
+      if (target != null) { const tx = x(target); kids.push(e('line', { key: 'tg', x1: tx, x2: tx, y1: padT - 6, y2: padT + ph, stroke: ink, strokeWidth: 2, strokeDasharray: '6 5' })); kids.push(T(tx, padT - fs * .8, 'Target ' + fmtV(target), { fill: ink, fw: 700, fs: fs })); }
+    }
+    return svg(kids);
+  }
+  renderVals() {
+    const s = this.state;
+    const cur = this.tools.find(t => t.key === s.tool) || this.tools[2];
+    const tiles = this.tools.filter(t => !t.existing || (this.props.showExisting ?? true)).map(t => {
+      const on = t.key === s.tool;
+      return { ...t, on, tag: t.existing ? 'In FileMill' : 'New', tagBg: t.existing ? '#ECECF6' : '#C6F24E', bg: on ? '#FFFFFF' : '#F6F6FB', ring: on ? 'inset 0 0 0 2px #4B3FD6' : 'none', cursor: t.existing ? 'default' : 'pointer', go: () => !t.existing && this.setState({ tool: t.key }) };
+    });
+    // notice
+    const noticePresets = this.presets.map((p, i) => ({ label: p[0], on: s.np === i, bg: s.np === i ? '#15132E' : '#ECECF6', c: s.np === i ? '#FFFFFF' : '#15132E', go: () => this.setState({ np: i, nHead: p[1], nBody: p[2], nStyle: p[3] }) }));
+    const NS = { brand: { bg: '#FFFFFF', ink: '#15132E', band: '#221E5C', iconBg: '#221E5C', iconInk: '#C6F24E', iconRadius: '16px', rule: '#221E5C' }, warn: { bg: '#FFD43B', ink: '#15132E', band: '#15132E', iconBg: '#15132E', iconInk: '#FFD43B', iconRadius: '50%', rule: '#15132E' }, plain: { bg: '#FFFFFF', ink: '#15132E', band: '#FFFFFF', iconBg: '#ECECF6', iconInk: '#15132E', iconRadius: '50%', rule: '#DCDBEC' } };
+    const noticeStyles = [['brand', 'Company'], ['warn', 'Warning'], ['plain', 'Plain']].map(([v, l]) => ({ label: l, on: s.nStyle === v, bg: s.nStyle === v ? '#15132E' : '#ECECF6', c: s.nStyle === v ? '#FFFFFF' : '#15132E', go: () => this.setState({ nStyle: v }) }));
+    const L = s.nHead.length, nSize = L <= 12 ? '58px' : L <= 20 ? '46px' : L <= 30 ? '38px' : L <= 44 ? '30px' : '24px';
+    // ooo
+    let back = this.d(s.oTo); back.setDate(back.getDate() + 1); while (back.getDay() === 0 || back.getDay() === 6) back.setDate(back.getDate() + 1);
+    const fromT = this.fmt(this.d(s.oFrom)), toT = this.fmt(this.d(s.oTo)), backT = this.fmt(back);
+    const why = { none: 'out of the office', holiday: 'on holiday', training: 'on a training course', conf: 'at a conference', leave: 'on leave' }[s.oWhy];
+    const inside = 'Hi,\n\nI\u2019m ' + why + ' from ' + fromT + ' and back on ' + backT + '.' + (s.oChecking ? ' I won\u2019t be reading email.' : ' I\u2019ll check email now and then.') + '\n\nFor anything that can\u2019t wait, ' + s.oCover + ' is covering: ' + s.oMail + '.\n\nThanks!';
+    const outside = 'Thank you for your email. I\u2019m out of the office until ' + toT + (s.oChecking ? ' and won\u2019t be reading email.' : ' with limited access to email.') + '\n\nFor urgent matters, please contact ' + s.oCover + ' at ' + s.oMail + '.';
+    const oooMsgs = [['Inside the company', 'Says why, if you want', inside], ['Outside the company', 'Says less: no reason, no return day', outside]].map(([label, note, text], i) => ({ label, note, text, btn: s.copied === i ? 'Copied' : 'Copy', btnBg: s.copied === i ? '#C6F24E' : '#4B3FD6', btnC: s.copied === i ? '#15132E' : '#FFFFFF', copy: () => this.copy(i, text) }));
+    // chart
+    const seg = k => ([v, l]) => ({ label: l, on: s[k] === v, bg: s[k] === v ? '#15132E' : '#ECECF6', c: s[k] === v ? '#FFFFFF' : '#15132E', go: () => this.setState({ [k]: v }) });
+    const SER = ['#4B3FD6', '#221E5C', '#8A80E6', '#B07A1A'], DON = ['#4B3FD6', '#221E5C', '#8A80E6', '#B07A1A', '#575573', '#C9C5F2'];
+    const lines = s.cData.split('\n').map(l => l.split(/[,\t;]/).map(x => x.trim())).filter(r => r.length >= 2 && r[0]);
+    const head = lines.length && lines[0].slice(1).every(x => isNaN(parseFloat(x))) ? lines.shift() : null;
+    const crow = lines.filter(r => !isNaN(parseFloat(r[1]))).slice(0, 16);
+    const ns = crow.length ? Math.min(4, Math.max.apply(null, crow.map(r => r.length - 1))) : 1;
+    const ser = Array.from({ length: ns }, (_, j) => (head && head[j + 1]) || (ns === 1 ? 'Value' : 'Series ' + (j + 1)));
+    const isLine = s.cType === 'line', isDonut = s.cType === 'donut';
+    let rows = crow.map(r => ({ k: r[0], vals: ser.map((_, j) => parseFloat(r[j + 1]) || 0) }));
+    if (!isLine && s.cSort !== 'none') rows = rows.slice().sort((a, b) => s.cSort === 'desc' ? b.vals[0] - a.vals[0] : a.vals[0] - b.vals[0]);
+    const fmtV = v => { const t = (Math.round(v * 100) / 100).toLocaleString('en-GB'); return s.cFmt === 'pct' ? t + '%' : s.cFmt === 'gbp' ? '\u00a3' + t : t; };
+    const target = s.cTarget === '' || isNaN(parseFloat(s.cTarget)) || isDonut ? null : parseFloat(s.cTarget);
+    const vmax = Math.max.apply(null, [1, target == null ? 0 : target].concat(...rows.map(r => r.vals)));
+    const raw = vmax / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(x => x >= raw), top = Math.ceil(vmax / step) * step;
+    const firsts = rows.map(r => r.vals[0]);
+    const hiIdx = s.cHi === 'last' ? rows.length - 1 : s.cHi === 'biggest' ? firsts.indexOf(Math.max.apply(null, firsts)) : -1;
+    const colour = (j, i) => isDonut ? DON[i % DON.length] : i === -1 ? (ns === 1 ? '#4B3FD6' : SER[j]) : ns === 1 ? (hiIdx < 0 ? '#4B3FD6' : i === hiIdx ? '#221E5C' : '#8A80E6') : SER[j];
+    let alt = { column: 'Column', bar: 'Bar', line: 'Line', donut: 'Donut' }[s.cType] + ' chart: ' + s.cTitle + '. ';
+    if (rows.length) {
+      ser.slice(0, isDonut ? 1 : 4).forEach((sn, j) => { const vs = rows.map(r => r.vals[j]), mx = Math.max.apply(null, vs), mn = Math.min.apply(null, vs); alt += (ns > 1 && !isDonut ? sn + ': highest ' : 'Highest ') + rows[vs.indexOf(mx)].k + ' (' + fmtV(mx) + '), lowest ' + rows[vs.indexOf(mn)].k + ' (' + fmtV(mn) + '). '; });
+      if (isLine && rows.length > 1) { const d = rows[rows.length - 1].vals[0] - rows[0].vals[0]; alt += (ns > 1 ? ser[0] + ' is ' : '') + (d >= 0 ? 'up ' : 'down ') + fmtV(Math.abs(d)) + ' from ' + rows[0].k + ' to ' + rows[rows.length - 1].k + '. '; }
+      if (target != null) alt += rows.filter(r => r.vals[0] >= target).length + ' of ' + rows.length + ' reach the target of ' + fmtV(target) + '.';
+    }
+    alt = alt.trim();
+    const checks = [], ok = t => checks.push({ t, ok: true }), warn = t => checks.push({ t, ok: false });
+    if (!rows.length) warn('Nothing to draw yet: paste a label and at least one number on each line.');
+    else {
+      ok(rows.length + ' rows and ' + ns + (ns === 1 ? ' column' : ' columns') + ' of numbers read' + (crow.length === 16 ? ' (16 rows at most)' : '') + '.');
+      if (!isDonut && !isLine) ok('Bars start at zero, so their lengths compare fairly.');
+      if (!isDonut && rows.some(r => r.vals.some(v => v < 0))) warn('Negative numbers aren\u2019t drawn yet; they show as zero.');
+      if (isLine && s.cSort !== 'none') warn('Sorting is off for line charts, because the order of time matters.');
+      if (isLine && rows.length < 3) warn('A line needs at least 3 points. Columns work better for two.');
+      if (isDonut && ns > 1) warn('A donut shows one column only, so ' + ser.slice(1).join(' and ') + ' are left out. Columns compare them side by side.');
+      if (isDonut && rows.length > 6) warn(rows.length + ' slices are hard to tell apart. Bars show the same thing more clearly.');
+      if (isDonut && s.cFmt === 'pct') { const sum = rows.reduce((a, r) => a + r.vals[0], 0); if (Math.abs(sum - 100) > 0.5) warn('The percentages add up to ' + fmtV(sum) + ', not 100%.'); }
+      if (isDonut && s.cTarget !== '') warn('A target line doesn\u2019t apply to a donut.');
+      if (s.cHi !== 'none' && ns > 1 && !isDonut) warn('Highlight works with one column of numbers. With several, each column keeps its own colour.');
+      if (s.cType === 'column' && rows.length > 4 && rows.some(r => r.k.length > 10)) warn('Long labels may crowd under the columns. Bars fit them better.');
+      if (target != null) ok('Target line at ' + fmtV(target) + '.');
+    }
+    const [W, H] = { slide: [960, 540], email: [600, 380], square: [600, 600] }[s.cSize];
+    const chartSvg = this.chartSvg({ cw: s.cw, W, H, rows, ser, type: s.cType, top, step, target, nums: s.cNums, fmtV, colour, hiIdx, alt });
+    // cert, sheet, timeline
+    const certPeople = s.certNames.split('\n').map(x => x.trim()).filter(Boolean), cN = Math.max(1, certPeople.length);
+    const ci = Math.min(s.certI, cN - 1), certNo = i => 'NW-' + s.certDate.replace(/-/g, '').slice(2) + '-' + String(i + 1).padStart(3, '0');
+    const SH_COLS = ['Name', 'Team', 'Signature', 'Time in', 'Time out', 'Email', 'Dietary needs'], isSignup = s.shKind === 'signup';
+    let shCols, shRowsAll;
+    const hm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    if (isSignup) { shCols = ['Time', 'Name', 'Team']; const pr = (s.slStart || '09:00').split(':').map(Number), len = Number(s.slLen), cnt = Math.max(1, Math.min(Number(s.slCount) || 1, 40)); shRowsAll = Array.from({ length: cnt }, (_, i) => { const t = pr[0] * 60 + pr[1] + i * len; return [hm(t) + '\u2013' + hm(t + len), '', '']; }); }
+    else { shCols = SH_COLS.filter(c => s.shCols[c]); if (!shCols.length) shCols = ['Name']; const cnt = Math.max(1, Math.min(Number(s.shRows) || 1, 40)); shRowsAll = Array.from({ length: cnt }, () => shCols.map(() => '')); }
+    const wide = { Name: 2, Signature: 1.6, Email: 2, 'Dietary needs': 1.4, Time: 1.3 };
+    const TODAY = Date.UTC(2026, 9, 30);
+    const pd = t => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(t).trim()); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN; };
+    const isPh = s.tlMode === 'phases';
+    const msl = s.tlData.split('\n').map(l => l.split(',')).filter(r => r.length >= 2 && !isNaN(pd(r[0]))).map(r => ({ t: pd(r[0]), label: r.slice(1).join(',').trim() })).sort((a, b) => a.t - b.t).slice(0, 10);
+    const phl = s.tlPhases.split('\n').map(l => l.split(',')).filter(r => r.length >= 3 && !isNaN(pd(r[1])) && !isNaN(pd(r[2]))).map(r => ({ label: r[0].trim(), a: pd(r[1]), b: pd(r[2]) })).slice(0, 8);
+    const pts = isPh ? [].concat(...phl.map(x => [x.a, x.b])) : msl.map(m => m.t);
+    let t0 = pts.length ? Math.min.apply(null, pts) : TODAY, t1 = pts.length ? Math.max.apply(null, pts) : TODAY + 864e5 * 90;
+    if (t1 - t0 < 864e5 * 30) t1 = t0 + 864e5 * 30;
+    const pos = t => (t - t0) / (t1 - t0) * 100;
+    const fmtD = t => new Date(t).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+    const tlTicks = []; { const d0 = new Date(t0); let mt = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1); while (mt <= t1) { const dd = new Date(mt); tlTicks.push({ left: pos(mt) + '%', raw: dd.toLocaleDateString('en-GB', { timeZone: 'UTC', month: 'short' }) + (dd.getUTCMonth() === 0 ? ' ' + dd.getUTCFullYear() : '') }); mt = Date.UTC(dd.getUTCFullYear(), dd.getUTCMonth() + 1, 1); } }
+    { const every = tlTicks.length > 8 ? 3 : tlTicks.length > 4 ? 2 : 1; tlTicks.forEach((t, i) => { t.label = i % every === 0 ? t.raw : ''; }); }
+    const showToday = s.tlToday && TODAY >= t0 && TODAY <= t1;
+    const tlMs = msl.map((m, i) => { const done = s.tlToday && m.t < TODAY, up = i % 2 === 0; return { label: m.label, date: fmtD(m.t), left: pos(m.t) + '%', top: up ? 'auto' : 'calc(50% - 8px)', bottom: up ? 'calc(50% - 8px)' : 'auto', dir: up ? 'column' : 'column-reverse', dotBg: done ? '#8A80E6' : '#FFFFFF', dotRing: done ? '#8A80E6' : '#4B3FD6', ink: done ? '#575573' : '#15132E' }; });
+    const tlPh = phl.map(x => { const k = !s.tlToday ? 'now' : x.b <= TODAY ? 'done' : x.a <= TODAY ? 'now' : 'next'; return { label: x.label, left: pos(x.a) + '%', width: Math.max(1, pos(x.b) - pos(x.a)) + '%', dates: fmtD(x.a) + ' \u2013 ' + fmtD(x.b), bg: k === 'done' ? '#8A80E6' : k === 'now' ? '#4B3FD6' : '#FFFFFF', ring: k === 'next' ? 'inset 0 0 0 2px #4B3FD6' : 'none', ink: k === 'next' ? '#15132E' : '#FFFFFF' }; });
+    const done = isPh ? phl.filter(x => x.b <= TODAY).length : msl.filter(m => m.t < TODAY).length, totTl = isPh ? phl.length : msl.length;
+    // labels
+    const n = Math.max(0, Math.min(Number(s.lCount) || 0, 12)), start = Number(s.lStart) || 0;
+    const labels = Array.from({ length: n }, (_, i) => {
+      const code = s.lPre + String(start + i).padStart(5, '0');
+      const bars = [];
+      ('*' + code + '*').split('').forEach(ch => { const c = ch.charCodeAt(0); for (let b = 0; b < 4; b++) bars.push({ w: (((c >> b) & 1) + 1) + 'px', gap: (((c >> (b + 3)) & 1) + 1) + 'px' }); });
+      return { code, bars };
+    });
+    const per = { L7651: 65, L7160: 21, '5160': 30 }[s.lSheet];
+    const want = Number(s.lCount) || 0;
+    const lNote = want + ' labels fill ' + Math.max(1, Math.ceil(want / per)) + ' sheet' + (Math.ceil(want / per) > 1 ? 's' : '') + ' of ' + per + '. ' + (want > 12 ? 'The preview shows the first 12.' : '') + ' Start partway down a used sheet with \u201cSkip the first labels\u201d.';
+    // invite
+    const st = this.startUtc(), en = st + Number(s.iLen) * 60000;
+    const tf = (ms, tz) => new Date(ms).toLocaleTimeString('en-GB', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true }).replace(':00', '');
+    const df = (ms, tz) => new Date(ms).toLocaleDateString('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' });
+    const zones = [['London', 'Europe/London'], ['New York', 'America/New_York'], ['Singapore', 'Asia/Singapore']].map(([city, tz]) => {
+      const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(new Date(st)));
+      const ok = h >= 8 && h < 18, late = h >= 18 || h < 6;
+      return { city, time: df(st, tz) + ' \u00b7 ' + tf(st, tz) + ' to ' + tf(en, tz), tag: ok ? 'Working hours' : late ? 'Evening' : 'Early', tagBg: ok ? '#EEF8D6' : '#FCE9C8', tagC: ok ? '#3D4A17' : '#7A4A00', bg: tz === s.iZone ? '#E6E3FB' : '#F6F6FB' };
+    });
+    const idt = new Date(st);
+    // cards
+    const people = s.ppl.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [name, ...r] = l.split(','); return { name: name.trim(), first: name.trim().split(/\s+/)[0], role: r.join(',').trim() }; });
+    const perPage = s.kind === 'tent' ? 2 : 8;
+    const fitRows = this.tools.filter(t => !t.existing).map(t => ({ label: t.id + ' \u00b7 ' + t.label + ' \u00b7 ' + t.size, fit: { notice: 'Facilities and reception, weekly. Replaces Word templates. Browser only.', ooo: 'Everyone, several times a year. Replaces guessing in Outlook. Browser only, nothing stored.', chart: 'Managers and team leads, monthly. Replaces Excel chart menus. Browser only.', labels: 'IT, facilities, stores. Replaces label-printer software and barcode websites. Reuses the QR drawing code.', invite: 'HR, internal comms, trainers. Replaces mass meeting requests. Browser only; time zones from the browser\u2019s own data.', cards: 'PAs, event and HR staff, monthly. Replaces lining up names in Word. Browser only.', cert: 'Trainers, H&S and HR, after every course. Replaces Word certificate templates. Browser only.', sheet: 'Trainers, reception and office managers, weekly. Replaces tables drawn in Word. Browser only.', timeline: 'Project leads and managers, monthly. Replaces PowerPoint shapes and Visio for the simple case. Browser only.' }[t.key] }));
+    return {
+      tiles, cur: { label: cur.label, why: cur.why, meta: cur.id + ' \u00b7 Size ' + cur.size + ' \u00b7 Made in the browser' },
+      isNotice: s.tool === 'notice', isOoo: s.tool === 'ooo', isChart: s.tool === 'chart', isLabels: s.tool === 'labels', isInvite: s.tool === 'invite', isCards: s.tool === 'cards',
+      noticePresets, noticeStyles, nv: NS[s.nStyle], nSize, nHead: s.nHead, nBody: s.nBody, nFoot: s.nFoot, setNHead: this.set('nHead'), setNBody: this.set('nBody'), setNFoot: this.set('nFoot'),
+      oFrom: s.oFrom, oTo: s.oTo, oWhy: s.oWhy, oCover: s.oCover, oMail: s.oMail, oChecking: s.oChecking, oBack: backT, oooMsgs,
+      setOFrom: this.set('oFrom'), setOTo: this.set('oTo'), setOWhy: this.set('oWhy'), setOCover: this.set('oCover'), setOMail: this.set('oMail'), toggleOChecking: this.tog('oChecking'),
+      chartRef: this.chartRef, cTitle: s.cTitle, cSub: s.cSub, cSrc: s.cSrc, cData: s.cData, cFmt: s.cFmt, cSort: s.cSort, cHi: s.cHi, cNums: s.cNums, cTarget: s.cTarget, chartSvg, cMaxW: W + 'px', alt,
+      checks: checks.map(c => ({ t: c.t, mark: c.ok ? '\u2713' : '!', bg: c.ok ? '#EEF8D6' : '#FCE9C8', c: c.ok ? '#3D4A17' : '#7A4A00' })),
+      hasLegend: !isDonut && ns > 1, legend: ser.map((n, j) => ({ n, c: SER[j] })),
+      chartTypes: [['column', 'Columns'], ['bar', 'Bars'], ['line', 'Line'], ['donut', 'Donut']].map(seg('cType')),
+      chartSizes: [['slide', 'Slide 16:9'], ['email', 'Email'], ['square', 'Square']].map(seg('cSize')),
+      setCTitle: this.set('cTitle'), setCSub: this.set('cSub'), setCSrc: this.set('cSrc'), setCData: this.set('cData'), setCFmt: this.set('cFmt'), setCSort: this.set('cSort'), setCHi: this.set('cHi'), setCTarget: this.set('cTarget'), toggleCNums: this.tog('cNums'),
+      altBtn: s.altCopied ? 'Copied' : 'Copy description',
+      copyAlt: () => { navigator.clipboard && navigator.clipboard.writeText(alt).catch(() => {}); this.setState({ altCopied: true }); clearTimeout(this.at); this.at = setTimeout(() => this.setState({ altCopied: false }), 2000); },
+      isCert: s.tool === 'cert', isSheet: s.tool === 'sheet', isTimeline: s.tool === 'timeline',
+      certStyles: [['classic', 'Classic'], ['modern', 'Modern']].map(seg('certStyle')), certClassic: s.certStyle === 'classic', certModern: s.certStyle === 'modern',
+      certNames: s.certNames, certCourse: s.certCourse, certDate: s.certDate, certHours: s.certHours, certBy: s.certBy, certByRole: s.certByRole,
+      setCertNames: this.set('certNames'), setCertCourse: this.set('certCourse'), setCertDate: this.set('certDate'), setCertHours: this.set('certHours'), setCertBy: this.set('certBy'), setCertByRole: this.set('certByRole'),
+      certName: certPeople[ci] || 'Name', certNo: certNo(ci), certPos: (ci + 1) + ' of ' + cN, certHoursT: s.certHours ? '(' + s.certHours + ')' : '',
+      certDateT: this.d(s.certDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+      certPrev: () => this.setState({ certI: (ci - 1 + cN) % cN }), certNext: () => this.setState({ certI: (ci + 1) % cN }),
+      certNote: cN + ' certificates, as one PDF or one file each (' + (certPeople[0] || 'Name') + ' - ' + s.certCourse + '.pdf). Numbers ' + certNo(0) + ' to ' + certNo(cN - 1) + ' are saved as a CSV for HR records.',
+      shKinds: [['signin', 'Sign-in sheet'], ['signup', 'Sign-up slots']].map(([v, l]) => Object.assign(seg('shKind')([v, l]), { go: () => this.setState({ shKind: v, shTitle: v === 'signup' ? 'Flu jabs' : 'Fire warden training' }) })),
+      isSignin: !isSignup, isSignup, shTitle: s.shTitle, shDate: s.shDate, shRows: s.shRows, slStart: s.slStart, slLen: s.slLen, slCount: s.slCount, shPrivOn: s.shPrivOn, shPriv: s.shPriv,
+      setShTitle: this.set('shTitle'), setShDate: this.set('shDate'), setShRows: this.set('shRows'), setSlStart: this.set('slStart'), setSlLen: this.set('slLen'), setSlCount: this.set('slCount'), setShPriv: this.set('shPriv'), toggleShPriv: this.tog('shPrivOn'),
+      shColsList: SH_COLS.map(c => ({ label: c, on: !!s.shCols[c], bg: s.shCols[c] ? '#15132E' : '#ECECF6', c: s.shCols[c] ? '#FFFFFF' : '#15132E', go: () => this.setState(p => ({ shCols: Object.assign({}, p.shCols, { [c]: !p.shCols[c] }) })) })),
+      shDateT: this.d(s.shDate).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+      shGrid: shCols.map(c => 'minmax(0,' + (wide[c] || 1) + 'fr)').join(' '), shHead: shCols.map(t => ({ t })),
+      shRowsList: shRowsAll.slice(0, 16).map(r => ({ cells: r.map(v => ({ v })) })), shMore: shRowsAll.length > 16 ? '+ ' + (shRowsAll.length - 16) + ' more rows on page 2' : '',
+      shNote: isSignup ? shRowsAll.length + ' slots of ' + s.slLen + ' minutes, ' + shRowsAll[0][0].split('\u2013')[0] + ' to ' + shRowsAll[shRowsAll.length - 1][0].split('\u2013')[1] + '. Add a break by leaving a line out in Settings for the sheet.' : shCols.length + ' columns, ' + shRowsAll.length + ' rows. Signature columns get the most room.',
+      tlTitle: s.tlTitle, tlData: s.tlData, tlPhases: s.tlPhases, tlToday: s.tlToday, isMs: !isPh, isPh,
+      setTlTitle: this.set('tlTitle'), setTlData: this.set('tlData'), setTlPhases: this.set('tlPhases'), toggleTlToday: this.tog('tlToday'),
+      tlModes: [['milestones', 'Milestones'], ['phases', 'Phases']].map(seg('tlMode')), tlTicks, tlMs, tlPh, showToday, todayLeft: pos(TODAY) + '%', todayFrac: (pos(TODAY) / 100).toFixed(4),
+      tlNote: totTl ? totTl + (isPh ? ' phases' : ' milestones') + (s.tlToday ? ', ' + done + ' done. Today is 30 October 2026 in this mock.' : '.') : 'Nothing to draw yet: use YYYY-MM-DD dates.',
+      lPre: s.lPre, lStart: s.lStart, lCount: s.lCount, lLine: s.lLine, lSheet: s.lSheet, lQr: s.lQr, labels, lNote,
+      setLPre: this.set('lPre'), setLStart: this.set('lStart'), setLCount: this.set('lCount'), setLLine: this.set('lLine'), setLSheet: this.set('lSheet'), toggleLQr: this.tog('lQr'),
+      iTitle: s.iTitle, iDate: s.iDate, iTime: s.iTime, iLen: s.iLen, iZone: s.iZone, iWhere: s.iWhere, icsNote: s.icsNote, zones, saveIcs: this.saveIcs,
+      iMon: idt.toLocaleDateString('en-GB', { timeZone: s.iZone, month: 'short' }).toUpperCase(), iDay: idt.toLocaleDateString('en-GB', { timeZone: s.iZone, day: 'numeric' }),
+      iWhen: df(st, s.iZone) + ', ' + tf(st, s.iZone) + ' to ' + tf(en, s.iZone),
+      setITitle: this.set('iTitle'), setIDate: this.set('iDate'), setITime: this.set('iTime'), setILen: this.set('iLen'), setIZone: this.set('iZone'), setIWhere: this.set('iWhere'),
+      cardKinds: [['tent', 'Desk cards'], ['badge', 'Badges']].map(([v, l]) => ({ label: l, on: s.kind === v, bg: s.kind === v ? '#15132E' : '#ECECF6', c: s.kind === v ? '#FFFFFF' : '#15132E', go: () => this.setState({ kind: v }) })),
+      isTent: s.kind === 'tent', isBadge: s.kind === 'badge', people, ppl: s.ppl, ev: s.ev, setPpl: this.set('ppl'), setEv: this.set('ev'),
+      pplNote: people.length + ' people \u00b7 ' + Math.ceil(people.length / perPage) + ' A4 page' + (Math.ceil(people.length / perPage) > 1 ? 's' : '') + ' \u00b7 ' + (s.kind === 'tent' ? '2 folded cards per page' : '8 badges per page, fits standard 86×120 mm holders'),
+      fitRows
+    };
+  }
+}
+</script>
+</body>
+</html>

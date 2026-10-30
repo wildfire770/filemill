@@ -14,6 +14,7 @@ FileMill is licensed under the GNU Affero General Public License v3.0 (see `LICE
 | qrcode-generator 1.4.4 (QR code maker, from npm via jsDelivr; sha256 18ae399f…) | `web/vendor/qrcode-generator.js` (an ES-module wrapper around the unmodified file) | MIT, © 2009 Kazuhiko Arase. "QR Code" is a registered trademark of DENSO WAVE INCORPORATED |
 | jsQR 1.4.0 (QR code reader, from npm via jsDelivr; sha256 bc40c8a1…) | `web/vendor/jsqr.js` (an ES-module wrapper around the unmodified file) | Apache-2.0, © Cosmo Wolfe |
 | Lucide icons (path data inlined in `web/app.js` and `web/filemill-tools.js`) | `web/` | ISC, © Lucide Contributors |
+| Sora font as TTF (400, 600, 800), for PDFs made on the server by the Create tools; converted from @fontsource/sora 5.1.0's WOFF files | `app/fonts/` | SIL Open Font License 1.1, © The Sora Project Authors; full text in `app/fonts/OFL.txt` |
 
 ## Python packages (server)
 

@@ -16,6 +16,8 @@ Start here. Each document has one job; if two disagree, the order below decides 
 | [proposals/](proposals/) | Longer plans for ideas that need more than a line ([suspicious file or link check](proposals/suspicious-check.md)) | A proposal is written, approved or dropped |
 | [plans/](plans/) | Build plans for bigger pieces, with the owner's decisions ([Check area](plans/check-area.md), [new Create tools](plans/create-ideas.md)) | A plan is agreed or a batch finishes |
 | [research/](research/) | Notes on tools and approaches we looked at ([Filee](research/filee.md), [ArtCraft](research/artcraft.md)) | New research informs the backlog |
+| [development.md](development.md) | Running from a checkout, the tests, Docker on your own PC, routes, limits and layout today | A route, limit or module changes |
+| [launch.md](launch.md) | Going public: the owner's decisions, the switch-day checklist, and how to tell people | Before the repository goes public |
 | [install.md](install.md) | Installing on a company server: compose with ClamAV and HTTPS, proxy settings, sizing, go-live checklist | Deployment steps, defaults or the image change |
 | [rollout/](rollout/) | Getting staff to use it: one-page staff guide, announcement email and intranet post, browser favourites policy, sites to block | The tools, sign-in or the launch plan change |
 | [operations.md](operations.md) | Audit log and metrics: fields, privacy rule, Prometheus setup | An audit field or metric changes |

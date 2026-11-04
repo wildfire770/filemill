@@ -1,0 +1,47 @@
+name: Something isn't working
+description: A tool gives the wrong result, an error, or the page misbehaves.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Please don't attach company files**: a made-up file that shows the problem is perfect.
+        Security problems go to the Security tab instead (see SECURITY.md), not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. The exact message on the page helps.
+      placeholder: "I dropped an iPhone photo and chose JPG. Expected a JPG; got \"This file looks damaged\"."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Convert
+        2. Drop the attached sample file
+        3. Choose JPG
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where in FileMill?
+      options: [Convert, Edit, Check, Create, Admin page, Sign-in, Installing or running it, Somewhere else]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FileMill version or commit
+      placeholder: "A release like v0.4.0, or the commit you built from"
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Browser
+      options: [Chrome, Edge, Firefox, Safari, Other]
+  - type: textarea
+    id: setup
+    attributes:
+      label: How it's run (for install and server problems)
+      description: Docker image or a checkout; ClamAV on or off; sign-in mode; anything unusual in front of it (proxy, HTTPS).

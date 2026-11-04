@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### 2026-11-04
 
+#### Added
+- Ready for a public launch (the repository stays private for now): a launch README with an animated tour and a quick start, CONTRIBUTING, a security policy with private reporting, a code of conduct, issue forms and a pull request template, a Tests workflow for pull requests and `main`, a social preview card, and [docs/launch.md](docs/launch.md) with the checklist. Developer detail moved to [docs/development.md](docs/development.md).
+
 #### Fixed
 - **Fair use now covers the Check and Create tools.** Their server jobs (file, document and email checks; the Create PDFs, business cards and receipts) had no per-person limit; they now share Convert and Edit's jobs at once and jobs a minute.
 - **Receipt packs of phone photos were refused as too big:** the whole pack was held to the single-file upload limit. The page now shrinks each photo to 2000 px first, and a pack may be up to 10 × the upload limit.

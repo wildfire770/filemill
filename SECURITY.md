@@ -1,13 +1,35 @@
-# Security
+# Security policy
 
-## Reporting a problem
+FileMill handles company files, so security reports are taken seriously and handled privately.
 
-Please report security problems privately, not in a public issue: use **Report a vulnerability** on the repository's
-Security tab (GitHub private vulnerability reporting). Say what you found, how to reproduce it and which version or
-commit you ran. You'll get an answer within a week; fixes for confirmed problems ship as a new version and are noted
-in the [changelog](CHANGELOG.md).
+## Reporting a vulnerability
 
-Only the latest version is supported. Companies running FileMill should follow new versions (the [install guide](docs/install.md#6-upgrades) covers upgrading).
+Please **don't open a public issue**. Use GitHub's private reporting: on this repository, open the **Security** tab and
+choose **Report a vulnerability**. Only the maintainers can see the report.
+
+Please include:
+
+- what an attacker could do, and what they need (signed in or not, admin or not);
+- the FileMill version or commit, and how it's deployed (Docker image, ClamAV on or off, sign-in mode);
+- the smallest steps or request that show it. Use a made-up file, never a real company file.
+
+## What happens next
+
+- We aim to acknowledge a report within **5 working days** and to agree a fix and a disclosure date with you.
+- Fixes go into `main` and the next release; the advisory credits you unless you'd rather not be named.
+- FileMill is maintained by volunteers, so there is no bug bounty.
+
+## Supported versions
+
+Until version 1.0, only the latest release (and `main`) gets security fixes.
+
+## In scope, and not
+
+In scope: the FileMill server (`app/`), the page (`web/`), the Docker image and its defaults.
+
+Out of scope: how a particular company configures its own servers (for example running without the ClamAV scanner or
+without HTTPS, which the [install guide](docs/install.md) warns against), and problems in third-party components that
+are already fixed upstream (please report those upstream; we'll update the dependency).
 
 ## How FileMill protects files
 

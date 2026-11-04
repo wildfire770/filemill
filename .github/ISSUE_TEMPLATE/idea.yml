@@ -1,0 +1,27 @@
+name: An idea or a missing tool
+description: Something staff or IT would use that FileMill doesn't do yet.
+labels: ["idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        FileMill aims to do the everyday 10% well, for people who aren't technical. Ideas are collected in
+        [docs/ideas.md](https://github.com/wildfire770/filemill/blob/main/docs/ideas.md) with a short fit test at its top; it helps to read it first.
+  - type: textarea
+    id: job
+    attributes:
+      label: What job are people trying to do?
+      description: The task in plain words, who does it, and how often.
+      placeholder: "Reception prints a visitor badge for every guest, about 20 a day, by retyping names into Word."
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What do they use today?
+      description: A website, a paid licence, a Word template, asking IT... and what's wrong with it.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would FileMill do?
+      description: Keep it simple. It must work without FileMill contacting the internet.

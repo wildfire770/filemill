@@ -24,7 +24,7 @@ FileMill is a single FastAPI service that serves a one-page front end and a smal
 ```
 
 The page has four areas (Convert, Edit, Check, Create), an Admin page and the app moments around them (sign-in,
-search, notes, help). Each area's tools are listed in [README.md](../README.md#current-behaviour); build plans for the
+search, notes, help). Each area's tools are listed in [development.md](development.md#current-behaviour); build plans for the
 Check and Create areas are in [plans/](plans/).
 
 ## Modes

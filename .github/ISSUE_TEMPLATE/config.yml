@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem privately
+    url: https://github.com/wildfire770/filemill/security/advisories/new
+    about: Please don't open a public issue for security problems.
+  - name: Installing FileMill on a company server
+    url: https://github.com/wildfire770/filemill/blob/main/docs/install.md
+    about: The install guide covers ClamAV, HTTPS, sign-in and sizing.

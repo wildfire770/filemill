@@ -10,7 +10,11 @@ Same-origin JSON and multipart. The front end depends on these paths and shapes,
      "editor": {"url": "https://pdf.corp.example.com/", "label": "Advanced editor"},
      "limits": {"max_mb": 50, "max_pixels": 80000000, "ttl_min": 60, "session_hours": null},   # session_hours when sign-in is on
      "scan": {"enabled": true, "ok": true},
-     "notice": null,   # the admin's notice for everyone (Settings), or null
+     "notice": null,   # the admin's notice for everyone (Admin page), or null
+     "password_rules": null,   # Create a password: {"min", "upper", "lower", "number", "symbol", "phrase"} when an admin set rules (FM-121)
+     "offices": [{"city": "London", "tz": "Europe/London"}],   # calendar invites (FM-129); [] when none are set
+     "holidays": ["2026-12-25"],   # out-of-office return day (FM-128)
+     "currency": "$",   # money in the Create tools; also how receipt dates are read
      "ocr_langs": ["eng"]}   # engines also has "ocr": true when Tesseract and OCRmyPDF are installed (FM-059, FM-112)
 ```
 

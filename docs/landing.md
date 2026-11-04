@@ -36,5 +36,5 @@ FastAPI's static mount serves it (`/about` redirects to `/about/`). On the publi
 
 ## Changes for the redesign (2026-10-29)
 
-- "What people use it for" follows the app's four areas: Convert, Edit pictures (was Crop and resize, Compress, Clean and trim), PDF tools, Check and Create a password.
+- "What people use it for" follows the app's four areas: Convert, Edit pictures (was Crop and resize, Compress, Clean and trim), PDF tools, Check and Create (Create a password until 2026-11-04, when the Create tools grew to 16).
 - "Who sees what" adds Report to IT and the admin's reports, password rules; the FAQ adds "Does the Check area look things up online?" and drops searchable PDFs from "What isn't ready yet?" (built in batch 6).

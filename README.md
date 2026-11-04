@@ -1,6 +1,6 @@
 # FileMill
 
-Internal file converter with simple picture and PDF tools. One page and three steps (add files → choose → download), served by a small FastAPI app. Everything runs on the server it's deployed to: no outside converter sites and no outbound network calls.
+Internal file tools for office staff, in four areas: **Convert** (any common picture or PDF format into another), **Edit** (picture and PDF tools), **Check** (the "is this real?" questions staff otherwise send to IT) and **Create** (passwords, QR codes, notices, certificates, labels, charts and more). Served by a small FastAPI app. Everything runs on the server it's deployed to: no outside converter sites and no outbound network calls.
 
 ## Why FileMill
 
@@ -23,11 +23,13 @@ How FileMill compares with similar tools: [docs/comparison.md](docs/comparison.m
 
 ## Screenshots
 
-| Convert in three steps | Combine pictures and PDFs |
+| Convert | Check: is this message a scam? |
 | --- | --- |
-| ![FileMill home page with the three-step converter](docs/img/home-light.png) | ![Choosing All in one PDF, with a reorder list](docs/img/combine-light.png) |
-| **PDF page organizer (dark theme)** | **Redact a PDF** |
-| ![PDF page cards with Rotate, Delete and Undo](docs/img/pdf-pages-dark.png) | ![Redact PDF: found phone number, email and account number marked on the page](docs/img/redact-light.png) |
+| ![The Convert page: drop files, common jobs and a first-visit welcome](docs/img/convert-light.png) | ![A scam message gets a calm "Don't click the link" verdict with the reasons](docs/img/check-light.png) |
+| **Create** | **Redact a PDF (full-screen workspace)** |
+| ![The Create page, its tools in groups](docs/img/create-light.png) | ![Redact PDF: found phone number, email and account number marked on the page](docs/img/redact-light.png) |
+| **PDF pages (dark theme)** | **Admin page (dark theme, company branding)** |
+| ![PDF page cards with Rotate, Delete and Undo](docs/img/pdf-pages-dark.png) | ![The Admin overview: health in plain words, with sections on the left](docs/img/admin-dark.png) |
 
 FileMill is for **desktop browsers** (Chrome and Edge first; tested in Chromium) and aims for WCAG 2.2 AA ([accessibility statement](docs/accessibility.md)). There's no phone or tablet layout; windows from 1024 px wide and 200% zoom are supported.
 
@@ -49,7 +51,7 @@ Open http://localhost:8000. Add `?mode=browser` to the URL to try the in-browser
 ## Tests
 
 ```
-uv run python -m pytest -q                 # unit + API (235 tests)
+uv run python -m pytest -q                 # unit + API (about 730 tests)
 
 cd e2e
 npm install
@@ -57,7 +59,7 @@ npx playwright install chromium
 npx playwright test                        # E2E at 1440×900 in light and dark, plus other desktop sizes and 200% zoom
 ```
 
-E2E starts its own server on port 8766 and saves screenshots to `e2e/screenshots/`. Rebuild the test fixtures with `uv run python tests/fixtures/make_fixtures.py`.
+E2E starts its own servers (port 8766, plus trial, branded and settings servers on 8767–8770) and saves screenshots to `e2e/screenshots/`. Text recognition (Tesseract) isn't needed locally: its tests run inside the Docker image ([docs/testing.md](docs/testing.md)). Rebuild the test fixtures with `uv run python tests/fixtures/make_fixtures.py`.
 
 ## Docker
 
@@ -97,7 +99,7 @@ To run with ClamAV:
 docker compose -f docker-compose.yml -f docker-compose.clamav.yml up --build -d
 ```
 
-The first start waits a few minutes while ClamAV downloads its virus definitions, and ClamAV needs about 1–3 GB of RAM (about 1 GB measured at rest). `curl localhost:8000/api/health` should then show `"scan": {"enabled": true, "ok": true}`. ClamAV accepts uploads up to 100 MB by default (`StreamMaxLength`); raise it to match if an admin sets a bigger upload limit on the Settings tab.
+The first start waits a few minutes while ClamAV downloads its virus definitions, and ClamAV needs about 1–3 GB of RAM (about 1 GB measured at rest). `curl localhost:8000/api/health` should then show `"scan": {"enabled": true, "ok": true}`. ClamAV accepts uploads up to 100 MB by default (`StreamMaxLength`); raise it to match if an admin sets a bigger upload limit on the Admin page (Files & privacy).
 
 ### Disk space
 
@@ -121,13 +123,16 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 | `POST /api/tools/{tool}` | `file` + `params` JSON; picture tools `crop`, `resize`, `compress`, `clean`, `trim`, `adjust`, `cutout`, `trace`; PDF tools `split`, `pdfcompress`, `pages`, `protect`, `redact` |
 | `GET /api/auth/me`, `POST /api/auth/login`, `POST /api/auth/logout` | Sign-in (`FILEMILL_AUTH`: `off`, `trial` or `ldap`) |
 | `GET /api/me/jobs`, `GET /api/admin/usage`, `GET /api/admin/audit[.csv]` | Your recent jobs; Usage and Audit log for admins (403 for anyone else) |
+| `GET`/`POST /api/admin/settings` | The Admin page's settings (most of what used to be environment variables) |
+| `POST /api/check/open`, `/inspect`, `/email`, `/link`, `/report` | The Check area: why a file won't open, a document before sending, is an email real, a link or file, Report to IT |
+| `POST /api/create/pdf`, `/card`, `/receipt`, `/receipts` | Create tools made on the server: notices, sheets, certificates, badges and labels (PDF); business cards; receipts to an expense pack |
 | `GET /api/brand.css`, `GET /api/brand/logo` | Company colours and logo (`FILEMILL_BRAND_*`) |
 | `POST /api/pdf/thumbs` | Page thumbnails for the PDF page organizer |
 | `POST /api/pdf/find` | Page pictures and suggested marks (phone numbers, emails, account numbers, typed names) for Redact PDF |
 | `GET /api/metrics` | Usage counters (Prometheus format); see [docs/operations.md](docs/operations.md) |
 | `GET /` | The page (`web/`) |
 
-**Inputs:** HEIC/HEIF, PNG, JPG, WEBP, GIF, BMP, TIFF, ICO and PDF, identified by their bytes, not their extension. Drag them in (including pictures dragged from another web page, when that site allows copying), choose them, or paste with Ctrl+V (screenshots get a name like `Pasted image 2026-10-27 154210.png`).
+**Inputs (Convert and Edit):** HEIC/HEIF, PNG, JPG, WEBP, GIF, BMP, TIFF, ICO and PDF, identified by their bytes, not their extension. Drag them in (including pictures dragged from another web page, when that site allows copying), choose them, or paste with Ctrl+V (screenshots get a name like `Pasted image 2026-10-27 154210.png`).
 
 **Limits** (environment variables, see [docs/configuration.md](docs/configuration.md))
 
@@ -150,17 +155,28 @@ Docker images and data live in `L:\Docker\wsl`. To see usage or clean up:
 
 **Trace to SVG** (logos and signatures to a scalable SVG, in colour or black and white; server only). **Cut out** (a lasso, freehand or point by point, and a magic wand for plain areas such as a backdrop; keep inside or outside, soft edge, see-through PNG or white JPG, masked at full resolution), **Adjust photo** (brightness, contrast, saturation, warmth, five presets, before/after) and **Rename files** (a pattern with `{name}`, `{n}` and `{date}`, done in the browser) work in both server and browser mode.
 
-**Planned tools** (shown greyed out on the page): searchable PDF. The formats catalog also lists Office, video and audio as "Not yet". See the [backlog](docs/backlog.md) for build notes.
+**Searchable PDF** and **Copy text** read scans with Tesseract (server only; in the Docker image).
+
+**Check** (the Check area): Is this message a scam? (in the browser), Is this email real? (.eml, Outlook .msg or pasted headers), Check a link or file (links in the browser; files virus-scanned, then checked for disguised programs, macros and sign-in pages), Check a QR code (in the browser), Why won't this file open? (with a fix) and Check a document before sending (with a clean copy). Links and files are never called "safe": the best answer is "No known problems found". **Report to IT** logs the verdict for admins.
+
+**Create** (in groups): Write an out-of-office, Make a calendar invite (.ics), Business card to a contact (.vcf), Receipts to an expense pack, Name cards and badges, Certificates, Meeting background and profile photo; Make a notice, Sign-in and sign-up sheets, Asset and stock labels (Code 128 on Avery sheets), Create a QR code; Make a chart, Make a timeline, Fix copied text; Create a password (with themed passphrases). Most are made in the browser; the PDFs, business cards and receipts on the server.
+
+**Not built yet:** Office, video and audio conversion (the formats catalog shows them as "Not yet"), a diagram maker and an email signature (Create, "Coming later"), and "About my computer" (Check). See the [backlog](docs/backlog.md).
 
 ## Layout
 
 ```
-app/      FastAPI backend: main (routes), config, storage, sniff, imaging, convert, combine, tools, pdftools, preview, scan, audit, errors
-web/      Static page: index.html, styles.css, app.js, filemill-engine.js, filemill-tools.js, filemill-save.js,
-          vendor/ (Preact + htm), fonts/ (Sora, self-hosted), img/, icons
+app/      FastAPI backend: main (routes), config, storage, sniff, imaging, convert, combine, jobs, tools, pdftools, ocr, preview,
+          scan, audit, errors, auth, history, branding, admin_settings, fairuse, worker, mcp, assistants;
+          Check: checks, inspect_doc, email_check, file_check; Create: create_pdf, card_read, receipt_read; fonts/ (Sora TTF for PDFs)
+web/      Static page: index.html, styles.css, theme.js, app.js, filemill-engine.js, filemill-tools.js, filemill-save.js, filemill-search.js,
+          filemill-recent.js, filemill-motion.js, filemill-password.js, filemill-check.js, filemill-qr.js, filemill-create.js,
+          filemill-picture.js; vendor/ (Preact + htm, QR libraries), fonts/ (Sora and signature fonts), words/ (EFF list),
+          about/ (product page), img/, icons
+scripts/  install-docker.ps1, build_demo_site.py (the public demo site)
 tests/    pytest suite and fixtures
 e2e/      Playwright suite
-design/   Read-only design handoff (B5 is the visual spec)
+design/   Read-only design handoffs: B5, then the redesign mocks (Convert, Edit, Check and Fix, Create, Admin, App Moments, Create Ideas)
 docs/     Documentation
 ```
 

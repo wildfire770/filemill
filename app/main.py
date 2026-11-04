@@ -37,7 +37,8 @@ SECURITY_HEADERS = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "n
 # Reachable without signing in: what the page needs to show the sign-in screen, and Prometheus scraping.
 # Routes that run a job, and so count towards fair use (FM-115).
 MCP_FILES = 4  # an assistant's request can carry up to this many uploads' worth (combine)
-JOB_ROUTES = ("/api/convert", "/api/tools/", "/api/combine", "/api/preview", "/api/pdf/thumbs", "/api/pdf/find", "/api/pdf/sign-pages")
+JOB_ROUTES = ("/api/convert", "/api/tools/", "/api/combine", "/api/preview", "/api/pdf/thumbs", "/api/pdf/find", "/api/pdf/sign-pages",
+              "/api/check/open", "/api/check/inspect", "/api/check/email", "/api/check/link", "/api/create/")  # fair use per person
 OPEN = {"/api/health", "/api/auth/me", "/api/auth/login", "/api/auth/logout", "/api/metrics", "/api/brand.css", "/api/brand/logo"}
 log = logging.getLogger("filemill")
 
@@ -155,6 +156,10 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         if request.url.path == "/api/combine":
             if length > s.max_bytes * combine_mod.MAX_FILES + MULTIPART_SLACK:
                 return errors.combine_too_big(s.max_mb * combine_mod.MAX_FILES)
+        elif request.url.path == "/api/create/receipts":
+            # A pack of up to 50 photos. The page shrinks them first; this leaves room for iPhone photos sent as they are.
+            if length > s.max_bytes * 10 + MULTIPART_SLACK:
+                return errors.FileMillError(413, f"That's more than {s.max_mb * 10} MB of photos. Make the pack in two parts.")
         elif request.url.path.startswith("/api/admin/branding/logo"):
             return None  # its own 2 MB limit
         elif length > s.max_bytes + MULTIPART_SLACK:

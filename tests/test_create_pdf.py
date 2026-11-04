@@ -45,6 +45,9 @@ def test_sheets_sign_in_and_book_a_slot(client):
     text = pages(make(client, kind="sheet", type="signup", title="Flu jabs", start="09:00", every=15, slots=4))
     assert "09:00–09:15" in text[0] and "09:45–10:00" in text[0]
     assert client.post("/api/create/pdf", json={"kind": "sheet", "type": "signup", "every": 7}).status_code == 400
+    for bad in ({"rows": "lots"}, {"type": "signup", "slots": "x"}, {"type": "signup", "every": "abc"}):
+        r = client.post("/api/create/pdf", json={"kind": "sheet", **bad})
+        assert r.status_code == 400 and "whole number" in r.json()["detail"]
 
 
 def test_certificates_one_pdf_or_one_file_each(client):

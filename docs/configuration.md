@@ -27,17 +27,17 @@ So one person's big batch, script or ten open tabs can't slow FileMill down for 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `FILEMILL_MAX_JOBS` | number of CPUs | Jobs running at once on this server; more wait their turn (no error) |
-| `FILEMILL_USER_JOBS_AT_ONCE` | `2` | Per person, jobs at once (1–10). Editable on the Settings tab |
-| `FILEMILL_USER_JOBS_PER_MIN` | `120` | Per person, jobs a minute (10–1000), counting picture previews. Editable on the Settings tab |
+| `FILEMILL_USER_JOBS_AT_ONCE` | `2` | Per person, jobs at once (1–10). Editable on the Admin page |
+| `FILEMILL_USER_JOBS_PER_MIN` | `120` | Per person, jobs a minute (10–1000), counting picture previews and the Create tools' live previews. Editable on the Admin page |
 
-Over a per-person limit the server answers 429 with `Retry-After`, and the page waits and carries on by itself (for up to about a minute), so a batch slows down rather than failing. "Per person" means someone signed in, or named by a sign-in proxy (`FILEMILL_USER_HEADER`). Without either there's no per-person limit, because everyone behind the same proxy would otherwise share one allowance; the server-wide limit still applies.
+Jobs are Convert, Edit, the Check area's file and email checks, and every Create tool made on the server (FM-115; Check and Create were added 2026-11-04). Over a per-person limit the server answers 429 with `Retry-After`, and the page waits and carries on by itself (for up to about a minute), so a batch slows down rather than failing. "Per person" means someone signed in, or named by a sign-in proxy (`FILEMILL_USER_HEADER`). Without either there's no per-person limit, because everyone behind the same proxy would otherwise share one allowance; the server-wide limit still applies.
 
 ## Worker processes
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `FILEMILL_ISOLATION` | `process` | `process`: each job in its own capped worker process with no network ([operations](operations.md#worker-processes)). `thread`: in the server process (local development, tests) |
-| `FILEMILL_OCR_TIMEOUT_S` | `300` | Time limit for Searchable PDF and Copy text jobs (FM-059, FM-112), which read every scanned page; other jobs keep the 60 s limit |
+| `FILEMILL_OCR_TIMEOUT_S` | `300` | Time limit for the jobs that use text recognition: Searchable PDF and Copy text (FM-059, FM-112), Business card to a contact and Receipts to an expense pack (FM-139, FM-140); other jobs keep the 60 s limit |
 | `FILEMILL_JOB_MEMORY_MB` | `3072` | Address-space cap per worker (256–65536). A worker starts at about 850 MB, so this leaves about 2.2 GB for the file |
 
 ## Sign-in
@@ -64,7 +64,7 @@ Over a per-person limit the server answers 429 with `Retry-After`, and the page 
 
 ## Settings admins change on the page
 
-With sign-in on, admins have **Settings** in the user menu (FM-102, FM-104, FM-113, FM-107). Each value overrides the environment setting of the same name, which stays the default; **Reset to defaults** goes back to the environment. Saved as `settings.json` in `FILEMILL_DATA_DIR`, checked on the server, admin-only, audited, and applied at once without a restart.
+With sign-in on, admins have **Admin** in the account menu (FM-125): one page with sections (Overview, Tools & formats, Files & privacy, People & limits, Passwords, AI assistants, Branding, Usage & savings, Audit log) and one save bar with Undo. Each value overrides the environment setting of the same name, which stays the default; **Reset to defaults** goes back to the environment. Saved as `settings.json` in `FILEMILL_DATA_DIR`, checked on the server, admin-only, audited, and applied at once without a restart.
 
 | On the page | Environment default | Notes |
 | --- | --- | --- |
@@ -79,7 +79,12 @@ With sign-in on, admins have **Settings** in the user menu (FM-102, FM-104, FM-1
 | Advanced editor link and name | `FILEMILL_EDITOR_URL`, `FILEMILL_EDITOR_LABEL` | http(s) only |
 | Jobs at once / a minute, per person | `FILEMILL_USER_JOBS_AT_ONCE`, `FILEMILL_USER_JOBS_PER_MIN` | 1–10 and 10–1000 ([fair use](#fair-use)) |
 | AI assistants on or off, and which tools they may use | none: page only | Off by default ([ADR 0006](decisions/0006-mcp.md)); needs sign-in on |
-| Seat prices for "Licences saved" (PDF editor, picture editor, currency) | none: page only | 0–10000 a person a month; empty means no estimate in money; the currency defaults to `$` (FM-109) |
+| Seat prices for "Licences saved" (PDF editor, picture editor, currency) | none: page only | 0–10000 a person a month; empty means no estimate in money; the currency defaults to `$` (FM-109). The currency also sets the Create tools' money format, Letter or A4 for receipt packs, and how receipt dates are read (03/04 is March 4 with `$`) |
+| Notice for everyone | none: page only | A line at the top of every page until cleared (e.g. an upgrade tonight); people can hide it for themselves |
+| Password rules (shortest length, capitals, small letters, numbers, symbols, passphrases allowed) | none: page only | Create a password follows them and shows them as a note (FM-121) |
+| Your company's email domains | none: page only | Up to 20. "Is this email real?" warns when a colleague's name comes from a personal address |
+| Your offices | none: page only | Up to 12, one per line as `City=Area/Zone` (e.g. `London=Europe/London`). "Make a calendar invite" shows the time in each (FM-129) |
+| Company holidays | none: page only | Up to 100 dates (`2026-12-25`). "Write an out-of-office" skips them when it works out the day someone is back (FM-128) |
 
 Not on the page, on purpose: the secret key, directory and trial passwords, ClamAV, and deployed mode stay in the environment.
 
@@ -87,7 +92,7 @@ Not on the page, on purpose: the secret key, directory and trial passwords, Clam
 
 Make FileMill look like the company's own tool ([FM-094](backlog.md), mock 6b).
 
-**Admins set this on the page:** with sign-in on, the user menu has **Branding** (company name, main colour, strip text, logo upload, a live preview with the readability checks, Save and Reset to defaults). Changes apply to everyone at once, with no restart, and are saved as `branding.json` and `brand-logo.png` in `FILEMILL_DATA_DIR`. Uploaded logos must be PNG, JPG or WEBP (no SVG, which can carry script) and are re-saved as a PNG of at most 400 px.
+**Admins set this on the page:** with sign-in on, the Admin page has a **Branding** section (company name, main colour, strip text, logo upload, a live preview with the readability checks, Save and Reset to defaults). Changes apply to everyone at once, with no restart, and are saved as `branding.json` and `brand-logo.png` in `FILEMILL_DATA_DIR`. Uploaded logos must be PNG, JPG or WEBP (no SVG, which can carry script) and are re-saved as a PNG of at most 400 px.
 
 The settings below are the **defaults** IT starts from, and what "Reset to defaults" goes back to. Without sign-in they're the only way to brand FileMill. All optional; bad values stop the app at start-up with a message.
 
@@ -112,7 +117,7 @@ Every upload is streamed to ClamAV before anything else reads it, including the 
 
 The app **won't start** when scanning is required (`FILEMILL_DEPLOYED=true` or `FILEMILL_SCAN=required`) and `FILEMILL_CLAMD` isn't set. On a deployed server, `FILEMILL_SCAN=off` is the only way past that, and it logs a warning.
 
-clamd's `StreamMaxLength` (100 MB by default) must be at least the upload limit (`FILEMILL_MAX_MB`, or the admin's Settings value). A bigger upload can't be scanned, so it's refused (fail closed) with 413 `This file is too big for the virus scanner, so it wasn't accepted. Try a smaller file, or ask IT to raise the scanner's limit.` FileMill tells this apart from a scanner that's down by pinging clamd when it hangs up mid-upload; the Settings tab reminds admins of the limit. Blocked uploads are logged with the request id and the signature name, never the file name.
+clamd's `StreamMaxLength` (100 MB by default) must be at least the upload limit (`FILEMILL_MAX_MB`, or the admin's Settings value). A bigger upload can't be scanned, so it's refused (fail closed) with 413 `This file is too big for the virus scanner, so it wasn't accepted. Try a smaller file, or ask IT to raise the scanner's limit.` FileMill tells this apart from a scanner that's down by pinging clamd when it hangs up mid-upload; the Admin page (Files & privacy) reminds admins of the limit. Blocked uploads are logged with the request id and the signature name, never the file name.
 
 ## Fixed limits
 
@@ -125,3 +130,6 @@ clamd's `StreamMaxLength` (100 MB by default) must be at least the upload limit 
 | Pages in the PDF page organizer | 300 |
 | Watermark text / PDF password | 24 characters / 8–128 characters |
 | Minimum per-file display time (front end) | 450 ms (not for Rename files, which is instant) |
+| Create PDFs (`/api/create/pdf`) | 2 MB of form data; 300 names (certificates, cards and badges); 1–1,000 labels; 60 rows or slots on a sheet |
+| Business cards | 25 photos at a time (front end), one request each |
+| Receipt packs | 50 receipts; the whole request up to 10 × `FILEMILL_MAX_MB` (the page shrinks photos to 2000 px first) |

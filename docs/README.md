@@ -14,6 +14,7 @@ Start here. Each document has one job; if two disagree, the order below decides 
 | [accessibility.md](accessibility.md) | WCAG 2.2 AA statement: what was checked, keyboard routes, known gaps | Anything changes how people use the page |
 | [landing.md](landing.md) | The product page at `/about/`: files, rules, and what must stay true | A feature ships or the page changes |
 | [proposals/](proposals/) | Longer plans for ideas that need more than a line ([suspicious file or link check](proposals/suspicious-check.md)) | A proposal is written, approved or dropped |
+| [plans/](plans/) | Build plans for bigger pieces, with the owner's decisions ([Check area](plans/check-area.md), [new Create tools](plans/create-ideas.md)) | A plan is agreed or a batch finishes |
 | [research/](research/) | Notes on tools and approaches we looked at ([Filee](research/filee.md), [ArtCraft](research/artcraft.md)) | New research informs the backlog |
 | [install.md](install.md) | Installing on a company server: compose with ClamAV and HTTPS, proxy settings, sizing, go-live checklist | Deployment steps, defaults or the image change |
 | [rollout/](rollout/) | Getting staff to use it: one-page staff guide, announcement email and intranet post, browser favourites policy, sites to block | The tools, sign-in or the launch plan change |
@@ -30,6 +31,7 @@ The original handoff lives in [`../design/`](../design/) and is **read-only refe
 - `FileMill B5.dc.html`: the visual and interaction spec.
 - `FileMill Logo.dc.html`: the logo (variant `word`).
 - `TOOLS-API.md`: the original tools contract, now folded into [api.md](api.md).
+- The 2026-10 redesign (owner's Claude Design mocks, all built): `FileMill Convert`, `Edit`, `Check and Fix`, `Create`, `Admin`, `App Moments` and `Create Ideas` (`.dc.html`). The prompts that produced them, and the follow-up prompts A–G, are in `MOCK-PROMPTS.md`. Newer files (the v2 mocks and "New Ideas") live in the Claude Design project until they're built.
 - `FileMill Tools Research.dc.html`: mocks for Phase 5+ tools. Turn 6 (2026-10-27) adds 6a–6h for the v1.5 and v2 backlog; each backlog row names its mock.
 
 To read a `.dc.html` file: the markup between `<x-dc>` and `</x-dc>` is the template, and `{{ name }}` holes are filled by `renderVals()` in the `<script data-dc-script>` block.

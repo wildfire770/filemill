@@ -22,7 +22,7 @@ FileMill aims to meet **WCAG 2.2 level AA**. This page says what was checked, ho
 
 ## What works with the keyboard
 
-- Everything in the three steps: adding files (Choose files, or paste with Ctrl+V), choosing a format or tool, running it and saving results.
+- The four areas (Convert, Edit, Check, Create, also Alt+1 to Alt+4): adding files (Choose files, or paste with Ctrl+V), choosing a format or tool, running it and saving results.
 - **Ctrl+K search** to jump to any tool or format; arrows, Enter and Escape.
 - **PDF pages:** select pages, then Rotate, Earlier, Later, Delete and Undo, without dragging.
 - **Crop & rotate:** the frame moves with the arrow keys (Shift for bigger steps) and resizes with Alt and the arrow keys, so the handles aren't needed; shape, size, rotate and flip are buttons.
@@ -32,7 +32,9 @@ FileMill aims to meet **WCAG 2.2 level AA**. This page says what was checked, ho
 - **Sign a PDF:** typing a name makes a signature without drawing. Every placed box is a button: arrow keys move it (Shift for bigger steps), Alt and arrows resize it, Delete removes it, Escape lets go; moves are announced. The placed list has a Remove button for each item.
 - **Redact PDF:** "Find and mark" and "Names or words" mark text without drawing; each mark is a button that can be skipped.
 - **Cut out, Points mode:** Enter closes the outline and Backspace removes the last point; the magic wand's tolerance is a slider.
-- Sign-in, the user menu, Your recent jobs, Usage, Audit log and Branding.
+- **Check:** every check is a form with a button; the verdict is a `role="status"` card whose colour, icon shape and words agree, with the reasons under a Why? button.
+- **Create:** every tool is fields and buttons. Pictures (chart, timeline, QR code) come with a text description (the chart's to copy as alt text); the PDF tools' preview picture has alt text; fields the reader wasn't sure of (business cards, receipts) are marked with a ? button that says what to check, and saving moves focus to the first one left.
+- Sign-in, the user menu, Your recent jobs, and the Admin page (its section list, the save bar with Undo, Usage & savings, Audit log and Branding).
 
 ## Known gaps
 

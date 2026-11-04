@@ -871,12 +871,22 @@ class App extends Component {
     const rows = [['Shop', 'Date', 'Total', 'Currency'], ...list.map(c => [c.f.shop, c.f.date, c.f.total, c.f.currency || this.state.currency || '$'])];
     this.crSave(rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n', `${(this.state.rcTitle.trim() || 'Expense receipts').replace(/[\\/:*?"<>|]+/g, '')}.csv`, 'text/csv');
   }
+  async rcShrink(file) {
+    try {
+      const bmp = await createImageBitmap(file), k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+      if (k === 1 && file.size < 1.5e6) { bmp.close(); return file; }
+      const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+      return (await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85))) || file;
+    } catch (e) { return file; } // HEIC and other formats this browser can't open go as they are; the server reads them
+  }
   async rcPdf() {
     const list = this.rcReady(); if (!list) return;
     this.setState({ rcBusy: true });
     try {
       const fd = new FormData();
-      list.forEach(c => fd.append('files', c.file, c.name));
+      // Each photo is shrunk to 2000 px first: plenty for a printed receipt, and the pack stays well under the upload limit.
+      for (const c of list) fd.append('files', await this.rcShrink(c.file), c.name.replace(/\.(heic|heif|png|webp|tiff?)$/i, m => (/heic|heif/i.test(m) ? m : '.jpg')));
       fd.append('rows', JSON.stringify(list.map(c => c.f))); fd.append('title', this.state.rcTitle);
       const r = await fetch(`${API}/api/create/receipts`, { method: 'POST', body: fd });
       if (r.status === 401) E.signedOut();

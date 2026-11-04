@@ -122,6 +122,14 @@ def _s(v, limit: int = 200) -> str:
     return re.sub(r"\s+", " ", str(v or "")).strip()[:limit]
 
 
+def _whole(o: dict, key: str, default: int, lo: int, hi: int, what: str) -> int:
+    """A whole number from the form, kept between lo and hi; a plain message when it isn't a number."""
+    try:
+        return max(lo, min(int(str(o.get(key) if o.get(key) not in (None, "") else default)), hi))
+    except ValueError:
+        raise errors.FileMillError(400, f"{what} must be a whole number.")
+
+
 def _people(text: str, limit: int) -> list[tuple[str, str]]:
     rows = [ln.strip() for ln in str(text or "").splitlines() if ln.strip()]
     if len(rows) > limit:
@@ -204,14 +212,14 @@ def sheet(o: dict) -> bytes:
             h, mnt = (int(x) for x in str(o.get("start") or "09:00").split(":"))
         except ValueError:
             raise errors.FileMillError(400, "Write the first slot like 09:00.")
-        step, count = int(o.get("every") or 15), max(1, min(int(o.get("slots") or 16), 60))
+        step, count = _whole(o, "every", 15, 1, 60, "The slot length"), _whole(o, "slots", 16, 1, 60, "The number of slots")
         if step not in (10, 15, 20, 30):
             raise errors.FileMillError(400, "Slots can be 10, 15, 20 or 30 minutes long.")
         hm = lambda t: f"{t // 60 % 24:02d}:{t % 60:02d}"
         rows = [[f"{hm(h * 60 + mnt + i * step)}–{hm(h * 60 + mnt + (i + 1) * step)}", "", ""] for i in range(count)]
     else:
         cols = [c for c in (o.get("cols") or []) if c in SHEET_COLS and c != "Time"][:6] or ["Name", "Signature"]
-        rows = [[""] * len(cols) for _ in range(max(1, min(int(o.get("rows") or 15), 60)))]
+        rows = [[""] * len(cols) for _ in range(_whole(o, "rows", 15, 1, 60, "The number of rows"))]
     W, H = _paper(o)
     m, row_h = 40, 30
     doc = fitz.open()

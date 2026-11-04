@@ -4,6 +4,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### 2026-11-04
+
+#### Fixed
+- **Fair use now covers the Check and Create tools.** Their server jobs (file, document and email checks; the Create PDFs, business cards and receipts) had no per-person limit; they now share Convert and Edit's jobs at once and jobs a minute.
+- **Receipt packs of phone photos were refused as too big:** the whole pack was held to the single-file upload limit. The page now shrinks each photo to 2000 px first, and a pack may be up to 10 × the upload limit.
+- Sign-in and sign-up sheets: a row, slot or slot length that isn't a whole number gets a plain message instead of a server error.
+
+#### Changed
+- Documentation brought up to date with the four areas: the README (with new screenshots), configuration (the Admin page's settings, including notices, password rules, email domains, offices and holidays), architecture, API (`/api/health` fields), testing (the new test files, and checking text recognition against the Docker image), accessibility, the comparison with similar tools, and the rollout pack's staff guide. The product page's last row is now **Create**, covering its 16 tools.
+
 ### 2026-10-30
 
 #### Added

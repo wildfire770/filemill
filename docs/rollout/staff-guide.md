@@ -1,4 +1,4 @@
-# [FileMill name]: convert and edit files without uploading them to the internet
+# [FileMill name]: convert, edit, check and create files without uploading them to the internet
 
 **Open it:** [FileMill address], or the **[FileMill name]** favourite in your browser.
 **Sign in with:** [sign-in].
@@ -9,11 +9,14 @@ Websites that convert or shrink files keep a copy of what you upload, on servers
 
 ## How to use it
 
-1. **Drop your files** on the page, or click **Choose files**. You can add more than one.
-2. **Pick what you want.** Either a format to convert to (PNG, JPG, PDF and more), or a tool from **Edit tools**.
-3. **Click the big button** (for example "Convert 3 files to PDF"). Save the results when they're ready.
+The tabs at the top are the four things it does:
 
-Tip: press **Ctrl+K** and type what you want to do, like "redact" or "smaller PDF".
+- **Convert:** drop files and pick what they should become (PNG, JPG, PDF and more).
+- **Edit:** drop files and pick a tool: it shows only the tools that fit what you added. Hands-on tools (sign, redact, PDF pages, cut out) open full screen.
+- **Check:** the questions you'd otherwise ask IT, like "is this message a scam?" or "why won't this file open?". You get one plain answer and the reasons, and a **Report to IT** button.
+- **Create:** make something new: a password, a QR code, an out-of-office, a notice, certificates, labels, a chart and more.
+
+Tip: press **Ctrl+K** and type what you want to do, like "redact", "smaller PDF" or "out of office". Press **?** for keyboard shortcuts.
 
 ## What it can do
 
@@ -31,6 +34,16 @@ Tip: press **Ctrl+K** and type what you want to do, like "redact" or "smaller PD
 | Cut a person or object out of a picture | **Cut out** |
 | Turn a logo or signature into a sharp SVG | **Trace to SVG** |
 | Rename lots of files in one go | **Rename files** |
+| Sign a PDF with a drawn, typed or uploaded signature | **Sign a PDF** |
+| Make a scan searchable, or copy the words out of a photo or scan | **Searchable PDF**, **Copy text** |
+| Check a suspicious message, email, link, file or QR code | **Check**: pick the question. Links and files are never called "safe", only "No known problems found" |
+| Find out why a file won't open, and fix it | **Check** → **Why won't this file open?** |
+| Remove comments, tracked changes and hidden details before sending a document | **Check** → **Check a document before sending** |
+| Make a strong password you can remember | **Create** → **Create a password** (try a themed passphrase) |
+| Write your out-of-office, or an invite for a big event | **Create** → **Write an out-of-office**, **Make a calendar invite** |
+| Turn business cards into Outlook contacts, or receipts into an expense pack | **Create** → **Business card to a contact**, **Receipts to an expense pack** |
+| Print a notice, a sign-in sheet, certificates, name badges or asset labels | **Create**: each makes a PDF ready to print |
+| Make a chart or a timeline for a slide, or a meeting background | **Create** → **Make a chart**, **Make a timeline**, **Meeting background** |
 
 ## Good to know
 

@@ -11,11 +11,11 @@ Getting people to use FileMill is harder than installing it. Staff already have 
 
 ## Suggested order
 
-1. **Before launch.** Install FileMill with the virus scanner on ([install.md](../install.md)) and set your name, colour and logo on the Branding tab. Try the staff guide's steps yourself. Push the favourite to a pilot group first.
+1. **Before launch.** Install FileMill with the virus scanner on ([install.md](../install.md)) and set your name, colour and logo in the Admin page's Branding section. Try the staff guide's steps yourself. Push the favourite to a pilot group first.
 2. **Launch day.** Send the email, publish the intranet post, and push the favourite to everyone.
-3. **Weeks 1–2.** Watch the Usage tab, and especially "Problems" on the Audit log tab. Fix whatever trips people up.
+3. **Weeks 1–2.** Watch **Usage & savings** on the Admin page, and especially "Problems" in the **Audit log** (with **Reports to IT** from the Check area). Fix whatever trips people up.
 4. **Weeks 2–4.** Turn on the block list in "warn" mode, so people see a page pointing to FileMill but can still carry on. A week later, switch it to "block".
-5. **After a month.** "What FileMill replaces" on the Usage tab shows the jobs done and, once you enter seat prices in Settings, an estimate of licences saved. Use that for the follow-up report.
+5. **After a month.** "What FileMill replaces" under Usage & savings shows the jobs done and, once you enter seat prices there, an estimate of licences saved. Use that for the follow-up report.
 
 ## Filling in the blanks
 
@@ -24,7 +24,7 @@ The documents use placeholders in square brackets. Replace them before sending:
 | Placeholder | Example |
 | --- | --- |
 | `[FileMill address]` | `https://filemill.corp.example.com` |
-| `[FileMill name]` | FileMill, or whatever name you set on the Branding tab |
+| `[FileMill name]` | FileMill, or whatever name you set in the Admin page's Branding section |
 | `[help contact]` | The IT service desk, an email address or a Teams channel |
-| `[kept for]` | How long results stay on the server: "1 hour" by default, or "not kept at all" with no-retention mode (Settings tab) |
+| `[kept for]` | How long results stay on the server: "1 hour" by default, or "not kept at all" with no-retention mode (Admin page, Files & privacy) |
 | `[sign-in]` | "your normal Windows sign-in" (LDAP), or remove the line if sign-in is off |

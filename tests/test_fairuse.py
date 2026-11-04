@@ -78,3 +78,14 @@ def test_a_sign_in_proxy_name_counts_as_a_person(tmp_path):
         c.headers["X-Forwarded-User"] = "jo@corp.example"
         codes = [upload(c, "/api/convert", "photo_rotated.jpg", {"to": "png"}).status_code for _ in range(11)]
         assert codes[-1] == 429
+
+
+def test_checks_and_create_tools_count_too(tmp_path):
+    """Check and Create run jobs too, so a person can't use them to get round the limit; Report to IT doesn't count."""
+    s = Settings(tmp=tmp_path / "work", data_dir=tmp_path / "data", user_jobs_per_min=10, **TRIAL)
+    with TestClient(create_app(s)) as c:
+        c.post("/api/auth/login", json={"username": "Jo", "password": "pilot-2026"})
+        codes = [c.post("/api/create/pdf", json={"kind": "notice", "head": "Wet floor"}).status_code for _ in range(10)]
+        assert codes == [200] * 10
+        assert c.post("/api/check/link", files={"file": ("a.txt", b"hello")}).status_code == 429
+        assert c.post("/api/check/report", json={"check": "scam", "label": "x", "reason": "y"}).status_code == 200

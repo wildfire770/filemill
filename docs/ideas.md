@@ -10,7 +10,7 @@ The [backlog](backlog.md) is what we're building; this page is what we *might* b
 - **The 10% rule:** for any app or file type, look for the everyday 10% that non-technical staff actually use (and that companies buy licences for) and make that easy. The advanced 90% stays out on purpose. See the backlog's guiding principle.
 - Before promoting an idea to the backlog, run the **fit test**, which comes from the guiding principle at the top of the backlog:
   1. **Common job?** Do ordinary, non-technical staff need this often, not just power users?
-  2. **Simple?** Can it be done in FileMill's three steps without new jargon?
+  2. **Simple?** Can it be done in a few clicks in one of FileMill's areas, without new jargon?
   3. **Replaces something worse?** A paid licence, an outside website, or a desktop install?
   4. **IT-safe?** Can it run self-hosted with no outbound calls and no stored files?
   5. **Cost?** Rough size: S ≤ ½ day, M ≈ 1 day, L ≈ 2+ days.

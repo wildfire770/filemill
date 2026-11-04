@@ -148,6 +148,13 @@ const NOTICES = [['Out of order', 'Out of order', 'We know, and an engineer is b
 const SHEET_COLS = ['Name', 'Team', 'Signature', 'Time in', 'Time out', 'Email', 'Dietary needs'];
 const CR_IDS = ['password', 'qr', ...CR_TOOLS.map(t => t.id)];
 const CR_PDF = ['notice', 'sheet', 'cert', 'cards', 'labels'];
+// The Create page in groups, so 16 tools stay easy to scan.
+const CR_GROUPS = [['For people', ['ooo', 'invite', 'cards', 'cert', 'background']], ['For the office', ['notice', 'sheet', 'labels', 'qr']],
+  ['For slides and documents', ['chart', 'timeline', 'fixtext']], ['Accounts', ['password']], ['Coming later', ['diagram', 'signature']]];
+const CR_SOON = {
+  diagram: { t: 'Diagram or org chart', job: 'Boxes and lines from a simple list.', icon: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4' },
+  signature: { t: 'Email signature', job: 'Your name, role and logo, the company way.', icon: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM6 15c2-3 3-3 4 0s2 3 4 0M16 15h2' },
+};
 const crFromHash = h => { const id = (h || '').startsWith('#create-') ? h.slice(8) : ''; return CR_IDS.includes(id) ? id : null; };
 const CHECKS = [
   { id: 'scam', t: 'Is this message a scam?', rep: 'a suspicious message', job: 'Paste a text, WhatsApp or Teams message.', icon: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM12 7v3M12 13.5h.01' },
@@ -2762,6 +2769,17 @@ class App extends Component {
     // ---- Create (mock "FileMill Create") ------------------------------------------------------------------------------
     const createPage = (() => {
     const crT = CR_TOOLS.find(t => t.id === st.crTool && !offT.includes(t.id) && (!t.server || st.mode === 'server')), qrOff = offT.includes('qrcode'), pwOff = offT.includes('password'), pw = st.pw, R = st.pwRules, e = PW.effective(pw, R), out = st.pwOut, phrase = e.mode === 'phrase';
+    // One tile per tool, in groups (docs/plans/create-ideas.md): switched off, needs the server, or ready.
+    const crTile = id => {
+      const t = id === 'password' ? { id, t: 'Create a password', job: 'A strong passphrase or password, made on this computer.', icon: P.key, off: pwOff }
+        : id === 'qr' ? { id, t: 'Create a QR code', job: 'For a poster, a form or the guest Wi-Fi.', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3', off: offT.includes('qrcode') }
+        : CR_SOON[id] ? { id, ...CR_SOON[id], soon: true } : (() => { const x = CR_TOOLS.find(y => y.id === id); return x && !offT.includes(x.id) ? x : null; })();
+      if (!t) return null;
+      if (t.soon) return html`<div key=${id} class="cr-tile is-soon" aria-disabled="true"><span class="cr-tile-top"><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span class="adm-tag">Coming later</span></span><span><strong>${t.t}</strong><span class="muted">${t.job}</span></span></div>`;
+      if (t.off) return html`<div key=${id} class="cr-tile is-soon" aria-disabled="true"><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">Switched off by your IT team.</span></span></div>`;
+      if (t.server && st.mode !== 'server') return html`<div key=${id} class="cr-tile is-soon" aria-disabled="true"><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">Needs the server · ${t.job}</span></span></div>`;
+      return html`<button key=${id} type="button" class="cr-tile" onClick=${() => this.openCreate(id)}><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">${t.job}</span></span></button>`;
+    };
     const bnd = out ? PW.band(out.bits) : null, isTheme = e.mode === 'theme', th = st.pwTh || { ready: false, need: PW.OWN_MIN, rows: [], L: 0 }, thB = th.ready ? PW.band(th.bits) : null;
     const pwSeg = (label, opts, cur, go, disabled = () => false, why = () => '') => html`<div role="radiogroup" aria-label=${label} class="cv-seg">${opts.map(([v, t]) => html`<button key=${v} type="button" role="radio" aria-checked=${cur === v} class=${cur === v ? 'is-on' : ''} disabled=${disabled(v)} title=${why(v) || undefined} onClick=${() => go(v)}>${t}</button>`)}</div>`;
     const pwSw = (label, sub, on, go, dis) => html`<div key=${label} class="pw-sw"><span><span class="pw-sw-t">${label}</span><span class="muted">${sub}</span></span><button type="button" role="switch" class="adm-sw" aria-checked=${!!on} aria-label=${label} disabled=${dis} onClick=${go}><span aria-hidden="true"></span></button></div>`;
@@ -2987,17 +3005,12 @@ class App extends Component {
     <h1 id="cr-h">${st.crTool === 'password' ? 'Create a password' : st.crTool === 'qr' ? 'Create a QR code' : crT ? crT.t : 'Create'}</h1>
     <p>${st.crTool === 'password' ? 'Every change makes a new one. Nothing leaves this computer.' : st.crTool === 'qr' ? 'Made on this computer. A plain code that works for good, with no website in between.' : crT ? `${crT.job} ${crT.server ? 'Made on your FileMill server; nothing is kept.' : 'Made on this computer; nothing is sent.'}` : 'Make something new from scratch.'}</p></div></div></div>
   <div class="wrap area-main">
-    ${signInCard ? html`<div class="card cv-signin">${signInCard}</div>` : !st.crTool || (st.crTool === 'password' && pwOff) || (st.crTool === 'qr' && qrOff) || (CR_TOOLS.some(t => t.id === st.crTool) && !crT) ? html`<section class="cr-grid" aria-label="Create tools">
-      ${pwOff ? html`<div class="cr-tile is-soon"><span class="cr-icon"><${Icon} d=${P.key} size=${26} /></span><span><strong>Create a password</strong><span class="muted">Switched off by your IT team.</span></span></div>`
-        : html`<button type="button" class="cr-tile" onClick=${() => this.openCreate('password')}><span class="cr-icon"><${Icon} d=${P.key} size=${26} /></span><span><strong>Create a password</strong><span class="muted">A strong passphrase or password, made on this computer.</span></span></button>`}
-      ${qrOff ? html`<div class="cr-tile is-soon"><span class="cr-icon"><${Icon} d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" size=${26} /></span><span><strong>Create a QR code</strong><span class="muted">Switched off by your IT team.</span></span></div>`
-        : html`<button type="button" class="cr-tile" onClick=${() => this.openCreate('qr')}><span class="cr-icon"><${Icon} d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" size=${26} /></span><span><strong>Create a QR code</strong><span class="muted">For a poster, a form or the guest Wi-Fi.</span></span></button>`}
-      ${CR_TOOLS.filter(t => !offT.includes(t.id)).map(t => t.server && st.mode !== 'server' ? html`<div key=${t.id} class="cr-tile is-soon" aria-disabled="true"><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">Needs the server · ${t.job}</span></span></div>`
-        : html`<button key=${t.id} type="button" class="cr-tile" onClick=${() => this.openCreate(t.id)}><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">${t.job}</span></span></button>`)}
-      ${[['Diagram or org chart', 'Boxes and lines from a simple list.', 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4'],
-        ['Email signature', 'Your name, role and logo, the company way.', 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM6 15c2-3 3-3 4 0s2 3 4 0M16 15h2']].map(([t, job, d]) => html`<div key=${t} class="cr-tile is-soon" aria-disabled="true">
-          <span class="cr-tile-top"><span class="cr-icon"><${Icon} d=${d} size=${26} /></span><span class="adm-tag">Coming later</span></span><span><strong>${t}</strong><span class="muted">${job}</span></span></div>`)}
-    </section>` : st.crTool === 'qr' ? qrPage : crT ? crPage : html`
+    ${signInCard ? html`<div class="card cv-signin">${signInCard}</div>` : !st.crTool || (st.crTool === 'password' && pwOff) || (st.crTool === 'qr' && qrOff) || (CR_TOOLS.some(t => t.id === st.crTool) && !crT) ? html`<div class="cr-groups">
+      ${CR_GROUPS.map(([label, ids]) => {
+        const tiles = ids.map(id => crTile(id)).filter(Boolean);
+        return tiles.length ? html`<section key=${label} class="cr-group" aria-label=${label}><h2 class="cr-group-h">${label}</h2><div class="cr-grid">${tiles}</div></section>` : null;
+      })}
+    </div>` : st.crTool === 'qr' ? qrPage : crT ? crPage : html`
     ${pwSeg('What to make', [['phrase', 'Passphrase'], ['password', 'Password'], ['theme', 'Themed passphrase']], e.mode, v => this.pwMake({ mode: v }), v => v !== 'password' && R && !R.phrase, v => v !== 'password' && R && !R.phrase ? 'Your company has turned passphrases off' : '')}
     <div class="pw-two">
       <div class="pw-col">

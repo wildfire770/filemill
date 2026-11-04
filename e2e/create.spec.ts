@@ -12,12 +12,13 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('footer')).toContainText('Working on the FileMill server');
 });
 
-test('the Create area: one tool now, more coming later', async ({ page }) => {
+test('the Create area: tools in groups, and what’s coming later', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Create', level: 1 })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Create' })).toHaveAttribute('aria-current', 'page');
-  const tools = page.getByRole('region', { name: 'Create tools' });
-  await expect(tools.getByRole('button', { name: /Create a password/ })).toBeVisible();
-  await expect(tools).toContainText('Coming later');
+  for (const g of ['For people', 'For the office', 'For slides and documents', 'Accounts', 'Coming later']) await expect(page.getByRole('heading', { name: g, level: 2 })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Accounts' }).getByRole('button', { name: /Create a password/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'For the office' }).getByRole('button', { name: /Make a notice/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Coming later' })).toContainText('Email signature');
   await shot(page, 'entry');
   expect((page as any).errors).toEqual([]);
 });

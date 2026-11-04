@@ -132,6 +132,7 @@ const CR_TOOLS = [
   { id: 'cert', t: 'Certificates', job: 'For a course or an award, one per person.', icon: 'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.2 13.9 7 22l5-3 5 3-1.2-8.1', server: true },
   { id: 'cards', t: 'Name cards and badges', job: 'Folded desk cards or lanyard badges from a list.', icon: 'M16 10h2M16 14h2M6.17 15a3 3 0 0 1 5.66 0M9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', server: true },
   { id: 'labels', t: 'Asset and stock labels', job: 'Numbered barcode labels on Avery sheets.', icon: 'M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14', server: true },
+  { id: 'card', t: 'Business card to a contact', job: 'A photo of a card becomes a contact for Outlook or your phone.', icon: 'M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM8 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 16a3 3 0 0 1 6 0M14 9h5M14 13h5', server: true, engine: 'ocr' },
   { id: 'fixtext', t: 'Fix copied text', job: 'Text from a PDF with broken lines, made tidy for a form or email.', icon: 'M4 7V4h16v3M9 20h6M12 4v16' },
 ];
 const CR_SAMPLES = {
@@ -149,7 +150,7 @@ const SHEET_COLS = ['Name', 'Team', 'Signature', 'Time in', 'Time out', 'Email',
 const CR_IDS = ['password', 'qr', ...CR_TOOLS.map(t => t.id)];
 const CR_PDF = ['notice', 'sheet', 'cert', 'cards', 'labels'];
 // The Create page in groups, so 16 tools stay easy to scan.
-const CR_GROUPS = [['For people', ['ooo', 'invite', 'cards', 'cert', 'background']], ['For the office', ['notice', 'sheet', 'labels', 'qr']],
+const CR_GROUPS = [['For people', ['ooo', 'invite', 'card', 'cards', 'cert', 'background']], ['For the office', ['notice', 'sheet', 'labels', 'qr']],
   ['For slides and documents', ['chart', 'timeline', 'fixtext']], ['Accounts', ['password']], ['Coming later', ['diagram', 'signature']]];
 const CR_SOON = {
   diagram: { t: 'Diagram or org chart', job: 'Boxes and lines from a simple list.', icon: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4' },
@@ -209,7 +210,7 @@ class App extends Component {
       cert: { names: '', course: '', date: '', length: '', by: '', role: '', style: 'classic', each: false, paper: 'letter' },
       cards: { type: 'tent', people: '', event: '', paper: 'letter' },
       labels: { prefix: 'IT-', start: 1, count: 30, line: '', sheet: '5160', qr: false },
-    }, pdfPrev: null, bg: { name: '', role: '', side: 'left' }, bgUrl: '', pfUrl: '', qr: { kind: 'link', url: '', text: '', ssid: '', pass: '', sec: 'WPA', hidden: false, name: '', org: '', title: '', phone: '', email: '', web: '' }, pwRules: null, pw: { mode: 'phrase', words: 5, sep: '-', caps: 'first', num: true, sym: false, len: 20, upper: true, lower: true, digits: true, symbols: true, look: false, excl: '', theme: 'space', tWords: 5, own: [] },
+    }, pdfPrev: null, cardList: [], bg: { name: '', role: '', side: 'left' }, bgUrl: '', pfUrl: '', qr: { kind: 'link', url: '', text: '', ssid: '', pass: '', sec: 'WPA', hidden: false, name: '', org: '', title: '', phone: '', email: '', web: '' }, pwRules: null, pw: { mode: 'phrase', words: 5, sep: '-', caps: 'first', num: true, sym: false, len: 20, upper: true, lower: true, digits: true, symbols: true, look: false, excl: '', theme: 'space', tWords: 5, own: [] },
     pwTh: null, ownText: '', ownFocus: false,
     // Check: the open check, what was pasted, and the verdict.
     ckTool: /^#check-(scam|open|inspect|email|link|qr)$/.test(location.hash) ? location.hash.slice(7) : null, ckText: '', ckV: null, ckWhy: false, ckReported: false, ckFile: null, ckBusy: false,
@@ -255,6 +256,7 @@ class App extends Component {
     if (!this.hasFiles(e)) return; e.preventDefault(); this.dc = 0; this.setState({ drag: false });
     if (this.state.busy) return;
     if (this.state.active === 'check' && this.state.ckTool === 'qr' && !this.state.view) { const f = (e.dataTransfer.files || [])[0]; if (f) this.runQr(f); return; }
+    if (this.state.active === 'create' && this.state.crTool === 'card' && !this.state.view) { this.cardAdd([...(e.dataTransfer.files || [])]); return; }
     if (this.state.active === 'check' && ['open', 'inspect', 'email', 'link'].includes(this.state.ckTool) && !this.state.view) { const f = (e.dataTransfer.files || [])[0]; if (f) this.runOpen(f); return; }
     if (this.state.active === 'create' || this.state.active === 'check') this.goArea('convert', false);   // files dropped there are for converting
     const files = [...(e.dataTransfer.files || [])];
@@ -559,7 +561,7 @@ class App extends Component {
       ...(s.off.tools.includes('link') ? [] : [{ key: 'link', kind: 'check', icon: P.help, label: 'Check a link or file', sub: 'Before you click it or open it', kw: ['link', 'url', 'suspicious', 'attachment', 'virus', 'malware', 'is it safe', 'safe to open', 'safe to click', 'macro', 'download'] }]),
       ...(s.off.tools.includes('qr') ? [] : [{ key: 'qr', kind: 'check', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3', label: 'Check a QR code', sub: 'See where a QR code really goes', kw: ['qr', 'qr code', 'quishing', 'scan', 'poster', 'parking'] }]),
       ...(s.off.tools.includes('qrcode') ? [] : [{ key: 'qrcode', kind: 'create', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3', label: 'Create a QR code', sub: 'For a link, guest Wi-Fi or a contact card', kw: ['qr', 'qr code', 'make a qr', 'wifi', 'wi-fi', 'guest wifi', 'poster', 'vcard', 'contact card'] }]),
-      ...CR_TOOLS.filter(t => !s.off.tools.includes(t.id) && (!t.server || server)).map(t => ({ key: t.id, kind: 'create', icon: t.icon, label: t.t, sub: t.job, kw: { notice: ['notice', 'sign', 'out of order', 'wet floor', 'poster', 'meeting in progress'], sheet: ['sign in sheet', 'sign-in', 'attendance', 'register', 'sign up', 'booking slots', 'visitors'], cert: ['certificate', 'award', 'course', 'training certificate'], cards: ['name card', 'badge', 'lanyard', 'desk card', 'place card', 'name tag'], labels: ['label', 'barcode', 'asset tag', 'avery', 'stock', 'inventory'], chart: ['chart', 'graph', 'bar chart', 'pie', 'donut', 'excel chart', 'slide'], timeline: ['timeline', 'roadmap', 'gantt', 'milestones', 'phases', 'project plan'], background: ['teams background', 'zoom background', 'virtual background', 'profile photo', 'profile picture', 'avatar'], ooo: ['out of office', 'away', 'holiday', 'automatic reply', 'auto reply', 'vacation'], invite: ['invite', 'calendar', 'ics', 'meeting', 'event', 'time zone', 'town hall'], fixtext: ['fix text', 'line breaks', 'copied text', 'pdf text', 'word count', 'character count', 'curly quotes'] }[t.id] })),
+      ...CR_TOOLS.filter(t => !s.off.tools.includes(t.id) && (!t.server || server) && (!t.engine || s.engines[t.engine])).map(t => ({ key: t.id, kind: 'create', icon: t.icon, label: t.t, sub: t.job, kw: { notice: ['notice', 'sign', 'out of order', 'wet floor', 'poster', 'meeting in progress'], sheet: ['sign in sheet', 'sign-in', 'attendance', 'register', 'sign up', 'booking slots', 'visitors'], cert: ['certificate', 'award', 'course', 'training certificate'], card: ['business card', 'contact', 'vcard', 'vcf', 'scan a card', 'outlook contact'], cards: ['name card', 'badge', 'lanyard', 'desk card', 'place card', 'name tag'], labels: ['label', 'barcode', 'asset tag', 'avery', 'stock', 'inventory'], chart: ['chart', 'graph', 'bar chart', 'pie', 'donut', 'excel chart', 'slide'], timeline: ['timeline', 'roadmap', 'gantt', 'milestones', 'phases', 'project plan'], background: ['teams background', 'zoom background', 'virtual background', 'profile photo', 'profile picture', 'avatar'], ooo: ['out of office', 'away', 'holiday', 'automatic reply', 'auto reply', 'vacation'], invite: ['invite', 'calendar', 'ics', 'meeting', 'event', 'time zone', 'town hall'], fixtext: ['fix text', 'line breaks', 'copied text', 'pdf text', 'word count', 'character count', 'curly quotes'] }[t.id] })),
       ...(s.off.tools.includes('password') ? [] : [{ key: 'password', kind: 'create', icon: P.key, label: 'Create a password', sub: 'A strong passphrase or password, made on this computer', kw: ['password', 'passphrase', 'new password', 'generate', 'random', 'login'] }]),
       ...(s.aiOn && s.user ? [{ key: 'assistants', kind: 'assistants', icon: P.external, label: 'AI assistants', sub: 'Connect Claude or Copilot with an access key' }] : []),
       ...(s.hasHistory && s.user ? [{ key: 'jobs', kind: 'jobs', icon: P.clock, label: 'Your recent jobs', sub: 'What you converted and edited' }] : []),
@@ -641,6 +643,7 @@ class App extends Component {
     if (typing || !files.length || this.state.busy) return;
     e.preventDefault();
     if (this.state.active === 'check' && this.state.ckTool === 'qr') return this.runQr(files[0]);
+    if (this.state.active === 'create' && this.state.crTool === 'card') return this.cardAdd(files);
     const d = new Date(), pad = n => String(n).padStart(2, '0');
     const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
     // Screenshots arrive as "image.png"; give them a name people can find later.
@@ -795,6 +798,40 @@ class App extends Component {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': PIC.pngOf(pic.svg, pic.W, pic.H) })]);
       this.setState({ crCopied: key }); clearTimeout(this.crT); this.crT = setTimeout(() => this.setState({ crCopied: null }), 2000);
     } catch (e) { this.note('This browser can’t copy pictures. Save it as a PNG instead.'); }
+  }
+  // Business card to a contact (IK-155): each photo is read on the server, one at a time; the person checks the fields.
+  // Updates go through setState's function form: several land before Preact applies the first.
+  cardSet(id, x) { this.setState(s => ({ cardList: s.cardList.map(c => (c.id === id ? { ...c, ...x } : c)) })); }
+  async cardAdd(files) {
+    const pics = files.filter(f => /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp|tiff?)$/i.test(f.name)).slice(0, 25);
+    if (!pics.length) return this.note('Add a photo of the card (JPG, PNG or an iPhone photo).');
+    const added = pics.map(f => ({ id: `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: f.name, file: f, url: /heic|heif/i.test(f.type + f.name) ? '' : URL.createObjectURL(f), status: 'waiting', f: {}, unsure: [], other: [] }));
+    this.setState(s => ({ cardList: [...s.cardList, ...added] }));
+    for (const c of added) {
+      this.cardSet(c.id, { status: 'reading' });
+      try {
+        const fd = new FormData(); fd.append('file', c.file);
+        const r = await fetch(`${API}/api/create/card`, { method: 'POST', body: fd });
+        const d = await r.json().catch(() => ({}));
+        if (r.status === 401) E.signedOut();
+        if (!r.ok) throw new Error(d.detail || `The server couldn't read it (error ${r.status}).`);
+        this.cardSet(c.id, { status: 'done', f: d.fields, unsure: d.unsure, other: d.other, file: null });
+      } catch (e) { this.cardSet(c.id, { status: 'error', err: e.message, file: null }); }
+    }
+  }
+  cardRemove(id) { const c = this.state.cardList.find(x => x.id === id); if (c && c.url) URL.revokeObjectURL(c.url); this.setState(s => ({ cardList: s.cardList.filter(x => x.id !== id) })); }
+  cardSave(kind) {
+    const done = this.state.cardList.filter(c => c.status === 'done');
+    const left = done.find(c => c.unsure.length);
+    if (left) {
+      const label = (CR.CARD_FIELDS.find(f => f[0] === left.unsure[0]) || [])[1] || 'field';
+      this.note(`Check the ${label.toLowerCase()}${done.length > 1 ? ` on ${left.f.name || 'a card'}` : ''} first: it’s marked because the reader wasn’t sure.`);
+      const el = document.getElementById(`cd-${left.id}-${left.unsure[0]}`); if (el) el.focus();
+      return;
+    }
+    const cards = done.map(c => c.f), one = cards.length === 1;
+    const name = one ? `${(cards[0].name || cards[0].company || 'Contact').replace(/[\\/:*?"<>|]+/g, '').slice(0, 60)}` : `Contacts (${cards.length})`;
+    this.crSave(kind === 'csv' ? CR.cardsCsv(cards) : CR.vcards(cards), `${name}.${kind}`, kind === 'csv' ? 'text/csv' : 'text/vcard');
   }
   // The Create PDFs (batch 3) are drawn on the server; the preview is a picture of page 1, a moment after typing stops.
   pdfBody(kind) {
@@ -2768,7 +2805,7 @@ class App extends Component {
 </div>`;
     // ---- Create (mock "FileMill Create") ------------------------------------------------------------------------------
     const createPage = (() => {
-    const crT = CR_TOOLS.find(t => t.id === st.crTool && !offT.includes(t.id) && (!t.server || st.mode === 'server')), qrOff = offT.includes('qrcode'), pwOff = offT.includes('password'), pw = st.pw, R = st.pwRules, e = PW.effective(pw, R), out = st.pwOut, phrase = e.mode === 'phrase';
+    const crT = CR_TOOLS.find(t => t.id === st.crTool && !offT.includes(t.id) && (!t.server || st.mode === 'server') && (!t.engine || (st.engines || {})[t.engine])), qrOff = offT.includes('qrcode'), pwOff = offT.includes('password'), pw = st.pw, R = st.pwRules, e = PW.effective(pw, R), out = st.pwOut, phrase = e.mode === 'phrase';
     // One tile per tool, in groups (docs/plans/create-ideas.md): switched off, needs the server, or ready.
     const crTile = id => {
       const t = id === 'password' ? { id, t: 'Create a password', job: 'A strong passphrase or password, made on this computer.', icon: P.key, off: pwOff }
@@ -2778,6 +2815,7 @@ class App extends Component {
       if (t.soon) return html`<div key=${id} class="cr-tile is-soon" aria-disabled="true"><span class="cr-tile-top"><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span class="adm-tag">Coming later</span></span><span><strong>${t.t}</strong><span class="muted">${t.job}</span></span></div>`;
       if (t.off) return html`<div key=${id} class="cr-tile is-soon" aria-disabled="true"><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">Switched off by your IT team.</span></span></div>`;
       if (t.server && st.mode !== 'server') return html`<div key=${id} class="cr-tile is-soon" aria-disabled="true"><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">Needs the server · ${t.job}</span></span></div>`;
+      if (t.engine && !(st.engines || {})[t.engine]) return html`<div key=${id} class="cr-tile is-soon" aria-disabled="true"><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">Not set up on this server · ${t.job}</span></span></div>`;
       return html`<button key=${id} type="button" class="cr-tile" onClick=${() => this.openCreate(id)}><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">${t.job}</span></span></button>`;
     };
     const bnd = out ? PW.band(out.bits) : null, isTheme = e.mode === 'theme', th = st.pwTh || { ready: false, need: PW.OWN_MIN, rows: [], L: 0 }, thB = th.ready ? PW.band(th.bits) : null;
@@ -2978,6 +3016,40 @@ class App extends Component {
         <div class="pw-btns"><button type="button" class="btn-go" disabled=${st.pdfBusy || (pv && pv.err) || ((k === 'cert' || k === 'cards') && !count)} onClick=${() => this.pdfSave(k)}>${st.pdfBusy ? 'Making it…' : k === 'cert' && v.each ? 'Save ZIP of PDFs' : k === 'labels' ? 'Save labels PDF' : 'Save PDF'}</button></div>
         <p class="muted pw-small">Made on your FileMill server in the company’s colours. Nothing is kept: the file comes straight back.</p>
       </section></div>`;
+    } else if (crT && crT.id === 'card') {
+      const list = st.cardList, done = list.filter(c => c.status === 'done'), busy = list.some(c => c.status === 'reading' || c.status === 'waiting');
+      const nUnsure = done.reduce((a, c) => a + c.unsure.length, 0);
+      crPage = html`<div class="cr-cards">
+      <section class="adm-panel ck-input" aria-labelledby="cr-in-h">
+        <h2 id="cr-in-h">The cards</h2>
+        <div class=${`cv-drop ck-drop small${st.drag ? ' is-over' : ''}`}>
+          <div class="cv-drop-label"><strong class="cv-drop-title">${list.length ? 'Add more cards' : 'Drop photos of business cards'}</strong>
+            <span class="muted">One card per photo, straight on, in good light. Or paste a photo with Ctrl+V.</span></div>
+          <div class="cv-drop-btns"><button type="button" id="cr-card-btn" class="btn-go" onClick=${() => this.cardInput && this.cardInput.click()}>Choose photos</button></div>
+          <input id="cr-card-file" ref=${el => (this.cardInput = el)} type="file" accept="image/*,.heic,.heif" multiple hidden onChange=${ev => { const fs = [...ev.target.files]; ev.target.value = ''; this.cardAdd(fs); }} />
+        </div>
+        <p class="muted pw-small">Read on your FileMill server and deleted straight away. Card-scanner apps upload cards to someone else’s cloud; this doesn’t.</p>
+      </section>
+      ${list.length > 0 && html`<section class="cr-out" aria-label="Contacts">
+        ${list.map(c => html`<article key=${c.id} class="adm-panel cd-card">
+          <div class="cd-photo">${c.url ? html`<img src=${c.url} alt=${`Photo of the card ${c.name}`} />` : html`<span class="muted">${c.name}</span>`}
+            <button type="button" class="link-btn" onClick=${() => this.cardRemove(c.id)}>Remove</button></div>
+          ${c.status === 'done' ? html`<div class="cd-fields">${CR.CARD_FIELDS.map(([k, label]) => { const unsure = c.unsure.includes(k); return html`<label key=${k} class="cd-field">
+              <span class="cv-seg-label">${label}</span>
+              <input id=${`cd-${c.id}-${k}`} class=${`text-in${unsure ? ' is-unsure' : ''}`} value=${c.f[k] || ''} aria-describedby=${unsure ? `cd-${c.id}-${k}-q` : undefined}
+                onInput=${ev => this.cardSet(c.id, { f: { ...c.f, [k]: ev.target.value }, unsure: c.unsure.filter(x => x !== k) })} />
+              ${unsure ? html`<button type="button" id=${`cd-${c.id}-${k}-q`} class="cd-q" title="Not sure: check this against the card, then press to say it’s right" aria-label=${`${label} may be wrong. Press if it’s right.`} onClick=${() => this.cardSet(c.id, { unsure: c.unsure.filter(x => x !== k) })}>?</button>` : html`<span></span>`}</label>`; })}
+            ${c.other.length > 0 && html`<p class="muted pw-small cd-other">Also on the card: ${c.other.join(' · ')}</p>`}</div>`
+          : c.status === 'error' ? html`<div class="ck-wait"><span class="muted">${c.err}</span></div>`
+          : html`<div class="ck-wait"><span class="muted">${c.status === 'reading' ? 'Reading the card…' : 'Waiting…'}</span></div>`}
+        </article>`)}
+        ${done.length > 0 && html`<div class="adm-panel cd-save">
+          <span>${nUnsure ? html`<strong>${nUnsure} thing${nUnsure === 1 ? '' : 's'} to check</strong> <span class="muted">(marked ?). Fix them, or press ? if they’re right.</span>` : html`<strong>All checked.</strong>`}</span>
+          <div class="pw-btns"><button type="button" class="btn-go" disabled=${busy} onClick=${() => this.cardSave('vcf')}>${done.length === 1 ? 'Save contact (.vcf)' : `Save ${done.length} contacts (.vcf)`}</button>
+            ${done.length > 1 && html`<button type="button" class="btn-sec" disabled=${busy} onClick=${() => this.cardSave('csv')}>Save spreadsheet (.csv)</button>`}</div>
+          <p class="muted pw-small">A .vcf opens straight into Outlook (it adds the contact) or a phone.</p></div>`}
+      </section>`}
+      </div>`;
     } else if (crT && crT.id === 'fixtext') {
       const f = st.fxt, set = x => this.setState({ fxt: { ...this.state.fxt, ...x } }), out = CR.fixText(f.raw, f), n = CR.counts(out), lim = Number(f.limit) || 0;
       const joined = (f.raw.match(/\n/g) || []).length - (out.match(/\n/g) || []).length;
@@ -3238,7 +3310,7 @@ class App extends Component {
         <div><h3>Most used tools</h3>${toolRows.length ? bars(toolRows.slice(0, 5), 'Most used tools') : html`<p class="muted">No jobs yet.</p>`}</div>
       </section>`}`
     : sec === 'tools' ? html`
-      ${[...ED_GROUPS, ['Check', '', ['scam', 'email', 'link', 'qr', 'open', 'inspect']], ['Create', '', ['password', 'qrcode', 'ooo', 'invite', 'chart', 'timeline', 'background', 'notice', 'sheet', 'cert', 'cards', 'labels', 'fixtext']]].map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
+      ${[...ED_GROUPS, ['Check', '', ['scam', 'email', 'link', 'qr', 'open', 'inspect']], ['Create', '', ['password', 'qrcode', 'ooo', 'invite', 'chart', 'timeline', 'background', 'notice', 'sheet', 'cert', 'cards', 'labels', 'card', 'fixtext']]].map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
         ${ids.map(id => { const t = id === 'combine' ? { id, label: 'Images → one PDF' } : id === 'password' ? { id, label: 'Create a password', sub: 'Made in people’s browsers' } : id === 'scam' ? { id, label: 'Is this message a scam?', sub: 'Checked in people’s browsers' } : id === 'open' ? { id, label: 'Why won’t this file open?', sub: 'Finds out what’s wrong, and fixes what it can' } : id === 'inspect' ? { id, label: 'Check a document before sending', sub: 'Comments, hidden sheets, personal details; a clean copy' } : id === 'email' ? { id, label: 'Is this email real?', sub: 'Reads the sender checks; no outbound calls' } : id === 'link' ? { id, label: 'Check a link or file', sub: 'Look-alike links, disguised programs, macros; virus scan' } : id === 'qr' ? { id, label: 'Check a QR code', sub: 'Read in the browser; what scanning it would do' } : id === 'qrcode' ? { id, label: 'Create a QR code', sub: 'Links, Wi-Fi, contacts; made in the browser' } : CR_TOOLS.some(t => t.id === id) ? { id, label: CR_TOOLS.find(t => t.id === id).t, sub: 'Made in the browser' } : TL.find(x => x.id === id); if (!t) return null;
           const unset = t.engine && !st.engines[t.engine], on = !se.disabled_tools.includes(id), u = usesOf(id);
           return html`<div key=${id} class=${`adm-tool${unset ? ' is-unset' : ''}`}>

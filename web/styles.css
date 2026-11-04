@@ -1295,3 +1295,14 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .cr-group .cr-grid { padding: 0; border-radius: 0; background: none; box-shadow: none; }
 .cr-group-h { margin: 0 4px; font-size: 18px; font-weight: 800; }
 .cr-group .cr-tile { min-height: 150px; }
+/* Business card to a contact (IK-155) */
+.cr-cards { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.cd-card { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: start; }
+.cd-photo { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.cd-photo img { width: 100%; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); }
+.cd-fields { display: flex; flex-direction: column; gap: 8px; }
+.cd-field { display: grid; grid-template-columns: 90px minmax(0, 1fr) 28px; gap: 10px; align-items: center; }
+.cd-field .text-in { min-height: 40px; }
+.cd-field .is-unsure { text-decoration: underline dotted var(--color-warning-content); text-underline-offset: 4px; box-shadow: inset 0 0 0 2px var(--color-warning); }
+.cd-q { width: 26px; height: 26px; border-radius: 999px; border: 0; background: var(--color-warning); color: var(--color-warning-content); font-weight: 800; cursor: pointer; }
+.cd-save { display: flex; flex-direction: column; gap: 10px; }

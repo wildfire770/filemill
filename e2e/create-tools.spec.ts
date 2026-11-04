@@ -147,3 +147,37 @@ test('certificates can come as one file each, in a ZIP', async ({ page }) => {
   await page.getByRole('button', { name: 'Save ZIP of PDFs' }).click();
   expect((await dl).suggestedFilename()).toBe('First aid.zip');
 });
+
+test('business card to a contact: marked fields are checked before the .vcf is saved', async ({ page }) => {
+  // This test server has no text recognition, so pretend it does and answer as the card reader would.
+  await page.route('**/api/health', async route => { const r = await route.fetch(); const j = await r.json(); j.engines.ocr = true; await route.fulfill({ response: r, json: j }); });
+  await page.route('**/api/create/card', route => route.fulfill({ json: {
+    fields: { name: 'Dana Okafor', role: 'Head of Purchasing', company: 'Harbour Joinery Ltd', email: 'dana.okafor@harbourjoinery.example', phone: '+44 117 496 0B32', mobile: '', web: '', address: '' },
+    unsure: ['phone'], other: [] } }));
+  await page.goto('/#create-card');
+  await expect(page.getByRole('heading', { name: 'Business card to a contact', level: 1 })).toBeVisible();
+  const path = await import('node:path');
+  await page.locator('#cr-card-file').setInputFiles([path.join(__dirname, '../tests/fixtures/photo_rotated.jpg'), path.join(__dirname, '../tests/fixtures/photo_rotated.jpg')]);
+  await expect(page.locator('.cd-card')).toHaveCount(2);
+  await expect(page.locator('.cd-card input.is-unsure')).toHaveCount(2);
+  await expect(page.locator('.cd-save')).toContainText('2 things to check');
+  await page.getByRole('button', { name: 'Save 2 contacts (.vcf)' }).click();
+  await expect(page.locator('.cd-card input.is-unsure').first()).toBeFocused();
+  const first = page.locator('.cd-card').nth(0), second = page.locator('.cd-card').nth(1);
+  await first.locator('input.is-unsure').fill('+44 117 496 0832');
+  await second.getByRole('button', { name: /Phone may be wrong/ }).click();
+  await expect(page.locator('.cd-save')).toContainText('All checked');
+  const dl = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save 2 contacts (.vcf)' }).click();
+  const d = await dl;
+  expect(d.suggestedFilename()).toBe('Contacts (2).vcf');
+  const fs = await import('node:fs');
+  const vcf = fs.readFileSync(await d.path(), 'utf8');
+  expect(vcf.match(/BEGIN:VCARD/g)).toHaveLength(2);
+  expect(vcf).toContain('TEL;TYPE=WORK,VOICE:+44 117 496 0832');
+  expect(vcf).toContain('ORG:Harbour Joinery Ltd');
+  const csv = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save spreadsheet (.csv)' }).click();
+  expect((await csv).suggestedFilename()).toBe('Contacts (2).csv');
+  await shot(page, 'card');
+});

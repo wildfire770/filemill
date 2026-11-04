@@ -82,3 +82,24 @@ export function fixText(raw, fx = {}) {
   return t;
 }
 export const counts = t => ({ words: (t.match(/\S+/g) || []).length, chars: [...t].length });
+
+// ---- Business card to a contact (IK-155) -----------------------------------------------------------------------------
+// The server reads the photo; these make the files from the fields the person has checked.
+export const CARD_FIELDS = [['name', 'Name'], ['role', 'Role'], ['company', 'Company'], ['email', 'Email'], ['phone', 'Phone'], ['mobile', 'Mobile'], ['web', 'Website'], ['address', 'Address']];
+const vEsc = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+
+// One .vcf can hold many contacts; Outlook and phones import them all.
+export function vcards(cards) {
+  return cards.map(c => {
+    const name = (c.name || '').trim(), parts = name.split(/\s+/), last = parts.length > 1 ? parts.pop() : '', first = parts.join(' ');
+    return ['BEGIN:VCARD', 'VERSION:3.0', `N:${vEsc(last)};${vEsc(first)};;;`, `FN:${vEsc(name || c.company || c.email)}`, c.company && `ORG:${vEsc(c.company)}`, c.role && `TITLE:${vEsc(c.role)}`,
+      c.phone && `TEL;TYPE=WORK,VOICE:${vEsc(c.phone)}`, c.mobile && `TEL;TYPE=CELL,VOICE:${vEsc(c.mobile)}`, c.email && `EMAIL;TYPE=INTERNET,WORK:${vEsc(c.email)}`,
+      c.web && `URL:${vEsc(/^https?:/i.test(c.web) ? c.web : `https://${c.web}`)}`, c.address && `ADR;TYPE=WORK:;;${vEsc(c.address)};;;;`, 'END:VCARD'].filter(Boolean).join('\r\n');
+  }).join('\r\n') + '\r\n';
+}
+
+// A spreadsheet of the cards, quoted so commas and line breaks stay in their cells. A leading = + - @ is made safe.
+export function cardsCsv(cards) {
+  const cell = v => { let t = String(v || ''); if (/^[=+\-@]/.test(t)) t = `'${t}`; return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  return [CARD_FIELDS.map(f => f[1]), ...cards.map(c => CARD_FIELDS.map(([k]) => c[k]))].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
+}

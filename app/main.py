@@ -19,7 +19,7 @@ from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import admin_settings, assistants as assistants_mod, audit, auth, checks, create_pdf, email_check, file_check, inspect_doc, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import admin_settings, assistants as assistants_mod, audit, auth, card_read, checks, create_pdf, email_check, file_check, inspect_doc, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -449,6 +449,22 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             return found
         try:
             return await run_job(checks.open_check, src, file.filename or "file")
+        finally:
+            shutil.rmtree(job, ignore_errors=True)
+
+    @app.post("/api/create/card")
+    async def create_card(request: Request, file: UploadFile = File(...), lang: str = Form("")):
+        """Business card to a contact (IK-155): the photo is read on the server and deleted; the fields go back."""
+        note(request, action="create", target="card")
+        allowed(tool="card")
+        if not ocr.available():
+            raise errors.FileMillError(503, "Text recognition isn't set up on this FileMill server, so it can't read cards.")
+        langs = ocr.languages()
+        lang = lang if lang in langs else ("eng" if "eng" in langs else (langs[0] if langs else "eng"))
+        job = storage.new_job_dir(settings)
+        try:
+            src, kind = await intake(request, file, job)
+            return await run_job(card_read.read, src, kind, file.filename or "card", lang, cfg(), job, timeout=cfg().ocr_timeout_s)
         finally:
             shutil.rmtree(job, ignore_errors=True)
 

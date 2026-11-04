@@ -175,7 +175,9 @@ def test_over_the_scanners_size_limit_is_refused_with_its_own_message(tmp_path, 
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         with _client(tmp_path, srv.url) as c:
-            r = upload(c, "/api/convert", "photo_rotated.jpg", {"to": "png"})
+            # Over 1 MB: a hang-up on a smaller file is treated as "scanner down" (clamd's limit is never that low).
+            big = fixture("photo_rotated.jpg").read_bytes() + bytes(1_100_000)
+            r = c.post("/api/convert", files={"file": ("photo_rotated.jpg", big)}, data={"to": "png"})
         assert r.status_code == 413
         assert r.json()["detail"] == ("This file is too big for the virus scanner, so it wasn't accepted. "
                                       "Try a smaller file, or ask IT to raise the scanner's limit.")

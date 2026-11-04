@@ -187,8 +187,7 @@ def test_a_name_is_needed_and_keys_are_limited(app):
 def test_big_files_are_refused(app):
     switch(app, True, max_mb=1)
     key = new_key(app)
-    img = Image.effect_noise((1400, 1400), 80).convert("RGB")
-    buf = io.BytesIO()
-    img.save(buf, "PNG")
-    r = rpc(app, key, "tools/call", {"name": "compress", "arguments": {"file": {"name": "big.png", "data": base64.b64encode(buf.getvalue()).decode()}}})
+    # A fixed 1.2 MB: over the 1 MB limit, well under the request cap (random noise varied around the cap: flaky).
+    big = b"\x89PNG\r\n\x1a\n" + bytes(1_200_000)
+    r = rpc(app, key, "tools/call", {"name": "compress", "arguments": {"file": {"name": "big.png", "data": base64.b64encode(big).decode()}}})
     assert r.json()["result"]["content"][0]["text"] == "This file is over 1 MB. Try a smaller one."

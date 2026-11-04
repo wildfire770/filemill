@@ -74,7 +74,7 @@ class Scanner:
                     try:
                         await payload_writer(writer)
                         reply = await reader.read(4096)
-                    except (BrokenPipeError, ConnectionResetError):
+                    except ConnectionError:  # broken pipe, reset or aborted, depending on the platform
                         # clamd stops reading and hangs up when a stream passes its StreamMaxLength, after writing
                         # "INSTREAM size limit exceeded. ERROR". The reply may still be readable; often it's lost.
                         try:
@@ -114,6 +114,11 @@ class Scanner:
             await w.drain()
 
         reply = await self._command(send)
+        if not reply:
+            # Hung up without a word. A small upload fits in the socket buffer, so on Linux the writes succeed and the
+            # hang-up only shows as an empty reply (on Windows a write fails first). Same case as above: check() asks
+            # whether clamd is alive, to tell "over its size limit" from "down".
+            raise HungUp(f"clamd at {self.address} hung up without a reply")
         # Replies: "stream: OK", "stream: <Signature> FOUND", "<message> ERROR"
         if reply.endswith(" FOUND"):
             raise Infected(reply.removeprefix("stream: ").removesuffix(" FOUND").strip())
@@ -121,6 +126,9 @@ class Scanner:
             raise TooBig()
         if reply != "stream: OK":
             raise ScannerUnavailable(f"clamd at {self.address} replied {reply!r}")
+
+
+HUNG_UP_TOO_BIG = 1_000_000  # bytes: a hang-up on anything smaller can't be clamd's StreamMaxLength
 
 
 class _quiet:
@@ -142,8 +150,9 @@ async def check(scanner: Scanner | None, path: Path, request_id: str) -> None:
         log.warning("%s blocked upload: malware signature %s", request_id, e.signature)
         raise errors.malware()
     except HungUp:
-        # Alive and answering? Then it hung up because the upload was over its size limit. Refused either way.
-        if await scanner.ping():
+        # Alive and answering, and the file is big enough to be over a size limit (clamd's is 100 MB by default and never
+        # near 1 MB)? Then that's why it hung up. Otherwise treat it as down. Refused either way.
+        if path.stat().st_size > HUNG_UP_TOO_BIG and await scanner.ping():
             log.warning("%s upload refused: clamd hung up mid-upload (over its StreamMaxLength)", request_id)
             raise errors.too_big_to_scan()
         log.error("%s scan failed, upload refused: clamd hung up and isn't answering", request_id)

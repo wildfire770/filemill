@@ -12,6 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 #### Fixed
 - **Fair use now covers the Check and Create tools.** Their server jobs (file, document and email checks; the Create PDFs, business cards and receipts) had no per-person limit; they now share Convert and Edit's jobs at once and jobs a minute.
 - **Receipt packs of phone photos were refused as too big:** the whole pack was held to the single-file upload limit. The page now shrinks each photo to 2000 px first, and a pack may be up to 10 × the upload limit.
+- **Virus scanner hang-ups on Linux:** when ClamAV hung up without a reply, a small upload could be reported as "scanner down" on Linux but "too big" on Windows. Now both platforms treat any hang-up alike: "too big for the virus scanner" for files over 1 MB when the scanner still answers, otherwise "scanner down" (refused either way). Found by the first CI run.
 - Sign-in and sign-up sheets: a row, slot or slot length that isn't a whole number gets a plain message instead of a server error.
 
 #### Changed

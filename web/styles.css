@@ -1306,3 +1306,14 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .cd-field .is-unsure { text-decoration: underline dotted var(--color-warning-content); text-underline-offset: 4px; box-shadow: inset 0 0 0 2px var(--color-warning); }
 .cd-q { width: 26px; height: 26px; border-radius: 999px; border: 0; background: var(--color-warning); color: var(--color-warning-content); font-weight: 800; cursor: pointer; }
 .cd-save { display: flex; flex-direction: column; gap: 10px; }
+/* Receipts to an expense pack (IK-153) */
+.rc-table { display: flex; flex-direction: column; gap: 6px; }
+.rc-row { display: grid; grid-template-columns: 56px minmax(0, 1.3fr) minmax(150px, 1fr) minmax(0, 150px) 70px; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--color-base-200); }
+.rc-head { background: none; padding-top: 0; padding-bottom: 0; font-size: 13px; font-weight: 700; color: var(--muted); }
+.rc-photo img { width: 44px; height: 58px; object-fit: cover; border-radius: 4px; display: block; }
+.rc-cell { display: flex; gap: 6px; align-items: center; } .rc-cell .text-in { min-height: 40px; min-width: 0; flex: 1; }
+.rc-wait { grid-column: span 3; }
+.rc-err { grid-column: 2 / -1; font-size: 13px; }
+.rc-foot { padding-top: 8px; border-top: 1px solid var(--line); }
+.rc-sum { font-size: 18px; }
+.rc-total { display: flex; gap: 6px; align-items: center; }

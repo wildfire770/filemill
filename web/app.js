@@ -133,6 +133,7 @@ const CR_TOOLS = [
   { id: 'cards', t: 'Name cards and badges', job: 'Folded desk cards or lanyard badges from a list.', icon: 'M16 10h2M16 14h2M6.17 15a3 3 0 0 1 5.66 0M9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', server: true },
   { id: 'labels', t: 'Asset and stock labels', job: 'Numbered barcode labels on Avery sheets.', icon: 'M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14', server: true },
   { id: 'card', t: 'Business card to a contact', job: 'A photo of a card becomes a contact for Outlook or your phone.', icon: 'M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM8 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 16a3 3 0 0 1 6 0M14 9h5M14 13h5', server: true, engine: 'ocr' },
+  { id: 'receipts', t: 'Receipts to an expense pack', job: 'Photos of receipts become one PDF and a spreadsheet for your claim.', icon: 'M4 2v20l3-2 3 2 3-2 3 2 3-2 1 1V2l-1 1-3-2-3 2-3-2-3 2-3-2zM8 8h8M8 12h8M8 16h5', server: true, engine: 'ocr' },
   { id: 'fixtext', t: 'Fix copied text', job: 'Text from a PDF with broken lines, made tidy for a form or email.', icon: 'M4 7V4h16v3M9 20h6M12 4v16' },
 ];
 const CR_SAMPLES = {
@@ -150,7 +151,7 @@ const SHEET_COLS = ['Name', 'Team', 'Signature', 'Time in', 'Time out', 'Email',
 const CR_IDS = ['password', 'qr', ...CR_TOOLS.map(t => t.id)];
 const CR_PDF = ['notice', 'sheet', 'cert', 'cards', 'labels'];
 // The Create page in groups, so 16 tools stay easy to scan.
-const CR_GROUPS = [['For people', ['ooo', 'invite', 'card', 'cards', 'cert', 'background']], ['For the office', ['notice', 'sheet', 'labels', 'qr']],
+const CR_GROUPS = [['For people', ['ooo', 'invite', 'card', 'receipts', 'cards', 'cert', 'background']], ['For the office', ['notice', 'sheet', 'labels', 'qr']],
   ['For slides and documents', ['chart', 'timeline', 'fixtext']], ['Accounts', ['password']], ['Coming later', ['diagram', 'signature']]];
 const CR_SOON = {
   diagram: { t: 'Diagram or org chart', job: 'Boxes and lines from a simple list.', icon: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4' },
@@ -210,7 +211,7 @@ class App extends Component {
       cert: { names: '', course: '', date: '', length: '', by: '', role: '', style: 'classic', each: false, paper: 'letter' },
       cards: { type: 'tent', people: '', event: '', paper: 'letter' },
       labels: { prefix: 'IT-', start: 1, count: 30, line: '', sheet: '5160', qr: false },
-    }, pdfPrev: null, cardList: [], bg: { name: '', role: '', side: 'left' }, bgUrl: '', pfUrl: '', qr: { kind: 'link', url: '', text: '', ssid: '', pass: '', sec: 'WPA', hidden: false, name: '', org: '', title: '', phone: '', email: '', web: '' }, pwRules: null, pw: { mode: 'phrase', words: 5, sep: '-', caps: 'first', num: true, sym: false, len: 20, upper: true, lower: true, digits: true, symbols: true, look: false, excl: '', theme: 'space', tWords: 5, own: [] },
+    }, pdfPrev: null, cardList: [], rcList: [], rcTitle: '', bg: { name: '', role: '', side: 'left' }, bgUrl: '', pfUrl: '', qr: { kind: 'link', url: '', text: '', ssid: '', pass: '', sec: 'WPA', hidden: false, name: '', org: '', title: '', phone: '', email: '', web: '' }, pwRules: null, pw: { mode: 'phrase', words: 5, sep: '-', caps: 'first', num: true, sym: false, len: 20, upper: true, lower: true, digits: true, symbols: true, look: false, excl: '', theme: 'space', tWords: 5, own: [] },
     pwTh: null, ownText: '', ownFocus: false,
     // Check: the open check, what was pasted, and the verdict.
     ckTool: /^#check-(scam|open|inspect|email|link|qr)$/.test(location.hash) ? location.hash.slice(7) : null, ckText: '', ckV: null, ckWhy: false, ckReported: false, ckFile: null, ckBusy: false,
@@ -257,6 +258,7 @@ class App extends Component {
     if (this.state.busy) return;
     if (this.state.active === 'check' && this.state.ckTool === 'qr' && !this.state.view) { const f = (e.dataTransfer.files || [])[0]; if (f) this.runQr(f); return; }
     if (this.state.active === 'create' && this.state.crTool === 'card' && !this.state.view) { this.cardAdd([...(e.dataTransfer.files || [])]); return; }
+    if (this.state.active === 'create' && this.state.crTool === 'receipts' && !this.state.view) { this.rcAdd([...(e.dataTransfer.files || [])]); return; }
     if (this.state.active === 'check' && ['open', 'inspect', 'email', 'link'].includes(this.state.ckTool) && !this.state.view) { const f = (e.dataTransfer.files || [])[0]; if (f) this.runOpen(f); return; }
     if (this.state.active === 'create' || this.state.active === 'check') this.goArea('convert', false);   // files dropped there are for converting
     const files = [...(e.dataTransfer.files || [])];
@@ -561,7 +563,7 @@ class App extends Component {
       ...(s.off.tools.includes('link') ? [] : [{ key: 'link', kind: 'check', icon: P.help, label: 'Check a link or file', sub: 'Before you click it or open it', kw: ['link', 'url', 'suspicious', 'attachment', 'virus', 'malware', 'is it safe', 'safe to open', 'safe to click', 'macro', 'download'] }]),
       ...(s.off.tools.includes('qr') ? [] : [{ key: 'qr', kind: 'check', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3', label: 'Check a QR code', sub: 'See where a QR code really goes', kw: ['qr', 'qr code', 'quishing', 'scan', 'poster', 'parking'] }]),
       ...(s.off.tools.includes('qrcode') ? [] : [{ key: 'qrcode', kind: 'create', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3', label: 'Create a QR code', sub: 'For a link, guest Wi-Fi or a contact card', kw: ['qr', 'qr code', 'make a qr', 'wifi', 'wi-fi', 'guest wifi', 'poster', 'vcard', 'contact card'] }]),
-      ...CR_TOOLS.filter(t => !s.off.tools.includes(t.id) && (!t.server || server) && (!t.engine || s.engines[t.engine])).map(t => ({ key: t.id, kind: 'create', icon: t.icon, label: t.t, sub: t.job, kw: { notice: ['notice', 'sign', 'out of order', 'wet floor', 'poster', 'meeting in progress'], sheet: ['sign in sheet', 'sign-in', 'attendance', 'register', 'sign up', 'booking slots', 'visitors'], cert: ['certificate', 'award', 'course', 'training certificate'], card: ['business card', 'contact', 'vcard', 'vcf', 'scan a card', 'outlook contact'], cards: ['name card', 'badge', 'lanyard', 'desk card', 'place card', 'name tag'], labels: ['label', 'barcode', 'asset tag', 'avery', 'stock', 'inventory'], chart: ['chart', 'graph', 'bar chart', 'pie', 'donut', 'excel chart', 'slide'], timeline: ['timeline', 'roadmap', 'gantt', 'milestones', 'phases', 'project plan'], background: ['teams background', 'zoom background', 'virtual background', 'profile photo', 'profile picture', 'avatar'], ooo: ['out of office', 'away', 'holiday', 'automatic reply', 'auto reply', 'vacation'], invite: ['invite', 'calendar', 'ics', 'meeting', 'event', 'time zone', 'town hall'], fixtext: ['fix text', 'line breaks', 'copied text', 'pdf text', 'word count', 'character count', 'curly quotes'] }[t.id] })),
+      ...CR_TOOLS.filter(t => !s.off.tools.includes(t.id) && (!t.server || server) && (!t.engine || s.engines[t.engine])).map(t => ({ key: t.id, kind: 'create', icon: t.icon, label: t.t, sub: t.job, kw: { notice: ['notice', 'sign', 'out of order', 'wet floor', 'poster', 'meeting in progress'], sheet: ['sign in sheet', 'sign-in', 'attendance', 'register', 'sign up', 'booking slots', 'visitors'], cert: ['certificate', 'award', 'course', 'training certificate'], receipts: ['receipt', 'receipts', 'expenses', 'expense claim', 'expense report', 'mileage'], card: ['business card', 'contact', 'vcard', 'vcf', 'scan a card', 'outlook contact'], cards: ['name card', 'badge', 'lanyard', 'desk card', 'place card', 'name tag'], labels: ['label', 'barcode', 'asset tag', 'avery', 'stock', 'inventory'], chart: ['chart', 'graph', 'bar chart', 'pie', 'donut', 'excel chart', 'slide'], timeline: ['timeline', 'roadmap', 'gantt', 'milestones', 'phases', 'project plan'], background: ['teams background', 'zoom background', 'virtual background', 'profile photo', 'profile picture', 'avatar'], ooo: ['out of office', 'away', 'holiday', 'automatic reply', 'auto reply', 'vacation'], invite: ['invite', 'calendar', 'ics', 'meeting', 'event', 'time zone', 'town hall'], fixtext: ['fix text', 'line breaks', 'copied text', 'pdf text', 'word count', 'character count', 'curly quotes'] }[t.id] })),
       ...(s.off.tools.includes('password') ? [] : [{ key: 'password', kind: 'create', icon: P.key, label: 'Create a password', sub: 'A strong passphrase or password, made on this computer', kw: ['password', 'passphrase', 'new password', 'generate', 'random', 'login'] }]),
       ...(s.aiOn && s.user ? [{ key: 'assistants', kind: 'assistants', icon: P.external, label: 'AI assistants', sub: 'Connect Claude or Copilot with an access key' }] : []),
       ...(s.hasHistory && s.user ? [{ key: 'jobs', kind: 'jobs', icon: P.clock, label: 'Your recent jobs', sub: 'What you converted and edited' }] : []),
@@ -644,6 +646,7 @@ class App extends Component {
     e.preventDefault();
     if (this.state.active === 'check' && this.state.ckTool === 'qr') return this.runQr(files[0]);
     if (this.state.active === 'create' && this.state.crTool === 'card') return this.cardAdd(files);
+    if (this.state.active === 'create' && this.state.crTool === 'receipts') return this.rcAdd(files);
     const d = new Date(), pad = n => String(n).padStart(2, '0');
     const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
     // Screenshots arrive as "image.png"; give them a name people can find later.
@@ -832,6 +835,57 @@ class App extends Component {
     const cards = done.map(c => c.f), one = cards.length === 1;
     const name = one ? `${(cards[0].name || cards[0].company || 'Contact').replace(/[\\/:*?"<>|]+/g, '').slice(0, 60)}` : `Contacts (${cards.length})`;
     this.crSave(kind === 'csv' ? CR.cardsCsv(cards) : CR.vcards(cards), `${name}.${kind}`, kind === 'csv' ? 'text/csv' : 'text/vcard');
+  }
+  // Receipts to an expense pack (IK-153): read one at a time on the server; the photos stay here for the PDF pack.
+  rcSet(id, x) { this.setState(s => ({ rcList: s.rcList.map(c => (c.id === id ? { ...c, ...x } : c)) })); }
+  async rcAdd(files) {
+    const pics = files.filter(f => /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp|tiff?)$/i.test(f.name)).slice(0, 50 - this.state.rcList.length);
+    if (!pics.length) return this.note(this.state.rcList.length >= 50 ? 'A pack holds up to 50 receipts.' : 'Add photos of the receipts (JPG, PNG or iPhone photos).');
+    const added = pics.map(f => ({ id: `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: f.name, file: f, url: /heic|heif/i.test(f.type + f.name) ? '' : URL.createObjectURL(f), status: 'waiting', f: { shop: '', date: '', total: '' }, unsure: [] }));
+    this.setState(s => ({ rcList: [...s.rcList, ...added] }));
+    for (const c of added) {
+      this.rcSet(c.id, { status: 'reading' });
+      try {
+        const fd = new FormData(); fd.append('file', c.file);
+        const r = await fetch(`${API}/api/create/receipt`, { method: 'POST', body: fd });
+        const d = await r.json().catch(() => ({}));
+        if (r.status === 401) E.signedOut();
+        if (!r.ok) throw new Error(d.detail || `The server couldn't read it (error ${r.status}).`);
+        this.rcSet(c.id, { status: 'done', f: { shop: d.fields.shop, date: d.fields.date, total: d.fields.total, currency: d.fields.currency || '' }, unsure: d.unsure });
+      } catch (e) { this.rcSet(c.id, { status: 'error', err: e.message, unsure: ['shop', 'date', 'total'] }); }
+    }
+  }
+  rcRemove(id) { const c = this.state.rcList.find(x => x.id === id); if (c && c.url) URL.revokeObjectURL(c.url); this.setState(s => ({ rcList: s.rcList.filter(x => x.id !== id) })); }
+  rcReady() {
+    const list = this.state.rcList.filter(c => c.status === 'done' || c.status === 'error'), left = list.find(c => c.unsure.length);
+    if (left) {
+      this.note(`Check the ${left.unsure[0]} on receipt ${list.indexOf(left) + 1} first: it’s marked because the reader wasn’t sure.`);
+      const el = document.getElementById(`rc-${left.id}-${left.unsure[0]}`); if (el) el.focus();
+      return null;
+    }
+    return list;
+  }
+  rcCsv() {
+    const list = this.rcReady(); if (!list) return;
+    const cell = v => { let t = String(v || ''); if (/^[=+\-@]/.test(t)) t = `'${t}`; return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const rows = [['Shop', 'Date', 'Total', 'Currency'], ...list.map(c => [c.f.shop, c.f.date, c.f.total, c.f.currency || this.state.currency || '$'])];
+    this.crSave(rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n', `${(this.state.rcTitle.trim() || 'Expense receipts').replace(/[\\/:*?"<>|]+/g, '')}.csv`, 'text/csv');
+  }
+  async rcPdf() {
+    const list = this.rcReady(); if (!list) return;
+    this.setState({ rcBusy: true });
+    try {
+      const fd = new FormData();
+      list.forEach(c => fd.append('files', c.file, c.name));
+      fd.append('rows', JSON.stringify(list.map(c => c.f))); fd.append('title', this.state.rcTitle);
+      const r = await fetch(`${API}/api/create/receipts`, { method: 'POST', body: fd });
+      if (r.status === 401) E.signedOut();
+      if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.detail || `error ${r.status}`); }
+      const name = decodeURIComponent(((r.headers.get('Content-Disposition') || '').match(/filename\*=UTF-8''([^;]+)/) || [])[1] || 'Expense receipts.pdf');
+      const u = URL.createObjectURL(await r.blob()), a = document.createElement('a');
+      a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+    } catch (e) { this.note(`Couldn’t make the pack: ${e.message}`); }
+    finally { this.setState({ rcBusy: false }); }
   }
   // The Create PDFs (batch 3) are drawn on the server; the preview is a picture of page 1, a moment after typing stops.
   pdfBody(kind) {
@@ -3050,6 +3104,45 @@ class App extends Component {
           <p class="muted pw-small">A .vcf opens straight into Outlook (it adds the contact) or a phone.</p></div>`}
       </section>`}
       </div>`;
+    } else if (crT && crT.id === 'receipts') {
+      const list = st.rcList, busy = list.some(c => c.status === 'reading' || c.status === 'waiting'), cur = st.currency || '$';
+      const sum = list.reduce((a, c) => a + (parseFloat(c.f.total) || 0), 0), nUnsure = list.reduce((a, c) => a + c.unsure.length, 0);
+      // A receipt in another currency (a £ receipt in a $ company) is shown and warned about, never silently added in.
+      const other = list.filter(c => c.f.currency && c.f.currency !== cur);
+      const field = (c, k, label, attrs = {}) => { const unsure = c.unsure.includes(k); return html`<span class="rc-cell">
+        <input id=${`rc-${c.id}-${k}`} class=${`text-in${unsure ? ' is-unsure' : ''}`} aria-label=${`${label}, receipt ${list.indexOf(c) + 1}`} value=${c.f[k] || ''} ...${attrs}
+          onInput=${ev => this.rcSet(c.id, { f: { ...c.f, [k]: ev.target.value }, unsure: c.unsure.filter(x => x !== k) })} />
+        ${unsure && html`<button type="button" class="cd-q" title="Not sure: check this against the photo, then press to say it’s right" aria-label=${`${label} on receipt ${list.indexOf(c) + 1} may be wrong. Press if it’s right.`} onClick=${() => this.rcSet(c.id, { unsure: c.unsure.filter(x => x !== k) })}>?</button>`}</span>`; };
+      crPage = html`<div class="cr-cards">
+      <section class="adm-panel ck-input" aria-labelledby="cr-in-h">
+        <h2 id="cr-in-h">The receipts</h2>
+        <label class="ctl"><span class="cv-seg-label">Name of the claim (optional)</span><input id="rc-title" class="text-in" placeholder="e.g. Bristol trip, October" value=${st.rcTitle} onInput=${ev => this.setState({ rcTitle: ev.target.value })} /></label>
+        <div class=${`cv-drop ck-drop small${st.drag ? ' is-over' : ''}`}>
+          <div class="cv-drop-label"><strong class="cv-drop-title">${list.length ? 'Add more receipts' : 'Drop photos of receipts'}</strong>
+            <span class="muted">One receipt per photo, flat, in good light. A slight tilt is straightened.</span></div>
+          <div class="cv-drop-btns"><button type="button" class="btn-go" onClick=${() => this.rcInput && this.rcInput.click()}>Choose photos</button></div>
+          <input id="rc-file" ref=${el => (this.rcInput = el)} type="file" accept="image/*,.heic,.heif" multiple hidden onChange=${ev => { const fs = [...ev.target.files]; ev.target.value = ''; this.rcAdd(fs); }} />
+        </div>
+        <p class="muted pw-small">Read on your FileMill server and deleted straight away. The photos stay on this computer until you make the pack.</p>
+      </section>
+      ${list.length > 0 && html`<section class="adm-panel cr-out" aria-labelledby="rc-h">
+        <div class="cr-msg-top"><h2 id="rc-h" class="pw-res-label">${list.length} receipt${list.length === 1 ? '' : 's'} · check the details</h2>
+          <span class="muted">${busy ? 'Reading…' : nUnsure ? `${nUnsure} to check (marked ?)` : 'All checked'}</span></div>
+        <div role="table" aria-label="Receipts" class="rc-table">
+          <div role="row" class="rc-row rc-head"><span role="columnheader">Photo</span><span role="columnheader">Shop</span><span role="columnheader">Date</span><span role="columnheader">Total</span><span></span></div>
+          ${list.map(c => html`<div key=${c.id} role="row" class="rc-row">
+            <span role="cell" class="rc-photo">${c.url ? html`<img src=${c.url} alt="" />` : html`<span class="muted">HEIC</span>`}</span>
+            ${c.status === 'reading' || c.status === 'waiting' ? html`<span role="cell" class="muted rc-wait">${c.status === 'reading' ? 'Reading the receipt…' : 'Waiting…'}</span>`
+              : html`<span role="cell">${field(c, 'shop', 'Shop')}</span><span role="cell">${field(c, 'date', 'Date', { type: 'date' })}</span><span role="cell" class="rc-total">${c.f.currency && c.f.currency !== cur ? html`<span class="adm-tag" title="This receipt is in another currency">${c.f.currency}</span>` : html`<span class="muted">${cur}</span>`}${field(c, 'total', 'Total', { inputmode: 'decimal' })}</span>`}
+            <span role="cell"><button type="button" class="link-btn" aria-label=${`Remove receipt ${list.indexOf(c) + 1}`} onClick=${() => this.rcRemove(c.id)}>Remove</button></span>
+            ${c.status === 'error' && html`<span class="rc-err muted">${c.err} Type the details in, or remove it.</span>`}</div>`)}
+        </div>
+        <div class="cr-msg-top rc-foot"><strong class="rc-sum">Total ${cur}${sum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+          <div class="pw-btns"><button type="button" class="btn-sec" disabled=${busy} onClick=${() => this.rcCsv()}>Save CSV</button><button type="button" class="btn-go" disabled=${busy || st.rcBusy} onClick=${() => this.rcPdf()}>${st.rcBusy ? 'Making it…' : 'Make expense PDF'}</button></div></div>
+        ${other.length > 0 && html`<p class="qr-warn" role="status"><${Icon} d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" size=${18} sw=${2.25} />${other.length === 1 ? 'One receipt is' : `${other.length} receipts are`} in another currency (${[...new Set(other.map(c => c.f.currency))].join(', ')}). The total adds the amounts as they are: convert them first, or claim them separately.</p>`}
+        <p class="muted pw-small">The PDF has a summary page, then each receipt on its own page. The CSV opens in Excel or your expenses system.</p>
+      </section>`}
+      </div>`;
     } else if (crT && crT.id === 'fixtext') {
       const f = st.fxt, set = x => this.setState({ fxt: { ...this.state.fxt, ...x } }), out = CR.fixText(f.raw, f), n = CR.counts(out), lim = Number(f.limit) || 0;
       const joined = (f.raw.match(/\n/g) || []).length - (out.match(/\n/g) || []).length;
@@ -3310,7 +3403,7 @@ class App extends Component {
         <div><h3>Most used tools</h3>${toolRows.length ? bars(toolRows.slice(0, 5), 'Most used tools') : html`<p class="muted">No jobs yet.</p>`}</div>
       </section>`}`
     : sec === 'tools' ? html`
-      ${[...ED_GROUPS, ['Check', '', ['scam', 'email', 'link', 'qr', 'open', 'inspect']], ['Create', '', ['password', 'qrcode', 'ooo', 'invite', 'chart', 'timeline', 'background', 'notice', 'sheet', 'cert', 'cards', 'labels', 'card', 'fixtext']]].map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
+      ${[...ED_GROUPS, ['Check', '', ['scam', 'email', 'link', 'qr', 'open', 'inspect']], ['Create', '', ['password', 'qrcode', 'ooo', 'invite', 'chart', 'timeline', 'background', 'notice', 'sheet', 'cert', 'cards', 'labels', 'card', 'receipts', 'fixtext']]].map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
         ${ids.map(id => { const t = id === 'combine' ? { id, label: 'Images → one PDF' } : id === 'password' ? { id, label: 'Create a password', sub: 'Made in people’s browsers' } : id === 'scam' ? { id, label: 'Is this message a scam?', sub: 'Checked in people’s browsers' } : id === 'open' ? { id, label: 'Why won’t this file open?', sub: 'Finds out what’s wrong, and fixes what it can' } : id === 'inspect' ? { id, label: 'Check a document before sending', sub: 'Comments, hidden sheets, personal details; a clean copy' } : id === 'email' ? { id, label: 'Is this email real?', sub: 'Reads the sender checks; no outbound calls' } : id === 'link' ? { id, label: 'Check a link or file', sub: 'Look-alike links, disguised programs, macros; virus scan' } : id === 'qr' ? { id, label: 'Check a QR code', sub: 'Read in the browser; what scanning it would do' } : id === 'qrcode' ? { id, label: 'Create a QR code', sub: 'Links, Wi-Fi, contacts; made in the browser' } : CR_TOOLS.some(t => t.id === id) ? { id, label: CR_TOOLS.find(t => t.id === id).t, sub: 'Made in the browser' } : TL.find(x => x.id === id); if (!t) return null;
           const unset = t.engine && !st.engines[t.engine], on = !se.disabled_tools.includes(id), u = usesOf(id);
           return html`<div key=${id} class=${`adm-tool${unset ? ' is-unset' : ''}`}>

@@ -181,3 +181,37 @@ test('business card to a contact: marked fields are checked before the .vcf is s
   expect((await csv).suggestedFilename()).toBe('Contacts (2).csv');
   await shot(page, 'card');
 });
+
+test('receipts to an expense pack: check the marked ones, then CSV and a PDF pack', async ({ page }) => {
+  await page.route('**/api/health', async route => { const r = await route.fetch(); const j = await r.json(); j.engines.ocr = true; await route.fulfill({ response: r, json: j }); });
+  let n = 0;
+  await page.route('**/api/create/receipt', route => route.fulfill({ json: n++ === 0
+    ? { fields: { shop: 'Great Western Railway', date: '2026-10-14', total: '86.40', currency: '£' }, unsure: [] }
+    : { fields: { shop: 'Uber', date: '2026-03-04', total: '15.20', currency: '' }, unsure: ['date', 'total'] } }));
+  await page.goto('/#create-receipts');
+  await page.locator('#rc-title').fill('Bristol trip');
+  const path = await import('node:path');
+  const photo = path.join(__dirname, '../tests/fixtures/photo_rotated.jpg');
+  await page.locator('#rc-file').setInputFiles([photo, photo]);
+  await expect(page.locator('.rc-row:not(.rc-head)')).toHaveCount(2);
+  await expect(page.locator('.rc-sum')).toHaveText('Total $101.60');
+  await expect(page.locator('.cr-out')).toContainText('2 to check');
+  await expect(page.locator('.qr-warn')).toContainText('One receipt is in another currency (£)');
+  await page.getByRole('button', { name: 'Make expense PDF' }).click();
+  await expect(page.locator('input.is-unsure').first()).toBeFocused();
+  await page.getByLabel('Total, receipt 2').fill('18.20');
+  await page.getByRole('button', { name: /Date on receipt 2 may be wrong/ }).click();
+  await expect(page.locator('.rc-sum')).toHaveText('Total $104.60');
+  const csv = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save CSV' }).click();
+  const c = await csv;
+  expect(c.suggestedFilename()).toBe('Bristol trip.csv');
+  const fs = await import('node:fs');
+  expect(fs.readFileSync(await c.path(), 'utf8')).toContain('Uber,2026-03-04,18.20,$');
+  const pdf = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Make expense PDF' }).click();
+  const d = await pdf;
+  expect(d.suggestedFilename()).toBe('Bristol trip.pdf');
+  expect(fs.readFileSync(await d.path()).subarray(0, 5).toString()).toBe('%PDF-');
+  await shot(page, 'receipts');
+});

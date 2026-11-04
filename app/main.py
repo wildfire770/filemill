@@ -19,7 +19,7 @@ from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import admin_settings, assistants as assistants_mod, audit, auth, card_read, checks, create_pdf, email_check, file_check, inspect_doc, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import admin_settings, assistants as assistants_mod, audit, auth, card_read, checks, receipt_read, create_pdf, email_check, file_check, inspect_doc, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -467,6 +467,50 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             return await run_job(card_read.read, src, kind, file.filename or "card", lang, cfg(), job, timeout=cfg().ocr_timeout_s)
         finally:
             shutil.rmtree(job, ignore_errors=True)
+
+    def ocr_lang(lang: str) -> str:
+        langs = ocr.languages()
+        return lang if lang in langs else ("eng" if "eng" in langs else (langs[0] if langs else "eng"))
+
+    @app.post("/api/create/receipt")
+    async def create_receipt(request: Request, file: UploadFile = File(...), lang: str = Form("")):
+        """Receipt photos to an expense pack (IK-153): read one receipt; the photo is deleted, the fields go back."""
+        note(request, action="create", target="receipts")
+        allowed(tool="receipts")
+        if not ocr.available():
+            raise errors.FileMillError(503, "Text recognition isn't set up on this FileMill server, so it can't read receipts.")
+        job = storage.new_job_dir(settings)
+        try:
+            src, kind = await intake(request, file, job)
+            month_first = (store.values.currency or "$") == "$"
+            return await run_job(receipt_read.read, src, kind, file.filename or "receipt", ocr_lang(lang), cfg(), job, month_first, timeout=cfg().ocr_timeout_s)
+        finally:
+            shutil.rmtree(job, ignore_errors=True)
+
+    @app.post("/api/create/receipts")
+    async def create_receipts(request: Request, files: list[UploadFile] = File(...), rows: str = Form(...), title: str = Form("")):
+        """The expense pack: a summary page, then each receipt straightened on its own page. Nothing is kept."""
+        note(request, action="create", target="receipts")
+        allowed(tool="receipts")
+        try:
+            data = json.loads(rows)
+            assert isinstance(data, list) and len(data) == len(files) and all(isinstance(r, dict) for r in data)
+        except (ValueError, AssertionError):
+            raise errors.bad_params("rows")
+        if not 1 <= len(files) <= 50:
+            raise errors.FileMillError(400, "Make a pack of 1 to 50 receipts at a time.")
+        job = storage.new_job_dir(settings)
+        try:
+            photos = []
+            for i, f in enumerate(files):
+                photos.append(await intake(request, f, job, name=f"receipt{i}"))
+            clean = [{"shop": str(r.get("shop") or "")[:80], "date": str(r.get("date") or "")[:20], "total": str(r.get("total") or "")[:20],
+                      "currency": str(r.get("currency") or "")[:3]} for r in data]
+            pdf = await run_job(receipt_read.pack, photos, clean, str(title or "")[:80], cfg(), store.values.currency or "$", timeout=cfg().ocr_timeout_s)
+        finally:
+            shutil.rmtree(job, ignore_errors=True)
+        name = re.sub(r'[\\/:*?"<>|]+', "", title.strip())[:60] or "Expense receipts"
+        return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": content_disposition(f"{name}.pdf"), "Cache-Control": "no-store"})
 
     @app.post("/api/create/pdf")
     async def create_pdf_route(request: Request):

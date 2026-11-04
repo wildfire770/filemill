@@ -27,7 +27,7 @@ built (2026-10-30). Ideas are recorded in [ideas.md](../ideas.md).
 | 1 ✓ | Write an out-of-office (IK-158 → FM-128), Make a calendar invite (IK-161 → FM-129), Fix copied text (IK-154 → FM-130). Done 2026-10-30, with the Admin page's offices and company holidays | Browser: text, .ics | S each |
 | 2 ✓ | Make a chart (IK-159 → FM-131), Make a timeline (IK-165 → FM-132), Meeting background and profile photo (IK-156 → FM-133). Done 2026-10-30 | Browser: SVG / PNG | S each |
 | 3 ✓ | Done 2026-10-30 (FM-134..138; Letter or A4, Letter by default as the currency is dollars). Make a notice (IK-157), Sign-in and sign-up sheets (IK-164), Certificates (IK-163), Name cards and badges (IK-162), Asset and stock labels (IK-160) | Server: `POST /api/create/pdf` with PyMuPDF and Sora; Code 128 drawn as bars; the labels' QR made in the browser (qrcode-generator) and sent as its grid | S each |
-| 4 | Business card to a contact (IK-155), Receipt photos to an expense pack (IK-153) | Server: OCR (FM-112); receipts also want straightening (IK-104, needs OpenCV: owner's OK for the package) | S, M |
+| 4 ✓ | Done 2026-11-04: Business card to a contact (IK-155 → FM-139), Receipt photos to an expense pack (IK-153 → FM-140; straightening without OpenCV, tilt only) | Server: OCR (FM-112); receipts also want straightening (IK-104, needs OpenCV: owner's OK for the package) | S, M |
 | 5 | Recipes (IK-152) | Browser + Admin: save the steps of a finished job; IT publishes team recipes | M |
 
 A check-in after each batch, with a commit and push.

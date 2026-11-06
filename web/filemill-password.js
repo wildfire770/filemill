@@ -108,7 +108,7 @@ export function rulesNote(r, company) {
   return `${company || 'Your company'} asks for at least ${r.min} characters${list ? ` with ${list}` : ''}${r.phrase ? '' : ', and passwords rather than passphrases'}. Everything made here follows that.`;
 }
 
-// ---- Themed passphrases (IK-151, the owner's idea; mock "FileMill Create") --------------------------------------
+// ---- Themed passphrases (IK-151, the maintainer's idea; mock "FileMill Create") --------------------------------------
 // People remember words from a world they love. FileMill's own word lists for a few everyday themes (nothing copied
 // from a film or franchise; "Your own words" is how a fan gets theirs), and every phrase is scored as if an attacker
 // knows the theme. When that isn't strong, random words from the full list are added, and the page says so.

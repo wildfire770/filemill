@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### 2026-11-05
+
+#### Changed
+- Tidied for a public launch: notes written for one person now say "the maintainer", the product page no longer says the repository is private, the project description matches the README, the Docker install script defaults to `D:\Docker`, and `design/` has a README saying its prototypes are reference only with made-up data.
+
 ### 2026-11-04
 
 #### Added
@@ -21,14 +26,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-10-30
 
 #### Added
-- **Three new Create tools** (from the owner's “Create Ideas” and “New Ideas” mocks; plan in docs/plans/create-ideas.md), all made in the browser with nothing sent: **Write an out-of-office** (FM-128) works out the day you're back and writes the inside and outside replies for Outlook; **Make a calendar invite** (FM-129) saves an .ics file and shows the time in each office; **Fix copied text** (FM-130) tidies text copied out of a PDF and counts it against a limit.
+- **Three new Create tools** (from the maintainer's “Create Ideas” and “New Ideas” mocks; plan in docs/plans/create-ideas.md), all made in the browser with nothing sent: **Write an out-of-office** (FM-128) works out the day you're back and writes the inside and outside replies for Outlook; **Make a calendar invite** (FM-129) saves an .ics file and shows the time in each office; **Fix copied text** (FM-130) tidies text copied out of a PDF and counts it against a limit.
 - **Three picture tools** in Create, made in the browser: **Make a chart** (FM-131) from numbers pasted from Excel, with a chart check and a description for screen readers; **Make a timeline** (FM-132) of milestones or phases; **Meeting background** (FM-133) with your name for Teams or Zoom, and a matching profile photo. Copy, PNG or SVG, in the company colours.
 - **Five Create tools that make PDFs** on the FileMill server, in Sora and the company colours, with a live preview of page 1: **Make a notice** (FM-134), **Sign-in and sign-up sheets** (FM-135), **Certificates** (FM-136, one PDF or one file each), **Name cards and badges** (FM-137) and **Asset and stock labels** (FM-138, Code 128 barcodes and an optional QR on Avery sheets). Letter or A4. Nothing is kept: the PDF goes straight back.
 - **Receipts to an expense pack** (FM-140): photos of receipts are straightened and read on the server (shop, date, total); check the marked ones, then save a CSV or a PDF pack with a summary page. Receipts in another currency are flagged, not added in silently.
 - **Business card to a contact** (FM-139): photos of business cards become contacts for Outlook or a phone (.vcf), or a spreadsheet. Read on the FileMill server and deleted; anything the reader wasn't sure of is marked to check first.
 - The Create page groups its tools: For people, For the office, For slides and documents, Accounts, and Coming later.
 - Admin page (People & limits): **your offices** (City=Time zone, for calendar invites) and **company holidays** (for out-of-office replies).
-- Fourteen new ideas from the owner's mocks (IK-152 to IK-165) in the idea kit.
+- Fourteen new ideas from the maintainer's mocks (IK-152 to IK-165) in the idea kit.
 
 ### 2026-10-29
 
@@ -119,7 +124,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Jobs no longer wait a minimum of 0.45 s each: results appear as soon as they're ready.
 - Accessibility: a "Skip to the content" link; the user menu is a simple drop-down that closes with Escape (focus goes back to its button) or a click elsewhere; scrolling to the top respects the reduced-motion setting.
 - The "Any file" tool group is now "File names".
-- **Desktop browsers only** (owner's decision): the phone and tablet layouts, the mobile Playwright projects and the phone screenshot are gone. A new test checks common desktop sizes, a 1024×768 window and 200% zoom instead.
+- **Desktop browsers only** (maintainer's decision): the phone and tablet layouts, the mobile Playwright projects and the phone screenshot are gone. A new test checks common desktop sizes, a 1024×768 window and 200% zoom instead.
 - Tests use `httpx2` instead of `httpx` (FM-048); the suite runs with no warnings.
 - Uploads whose declared size is already over the limit are refused (413) before the body is read, so an oversized request can't fill the server's temp disk first. Uploads that don't declare a size at all are refused (411).
 - Hero and page description now say "simple picture and PDF tools" instead of listing only the first picture tools.

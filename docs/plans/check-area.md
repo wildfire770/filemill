@@ -41,12 +41,12 @@ Shared pieces: the Check page (tiles as questions, `#check`, Alt+3; Create moves
 The signature moments in the mock's section 3 (smart drop zone, Undo, Try a sample, shortcuts) are already built;
 "your file travels to its result" (IK-143) can follow later.
 
-## Decisions (owner, 2026-10-29)
+## Decisions (maintainer, 2026-10-29)
 
 1. Links and files: **"No known problems found"**, reason ending "This doesn't prove it's safe".
 2. About my computer: **left out for now**, a Coming later tile.
 3. Report to IT: **logged in FileMill** (Admin page), no email.
-4. .msg: **yes**, the owner adds `extract-msg`.
+4. .msg: **yes**, the maintainer adds `extract-msg`.
 
 ## Questions asked
 

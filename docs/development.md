@@ -30,7 +30,7 @@ E2E starts its own servers (port 8766, plus trial, branded and settings servers 
 
 **Installing on a company server?** Follow [docs/install.md](install.md). This section is for running it on your own PC.
 
-Install Docker Desktop once. `scripts/install-docker.ps1` can put the program and all Docker data on another drive (`-Root D:\Docker`; its default is the maintainer's `L:\Docker`):
+Install Docker Desktop once. `scripts/install-docker.ps1` can put the program and all Docker data on another drive (`-Root E:\Docker`; the default is `D:\Docker`):
 
 ```
 powershell -ExecutionPolicy Bypass -File scripts/install-docker.ps1

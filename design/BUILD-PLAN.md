@@ -14,7 +14,7 @@ This is a handoff guide for building FileMill as a real app from the design prot
 | `FileMill Tools Research.dc.html` | Mocks for later tools: adjust photo (4a), PDF page organizer (4b), lasso cut-out (5a), redaction, crop variants | Phase 5+ reference only |
 | `assets/tractor.png` | Hero illustration | **Replace before release**: it is a watermarked stock image |
 
-Ignore the older A, B, B2, B3, B4 and `Sandhills FileMill` files. They are history and still carry the old branding.
+Ignore the older A, B, B2, B3 and B4 files. They are history and still carry an old working name.
 
 Reading `.dc.html` files: the markup between `<x-dc>` and `</x-dc>` is the template (`{{ name }}` holes are values from `renderVals()`). The `<script data-dc-script>` block holds the logic class. Port the template to real components; don't ship the DC runtime (`support.js`).
 
@@ -212,7 +212,7 @@ Fixtures (small, committed): `photo.heic`, `photo_rotated.jpg` (EXIF orientation
 ## 7. Definition of done for v1
 - Phases 1–4 complete; all tests green.
 - Page matches B5 (Ink brand, 2e logo) at 1440 and 375 px in light and dark.
-- No Sandhills references, no external network calls, no watermarked images.
+- No references to the old working name, no external network calls, no watermarked images.
 - README covers setup (`uv sync`, `uv run uvicorn app.main:app`), Docker, env vars, routes, limits and the planned-tools list.
 
 

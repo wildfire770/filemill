@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Install Docker Desktop with both the program and its data on another drive (default L:\Docker).
+  Install Docker Desktop with both the program and its data on another drive (default D:\Docker).
 
 .DESCRIPTION
   - Program files:  <Root>\DockerDesktop
@@ -11,10 +11,10 @@
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts/install-docker.ps1
-  powershell -ExecutionPolicy Bypass -File scripts/install-docker.ps1 -Root D:\Docker
+  powershell -ExecutionPolicy Bypass -File scripts/install-docker.ps1 -Root E:\Docker
 #>
 param(
-  [string]$Root = 'L:\Docker',
+  [string]$Root = 'D:\Docker',
   [int]$MinFreeGB = 30
 )
 $ErrorActionPreference = 'Stop'

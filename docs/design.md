@@ -35,7 +35,7 @@ From the Claude Design "FileMill Motion Pass" (FM-120). Motion explains what cha
 
 ## Supported screens
 
-**Desktop browsers only** (owner decision 2026-10-27, replacing B5's 375 px phone layout). Design and test for 1366×768, 1440×900 and 1920×1080; the page must also work in a 1024×768 window and at 200% zoom (a 1440×900 window then lays out like 720×450): no sideways scrolling, no clipped buttons, controls wrap rather than hide. Don't add phone or tablet layouts, device detection or a "use a desktop" screen. Pointer events and keyboard alternatives to dragging stay, because mice and keyboard users need them. B5's phone frames in `design/` are history, not spec.
+**Desktop browsers only** (maintainer decision 2026-10-27, replacing B5's 375 px phone layout). Design and test for 1366×768, 1440×900 and 1920×1080; the page must also work in a 1024×768 window and at 200% zoom (a 1440×900 window then lays out like 720×450): no sideways scrolling, no clipped buttons, controls wrap rather than hide. Don't add phone or tablet layouts, device detection or a "use a desktop" screen. Pointer events and keyboard alternatives to dragging stay, because mice and keyboard users need them. B5's phone frames in `design/` are history, not spec.
 
 ## Accessibility
 

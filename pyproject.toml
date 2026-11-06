@@ -1,7 +1,7 @@
 [project]
 name = "filemill"
 version = "0.1.0"
-description = "Internal file conversion and edit tools"
+description = "Everyday file tools for office staff, on your own server"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 requires-python = ">=3.12"

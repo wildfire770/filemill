@@ -66,7 +66,7 @@ test('a password: length, kinds of character, look-alikes; make several and copy
   await shot(page, 'several');
 });
 
-// Themed passphrases (IK-151, the owner's idea): words from a theme, scored as if the theme is known.
+// Themed passphrases (IK-151, the maintainer's idea): words from a theme, scored as if the theme is known.
 test('themed passphrases: three from a theme, a picture for each, and an honest added word', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/#create-password');

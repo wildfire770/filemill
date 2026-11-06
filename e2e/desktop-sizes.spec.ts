@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 
-// Desktop browsers only (owner decision 2026-10-27). Instead of phone layouts, check the window sizes staff
+// Desktop browsers only (maintainer decision 2026-10-27). Instead of phone layouts, check the window sizes staff
 // actually use, a narrow desktop window, and 200% zoom (a 1440×900 window at 200% lays out like 720×450).
 const SIZES: [string, number, number, boolean][] = [
   ['1366×768 laptop', 1366, 768, true], ['1440×900', 1440, 900, true], ['1920×1080', 1920, 1080, true],

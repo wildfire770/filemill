@@ -7,7 +7,7 @@
 
 The plan in mock 6a and the backlog was that FileMill would never handle logins: a proxy such as oauth2-proxy or Authelia would sign people in with Entra ID, Google or Okta, and pass the user's name in a header. That is still the best end state, but it needs IT to stand up and maintain a separate proxy before anyone can try FileMill with real names.
 
-The owner asked for something that works sooner: sign-in against the company directory (most small and mid-size companies have Active Directory, which speaks LDAP), or a trial mode for a pilot, with SSO later.
+The maintainer asked for something that works sooner: sign-in against the company directory (most small and mid-size companies have Active Directory, which speaks LDAP), or a trial mode for a pilot, with SSO later.
 
 ## Decision
 

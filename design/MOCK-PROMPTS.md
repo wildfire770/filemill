@@ -283,7 +283,7 @@ shared preamble above first, then the **follow-up preamble** below, then one pro
 | C. Upgrade in progress | to do |
 | D. Convert: keep or remove photo details | to do |
 | E. Admin: find a setting, version line, welcome line | to do |
-| F. Check: "Is this password safe to use?" | needs an owner decision first (see the prompt) |
+| F. Check: "Is this password safe to use?" | needs a maintainer decision first (see the prompt) |
 | G. Workspace leftovers: Redact finds more, plain background, exact crop size, 100% zoom, picture strip | to do |
 
 ### Follow-up preamble
@@ -384,7 +384,7 @@ year). Label the fields "a month" and show the estimate as "about $X a year".
 ### F. Check: "Is this password safe to use?"
 
 ```
-OWNER DECISION FIRST: FileMill can't contact the internet, so it cannot ask a breached-password service. This check
+MAINTAINER DECISION FIRST: FileMill can't contact the internet, so it cannot ask a breached-password service. This check
 can only judge strength and compare against a list of common and leaked passwords shipped inside FileMill (a large
 offline list, refreshed with each FileMill release). Confirm that's acceptable before mocking.
 

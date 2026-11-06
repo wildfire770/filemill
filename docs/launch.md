@@ -1,10 +1,10 @@
 # Going public: the launch checklist
 
-The repository is **private** until the owner decides otherwise. This is what has to be true before the switch, what to
+The repository is **private** until the maintainer decides otherwise. This is what has to be true before the switch, what to
 do on the day, and how to tell people. Prepared 2026-11-04 from GitHub's guidance and open-source launch guides (sources
 at the end).
 
-## Decisions for the owner first
+## Decisions for the maintainer first
 
 1. **Your email is in every commit.** All commits so far carry the author address you use with git. Once public, anyone
    can read it. Choose one:
@@ -35,6 +35,9 @@ at the end).
       and on pushes to `main`. On a private repository it uses Actions minutes (about 6 per run).
 - [x] Description and 14 topics set on GitHub (self-hosted, file-converter, pdf-tools, heic-converter, image-converter,
       pdf-redaction, ocr, phishing-detection, intranet, privacy-first, clamav, ldap, fastapi, docker).
+- [x] Leftovers tidied (2026-11-05): one-person notes now say "the maintainer", no "while the project is private" text
+      on the product page, an old working name removed, sample files and screenshots checked for camera, location and
+      author metadata (none), `design/` explained in its own README.
 - [x] Social preview card made: [img/social-preview.png](img/social-preview.png) (1280 × 640, under 1 MB).
 
 ## On the day, before the switch

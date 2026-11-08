@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/tour.gif" width="900" alt="A tour of FileMill's four areas: Convert, Edit, Check and Create">
+  <img src="docs/img/tour.gif" width="900" alt="A tour of FileMill's four areas: Convert, Edit, Check and Create, ending on a poll in present mode">
 </p>
 
 ## Quick start
@@ -72,6 +72,8 @@ FileMill is one internal intranet site the company hosts itself. Everyone gets t
 | ![The Convert page: drop files, common jobs and a first-visit welcome](docs/img/convert-light.png) | ![A scam message gets a calm "Don't click the link" verdict with the reasons](docs/img/check-light.png) |
 | **Create** | **Redact a PDF (full-screen workspace)** |
 | ![The Create page, its tools in groups](docs/img/create-light.png) | ![Redact PDF: found phone number, email and account number marked on the page](docs/img/redact-light.png) |
+| **A poll in present mode** | **Share a secret link** |
+| ![A poll shown full screen in a meeting: live results, a QR code to answer and the answer count](docs/img/poll-present.png) | ![Share a secret link: the secret, how long it lasts, an optional passphrase](docs/img/secret-light.png) |
 | **PDF pages (dark theme)** | **Admin page (dark theme, company branding)** |
 | ![PDF page cards with Rotate, Delete and Undo](docs/img/pdf-pages-dark.png) | ![The Admin overview: health in plain words, with sections on the left](docs/img/admin-dark.png) |
 

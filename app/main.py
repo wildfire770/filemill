@@ -19,7 +19,7 @@ from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import admin_settings, assistants as assistants_mod, audit, auth, card_read, checks, receipt_read, create_pdf, email_check, file_check, inspect_doc, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import admin_settings, assistants as assistants_mod, audit, auth, card_read, checks, polls as polls_mod, receipt_read, create_pdf, email_check, file_check, inspect_doc, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -41,6 +41,8 @@ JOB_ROUTES = ("/api/convert", "/api/tools/", "/api/combine", "/api/preview", "/a
               "/api/check/open", "/api/check/inspect", "/api/check/email", "/api/check/link", "/api/create/")  # fair use per person
 OPEN = {"/api/health", "/api/auth/me", "/api/auth/login", "/api/auth/logout", "/api/metrics", "/api/brand.css", "/api/brand/logo"}
 log = logging.getLogger("filemill")
+POLL_COOKIE = "filemill_voter"  # sign-in off: one answer per browser (FM-141)
+POLLS_OPEN_MAX = 50  # open polls per person
 
 
 def create_app(settings: config.Settings | None = None) -> FastAPI:
@@ -65,6 +67,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     history = history_mod.History(settings.data_dir / "history.db", settings.history_days) if signin and settings.history_days else None
     # AI assistants (FM-101) need a person to act as, so only with sign-in on.
     keys = assistants_mod.Keys(settings.data_dir / "assistants.db") if signin else None
+    polls = polls_mod.Polls(settings.data_dir / "polls.db", settings.secret_key.encode() if settings.secret_key else None)
     mcp_clients: dict[str, str] = {}  # MCP session id → the assistant's name, for "via" in the audit log
     if settings.auth == "trial" and settings.deployed:
         log.warning("FILEMILL_AUTH=trial on a deployed server: anyone with the trial password can sign in under any name")
@@ -401,6 +404,208 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     async def my_jobs(request: Request):
         rows = need_history().mine(request.state.user.name)
         return JSONResponse({"jobs": rows}, headers={"Cache-Control": "no-store"})
+
+    # --- Polls and forms (FM-141, docs/plans/polls.md) -----------------------------------------------------------
+    # Who's answering: the signed-in person, or (sign-in off) a random cookie for this browser. Who manages a poll: its
+    # owner (sign-in on) or whoever holds its manage key (kept in the maker's browser, sent as X-Poll-Key).
+
+    def poll_identity(request: Request) -> tuple[str, str | None, str | None]:
+        """(identity, display name, new browser token to set or None)."""
+        user = request.state.user
+        if user is not None:
+            return f"u:{user.name}", user.display or user.name, None
+        token = request.cookies.get(POLL_COOKIE, "")
+        if re.fullmatch(r"[A-Za-z0-9_-]{20,64}", token):
+            return f"b:{token}", None, None
+        token = polls_mod.secrets.token_urlsafe(24)
+        return f"b:{token}", None, token
+
+    def with_voter(resp: JSONResponse, token: str | None) -> JSONResponse:
+        if token:
+            resp.set_cookie(POLL_COOKIE, token, max_age=400 * 86400, httponly=True, samesite="lax", secure=settings.deployed, path="/")
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    def the_poll(poll_id: str) -> dict:
+        allowed("poll")
+        p = polls.get(poll_id)
+        if p is None:
+            raise errors.FileMillError(404, "That poll isn't here. It may have been deleted, or the link is wrong.")
+        return p
+
+    def manager_of(request: Request, p: dict) -> bool:
+        user = request.state.user
+        return polls.can_manage(p, user.name if user else None, request.headers.get("x-poll-key"))
+
+    def must_manage(request: Request, p: dict) -> None:
+        if not manager_of(request, p):
+            raise errors.FileMillError(403, "Only the person who made this poll can do that.")
+
+    async def poll_body(request: Request) -> dict:
+        try:
+            body = await request.json()
+        except ValueError:
+            raise errors.FileMillError(400, "That poll didn't arrive in one piece. Try again.")
+        if not isinstance(body, dict):
+            raise errors.FileMillError(400, "That poll didn't arrive in one piece. Try again.")
+        return body
+
+    def poll_view(request: Request, p: dict, identity: str, manage: bool | None = None) -> dict:
+        manage = manager_of(request, p) if manage is None else manage
+        voter = polls.voter(p["id"], identity)
+        mine = polls.mine(voter, p["id"])
+        closed = polls_mod.is_closed(p)
+        rows = polls.answers(p["id"]) if polls_mod.results_visible(p, manage, mine is not None) else None
+        s = p["settings"]
+        return {
+            "poll": {k: p[k] for k in ("id", "title", "intro", "thanks", "questions", "settings", "created", "version", "count")}
+                    | {"closed": closed, "closed_at": p["closed_at"], "owner": p["owner"], "delete_after": polls_mod.iso(polls_mod.delete_after(p))},
+            "etag": f"{p['version']}-{int(closed)}",
+            "manage": manage,
+            "mine": mine["answers"] if mine else None,
+            "results": polls_mod.results(p, rows, manage) if rows is not None else None,
+            "results_when": None if rows is not None else s["results"],
+            "auth": settings.auth,
+            "link": f"/p/{p['id']}",
+        }
+
+    @app.post("/api/polls")
+    async def poll_create(request: Request):
+        note(request, action="poll", target="create")
+        allowed("poll")
+        user = request.state.user
+        if user is not None and polls.count_open(user.name) >= POLLS_OPEN_MAX:
+            raise errors.FileMillError(429, f"You have {POLLS_OPEN_MAX} open polls. Close or delete one first.")
+        try:
+            clean = polls_mod.clean_poll(await poll_body(request))
+            p, key = polls.create(clean, user.name if user else None)
+        except polls_mod.PollError as e:
+            raise errors.FileMillError(400, str(e))
+        identity, _, token = poll_identity(request)
+        return with_voter(JSONResponse({**poll_view(request, p, identity, manage=True), "key": key}), token)
+
+    @app.post("/api/polls/mine")
+    async def poll_mine(request: Request):
+        allowed("poll")
+        body = await poll_body(request)
+        keys = body.get("keys") if isinstance(body.get("keys"), dict) else {}
+        user = request.state.user
+        rows = polls.owned(user.name if user else None, {str(k): str(v) for k, v in list(keys.items())[:200]})
+        return JSONResponse({"polls": [{"id": p["id"], "title": p["title"], "count": p["count"], "created": p["created"],
+                                        "closed": polls_mod.is_closed(p), "types": [q["type"] for q in p["questions"]],
+                                        "questions": len(p["questions"]), "names": p["settings"]["names"],
+                                        "delete_after": polls_mod.iso(polls_mod.delete_after(p))} for p in rows]},
+                            headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/polls/{poll_id}")
+    async def poll_get(request: Request, poll_id: str, v: str = ""):
+        p = the_poll(poll_id)
+        identity, _, token = poll_identity(request)
+        if v and v == f"{p['version']}-{int(polls_mod.is_closed(p))}":
+            return with_voter(JSONResponse({"same": True}), token)  # nothing new: the live views ask every few seconds
+        return with_voter(JSONResponse(poll_view(request, p, identity)), token)
+
+    @app.post("/api/polls/{poll_id}/answer")
+    async def poll_answer(request: Request, poll_id: str):
+        p = the_poll(poll_id)
+        # Never the poll for anonymous ones: the audit log would say who answered which poll, and when.
+        note(request, action="poll", target="answer" if p["settings"]["names"] == "anonymous" else f"answer {poll_id}")
+        if polls_mod.is_closed(p):
+            raise errors.FileMillError(409, "This poll has closed, so it can't take answers any more.")
+        body = await poll_body(request)
+        given = body.get("answers") if isinstance(body.get("answers"), dict) else {}
+        identity, display, token = poll_identity(request)
+        name = display
+        if name is None and p["settings"]["names"] != "anonymous":
+            name = " ".join(str(body.get("name") or "").split())[:polls_mod.MAX_NAME] or None
+            if p["settings"]["names"] == "public" and not name:
+                raise errors.FileMillError(400, "Type your name first: everyone sees who answered on this poll.")
+        try:
+            answers = {q["id"]: polls_mod.clean_answer(q, given.get(q["id"])) for q in p["questions"]}
+            polls.answer(p, polls.voter(p["id"], identity), name, {k: v for k, v in answers.items() if v is not None})
+        except polls_mod.PollError as e:
+            raise errors.FileMillError(400, str(e))
+        return with_voter(JSONResponse(poll_view(request, polls.get(poll_id), identity)), token)
+
+    @app.post("/api/polls/{poll_id}/withdraw")
+    async def poll_withdraw(request: Request, poll_id: str):
+        p = the_poll(poll_id)
+        note(request, action="poll", target="withdraw")
+        if polls_mod.is_closed(p):
+            raise errors.FileMillError(409, "This poll has closed, so answers can't be taken back.")
+        if not p["settings"]["change"]:
+            raise errors.FileMillError(409, "Answers to this poll can't be changed or taken back.")
+        identity, _, token = poll_identity(request)
+        polls.withdraw(p, polls.voter(p["id"], identity))
+        return with_voter(JSONResponse(poll_view(request, polls.get(poll_id), identity)), token)
+
+    @app.post("/api/polls/{poll_id}/edit")
+    async def poll_edit(request: Request, poll_id: str):
+        note(request, action="poll", target="edit")
+        p = the_poll(poll_id)
+        must_manage(request, p)
+        try:
+            p = polls.update(p, polls_mod.clean_poll(await poll_body(request)))
+        except polls_mod.PollError as e:
+            raise errors.FileMillError(400, str(e))
+        identity, _, token = poll_identity(request)
+        return with_voter(JSONResponse(poll_view(request, p, identity)), token)
+
+    @app.post("/api/polls/{poll_id}/close")
+    async def poll_close(request: Request, poll_id: str):
+        note(request, action="poll", target="close")
+        p = the_poll(poll_id)
+        must_manage(request, p)
+        body = await poll_body(request)
+        p = polls.set_closed(p, body.get("closed", True) is not False)
+        identity, _, token = poll_identity(request)
+        return with_voter(JSONResponse(poll_view(request, p, identity)), token)
+
+    @app.post("/api/polls/{poll_id}/clear")
+    async def poll_clear(request: Request, poll_id: str):
+        note(request, action="poll", target="clear")
+        p = the_poll(poll_id)
+        must_manage(request, p)
+        polls.clear(p)
+        identity, _, token = poll_identity(request)
+        return with_voter(JSONResponse(poll_view(request, polls.get(poll_id), identity)), token)
+
+    @app.post("/api/polls/{poll_id}/delete")
+    async def poll_delete(request: Request, poll_id: str):
+        note(request, action="poll", target="delete")
+        p = the_poll(poll_id)
+        must_manage(request, p)
+        polls.delete(p["id"])
+        return JSONResponse({"ok": True})
+
+    @app.post("/api/polls/{poll_id}/copy")
+    async def poll_copy(request: Request, poll_id: str):
+        """Run it again: the same questions and settings, as a new poll with no answers."""
+        note(request, action="poll", target="copy")
+        p = the_poll(poll_id)
+        must_manage(request, p)
+        user = request.state.user
+        if user is not None and polls.count_open(user.name) >= POLLS_OPEN_MAX:
+            raise errors.FileMillError(429, f"You have {POLLS_OPEN_MAX} open polls. Close or delete one first.")
+        body = {k: p[k] for k in ("title", "intro", "thanks", "questions")} | {"settings": {**p["settings"], "closes": None}}
+        new, key = polls.create(polls_mod.clean_poll(body), user.name if user else None, copied_from=p["id"])
+        identity, _, token = poll_identity(request)
+        return with_voter(JSONResponse({**poll_view(request, new, identity, manage=True), "key": key}), token)
+
+    @app.get("/api/polls/{poll_id}/answers.csv")
+    async def poll_csv(request: Request, poll_id: str):
+        p = the_poll(poll_id)
+        must_manage(request, p)
+        if p["settings"]["names"] == "anonymous" and p["count"] < p["settings"]["threshold"]:
+            raise errors.FileMillError(409, f"The answers can be saved once there are {p['settings']['threshold']}, so no one's can be worked out.")
+        name = re.sub(r"[^\w .,()-]+", "", p["title"])[:80].strip() or "Poll"
+        return Response(polls_mod.to_csv(p, polls.answers(p["id"])), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": content_disposition(f"{name} answers.csv"), "Cache-Control": "no-store"})
+
+    @app.get("/p/{poll_id}")
+    async def poll_short_link(poll_id: str):
+        # The short link for sharing and QR codes. The page reads the poll from the address.
+        return Response(status_code=307, headers={"Location": f"/#create-poll/{quote(poll_id[:16])}", "Cache-Control": "no-store"})
 
     # --- Check area (mock "FileMill Check and Fix"): "Report to IT" is logged here for admins -----------------------
     CHECKS = {"scam", "email", "link", "qr", "open", "inspect"}

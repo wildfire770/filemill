@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### 2026-11-07
+
+#### Added
+- **Polls and forms** (FM-141), in Create: a straw poll for business with the answers kept on the company's FileMill. Start from ten starters (quick poll, find a date, lunch vote, slot sign-up, meeting feedback, team pulse, retro, training feedback, rank the ideas, icebreaker guess) or a blank poll; add questions to make it a form. Eleven kinds of question: one or several choices (with "Other", shuffling and a limit per choice), yes / no / maybe, date and time slots with "if need be", stars or 1–10 ratings, Net Promoter Score, ranking (with ranked-choice rounds), agree / disagree statements, numbers, word clouds and written answers. Choose who sees who answered what (everyone, only you, or anonymous with a minimum before any results show), who sees the results and when, whether answers can change, when it closes, and when it's deleted. Share a short link, a QR code or a ready message for Teams; results update live, with several views per question, each saved as PNG or SVG, and all answers as CSV. "Run it again" copies a poll for next week.
+
 ### 2026-11-05
 
 #### Changed

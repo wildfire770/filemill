@@ -209,6 +209,33 @@ MCP Streamable HTTP, protocol versions `2025-11-25`, `2025-06-18` and `2025-03-2
 
 Prometheus text format (`text/plain; version=0.0.4`): job, error, input-type and byte counters since the process started. 404 when `FILEMILL_METRICS=false`. Metric names and labels: [operations.md](operations.md). Every `POST /api/...` request also writes one audit line, described there too.
 
+## Polls and forms (FM-141, [plans/polls.md](plans/polls.md))
+
+A poll is a form with one question. Stored in `polls.db` in `FILEMILL_DATA_DIR`; deleted `keep_days` (1–365, default 30)
+after it closes, or after its last answer if it never closes. With sign-in on, the voter is the signed-in person and
+the owner manages the poll; with sign-in off, the voter is a random `filemill_voter` cookie and the poll is managed with
+the key returned when it's made (send it as `X-Poll-Key`). Admins can switch the tool off (`poll`).
+
+| Route | What |
+| --- | --- |
+| `POST /api/polls` | Make one: `{title, intro, thanks, questions: [...], settings: {...}}` → the poll view plus `key`. 50 open polls per person. |
+| `POST /api/polls/mine` | `{keys: {id: key}}` → `{polls: [{id, title, count, created, closed, questions, names, delete_after}]}`: the person's own, plus any whose key matches. |
+| `GET /api/polls/{id}?v=etag` | The poll view: `{poll, etag, manage, mine, results, results_when, auth, link}`. With `v` equal to the current `etag`: `{"same": true}` (live views ask every 4 s). |
+| `POST /api/polls/{id}/answer` | `{answers: {questionId: answer}, name?}`. Answering again changes the answer (unless `change` is off). 409 once closed. |
+| `POST /api/polls/{id}/withdraw` | Take your answer back. |
+| `POST /api/polls/{id}/edit` · `/close` `{closed}` · `/clear` · `/delete` · `/copy` | Owner only (403 otherwise). Once answered, edits may change wording and settings, not the questions. `copy` is "Run it again": same questions and settings, no answers. |
+| `GET /api/polls/{id}/answers.csv` | Owner only. A row per person (anonymous: no names, the day only, shuffled); CSV-injection safe; UTF-8 with a BOM for Excel. |
+| `GET /p/{id}` | The short link: 307 to `/#create-poll/{id}`. |
+
+Question types and their answers: `single` (an option id, or `{other}`), `multi` (a list), `yesno` (`yes`/`maybe`/`no`),
+`dates` (`{slotId: yes|maybe|no}`), `rating` (1–5 or 1–10), `nps` (0–10), `ranking` (every option id, in order),
+`likert` (`{statementId: 1..5 or 7}`), `number`, `words` (up to `per`), `text`. Settings: `names` (`public`,
+`private`, `anonymous`), `results` (`always`, `after_vote`, `after_close`, `owner`), `change`, `closes` (ISO time),
+`max_answers`, `threshold` (anonymous polls show nothing, to anyone, below it; default 3), `keep_days`.
+
+Anonymous polls keep no name and no time (only the day), and store the voter as an HMAC with the server's secret, so
+the database can't say who answered what; the audit log records "answer" without the poll.
+
 ## Errors
 
 All errors are JSON `{"detail": "..."}`. The page shows `detail` word for word. Route-specific errors (combine, PDF tools, convert options) are listed with their routes above. A failed job's upload is deleted at once.

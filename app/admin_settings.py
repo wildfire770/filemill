@@ -19,7 +19,7 @@ TOOLS = {
     "crop": "Crop & rotate", "resize": "Resize", "compress": "Compress", "clean": "Remove location", "trim": "Trim borders",
     "cutout": "Cut out", "trace": "Trace to SVG", "adjust": "Adjust photo", "blur": "Blur or pixelate", "rename": "Rename files",
     "combine": "Images → one PDF", "pages": "PDF pages", "split": "Split PDF", "protect": "Protect PDF", "redact": "Redact PDF", "sign": "Sign a PDF", "ocr": "Searchable PDF", "text": "Copy text", "password": "Create a password", "scam": "Is this message a scam?", "open": "Why won’t this file open?", "inspect": "Check a document before sending", "email": "Is this email real?", "link": "Check a link or file", "qr": "Check a QR code", "qrcode": "Create a QR code", "ooo": "Write an out-of-office", "invite": "Make a calendar invite", "fixtext": "Fix copied text", "chart": "Make a chart", "timeline": "Make a timeline", "background": "Meeting background", "notice": "Make a notice", "sheet": "Sign-in and sign-up sheets", "cert": "Certificates", "cards": "Name cards and badges", "labels": "Asset and stock labels", "card": "Business card to a contact", "receipts": "Receipts to an expense pack",
-    "pdfcompress": "Compress PDF",
+    "pdfcompress": "Compress PDF", "poll": "Polls and forms",
 }
 FORMATS = ["png", "jpg", "webp", "pdf", "tiff", "gif", "bmp", "ico"]
 # What AI assistants can be offered (FM-101, app/mcp.py). Cut out and Redact need someone drawing on the page; Rename never uploads.

@@ -12,6 +12,7 @@ import * as CK from './filemill-check.js';
 import * as QR from './filemill-qr.js';
 import * as CR from './filemill-create.js';
 import * as PIC from './filemill-picture.js';
+import { Polls } from './filemill-polls.js';
 
 const API = '';
 const FORCE_BROWSER = new URLSearchParams(location.search).get('mode') === 'browser';
@@ -134,6 +135,7 @@ const CR_TOOLS = [
   { id: 'labels', t: 'Asset and stock labels', job: 'Numbered barcode labels on Avery sheets.', icon: 'M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14', server: true },
   { id: 'card', t: 'Business card to a contact', job: 'A photo of a card becomes a contact for Outlook or your phone.', icon: 'M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM8 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 16a3 3 0 0 1 6 0M14 9h5M14 13h5', server: true, engine: 'ocr' },
   { id: 'receipts', t: 'Receipts to an expense pack', job: 'Photos of receipts become one PDF and a spreadsheet for your claim.', icon: 'M4 2v20l3-2 3 2 3-2 3 2 3-2 1 1V2l-1 1-3-2-3 2-3-2-3 2-3-2zM8 8h8M8 12h8M8 16h5', server: true, engine: 'ocr' },
+  { id: 'poll', t: 'Polls and forms', job: 'Ask the team: a quick poll, a date that works, or a short form, with live results.', icon: 'M3 3v18h18M7 16h3M7 11h7M7 6h11', server: true },
   { id: 'fixtext', t: 'Fix copied text', job: 'Text from a PDF with broken lines, made tidy for a form or email.', icon: 'M4 7V4h16v3M9 20h6M12 4v16' },
 ];
 const CR_SAMPLES = {
@@ -151,13 +153,13 @@ const SHEET_COLS = ['Name', 'Team', 'Signature', 'Time in', 'Time out', 'Email',
 const CR_IDS = ['password', 'qr', ...CR_TOOLS.map(t => t.id)];
 const CR_PDF = ['notice', 'sheet', 'cert', 'cards', 'labels'];
 // The Create page in groups, so 16 tools stay easy to scan.
-const CR_GROUPS = [['For people', ['ooo', 'invite', 'card', 'receipts', 'cards', 'cert', 'background']], ['For the office', ['notice', 'sheet', 'labels', 'qr']],
+const CR_GROUPS = [['For people', ['ooo', 'invite', 'card', 'receipts', 'cards', 'cert', 'background']], ['For the office', ['poll', 'notice', 'sheet', 'labels', 'qr']],
   ['For slides and documents', ['chart', 'timeline', 'fixtext']], ['Accounts', ['password']], ['Coming later', ['diagram', 'signature']]];
 const CR_SOON = {
   diagram: { t: 'Diagram or org chart', job: 'Boxes and lines from a simple list.', icon: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4' },
   signature: { t: 'Email signature', job: 'Your name, role and logo, the company way.', icon: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM6 15c2-3 3-3 4 0s2 3 4 0M16 15h2' },
 };
-const crFromHash = h => { const id = (h || '').startsWith('#create-') ? h.slice(8) : ''; return CR_IDS.includes(id) ? id : null; };
+const crFromHash = h => { const id = (h || '').startsWith('#create-') ? h.slice(8).split('/')[0] : ''; return CR_IDS.includes(id) ? id : null; };
 const CHECKS = [
   { id: 'scam', t: 'Is this message a scam?', rep: 'a suspicious message', job: 'Paste a text, WhatsApp or Teams message.', icon: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM12 7v3M12 13.5h.01' },
   { id: 'email', t: 'Is this email real?', rep: 'a suspicious email', job: 'Drag the email in from Outlook.', icon: 'M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8m10-13-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7m14 12 2 2 4-4', server: true },
@@ -2920,7 +2922,10 @@ class App extends Component {
     const crIn = (obj, set, key, label, attrs = {}) => html`<label key=${key} class="ctl"><span class="cv-seg-label">${label}</span><input id=${`cr-${key}`} class="text-in" autocomplete="off" value=${obj[key]} onInput=${ev => set({ [key]: ev.target.value })} ...${attrs} /></label>`;
     const crBtn = (text, key, label = 'Copy') => html`<button type="button" class=${`btn-go${st.crCopied === key ? ' is-done' : ''}`} onClick=${() => this.crCopy(text, key)}>${st.crCopied === key && html`<${Icon} d=${P.check} size=${16} sw=${2.5} />`}${st.crCopied === key ? 'Copied' : label}</button>`;
     let crPage = null;
-    if (crT && crT.id === 'ooo') {
+    if (crT && crT.id === 'poll') {
+      // Polls and forms (FM-141): its own small app, web/filemill-polls.js.
+      crPage = html`<${Polls} Icon=${Icon} auth=${st.auth} user=${st.user} brand=${st.brand} note=${t => this.note(t)} />`;
+    } else if (crT && crT.id === 'ooo') {
       const o = st.oo, set = x => this.setState({ oo: { ...this.state.oo, ...x } }), r = CR.outOfOffice(o, st.holidays);
       crPage = html`<div class="ck-two">
       <section class="adm-panel ck-input" aria-labelledby="cr-in-h">
@@ -3178,7 +3183,7 @@ class App extends Component {
   <div class="area-head"><div class="wrap area-head-in"><div>
     ${st.crTool && html`<button type="button" class="area-back" onClick=${() => this.openCreate(null)}><${Icon} d="m12 19-7-7 7-7M19 12H5" size=${16} sw=${2.25} />All Create tools</button>`}
     <h1 id="cr-h">${st.crTool === 'password' ? 'Create a password' : st.crTool === 'qr' ? 'Create a QR code' : crT ? crT.t : 'Create'}</h1>
-    <p>${st.crTool === 'password' ? 'Every change makes a new one. Nothing leaves this computer.' : st.crTool === 'qr' ? 'Made on this computer. A plain code that works for good, with no website in between.' : crT ? `${crT.job} ${crT.server ? 'Made on your FileMill server; nothing is kept.' : 'Made on this computer; nothing is sent.'}` : 'Make something new from scratch.'}</p></div></div></div>
+    <p>${st.crTool === 'password' ? 'Every change makes a new one. Nothing leaves this computer.' : st.crTool === 'qr' ? 'Made on this computer. A plain code that works for good, with no website in between.' : crT ? `${crT.job} ${crT.id === 'poll' ? 'Answers stay on your company’s FileMill and are deleted after the poll closes.' : crT.server ? 'Made on your FileMill server; nothing is kept.' : 'Made on this computer; nothing is sent.'}` : 'Make something new from scratch.'}</p></div></div></div>
   <div class="wrap area-main">
     ${signInCard ? html`<div class="card cv-signin">${signInCard}</div>` : !st.crTool || (st.crTool === 'password' && pwOff) || (st.crTool === 'qr' && qrOff) || (CR_TOOLS.some(t => t.id === st.crTool) && !crT) ? html`<div class="cr-groups">
       ${CR_GROUPS.map(([label, ids]) => {

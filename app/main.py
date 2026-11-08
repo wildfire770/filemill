@@ -41,6 +41,7 @@ JOB_ROUTES = ("/api/convert", "/api/tools/", "/api/combine", "/api/preview", "/a
               "/api/check/open", "/api/check/inspect", "/api/check/email", "/api/check/link", "/api/create/")  # fair use per person
 OPEN = {"/api/health", "/api/auth/me", "/api/auth/login", "/api/auth/logout", "/api/metrics", "/api/brand.css", "/api/brand/logo"}
 log = logging.getLogger("filemill")
+GUEST_POLL = re.compile(r"^/api/polls/[a-z0-9]{8}(/answer|/withdraw)?$")  # checked again in the route: the poll must allow guests
 POLL_COOKIE = "filemill_voter"  # sign-in off: one answer per browser (FM-141)
 POLLS_OPEN_MAX = 50  # open polls per person
 
@@ -69,6 +70,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     keys = assistants_mod.Keys(settings.data_dir / "assistants.db") if signin else None
     polls = polls_mod.Polls(settings.data_dir / "polls.db", settings.secret_key.encode() if settings.secret_key else None)
     secrets_store = secret_links.Secrets(settings.data_dir / "secrets.db")
+    polls_mod.KEEP_CAP[0] = store.polls_keep_max()
     mcp_clients: dict[str, str] = {}  # MCP session id → the assistant's name, for "via" in the audit log
     if settings.auth == "trial" and settings.deployed:
         log.warning("FILEMILL_AUTH=trial on a deployed server: anyone with the trial password can sign in under any name")
@@ -94,7 +96,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         request.state.rid = rid
         path = request.url.path
         request.state.user = sessions.read(request.cookies.get(auth.COOKIE)) if sessions else None
-        if sessions and path.startswith("/api/") and path not in OPEN and request.state.user is None:
+        if sessions and path.startswith("/api/") and path not in OPEN and request.state.user is None and not GUEST_POLL.match(path):
             e = errors.sign_in_required()
             return JSONResponse({"detail": e.detail}, status_code=e.status, headers={"X-Request-Id": rid, **SECURITY_HEADERS})
         jobs = request.method == "POST" and path.startswith("/api/")
@@ -205,6 +207,8 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             "offices": [dict(zip(("city", "tz"), o.split("=", 1))) for o in store.values.offices],
             "holidays": list(store.values.holidays),
             "currency": store.values.currency or "$",
+            "polls": {"keep_max": store.polls_keep_max(), "guests": bool(signin and store.values.polls_guests)},
+            "secret_days_max": store.secret_days_max(),
             "ocr_langs": list(ocr.languages()),
             "scan": {"enabled": scanner is not None, "ok": await scanner.ping() if scanner else None},
             "auth": settings.auth,
@@ -393,6 +397,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             sessions.ttl = int(s.session_hours * 3600)
         if history is not None:
             history.days = s.history_days
+        polls_mod.KEEP_CAP[0] = store.polls_keep_max()
 
     def allowed(tool: str | None = None, fmt: str | None = None) -> None:
         """Refuse what an admin turned off (FM-104). Hiding it on the page isn't the protection; this is."""
@@ -427,11 +432,14 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         resp.headers["Cache-Control"] = "no-store"
         return resp
 
-    def the_poll(poll_id: str) -> dict:
+    def the_poll(poll_id: str, request: Request | None = None) -> dict:
         allowed("poll")
         p = polls.get(poll_id)
         if p is None:
             raise errors.FileMillError(404, "That poll isn't here. It may have been deleted, or the link is wrong.")
+        # Without a session (sign-in on), only a poll that allows guests, where an admin lets polls do that.
+        if request is not None and sessions and request.state.user is None and not (p["settings"].get("guests") and store.values.polls_guests):
+            raise errors.sign_in_required()
         return p
 
     def manager_of(request: Request, p: dict) -> bool:
@@ -475,10 +483,10 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         note(request, action="poll", target="create")
         allowed("poll")
         user = request.state.user
-        if user is not None and polls.count_open(user.name) >= POLLS_OPEN_MAX:
-            raise errors.FileMillError(429, f"You have {POLLS_OPEN_MAX} open polls. Close or delete one first.")
+        if user is not None and polls.count_open(user.name) >= store.polls_open_max():
+            raise errors.FileMillError(429, f"You have {store.polls_open_max()} open polls. Close or delete one first.")
         try:
-            clean = polls_mod.clean_poll(await poll_body(request))
+            clean = polls_mod.clean_poll(await poll_body(request), store.polls_keep_max())
             p, key = polls.create(clean, user.name if user else None)
         except polls_mod.PollError as e:
             raise errors.FileMillError(400, str(e))
@@ -500,7 +508,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
 
     @app.get("/api/polls/{poll_id}")
     async def poll_get(request: Request, poll_id: str, v: str = ""):
-        p = the_poll(poll_id)
+        p = the_poll(poll_id, request)
         identity, _, token = poll_identity(request)
         if v and v == f"{p['version']}-{int(polls_mod.is_closed(p))}":
             return with_voter(JSONResponse({"same": True}), token)  # nothing new: the live views ask every few seconds
@@ -508,7 +516,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
 
     @app.post("/api/polls/{poll_id}/answer")
     async def poll_answer(request: Request, poll_id: str):
-        p = the_poll(poll_id)
+        p = the_poll(poll_id, request)
         # Never the poll for anonymous ones: the audit log would say who answered which poll, and when.
         note(request, action="poll", target="answer" if p["settings"]["names"] == "anonymous" else f"answer {poll_id}")
         if polls_mod.is_closed(p):
@@ -530,7 +538,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
 
     @app.post("/api/polls/{poll_id}/withdraw")
     async def poll_withdraw(request: Request, poll_id: str):
-        p = the_poll(poll_id)
+        p = the_poll(poll_id, request)
         note(request, action="poll", target="withdraw")
         if polls_mod.is_closed(p):
             raise errors.FileMillError(409, "This poll has closed, so answers can't be taken back.")
@@ -546,7 +554,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         p = the_poll(poll_id)
         must_manage(request, p)
         try:
-            p = polls.update(p, polls_mod.clean_poll(await poll_body(request)))
+            p = polls.update(p, polls_mod.clean_poll(await poll_body(request), store.polls_keep_max()))
         except polls_mod.PollError as e:
             raise errors.FileMillError(400, str(e))
         identity, _, token = poll_identity(request)
@@ -586,10 +594,11 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         p = the_poll(poll_id)
         must_manage(request, p)
         user = request.state.user
-        if user is not None and polls.count_open(user.name) >= POLLS_OPEN_MAX:
-            raise errors.FileMillError(429, f"You have {POLLS_OPEN_MAX} open polls. Close or delete one first.")
-        body = {k: p[k] for k in ("title", "intro", "thanks", "questions")} | {"settings": {**p["settings"], "closes": None}}
-        new, key = polls.create(polls_mod.clean_poll(body), user.name if user else None, copied_from=p["id"])
+        if user is not None and polls.count_open(user.name) >= store.polls_open_max():
+            raise errors.FileMillError(429, f"You have {store.polls_open_max()} open polls. Close or delete one first.")
+        body = {k: p[k] for k in ("title", "intro", "thanks", "questions")} | {"settings": {**p["settings"], "closes": None,
+                                                                                         "keep_days": min(p["settings"]["keep_days"], store.polls_keep_max())}}
+        new, key = polls.create(polls_mod.clean_poll(body, store.polls_keep_max()), user.name if user else None, copied_from=p["id"])
         identity, _, token = poll_identity(request)
         return with_voter(JSONResponse({**poll_view(request, new, identity, manage=True), "key": key}), token)
 
@@ -602,6 +611,23 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         name = re.sub(r"[^\w .,()-]+", "", p["title"])[:80].strip() or "Poll"
         return Response(polls_mod.to_csv(p, polls.answers(p["id"])), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": content_disposition(f"{name} answers.csv"), "Cache-Control": "no-store"})
+
+    @app.get("/api/admin/polls")
+    async def admin_polls(request: Request):
+        admin_only(request)
+        rows = [{"id": p["id"], "title": p["title"], "owner": p["owner"], "count": p["count"], "created": p["created"],
+                 "closed": polls_mod.is_closed(p), "names": p["settings"]["names"], "guests": p["settings"].get("guests", False),
+                 "delete_after": polls_mod.iso(polls_mod.delete_after(p))} for p in polls.everyone()]
+        return JSONResponse({"polls": rows, "secrets": secrets_store.stats()}, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/admin/polls/{poll_id}/delete")
+    async def admin_poll_delete(request: Request, poll_id: str):
+        note(request, action="poll", target="admin-delete")
+        admin_only(request)
+        if polls.get(poll_id) is None:
+            raise errors.FileMillError(404, "That poll isn't here.")
+        polls.delete(poll_id)
+        return JSONResponse({"ok": True})
 
     @app.get("/p/{poll_id}")
     async def poll_short_link(poll_id: str):
@@ -629,7 +655,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         allowed("secret")
         user = request.state.user
         try:
-            info, key = secrets_store.create(await secret_body(request), user.name if user else None)
+            info, key = secrets_store.create(await secret_body(request), user.name if user else None, store.secret_days_max())
         except secret_links.SecretError as e:
             raise secret_error(e)
         return JSONResponse({**secret_links.public(info), "key": key}, headers={"Cache-Control": "no-store"})

@@ -158,3 +158,13 @@ def test_days_run_out_and_old_notes_are_forgotten(tmp_path):
     assert e.value.status == 410
     assert store.prune(later + timedelta(days=S.KEEP_NOTES_DAYS + 1)) == 1
     assert store.info(info["id"]) is None
+
+
+def test_admin_caps_the_days(app):
+    as_(app, "Ada Admin", "admin-2026")
+    app.post("/api/admin/settings", json={"secret_days_max": 3})
+    as_(app)
+    r = app.post("/api/secrets", json={"ct": CT, "iv": IV, "days": 7})
+    assert r.status_code == 400 and "between 1 and 3" in r.json()["detail"]
+    assert app.get("/api/health").json()["secret_days_max"] == 3
+    assert make(app, days=3)["views_left"] == 5

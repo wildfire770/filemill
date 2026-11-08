@@ -246,6 +246,8 @@ def clean_settings(s, keep_max: int = KEEP_MAX) -> dict:
         "max_answers": _int(s.get("max_answers"), 1, 100_000, None, "The most answers"),
         "threshold": _int(s.get("threshold"), 1, 50, 3 if names == "anonymous" else 1, "The fewest answers before results show"),
         "keep_days": _int(s.get("keep_days"), 1, keep_max, min(KEEP_DEFAULT, keep_max), "How long to keep it"),
+        # Guests can answer without signing in (only where an admin allows it, and only with sign-in on).
+        "guests": bool(s.get("guests")),
     }
 
 
@@ -587,6 +589,19 @@ class Polls:
             out.append(p)
         return out
 
+    def everyone(self) -> list[dict]:
+        """Every poll, for the admin page: titles, owners and counts, never the answers."""
+        self._maybe_prune()
+        with self._db() as db:
+            rows = db.execute("SELECT * FROM polls ORDER BY created DESC LIMIT 1000").fetchall()
+            counts = dict(db.execute("SELECT poll_id, COUNT(*) FROM answers GROUP BY poll_id").fetchall())
+        out = []
+        for r in rows:
+            p = self._poll(r)
+            p["count"] = counts.get(r["id"], 0)
+            out.append(p)
+        return out
+
     def count_open(self, owner: str) -> int:
         return sum(1 for p in self.owned(owner, {}) if not is_closed(p))
 
@@ -734,8 +749,11 @@ def is_closed(p: dict) -> bool:
     return closed_when(p) is not None
 
 
+KEEP_CAP = [KEEP_MAX]  # the admin's ceiling (Admin → Polls & secret links); polls made before a lower one follow it too
+
+
 def delete_after(p: dict, last_day: str | None = None) -> datetime:
-    keep = timedelta(days=p["settings"].get("keep_days") or KEEP_DEFAULT)
+    keep = timedelta(days=min(p["settings"].get("keep_days") or KEEP_DEFAULT, KEEP_CAP[0]))
     c = closed_when(p)
     if c:
         return c + keep

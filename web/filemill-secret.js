@@ -97,7 +97,7 @@ export class SecretLinks extends Component {
     this.setState({ busy: true, err: '' });
     try {
       const sealed = await seal(st.text, st.pass);
-      const d = await call('/api/secrets', { method: 'POST', body: { ct: sealed.ct, iv: sealed.iv, verifier: sealed.verifier, days: st.days, views: st.views, step: st.step, reader_delete: st.readerDel } });
+      const d = await call('/api/secrets', { method: 'POST', body: { ct: sealed.ct, iv: sealed.iv, verifier: sealed.verifier, days: Math.min(st.days, this.props.daysMax || 90), views: st.views, step: st.step, reader_delete: st.readerDel } });
       keep(d.id, d.key);
       const link = `${location.origin}${location.pathname}#create-secret/${d.id}.${sealed.linkKey}`;
       this.setState({ busy: false, made: { ...d, link, pass: st.pass }, text: '', pass: '' });
@@ -146,7 +146,8 @@ export class SecretLinks extends Component {
   maker(props, st) {
     const { Icon } = props, len = [...st.text].length;
     const sw = (label, sub, on, go) => html`<div class="pw-sw"><span><span class="pw-sw-t">${label}</span><span class="muted">${sub}</span></span><button type="button" role="switch" class="adm-sw" aria-checked=${!!on} aria-label=${label} onClick=${go}><span aria-hidden="true"></span></button></div>`;
-    const dayIdx = Math.max(0, DAY_STOPS.indexOf(st.days));
+    const stops = DAY_STOPS.filter(d => d <= (props.daysMax || 90)).concat((props.daysMax || 90) < 90 && !DAY_STOPS.includes(props.daysMax) ? [props.daysMax] : []);
+    const days = Math.min(st.days, stops[stops.length - 1]), dayIdx = Math.max(0, stops.indexOf(days));
     const m = st.made;
     const message = m && `Here’s what you asked for: ${m.link}\nIt works ${m.views_total === 1 ? 'once' : `${m.views_total} times`}, until ${day(m.expires)}, then it deletes itself.${m.passphrase ? ' I’ll send you the passphrase separately.' : ''}`;
     return html`<div class="sl-wrap">
@@ -171,7 +172,7 @@ export class SecretLinks extends Component {
           <div class="sl-under"><button type="button" class="btn-sec small" onClick=${async () => { const v = await this.makePassphrase(); v && this.setState({ text: v }); }}>Make a passphrase for me</button><span class="muted sl-count">${len.toLocaleString('en-US')} characters</span></div>
           <div class="sl-limits" role="group" aria-labelledby="sl-lim-h">
             <h3 id="sl-lim-h" class="cr-h3">Delete it after</h3>
-            <label class="sl-slider"><span>Days</span><input type="range" min="0" max=${DAY_STOPS.length - 1} step="1" value=${dayIdx} aria-valuetext=${plural(st.days, 'day')} onInput=${e => this.setState({ days: DAY_STOPS[Number(e.target.value)] })} /><output class="sl-chip">${plural(st.days, 'day')}</output></label>
+            <label class="sl-slider"><span>Days</span><input type="range" min="0" max=${stops.length - 1} step="1" value=${dayIdx} aria-valuetext=${plural(days, 'day')} onInput=${e => this.setState({ days: stops[Number(e.target.value)] })} /><output class="sl-chip">${plural(days, 'day')}</output></label>
             <label class="sl-slider"><span>Views</span><input type="range" min="1" max="20" step="1" value=${st.views} aria-valuetext=${plural(st.views, 'view')} onInput=${e => this.setState({ views: Number(e.target.value) })} /><output class="sl-chip">${plural(st.views, 'view')}</output></label>
             <span class="muted sl-first">whichever comes first</span>
           </div>

@@ -21,6 +21,7 @@ TOOLS = {
     "combine": "Images → one PDF", "pages": "PDF pages", "split": "Split PDF", "protect": "Protect PDF", "redact": "Redact PDF", "sign": "Sign a PDF", "ocr": "Searchable PDF", "text": "Copy text", "password": "Create a password", "scam": "Is this message a scam?", "open": "Why won’t this file open?", "inspect": "Check a document before sending", "email": "Is this email real?", "link": "Check a link or file", "qr": "Check a QR code", "qrcode": "Create a QR code", "ooo": "Write an out-of-office", "invite": "Make a calendar invite", "fixtext": "Fix copied text", "chart": "Make a chart", "timeline": "Make a timeline", "background": "Meeting background", "notice": "Make a notice", "sheet": "Sign-in and sign-up sheets", "cert": "Certificates", "cards": "Name cards and badges", "labels": "Asset and stock labels", "card": "Business card to a contact", "receipts": "Receipts to an expense pack",
     "pdfcompress": "Compress PDF", "poll": "Polls and forms", "secret": "Share a secret link",
 }
+POLLS_OPEN_MAX, POLLS_KEEP_MAX, SECRET_DAYS_MAX = 50, 365, 90  # FileMill's defaults for the limits below
 FORMATS = ["png", "jpg", "webp", "pdf", "tiff", "gif", "bmp", "ico"]
 # What AI assistants can be offered (FM-101, app/mcp.py). Cut out and Redact need someone drawing on the page; Rename never uploads.
 AI_TOOLS = ["convert", "combine", "crop", "resize", "compress", "clean", "trim", "adjust", "blur", "trace", "pages", "split", "protect", "pdfcompress", "sign", "ocr", "text"]
@@ -68,6 +69,11 @@ class Values:
     # time) and its holidays as dates (an out-of-office skips them when working out the day you're back).
     offices: tuple[str, ...] = ()
     holidays: tuple[str, ...] = ()
+    # Polls and forms (FM-141) and secret links (FM-142). None means FileMill's own default.
+    polls_open_max: int | None = None
+    polls_keep_max: int | None = None
+    polls_guests: bool = False
+    secret_days_max: int | None = None
 
 
 def check(raw: dict) -> Values:
@@ -174,6 +180,10 @@ def check(raw: dict) -> Values:
         pw_symbol=bool(raw.get("pw_symbol")), pw_phrase=bool(raw.get("pw_phrase", True)),
         company_domains=domains(raw.get("company_domains")),
         offices=offices(raw.get("offices")), holidays=holidays(raw.get("holidays")),
+        polls_open_max=ints("polls_open_max", 1, 500, "Open polls per person"),
+        polls_keep_max=ints("polls_keep_max", 1, 365, "The longest a poll is kept"),
+        polls_guests=bool(raw.get("polls_guests")),
+        secret_days_max=ints("secret_days_max", 1, 90, "The longest a secret link lasts"),
     )
 
 
@@ -227,6 +237,15 @@ class AdminSettings:
             self.effective = self._apply(self.values)
         return self.values
 
+    def polls_open_max(self) -> int:
+        return self.values.polls_open_max or POLLS_OPEN_MAX
+
+    def polls_keep_max(self) -> int:
+        return self.values.polls_keep_max or POLLS_KEEP_MAX
+
+    def secret_days_max(self) -> int:
+        return self.values.secret_days_max or SECRET_DAYS_MAX
+
     def tool_off(self, tool: str) -> bool:
         return tool in self.values.disabled_tools
 
@@ -260,7 +279,8 @@ class AdminSettings:
                           "user_jobs_at_once": e.user_jobs_at_once, "user_jobs_per_min": e.user_jobs_per_min},
             "defaults": {"max_mb": b.max_mb, "ttl_min": b.ttl_min, "history_days": b.history_days, "session_hours": b.session_hours,
                          "editor_url": b.editor_url, "editor_label": b.editor_label,
-                         "user_jobs_at_once": b.user_jobs_at_once, "user_jobs_per_min": b.user_jobs_per_min},
+                         "user_jobs_at_once": b.user_jobs_at_once, "user_jobs_per_min": b.user_jobs_per_min,
+                         "polls_open_max": POLLS_OPEN_MAX, "polls_keep_max": POLLS_KEEP_MAX, "secret_days_max": SECRET_DAYS_MAX},
             "tools": [{"id": k, "label": t} for k, t in TOOLS.items()], "formats": FORMATS, "customised": self.customised,
             "assistant_tools": [{"id": k, "label": "Convert" if k == "convert" else TOOLS[k]} for k in AI_TOOLS],
         }

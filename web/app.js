@@ -106,8 +106,8 @@ const ED_OPTS = { compress: 'How small?', pdfcompress: 'How small?', resize: 'Ho
 const ADM = [['overview', 'Overview', 'Is FileMill healthy, and is it worth it?'], ['tools', 'Tools & formats', 'What staff can use.'],
   ['files', 'Files & privacy', 'How big files can be, and how long anything is kept.'], ['people', 'People & limits', 'Sign-in, fair use and notices.'],
   ['pw', 'Passwords', 'Rules for “Create a password”. Staff see them as a note above the options.'], ['ai', 'AI assistants', 'Off unless you turn it on.'], ['brand', 'Branding', 'How FileMill looks to your staff.'],
-  ['usage', 'Usage & savings', 'Who uses what, and what it saves.'], ['audit', 'Audit log', 'Every job, in plain sentences. Files themselves aren’t kept.']];
-const ADM_SETTINGS = ['tools', 'files', 'people', 'pw', 'ai', 'usage'];
+  ['usage', 'Usage & savings', 'Who uses what, and what it saves.'], ['polls', 'Polls & secret links', 'Limits, guests, and every poll on this FileMill.'], ['audit', 'Audit log', 'Every job, in plain sentences. Files themselves aren’t kept.']];
+const ADM_SETTINGS = ['tools', 'files', 'people', 'pw', 'ai', 'usage', 'polls'];
 const ago = ts => { const m = Math.max(0, (Date.now() - new Date(ts).getTime()) / 60000);
   return m < 2 ? 'just now' : m < 60 ? `${Math.round(m)} minutes ago` : m < 1440 ? `${Math.round(m / 60)} hour${Math.round(m / 60) === 1 ? '' : 's'} ago` : m < 2 * 1440 ? 'yesterday' : m < 60 * 1440 ? `${Math.round(m / 1440)} days ago` : `${Math.round(m / 43200)} months ago`; };
 // The settings form compared with what's saved, so the save bar knows what changed. Empty and null both mean "the default".
@@ -232,7 +232,7 @@ class App extends Component {
     this.setState({ engines: s.engines || {}, ocrLangsAll: s.ocrLangs || [], ocrLangs: (s.ocrLangs || []).includes('eng') ? ['eng'] : (s.ocrLangs || []).slice(0, 1) });
     let me = { user: null, history: false };
     if (s.auth !== 'off') { try { me = await E.getJSON(`${API}/api/auth/me`); } catch (e) {} }
-    this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants, notice: s.notice || null, scan: s.scan || null, pwRules: s.passwordRules || null, offices: s.offices || [], holidays: s.holidays || [], currency: s.currency || '$' });
+    this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants, notice: s.notice || null, scan: s.scan || null, pwRules: s.passwordRules || null, offices: s.offices || [], holidays: s.holidays || [], currency: s.currency || '$', pollCfg: s.polls || { keepMax: 365, guests: false }, secretDaysMax: s.secretDaysMax || 90 });
     if (this.state.crTool === 'password') this.pwMake();
     if (this.state.crTool === 'background') this.bgDraw();
     if (CR_PDF.includes(this.state.crTool) && this.state.mode === 'server') this.pdfPreview(this.state.crTool);
@@ -395,11 +395,16 @@ class App extends Component {
       if (!st.admSet || !this.adminDirty()) jobs.push(get('/api/admin/settings').then(d => { if (!this.adminDirty()) this.settingsLoaded(d, this.state.stMsg); else this.setState({ admSet: { ...d, values: this.state.admSet.values } }); }));
       if (['overview', 'tools', 'usage'].includes(sec) && st.hasHistory) jobs.push(get(`/api/admin/usage?days=${sec === 'usage' ? st.adDays : 30}`).then(d => req === this.adReq && this.setState({ admUse: d })));
       if (sec === 'audit') jobs.push(get('/api/admin/audit').then(d => req === this.adReq && this.setState({ admAudit: d.rows })), get('/api/admin/reports').then(d => req === this.adReq && this.setState({ admReports: d.reports })));
+      if (sec === 'polls') jobs.push(get('/api/admin/polls').then(d => req === this.adReq && this.setState({ admPolls: d, admPollDel: null })));
       if (sec === 'brand') jobs.push(get('/api/admin/branding').then(d => { if (req === this.adReq) { this.setState({ adTab: 'branding' }); this.brandLoaded(d); } }));
       if (sec === 'pw') jobs.push(PW.loadWords(API ? `${API}/` : '').then(() => this.forceUpdate()));
       if (sec === 'ai' && st.auth !== 'off') jobs.push(get('/api/admin/assistants').then(d => req === this.adReq && this.setState({ aiAll: d.keys, aiAllConfirm: false })));
       await Promise.all(jobs);
     } catch (e) { if (req === this.adReq) this.setState({ adErr: e.message }); }
+  }
+  async adminPollDelete(id) {
+    try { await E.postJSON(`${API}/api/admin/polls/${id}/delete`, {}); this.note('Deleted the poll and its answers.'); this.loadAdmin('polls'); }
+    catch (e) { this.setState({ adErr: e.message, admPollDel: null }); }
   }
   adminDirty() { const s = this.state; return !!(s.admSet && s.stEdit) && Object.keys(s.stEdit).filter(k => !sameSetting(s.stEdit[k], s.admSet.values[k])).length; }
   settingsLoaded(d, msg = '') { this.setState({ admSet: d, stEdit: { ...d.values }, stMsg: msg, aiOn: !!d.values.assistants && this.state.auth !== 'off' }); }
@@ -2926,10 +2931,10 @@ class App extends Component {
     let crPage = null;
     if (crT && crT.id === 'poll') {
       // Polls and forms (FM-141): its own small app, web/filemill-polls.js.
-      crPage = html`<${Polls} Icon=${Icon} auth=${st.auth} user=${st.user} brand=${st.brand} note=${t => this.note(t)} />`;
+      crPage = html`<${Polls} Icon=${Icon} auth=${st.auth} user=${st.user} brand=${st.brand} cfg=${st.pollCfg} note=${t => this.note(t)} onSignIn=${() => this.setState({ pollSignIn: true })} />`;
     } else if (crT && crT.id === 'secret') {
       // Share a secret link (FM-142): encrypted here, web/filemill-secret.js.
-      crPage = html`<${SecretLinks} Icon=${Icon} note=${t => this.note(t)} />`;
+      crPage = html`<${SecretLinks} Icon=${Icon} daysMax=${st.secretDaysMax || 90} note=${t => this.note(t)} />`;
     } else if (crT && crT.id === 'ooo') {
       const o = st.oo, set = x => this.setState({ oo: { ...this.state.oo, ...x } }), r = CR.outOfOffice(o, st.holidays);
       crPage = html`<div class="ck-two">
@@ -3190,7 +3195,7 @@ class App extends Component {
     <h1 id="cr-h">${st.crTool === 'password' ? 'Create a password' : st.crTool === 'qr' ? 'Create a QR code' : crT ? crT.t : 'Create'}</h1>
     <p>${st.crTool === 'password' ? 'Every change makes a new one. Nothing leaves this computer.' : st.crTool === 'qr' ? 'Made on this computer. A plain code that works for good, with no website in between.' : crT ? `${crT.job} ${crT.id === 'poll' ? 'Answers stay on your company’s FileMill and are deleted after the poll closes.' : crT.id === 'secret' ? 'Scrambled on this computer first: FileMill only ever holds a copy it can’t read.' : crT.server ? 'Made on your FileMill server; nothing is kept.' : 'Made on this computer; nothing is sent.'}` : 'Make something new from scratch.'}</p></div></div></div>
   <div class="wrap area-main">
-    ${signInCard ? html`<div class="card cv-signin">${signInCard}</div>` : !st.crTool || (st.crTool === 'password' && pwOff) || (st.crTool === 'qr' && qrOff) || (CR_TOOLS.some(t => t.id === st.crTool) && !crT) ? html`<div class="cr-groups">
+    ${signInCard && !(st.crTool === 'poll' && /^#create-poll\/[a-z0-9]{8}$/.test(location.hash) && !st.pollSignIn) ? html`<div class="card cv-signin">${signInCard}</div>` : !st.crTool || (st.crTool === 'password' && pwOff) || (st.crTool === 'qr' && qrOff) || (CR_TOOLS.some(t => t.id === st.crTool) && !crT) ? html`<div class="cr-groups">
       ${CR_GROUPS.map(([label, ids]) => {
         const tiles = ids.map(id => crTile(id)).filter(Boolean);
         return tiles.length ? html`<section key=${label} class="cr-group" aria-label=${label}><h2 class="cr-group-h">${label}</h2><div class="cr-grid">${tiles}</div></section>` : null;
@@ -3460,6 +3465,22 @@ class App extends Component {
         <div class="adm-row"><div class="adm-row-text"><label for="f-notice">Notice for everyone</label><span>${se.notice ? 'Shows at the top of every page until you clear it. People can hide it for themselves.' : 'No notice. Use it for things like an upgrade tonight.'}</span></div>
           <input id="f-notice" class="text-in adm-notice" type="text" maxlength="200" placeholder="e.g. FileMill is being upgraded tonight, 18:00 to 18:30." value=${se.notice ?? ''} onInput=${e => setSE({ notice: e.target.value })} /></div>
       </section>`
+    : sec === 'polls' ? html`<section class="adm-panel adm-list" aria-label="Polls and secret links">
+        ${numRow('polls_open_max', 'Open polls per person', 'polls', 1, 500, n => `Someone with ${n} open poll${n === 1 ? '' : 's'} closes or deletes one before making another.`)}
+        ${numRow('polls_keep_max', 'Keep polls for at most', 'days', 1, 365, n => `A poll and its answers are deleted at most ${n} days after it closes, whatever its maker chose.`)}
+        ${AS.auth !== 'off' && swRow('polls_guests', 'Guests can answer polls', 'A poll’s maker can let people answer without signing in, for visitors in a meeting room. They still need to reach FileMill.', 'Everyone signs in to answer.')}
+        ${numRow('secret_days_max', 'Secret links last at most', 'days', 1, 90, n => `A secret link is deleted after ${n} day${n === 1 ? '' : 's'} at the latest, or sooner once it’s been opened.`)}
+      </section>
+      ${(() => { const d = st.admPolls; if (!d) return html`<p class="muted">Loading…</p>`;
+        return html`<section class="adm-panel" aria-labelledby="ap-h"><div class="adm-h"><h3 id="ap-h">Every poll</h3><span class="muted">${d.polls.length} poll${d.polls.length === 1 ? '' : 's'} · ${d.secrets.live} secret link${d.secrets.live === 1 ? '' : 's'} waiting to be opened</span></div>
+          ${!d.polls.length ? html`<p class="muted">No polls yet.</p>` : html`<div class="adm-polls" role="table" aria-label="Every poll">
+            <div class="adm-polls-row is-head" role="row"><span role="columnheader">Poll</span><span role="columnheader">Made by</span><span role="columnheader">Answers</span><span role="columnheader">Deleted after</span><span role="columnheader"></span></div>
+            ${d.polls.map(p => html`<div key=${p.id} class="adm-polls-row" role="row">
+              <span role="cell"><strong>${p.title}</strong><span class="muted"> · ${p.closed ? 'closed' : 'open'}${p.names === 'anonymous' ? ' · anonymous' : ''}${p.guests ? ' · guests' : ''}</span></span>
+              <span role="cell">${p.owner || '–'}</span><span role="cell">${p.count}</span><span role="cell">${new Date(p.delete_after).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+              <span role="cell">${st.admPollDel === p.id ? html`<span class="adm-polls-del"><button type="button" class="chip is-danger-fill" onClick=${() => this.adminPollDelete(p.id)}>Delete</button><button type="button" class="chip" onClick=${() => this.setState({ admPollDel: null })}>Keep</button></span>`
+                : html`<button type="button" class="link-btn is-danger" aria-label=${`Delete the poll ${p.title}`} onClick=${() => this.setState({ admPollDel: p.id })}>Delete</button>`}</span></div>`)}</div>`}
+          <p class="muted adm-small">Admins see each poll’s title, maker and count, never the answers. Secret links can’t be read by anyone but the person they were sent to.</p></section>`; })()}`
     : sec === 'pw' ? pwAdmin
     : sec === 'ai' ? aiAdmin
     : sec === 'brand' ? (brandForm || html`<p class="muted">Loading…</p>`)

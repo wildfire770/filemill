@@ -120,6 +120,7 @@ The [backlog](backlog.md) is what we're building; this page is what we *might* b
 | IK-176 | **"What does this error mean?"** (Check) | Brainstorm 2026-11-07. Drop a screenshot of an error: FileMill reads it (OCR, FM-112) and matches it against a built-in list of common Outlook, Teams, OneDrive, printer and VPN errors, with a plain fix. Admins add their own. No match → Report to IT with the error text already typed. | M | new |
 | IK-177 | **"What does this photo give away?"** (Check) | Brainstorm 2026-11-07. Before posting or sending a photo: a pin on a built-in offline map ("taken near Bristol, 14 Oct, 8:12 am, on an iPhone 15"), faces and readable text (screens, badges, whiteboards) outlined, then one click to strip and blur. Map and place names shipped in the image, no outbound calls. | M | new |
 | IK-178 | **"Find a time" poll** (Create; grew into polls and forms) | Brainstorm 2026-11-07. A Doodle-style poll inside the company: pick some slots, share a link, people tick what works, the best slot becomes a calendar invite (FM-129). Polls expire after the last slot. | M | → FM-141 |
+| IK-179 | **Q&A with upvotes** (polls) | From the polls research (Slido). In a meeting or town hall, people send questions (named or anonymous), upvote each other's, and the host marks them answered; present mode shows the top ones. Needs many entries per person, so a table of its own beside polls, and moderation (hold questions until the host lets them through). | M | new |
 
 ## By file type
 

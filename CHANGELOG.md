@@ -12,6 +12,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - **Polls: present mode.** One button turns a poll into a full-screen display for a meeting: a question at a time, the QR code and short link always in view, and results that grow as people answer. Hide results while people vote (H), move with the arrow keys, Esc to close.
 - **Polls: the best date becomes a calendar invite** (.ics) in one click, and **Print or save as PDF** prints the results with the title, answer count and privacy line.
 - A calendar invite can now be a whole-day event.
+- **Admin → Polls & secret links:** limits for open polls per person, how long polls are kept and how long secret links last; whether guests may answer polls without signing in; and a list of every poll (never its answers) with Delete.
+- **Guests can answer polls** without signing in, for visitors in a meeting room, when both an admin and the poll's maker allow it.
 
 #### Fixed
 - Poll answers saved as CSV kept the order they came in even when several arrived in the same second.

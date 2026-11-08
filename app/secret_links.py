@@ -122,7 +122,7 @@ class Secrets:
 
     # -- making
 
-    def create(self, body: dict, owner: str | None) -> tuple[dict, str]:
+    def create(self, body: dict, owner: str | None, days_max: int = DAYS_MAX) -> tuple[dict, str]:
         ct, iv = str(body.get("ct") or ""), str(body.get("iv") or "")
         if not ct or not iv:
             raise SecretError("Type the secret first.")
@@ -133,7 +133,7 @@ class Secrets:
         verifier = body.get("verifier") or None
         if verifier is not None and (not isinstance(verifier, str) or not re.fullmatch(r"[0-9a-f]{64}", verifier)):
             raise SecretError("The passphrase check didn't arrive in one piece. Try again.")
-        days = _int(body.get("days"), 1, DAYS_MAX, DAYS_DEFAULT, "Days")
+        days = _int(body.get("days"), 1, days_max, min(DAYS_DEFAULT, days_max), "Days")
         views = _int(body.get("views"), 1, VIEWS_MAX, VIEWS_DEFAULT, "Views")
         sid, key, t = secrets.token_urlsafe(16), secrets.token_urlsafe(18), now()
         with self._lock, self._db() as db:
@@ -214,6 +214,13 @@ class Secrets:
         return [{"id": r["id"], "created": r["created"], "expires": r["expires"], "views_total": r["views_total"], "views_left": r["views_left"],
                  "opened": r["views_total"] - r["views_left"], "passphrase": r["verifier"] is not None or r["gone_why"] == "wrong",
                  "gone": r["gone"], "gone_why": r["gone_why"]} for r in sorted(rows, key=lambda r: r["created"], reverse=True)]
+
+    def stats(self) -> dict:
+        """For the admin page: how many links are waiting and how many went, never what they hold."""
+        with self._db() as db:
+            live, gone = db.execute("SELECT SUM(gone IS NULL), SUM(gone IS NOT NULL) FROM secrets").fetchone()
+            people = db.execute("SELECT COUNT(DISTINCT owner) FROM secrets WHERE owner IS NOT NULL AND gone IS NULL").fetchone()[0]
+        return {"live": live or 0, "gone": gone or 0, "people": people or 0}
 
     # -- tidying
 

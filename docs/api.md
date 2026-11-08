@@ -233,6 +233,11 @@ Question types and their answers: `single` (an option id, or `{other}`), `multi`
 `private`, `anonymous`), `results` (`always`, `after_vote`, `after_close`, `owner`), `change`, `closes` (ISO time),
 `max_answers`, `threshold` (anonymous polls show nothing, to anyone, below it; default 3), `keep_days`.
 
+Admins: `GET /api/admin/polls` lists every poll (title, maker, count, delete date; never answers) with secret-link
+counts; `POST /api/admin/polls/{id}/delete`. Admin settings `polls_open_max` (default 50), `polls_keep_max` (365),
+`polls_guests` (off) and `secret_days_max` (90). With `polls_guests` on and a poll's `guests` setting on, its page and
+answering work without signing in (`GET /api/polls/{id}`, `/answer`, `/withdraw`); a guest is one browser, like sign-in off.
+
 Anonymous polls keep no name and no time (only the day), and store the voter as an HMAC with the server's secret, so
 the database can't say who answered what; the audit log records "answer" without the poll.
 

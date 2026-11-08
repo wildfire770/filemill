@@ -441,3 +441,62 @@ def test_csv_guards_against_formulas():
     rows = [{"name": "Sam", "day": "2026-11-07", "ts": "2026-11-07T10:00:00Z", "answers": json.dumps({"q1": "=HYPERLINK(\"x\")"})}]
     out = P.to_csv(p, rows)
     assert "'=SUM(A1)" in out and "'=HYPERLINK" in out
+
+
+# ---- Batch 3: admin limits, the admin list, guests ------------------------------------------------------------------
+
+def admin(c):
+    as_(c, "Ada Admin", "admin-2026")
+
+
+def test_admin_limits_open_polls_and_keep_days(app):
+    admin(app)
+    assert app.post("/api/admin/settings", json={"polls_open_max": 1, "polls_keep_max": 7}).status_code == 200
+    as_(app, "Sam")
+    make(app, keep_days=7)
+    r = app.post("/api/polls", json=LUNCH)
+    assert r.status_code == 429 and "1 open polls" in r.json()["detail"]
+    as_(app, "Jo")
+    r = app.post("/api/polls", json={**LUNCH, "settings": {"keep_days": 30}})
+    assert r.status_code == 400 and "between 1 and 7" in r.json()["detail"]
+    assert app.get("/api/health").json()["polls"]["keep_max"] == 7
+
+
+def test_admins_see_every_poll_and_can_delete_one(app):
+    as_(app, "Sam")
+    v = make(app)
+    answer(app, v["poll"]["id"], {"q1": opt(v, "Pizza")})
+    as_(app, "Jo")
+    assert app.get("/api/admin/polls").status_code == 403
+    admin(app)
+    d = app.get("/api/admin/polls").json()
+    row = next(p for p in d["polls"] if p["id"] == v["poll"]["id"])
+    assert (row["title"], row["owner"], row["count"]) == ("Friday lunch", "Sam", 1) and "questions" not in row
+    assert d["secrets"] == {"live": 0, "gone": 0, "people": 0}
+    assert app.post(f"/api/admin/polls/{v['poll']['id']}/delete").json() == {"ok": True}
+    assert app.get(f"/api/polls/{v['poll']['id']}").status_code == 404
+
+
+def test_guests_answer_only_when_the_poll_and_an_admin_allow_it(app):
+    as_(app, "Ada")
+    v = make(app, guests=True, names="public", results="always")
+    pid = v["poll"]["id"]
+    app.post("/api/auth/logout")
+    r = app.get(f"/api/polls/{pid}")
+    assert r.status_code == 401  # the admin hasn't allowed guests yet
+    admin(app)
+    app.post("/api/admin/settings", json={"polls_guests": True})
+    app.post("/api/auth/logout")
+    r = app.get(f"/api/polls/{pid}")
+    assert r.status_code == 200 and not r.json()["manage"]
+    r = answer(app, pid, {"q1": opt(v, "Sushi")}, name="Visitor Vi")
+    assert r.status_code == 200 and r.json()["results"]["people"] == ["Visitor Vi"]
+    # Everything else still needs a sign-in.
+    assert app.post("/api/polls", json=LUNCH).status_code == 401
+    assert app.post(f"/api/polls/{pid}/close", json={}).status_code == 401
+    assert app.post("/api/polls/mine", json={}).status_code == 401
+    # A poll that doesn't allow guests stays closed to them.
+    as_(app, "Ada")
+    other = make(app)["poll"]["id"]
+    app.post("/api/auth/logout")
+    assert app.get(f"/api/polls/{other}").status_code == 401

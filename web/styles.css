@@ -1505,6 +1505,14 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .pl-best { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--okTint); font-size: 15px; }
 .pl-best .btn-go { display: inline-flex; align-items: center; gap: 8px; }
 .pl-print-head { display: none; }
+.adm-polls { display: flex; flex-direction: column; gap: 4px; }
+.adm-polls-row { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr) 80px 120px 150px; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
+.adm-polls-row:not(.is-head):nth-child(even) { background: var(--color-base-200); }
+.adm-polls-row.is-head { font-size: 12px; font-weight: 800; color: var(--muted); }
+.adm-polls-row [role="cell"]:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-polls-row [role="cell"]:last-child { justify-self: end; }
+.adm-polls-del { display: flex; gap: 6px; }
+.adm-polls-del .chip { min-height: 32px; }
 
 /* Present mode (polls batch 2): the whole screen, a question at a time, the code to scan always in view. */
 html.pl-presenting { overflow: hidden; }

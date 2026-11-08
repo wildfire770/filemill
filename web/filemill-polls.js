@@ -64,7 +64,7 @@ export function newQuestion(type) {
   return q;
 }
 const withQ = (type, o) => ({ ...newQuestion(type), ...o });
-const SETTINGS = { names: 'private', results: 'after_vote', change: true, closes: null, max_answers: '', threshold: '', keep_days: 30 };
+const SETTINGS = { names: 'private', results: 'after_vote', change: true, closes: null, max_answers: '', threshold: '', keep_days: 30, guests: false };
 
 // Starters: the jobs people make polls for. Each fills the builder; nothing is made until "Publish".
 export const STARTERS = [
@@ -342,7 +342,10 @@ export class Polls extends Component {
         this.timer = setInterval(() => { this.tick++; if (document.visibilityState !== 'hidden' && this.state.route.view === 'poll' && (this.state.present || this.tick % 2 === 0)) this.load(id); }, 2000);
       }
       this.setState(st);
-    } catch (e) { this.setState({ err: e.message, data: first ? null : this.state.data }); }
+    } catch (e) {
+      if (e.status === 401 && this.props.onSignIn) return this.props.onSignIn();
+      this.setState({ err: e.message, data: first ? null : this.state.data });
+    }
   }
 
   // -- builder
@@ -434,6 +437,7 @@ export class Polls extends Component {
   // ---- The builder
   builder(props, st, err) {
     const { Icon } = props, d = st.draft, s = d.settings, editing = st.route.view === 'edit', answered = editing && st.data && st.data.poll.count > 0;
+    const cfg = props.cfg || { keepMax: 365, guests: false }, keepMax = cfg.keepMax || 365;
     const locked = answered;  // questions can't change shape once people have answered
     const sw = (label, sub, on, go, dis) => html`<div class="pw-sw"><span><span class="pw-sw-t">${label}</span>${sub && html`<span class="muted">${sub}</span>`}</span><button type="button" role="switch" class="adm-sw" aria-checked=${!!on} aria-label=${label} disabled=${dis} onClick=${go}><span aria-hidden="true"></span></button></div>`;
     const seg = (label, list, cur, go) => html`<div role="radiogroup" aria-label=${label} class="cv-seg">${list.map(([v, t]) => html`<button key=${v} type="button" role="radio" aria-checked=${cur === v} class=${cur === v ? 'is-on' : ''} onClick=${() => go(v)}>${t}</button>`)}</div>`;
@@ -508,12 +512,14 @@ export class Polls extends Component {
             <span class="muted pl-hint">So a small team’s answers can’t be worked out. 3 is the least most survey tools allow; 5 is safer.</span>`}
           <div class="ctl"><span class="cv-seg-label">Who sees the results</span>${seg('Who sees the results', RESULTS, s.results, v => this.setS({ results: v }))}<span class="muted pl-hint">You always see them.</span></div>
           ${sw('People can change their answer', 'Until the poll closes.', s.change, () => this.setS({ change: !s.change }))}
+          ${cfg.guests && sw('Guests can answer without signing in', 'For visitors in a meeting room. Each browser answers once, and guests type their name if the poll shows names.', s.guests, () => this.setS({ guests: !s.guests }))}
           <div class="ctl"><span class="cv-seg-label">Closes</span>${seg('Closes', [['never', 'When I close it'], ['at', 'At a time'], ['count', 'After a number of answers']], s.closes ? 'at' : s.max_answers ? 'count' : st.closeMode || 'never',
               v => { this.setState({ closeMode: v }); this.setS(v === 'never' ? { closes: null, max_answers: '' } : v === 'at' ? { max_answers: '', closes: s.closes || new Date(Date.now() + 7 * 864e5).toISOString() } : { closes: null, max_answers: s.max_answers || 20 }); })}</div>
           ${s.closes && html`<label class="ctl pl-ctl-s"><span class="cv-seg-label">Closes at</span><input class="text-in" type="datetime-local" value=${closesLocal} onInput=${e => e.target.value && this.setS({ closes: new Date(e.target.value).toISOString() })} /></label>`}
           ${!s.closes && (s.max_answers || st.closeMode === 'count') && html`<label class="ctl pl-ctl-s"><span class="cv-seg-label">Close after this many answers</span><input class="text-in" type="number" min="1" value=${s.max_answers} onInput=${e => this.setS({ max_answers: e.target.value })} /></label>`}
           <label class="ctl pl-ctl-s"><span class="cv-seg-label">Delete it and its answers</span><select class="text-in" value=${String(s.keep_days)} onChange=${e => this.setS({ keep_days: Number(e.target.value) })}>
-            ${[[7, '7 days after it closes'], [30, '30 days after it closes'], [90, '90 days after it closes'], [365, 'A year after it closes']].map(([v, t]) => html`<option key=${v} value=${String(v)}>${t}</option>`)}</select></label>
+            ${[[7, '7 days after it closes'], [30, '30 days after it closes'], [90, '90 days after it closes'], [365, 'A year after it closes'], [keepMax, `${keepMax} days after it closes (the longest allowed here)`]]
+              .filter(([v], i, a) => v <= keepMax && a.findIndex(x => x[0] === v) === i).map(([v, t]) => html`<option key=${v} value=${String(v)}>${t}</option>`)}</select></label>
           <span class="muted pl-hint">A poll that never closes is deleted that long after its last answer.</span>
           <label class="ctl"><span class="cv-seg-label">Thank-you message (optional)</span><input class="text-in" type="text" maxlength="500" placeholder="Thanks, your answer is in." value=${d.thanks} onInput=${e => this.setDraft(x => ({ ...x, thanks: e.target.value }))} /></label>
         </section>
@@ -552,6 +558,7 @@ export class Polls extends Component {
       <div class="pl-top-l"><a class="area-back pl-back" href="#create-poll"><${Icon} d="m12 19-7-7 7-7M19 12H5" size=${16} sw=${2.25} />Your polls</a>
         <h2 class="pl-top-t">${p.title}</h2>
         <p class="muted pl-top-s"><span class=${`adm-tag${closed ? '' : ' is-ok'}`}>${closed ? 'Closed' : 'Open'}</span> ${plural(p.count, 'answer')}${p.owner ? ` · made by ${p.owner}` : ''}${!closed && s.closes ? ` · closes ${when(s.closes)}` : ''}${closed && p.closed_at ? ` · closed ${shortDay(p.closed_at)}` : ''}${d.manage ? ` · deleted after ${shortDay(p.delete_after)}` : ''}</p></div>
+      ${!props.user && props.auth !== 'off' && html`<span class="adm-tag">Answering as a guest</span>`}
       ${d.manage && html`<div class="pl-top-r">
         <button type="button" class="btn-go small" id="pl-present" onClick=${() => this.startPresent()}><${Icon} d="M2 3h20M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3M7 21l5-5 5 5" size=${18} sw=${2.25} />Present</button>
         <button type="button" class="btn-sec small" onClick=${() => this.go(`${p.id}/edit`)}>Edit</button>
@@ -667,7 +674,7 @@ export class Polls extends Component {
   answer(d, st, Icon, props) {
     const p = d.poll, s = p.settings, closed = p.closed;
     const done = d.mine && !st.answering;
-    const needName = props.auth === 'off' && s.names !== 'anonymous';
+    const needName = (props.auth === 'off' || !props.user) && s.names !== 'anonymous';
     if (done || closed) {
       return html`<div class="pl-done">
         <div class="adm-panel pl-thanks" role="status">${done ? html`<span class="pl-tick" aria-hidden="true"><${Icon} d="M20 6 9 17l-5-5" size=${26} sw=${3} /></span><div><strong>${p.thanks || 'Thanks, your answer is in.'}</strong>

@@ -2,7 +2,7 @@
 
 For IT teams putting FileMill on a company server. FileMill is one container. Optionally, ClamAV runs as a second container.
 
-**What it keeps:** uploads and results are temporary (deleted about an hour after they're made). With sign-in on, FileMill also keeps a small `/data` folder: the job history for "Your recent jobs" and the admin views (`history.db`, 30 days by default, never file names), and any branding an admin saved on the page (`branding.json`, `brand-logo.png`). Mount a volume there (the compose file below does) and include it in backups if you want to keep that history and branding; without it they're lost when the container is replaced, and FileMill falls back to the `FILEMILL_BRAND_*` defaults.
+**What it keeps:** uploads and results are temporary (deleted about an hour after they're made). With sign-in on, FileMill also keeps a small `/data` folder: the job history for "Your recent jobs" and the admin views (`history.db`, 30 days by default, never file names), and any branding an admin saved on the page (`branding.json`, `brand-logo.png`). Whether sign-in is on or not, it also holds polls and their answers (`polls.db`, deleted after each poll closes; 30 days by default) and secret links (`secrets.db`: only scrambled copies FileMill can't read, deleted once used up). Mount a volume there (the compose file below does) and include it in backups if you want to keep that history and branding; without it they're lost when the container is replaced, and FileMill falls back to the `FILEMILL_BRAND_*` defaults.
 
 ## 1. Try it (one command)
 

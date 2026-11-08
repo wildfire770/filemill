@@ -18,7 +18,9 @@ FileMill is a single FastAPI service that serves a one-page front end and a smal
  │ filemill-qr.js      QR codes     │       │ Check: checks.py, inspect_doc.py,             │
  │ filemill-create.js  text, .ics   │       │        email_check.py, file_check.py          │
  │ filemill-picture.js charts, pics │       │ Create: create_pdf.py, card_read.py,          │
- │ vendor/ Preact + htm, QR libs    │       │         receipt_read.py   (fonts/: Sora TTF)  │
+ │ filemill-polls.js + pollviz.js   │       │         receipt_read.py   (fonts/: Sora TTF)  │
+ │ filemill-secret.js secret links  │       │ polls.py (polls.db), secret_links.py          │
+ │ vendor/ Preact + htm, QR libs    │       │         (secrets.db), both in the data folder │
  └──────────────────────────────────┘       │ storage.py temp dirs + TTL   config/errors.py │
                                             └───────────────────────────────────────────────┘
 ```

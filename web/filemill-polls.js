@@ -500,12 +500,12 @@ export class Polls extends Component {
           <label class="ctl"><span class="cv-seg-label">Introduction (optional)</span><textarea class="text-in" rows="2" maxlength="2000" placeholder="Why you’re asking, and by when" value=${d.intro} onInput=${e => this.setDraft(x => ({ ...x, intro: e.target.value }))}></textarea></label>
         </section>
         ${d.questions.map(editor)}
-        ${!locked && html`<div class="pl-addq">${st.adding ? html`<section class="adm-panel" aria-labelledby="pl-types-h"><div class="pl-sec-head"><h3 id="pl-types-h" class="cr-h3">Add a question</h3><button type="button" class="link-btn" onClick=${() => this.setState({ adding: false })}>Cancel</button></div>
+        ${!locked && html`<div class="pl-addq">${st.adding ? html`<section class="adm-panel" aria-labelledby="pl-types-h"><div class="pl-sec-head"><h2 id="pl-types-h" class="cr-h3">Add a question</h2><button type="button" class="link-btn" onClick=${() => this.setState({ adding: false })}>Cancel</button></div>
             <div class="pl-types">${TYPES.map(t => html`<button key=${t.id} type="button" class="pl-type" onClick=${() => { this.setDraft(x => ({ ...x, questions: [...x.questions, newQuestion(t.id)] })); this.setState({ adding: false }); setTimeout(() => { const all = document.querySelectorAll('.pl-q-title'); all.length && all[all.length - 1].focus(); }, 50); }}>
               <span class="cr-icon"><${Icon} d=${t.icon} size=${20} /></span><span><strong>${t.t}</strong><span class="muted">${t.sub}</span></span></button>`)}</div></section>`
           : html`<button type="button" class="btn-sec pl-addq-b" disabled=${d.questions.length >= 30} onClick=${() => this.setState({ adding: true })}><${Icon} d="M5 12h14M12 5v14" size=${18} sw=${2.5} />Add a question${d.questions.length === 1 ? ' (makes it a form)' : ''}</button>`}</div>`}
         <section class="adm-panel pl-settings" aria-labelledby="pl-set-h">
-          <h3 id="pl-set-h" class="cr-h3">Settings</h3>
+          <h2 id="pl-set-h" class="cr-h3">Settings</h2>
           <div class="ctl"><span class="cv-seg-label">Who sees who answered what</span>${seg('Who sees who answered what', NAMES.map(([v, t]) => [v, t]), s.names, v => this.setS({ names: v, threshold: v === 'anonymous' && !s.threshold ? 3 : s.threshold }))}
             <span class="muted pl-hint">${NAMES.find(x => x[0] === s.names)[2]}</span></div>
           ${s.names === 'anonymous' && html`<div class="cr-row"><label class="ctl pl-ctl-s"><span class="cv-seg-label">Show results once this many have answered</span><input class="text-in" type="number" min="1" max="50" value=${s.threshold === '' ? 3 : s.threshold} onInput=${e => this.setS({ threshold: e.target.value })} /></label></div>

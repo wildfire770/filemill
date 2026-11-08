@@ -16,7 +16,7 @@ All settings are environment variables, read once at startup in `app/config.py`.
 | `FILEMILL_EDITOR_URL` | empty | Link to a full editor for power users (e.g. a self-hosted PdfCraft or Stirling-PDF), shown as a card in Tools that opens in a new tab. Must start with `https://` or `http://`, or the app won't start |
 | `FILEMILL_EDITOR_LABEL` | `Advanced editor` | The card's title (up to 40 characters) |
 | `FILEMILL_USER_HEADER` | empty | Header a trusted sign-in proxy sets to the user's name, e.g. `X-Forwarded-User`; recorded as `user` in the audit log when FileMill's own sign-in is off. Only set it when the proxy overwrites that header on every request |
-| `FILEMILL_DATA_DIR` | system temp `/filemill-data` (`/data` in the image) | Where the job history (`history.db`) lives. Mount a volume here |
+| `FILEMILL_DATA_DIR` | system temp `/filemill-data` (`/data` in the image) | Where FileMill keeps what must outlive a job: job history (`history.db`), polls and their answers (`polls.db`, `polls.key`), secret links (`secrets.db`, ciphertext only), saved settings and branding. Mount a volume here |
 | `FILEMILL_HISTORY_DAYS` | `30` | How long job history is kept for "Your recent jobs" and the admin views; `0` keeps none. Only kept while sign-in is on |
 | `FILEMILL_SCAN` | `auto` | `auto`: scan when deployed or when `FILEMILL_CLAMD` is set. `required`: always scan. `off`: never (local development only) |
 
@@ -64,7 +64,7 @@ Jobs are Convert, Edit, the Check area's file and email checks, and every Create
 
 ## Settings admins change on the page
 
-With sign-in on, admins have **Admin** in the account menu (FM-125): one page with sections (Overview, Tools & formats, Files & privacy, People & limits, Passwords, AI assistants, Branding, Usage & savings, Audit log) and one save bar with Undo. Each value overrides the environment setting of the same name, which stays the default; **Reset to defaults** goes back to the environment. Saved as `settings.json` in `FILEMILL_DATA_DIR`, checked on the server, admin-only, audited, and applied at once without a restart.
+With sign-in on, admins have **Admin** in the account menu (FM-125): one page with sections (Overview, Tools & formats, Files & privacy, People & limits, Passwords, AI assistants, Branding, Usage & savings, Polls & secret links, Audit log) and one save bar with Undo. Each value overrides the environment setting of the same name, which stays the default; **Reset to defaults** goes back to the environment. Saved as `settings.json` in `FILEMILL_DATA_DIR`, checked on the server, admin-only, audited, and applied at once without a restart.
 
 | On the page | Environment default | Notes |
 | --- | --- | --- |
@@ -85,6 +85,10 @@ With sign-in on, admins have **Admin** in the account menu (FM-125): one page wi
 | Your company's email domains | none: page only | Up to 20. "Is this email real?" warns when a colleague's name comes from a personal address |
 | Your offices | none: page only | Up to 12, one per line as `City=Area/Zone` (e.g. `London=Europe/London`). "Make a calendar invite" shows the time in each (FM-129) |
 | Company holidays | none: page only | Up to 100 dates (`2026-12-25`). "Write an out-of-office" skips them when it works out the day someone is back (FM-128) |
+| Open polls per person | none: page only | 1–500, default 50 (FM-141) |
+| Keep polls for at most | none: page only | 1–365 days after closing, default 365; lowers every poll's own choice |
+| Guests can answer polls | none: page only | Off. When on, a poll's maker can let people answer without signing in (needs sign-in on) |
+| Secret links last at most | none: page only | 1–90 days, default 90 (FM-142) |
 
 Not on the page, on purpose: the secret key, directory and trial passwords, ClamAV, and deployed mode stay in the environment.
 

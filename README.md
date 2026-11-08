@@ -38,7 +38,7 @@ Open http://localhost:8000. For a company server, with virus scanning, HTTPS and
 | **Convert** | iPhone photos (HEIC), PNG, JPG, WEBP, GIF, BMP, TIFF, ICO and PDF into each other, many files at once, with the best format suggested. |
 | **Edit** | Crop, resize, compress (to a size you choose), remove location data, adjust, blur faces, cut out, trace a logo to SVG, rename in bulk. PDFs: combine, reorder, split, compress, protect, **redact** (really removed), **sign**, make scans searchable, copy text. |
 | **Check** | The questions staff send IT: *Is this message a scam? Is this email really from them? Is this link, file or QR code OK? Why won't this file open? What will the reader find in this document?* One plain verdict, the reasons, and a **Report to IT** button. Links and files are never called "safe". |
-| **Create** | Passwords and themed passphrases, QR codes, out-of-office replies, calendar invites, notices, sign-in sheets, certificates, name badges, Avery barcode labels, charts, timelines, meeting backgrounds; business cards to Outlook contacts; receipt photos to an expense pack. In the company's colours. |
+| **Create** | Polls and forms with live results and a present mode, secret links for passwords that delete themselves once read, passwords and themed passphrases, QR codes, out-of-office replies, calendar invites, notices, sign-in sheets, certificates, name badges, Avery barcode labels, charts, timelines, meeting backgrounds; business cards to Outlook contacts; receipt photos to an expense pack. In the company's colours. |
 
 Plus an **Admin page** for IT: health in plain words, every setting (tools on or off, limits, retention, password rules, branding), usage and the money saved on licences, and an audit log that reads as sentences.
 

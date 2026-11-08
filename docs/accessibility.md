@@ -25,6 +25,8 @@ FileMill aims to meet **WCAG 2.2 level AA**. This page says what was checked, ho
 - The four areas (Convert, Edit, Check, Create, also Alt+1 to Alt+4): adding files (Choose files, or paste with Ctrl+V), choosing a format or tool, running it and saving results.
 - **Ctrl+K search** to jump to any tool or format; arrows, Enter and Escape.
 - **PDF pages:** select pages, then Rotate, Earlier, Later, Delete and Undo, without dragging.
+- **Polls and forms:** every answer is a real radio button, checkbox or text box; ranking has Up and Down buttons beside each choice (dragging is optional); each chart has a written summary above it. Present mode works from the keyboard: arrows move between questions, H hides results, F goes full screen, Escape closes.
+- **Share a secret link:** the limits are standard sliders with their value read out ("7 days"); the secret can be shown or hidden; the reader's page needs one button press and no drag or timing.
 - **Crop & rotate:** the frame moves with the arrow keys (Shift for bigger steps) and resizes with Alt and the arrow keys, so the handles aren't needed; shape, size, rotate and flip are buttons.
 - **Workspace** (hands-on tools): its own page heading (the tool's name, `h1`), a breadcrumb, Back to FileMill, a Files list of buttons, and zoom buttons with the level announced. Everything in the tools works as it does in the card.
 - **Before/after previews** (Adjust photo, Compress, Resize): the divider is a slider ("Before and after divider"), and the sizes below it are announced when they change.

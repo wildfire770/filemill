@@ -183,13 +183,58 @@ test.describe('sign-in and admin', () => {
     await page.locator('.who-menu').getByRole('button', { name: 'Admin' }).click();
     await expect(page.getByRole('heading', { name: 'Overview', level: 2 })).toBeVisible();
     expect(await audit(page)).toEqual([]);
-    for (const tab of ['Tools & formats', 'Files & privacy', 'People & limits', 'AI assistants', 'Branding', 'Usage & savings', 'Audit log']) {
+    for (const tab of ['Tools & formats', 'Files & privacy', 'People & limits', 'AI assistants', 'Branding', 'Usage & savings', 'Polls & secret links', 'Audit log']) {
       await page.getByRole('navigation', { name: 'Admin sections' }).getByRole('button', { name: tab }).click();
       await expect(page.getByRole('heading', { name: tab, level: 2 })).toBeVisible();
       await expect(page.locator('.adm-main')).not.toContainText('Loading…');
       expect(await audit(page), tab).toEqual([]);
     }
   });
+});
+
+test('polls and secret links: every screen', async ({ page, browser }) => {
+  // Polls (FM-141): the list and starters, the builder with every kind of question, a poll's results and present mode.
+  await page.goto('/#create-poll');
+  await expect(page.getByRole('heading', { name: 'Start a poll or form' })).toBeVisible();
+  expect(await audit(page), 'polls home').toEqual([]);
+  await page.getByRole('button', { name: /Team pulse/ }).click();
+  for (const t of ['Find a date', 'Put in order', 'A number', 'Word cloud']) {
+    await page.getByRole('button', { name: /^Add a question/ }).click();
+    await page.getByRole('button', { name: new RegExp(`^${t}`) }).click();
+    await page.locator('.pl-q-title').last().fill(`About ${t}`);
+  }
+  await page.locator('.pl-qed').nth(4).getByLabel('Choice 1', { exact: true }).fill('A');
+  await page.locator('.pl-qed').nth(4).getByLabel('Choice 2', { exact: true }).fill('B');
+  expect(await audit(page), 'poll builder').toEqual([]);
+  await page.getByRole('radio', { name: 'Everyone sees' }).click();
+  await page.getByRole('button', { name: 'Publish and get the link' }).click();
+  await expect(page.getByRole('tab', { name: 'Share' })).toHaveAttribute('aria-selected', 'true');
+  expect(await audit(page), 'poll share').toEqual([]);
+  await page.getByRole('tab', { name: 'Answer it' }).click();
+  expect(await audit(page), 'poll form').toEqual([]);
+  await page.getByRole('tab', { name: 'Results' }).click();
+  expect(await audit(page), 'poll results').toEqual([]);
+  await page.getByRole('button', { name: 'Present' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(await audit(page), 'present mode').toEqual([]);
+  await page.keyboard.press('Escape');
+  // Secret links (FM-142): making one, and opening it.
+  await page.goto('/#create-secret');
+  await expect(page.getByRole('heading', { name: 'How it stays secret' })).toBeVisible();
+  expect(await audit(page), 'secret: make').toEqual([]);
+  await page.getByLabel('The secret to share').fill('a11y check');
+  await page.getByPlaceholder('They type it to open the link').fill('pass-phrase');
+  await page.getByRole('button', { name: 'Make the secret link' }).click();
+  const link = await page.getByLabel('The secret link').inputValue();
+  expect(await audit(page), 'secret: made').toEqual([]);
+  const reader = await (await browser.newContext({ colorScheme: test.info().project.name.includes('dark') ? 'dark' : 'light' })).newPage();
+  await reader.goto(link);
+  await expect(reader.getByRole('button', { name: 'Show the secret' })).toBeVisible();
+  expect(await audit(reader), 'secret: ask').toEqual([]);
+  await reader.getByLabel('Passphrase').fill('pass-phrase');
+  await reader.getByRole('button', { name: 'Show the secret' }).click();
+  await expect(reader.locator('.sl-secret')).toBeVisible();
+  expect(await audit(reader), 'secret: shown').toEqual([]);
 });
 
 // FM-114: the Content-Security-Policy mustn't block anything the page needs.

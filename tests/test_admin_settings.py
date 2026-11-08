@@ -230,3 +230,18 @@ def test_admins_see_the_installed_version(tmp_path):
         assert c.post("/api/auth/login", json={"username": "Ada", "password": "admin-2026"}).status_code == 200
         v = c.get("/api/admin/settings").json()["version"]
         assert v["number"] == "0.1.0" and len(v["since"]) == 10
+
+
+def test_a_planned_update_window(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.config import Settings
+    from app.main import create_app
+    s = Settings(tmp=tmp_path / "work", data_dir=tmp_path / "data", auth="trial", secret_key="k" * 40, trial_password="pilot-2026", trial_admin_password="admin-2026")
+    with TestClient(create_app(s)) as c:
+        c.post("/api/auth/login", json={"username": "Alex Morgan", "password": "admin-2026"})
+        assert c.get("/api/health").json()["update"] is None
+        r = c.post("/api/admin/settings", json={"update_from": "2026-11-20T18:00:00.000Z", "update_until": "2026-11-20T17:00:00.000Z"})
+        assert r.status_code == 400 and "ends before it starts" in r.json()["detail"]
+        assert "both a start and an end" in c.post("/api/admin/settings", json={"update_from": "2026-11-20T18:00:00Z"}).json()["detail"]
+        assert c.post("/api/admin/settings", json={"update_from": "2026-11-20T18:00:00.000Z", "update_until": "2026-11-20T18:30:00.000Z"}).status_code == 200
+        assert c.get("/api/health").json()["update"] == {"from": "2026-11-20T18:00Z", "until": "2026-11-20T18:30Z", "by": "Alex Morgan"}

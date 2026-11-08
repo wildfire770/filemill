@@ -1505,6 +1505,21 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .pl-best { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--okTint); font-size: 15px; }
 .pl-best .btn-go { display: inline-flex; align-items: center; gap: 8px; }
 .pl-print-head { display: none; }
+/* A locked PDF: its password, then try again (FM-143 B). */
+.lock { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.lock-what { margin: 0; font-size: 14px; }
+.lock-what.is-wrong { color: var(--color-error); font-weight: 700; }
+.lock-row { display: flex; gap: 8px; }
+.lock-row .text-in { flex: 1; min-width: 0; }
+.lock-note { font-size: 12px; }
+.lock-in-card { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--color-base-200); }
+.cv-res-fail.is-busy { justify-content: center; }
+/* Planned update (FM-143 C). */
+.adm-update { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.adm-update label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.lost-card.is-update { border-color: var(--brand); }
+.lost-card.is-update .lost-top > svg { color: var(--brand); }
+.lost-still { margin: 0; font-size: 14px; }
 /* Admin v2 (FM-143 E): a found setting, the version line, the start screen previews. */
 .is-found { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 10px; transition: outline-color var(--dur-3); }
 .adm-version { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; padding: 14px 18px; border-radius: 12px; background: var(--color-base-100); box-shadow: var(--shadow); font-size: 14px; }

@@ -80,7 +80,8 @@ export function parseHealth(h) {
     passwordRules: h.password_rules && typeof h.password_rules === 'object' ? h.password_rules : null,
     offices: Array.isArray(h.offices) ? h.offices : [], holidays: Array.isArray(h.holidays) ? h.holidays : [], currency: typeof h.currency === 'string' && h.currency ? h.currency : '$',
     polls: h.polls && typeof h.polls === 'object' ? { keepMax: h.polls.keep_max || 365, guests: !!h.polls.guests } : { keepMax: 365, guests: false },
-    secretDaysMax: typeof h.secret_days_max === 'number' ? h.secret_days_max : 90 };
+    secretDaysMax: typeof h.secret_days_max === 'number' ? h.secret_days_max : 90,
+    update: h.update && typeof h.update === 'object' && h.update.from && h.update.until ? { from: h.update.from, until: h.update.until, by: h.update.by || '' } : null };
 }
 export async function detectServer(base) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), HEALTH_TIMEOUT_MS);
@@ -120,10 +121,17 @@ export async function postForm(url, fd, { maxWaitS = 75 } = {}) {
 }
 
 // POST a form to the FileMill server. Errors carry the server's `detail` text word for word.
+// A locked PDF's password, typed after its job failed (mock "FileMill App Moments v2"): sent with that file's next job
+// only, then forgotten. Keyed by name, size and date (FormData hands back a copy of the File, with those kept).
+const PDF_PW = new Map();
+const fileKey = f => `${f.name}|${f.size}|${f.lastModified}`;
+export const usePdfPassword = (file, pw) => PDF_PW.set(fileKey(file), pw);
 export async function serverPost(url, fd) {
+  const up = fd.get('file');
+  if (up && typeof up === 'object' && PDF_PW.has(fileKey(up))) { fd.append('pdf_password', PDF_PW.get(fileKey(up))); PDF_PW.delete(fileKey(up)); }
   const r = await postForm(url, fd);
   if (r.status === 401) signedOut();
-  if (!r.ok) { let m = ''; try { m = (await r.json()).detail || ''; } catch (e) {} throw new Error(m || `The server couldn't do this (error ${r.status}).`); }
+  if (!r.ok) { let m = ''; try { m = (await r.json()).detail || ''; } catch (e) {} const e = new Error(m || `The server couldn't do this (error ${r.status}).`); e.status = r.status; e.locked = r.headers.get('X-FileMill-Locked') || ''; throw e; }
   return { blob: await r.blob(), name: fileNameFrom(r.headers.get('Content-Disposition')), note: r.headers.get('X-FileMill-Note') || '' };
 }
 

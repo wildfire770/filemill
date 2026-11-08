@@ -46,6 +46,27 @@ POLL_COOKIE = "filemill_voter"  # sign-in off: one answer per browser (FM-141)
 JSON_MAX = 512 * 1024  # bytes: the largest poll or secret-link request
 
 
+def unlock_pdf(src: Path, password: str) -> None:
+    """Replace a password-protected PDF with an unlocked copy, or say the password is wrong."""
+    import pikepdf
+    try:
+        with pikepdf.open(src):
+            return  # it opens without one: nothing to unlock
+    except pikepdf.PasswordError:
+        pass
+    except pikepdf.PdfError:
+        raise errors.damaged()
+    try:
+        with pikepdf.open(src, password=password) as pdf:
+            out = src.with_name(src.stem + ".unlocked.pdf")
+            pdf.save(out)
+    except pikepdf.PasswordError:
+        raise errors.pdf_wrong_password()
+    except pikepdf.PdfError:
+        raise errors.damaged()
+    out.replace(src)
+
+
 def _version() -> dict:
     """The installed version (from pyproject.toml, which ships in the image) and when this copy was made. FileMill
     never goes online, so it can't say whether a newer one exists."""
@@ -115,7 +136,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
 
     if settings.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["GET", "POST"],
-                           allow_headers=["*"], expose_headers=["X-FileMill-Note", "Content-Disposition", "X-FileMill-Pages"])
+                           allow_headers=["*"], expose_headers=["X-FileMill-Note", "Content-Disposition", "X-FileMill-Pages", "X-FileMill-Locked"])
 
     @app.middleware("http")
     async def request_id(request: Request, call_next):
@@ -230,6 +251,8 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             "disabled": store.public(),
             "assistants": keys is not None and store.values.assistants,
             "notice": store.values.notice or None,
+            "update": {"from": store.values.update_from, "until": store.values.update_until, "by": store.values.update_by or None}
+                      if store.values.update_until else None,
             "password_rules": store.password_rules(),
             "offices": [dict(zip(("city", "tz"), o.split("=", 1))) for o in store.values.offices],
             "holidays": list(store.values.holidays),
@@ -402,6 +425,10 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
                 raise ValueError
         except ValueError:
             raise errors.bad_params("settings")
+        if body.get("update_from") and body.get("update_from") != store.values.update_from:
+            body["update_by"] = request.state.user.display or request.state.user.name  # who set the planned update
+        elif body.get("update_from"):
+            body["update_by"] = store.values.update_by
         try:
             store.save(body)
         except admin_settings.SettingsError as e:
@@ -980,6 +1007,12 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         job = storage.new_job_dir(settings)
         try:
             src, kind = await intake(request, upload, job)
+            # A locked PDF sent again with its password (form field pdf_password): unlocked here, for this job only.
+            # The password is never stored or logged; the unlocked copy lives in the job folder and goes with it.
+            form = await request.form()
+            pw = form.get("pdf_password") if "pdf_password" in form else None
+            if isinstance(pw, str) and pw and kind.id == "pdf":
+                await run_in_threadpool(unlock_pdf, src, pw[:1024])
             return job, src, kind
         except errors.FileMillError:
             shutil.rmtree(job, ignore_errors=True)

@@ -35,7 +35,7 @@ Check fixes, which stay as built.
 | 1 ✓ | Convert v2 | D (done 2026-11-08) |
 | 2 ✓ | Check and Fix v2 | F (done 2026-11-08) |
 | 3 ✓ | Admin v2 | E (done 2026-11-08) |
-| 4 | App Moments v2 | B, C |
+| 4 ✓ | App Moments v2 | B, C (done 2026-11-08) |
 | 5 | Edit v2 | A1, A2 |
 | 6 | Edit v2 | G |
 

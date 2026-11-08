@@ -62,3 +62,19 @@ def test_bad_isolation_setting_refuses_to_start(tmp_path):
     from app.config import ConfigError
     with pytest.raises(ConfigError, match="FILEMILL_ISOLATION must be process or thread"):
         Settings(tmp=tmp_path, isolation="vm").validate()
+
+
+def test_a_jobs_error_headers_survive_the_worker():
+    """A locked PDF's X-FileMill-Locked header must reach the page from a worker process too (FM-143 B)."""
+    from pathlib import Path
+    from app import errors, worker
+    from app.config import Settings
+    import pytest
+    with pytest.raises(errors.FileMillError) as e:
+        worker.run(_locked, (), Settings(), 30, 1024)
+    assert e.value.headers == {"X-FileMill-Locked": "1"}
+
+
+def _locked():
+    from app import errors
+    raise errors.pdf_locked()

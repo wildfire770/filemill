@@ -70,7 +70,7 @@ def test_locked_pdf_is_named(client, tmp_path):
     with fixture("photo.heic").open("rb") as a, locked.open("rb") as b:
         r = client.post("/api/combine", files=[("files", ("photo.heic", a)), ("files", ("Q3 report.pdf", b))])
     assert r.status_code == 422
-    assert r.json()["detail"] == "Q3 report: This PDF is password-protected. Remove the password and try again."
+    assert r.json()["detail"] == "Q3 report: This PDF is password-protected. Type its password and try again."
 
 
 def test_size_limit_names_the_file(client, settings, monkeypatch):

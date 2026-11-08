@@ -115,7 +115,7 @@ const ADM_FIND = [['Largest file', 'files', 'size upload limit mb megabytes', 'f
   ['Keep job history for', 'files', 'audit days history', 'f-history_days'], ['Stay signed in for', 'people', 'session login hours sign-in', 'f-session_hours'],
   ['Jobs at the same time', 'people', 'fair use limit', 'f-user_jobs_at_once'], ['New jobs a minute', 'people', 'fair use rate limit', 'f-user_jobs_per_min'],
   ['Your company’s email domains', 'people', 'email domain phishing', 'f-domains'], ['Your offices', 'people', 'time zone city calendar', 'f-offices'],
-  ['Company holidays', 'people', 'holiday out of office', 'f-holidays'], ['Notice for everyone', 'people', 'banner message upgrade update', 'f-notice'],
+  ['Company holidays', 'people', 'holiday out of office', 'f-holidays'], ['Notice for everyone', 'people', 'banner message upgrade update', 'f-notice'], ['Planned update', 'people', 'maintenance upgrade downtime window', 'f-update'],
   ['Tools on or off', 'tools', 'enable disable switch', ''], ['Formats on or off', 'tools', 'svg heic types convert', ''], ['Advanced editor link', 'tools', 'acrobat photoshop url editor', ''],
   ['Password rules', 'pw', 'length capitals symbols passphrase', ''], ['AI assistants', 'ai', 'claude copilot mcp keys', ''],
   ['Company name', 'brand', 'title branding', ''], ['Main colour', 'brand', 'color colour contrast branding', 'br-hex'], ['Logo', 'brand', 'image picture upload branding', ''],
@@ -123,6 +123,7 @@ const ADM_FIND = [['Largest file', 'files', 'size upload limit mb megabytes', 'f
   ['Open polls per person', 'polls', 'poll limit', 'f-polls_open_max'], ['Keep polls for at most', 'polls', 'poll delete days', 'f-polls_keep_max'],
   ['Secret links last at most', 'polls', 'secret password link days', 'f-secret_days_max'], ['Audit log', 'audit', 'who did what log', ''],
   ['Virus scanning', 'overview', 'clamav antivirus malware', ''], ['FileMill version', 'overview', 'release notes update installed version', 'find-version']];
+const LOCALDT = (v => { if (!v) return ''; const d = new Date(v); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); });
 const ADM_SETTINGS = ['tools', 'files', 'people', 'pw', 'ai', 'usage', 'polls'];
 const ago = ts => { const m = Math.max(0, (Date.now() - new Date(ts).getTime()) / 60000);
   return m < 2 ? 'just now' : m < 60 ? `${Math.round(m)} minutes ago` : m < 1440 ? `${Math.round(m / 60)} hour${Math.round(m / 60) === 1 ? '' : 's'} ago` : m < 2 * 1440 ? 'yesterday' : m < 60 * 1440 ? `${Math.round(m / 1440)} days ago` : `${Math.round(m / 43200)} months ago`; };
@@ -249,7 +250,7 @@ class App extends Component {
     this.setState({ engines: s.engines || {}, ocrLangsAll: s.ocrLangs || [], ocrLangs: (s.ocrLangs || []).includes('eng') ? ['eng'] : (s.ocrLangs || []).slice(0, 1) });
     let me = { user: null, history: false };
     if (s.auth !== 'off') { try { me = await E.getJSON(`${API}/api/auth/me`); } catch (e) {} }
-    this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants, notice: s.notice || null, scan: s.scan || null, pwRules: s.passwordRules || null, offices: s.offices || [], holidays: s.holidays || [], currency: s.currency || '$', pollCfg: s.polls || { keepMax: 365, guests: false }, secretDaysMax: s.secretDaysMax || 90 });
+    this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants, notice: s.notice || null, scan: s.scan || null, pwRules: s.passwordRules || null, offices: s.offices || [], holidays: s.holidays || [], currency: s.currency || '$', pollCfg: s.polls || { keepMax: 365, guests: false }, secretDaysMax: s.secretDaysMax || 90, update: s.update || null });
     if (this.state.crTool === 'password') this.pwMake();
     if (this.state.ckTool === 'pwcheck') this.pcLoad();
     if (this.state.crTool === 'background') this.bgDraw();
@@ -553,9 +554,9 @@ class App extends Component {
   async retryServer() {
     this.setState({ retrying: true });
     const s = await E.detectServer(API);
-    if (s.mode !== 'server') { this.setState({ retrying: false, lostIn: 20 }); return this.note("Still can’t reach FileMill"); }
+    if (s.mode !== 'server') { this.setState({ retrying: false, lostIn: 20 }); return this.state.modeReason === 'update' ? null : this.note("Still can’t reach FileMill"); }
     // Back after losing it: carry on where you were. A page that never had the server starts again with it.
-    if (this.state.modeReason === 'lost' || this.state.lost) { this.setState({ mode: 'server', modeReason: null, lost: false, retrying: false, notice: s.notice || null }); this.note('Connected to FileMill again'); }
+    if (this.state.modeReason === 'lost' || this.state.modeReason === 'update' || this.state.lost) { const was = this.state.modeReason; this.setState({ mode: 'server', modeReason: null, lost: false, retrying: false, notice: s.notice || null, update: s.update || null }); this.note(was === 'update' ? 'FileMill is back' : 'Connected to FileMill again'); }
     else location.reload();
   }
   // Server unreachable (mock "FileMill App Moments" §5): checked every 30 s; when it goes, a card says what's safe and
@@ -567,11 +568,15 @@ class App extends Component {
       if (st.lost) { if (st.lostIn > 1) this.setState({ lostIn: st.lostIn - 1 }); else { this.setState({ lostIn: 20 }); this.retryServer(); } return; }
       if (document.hidden || st.mode !== 'server' || ++this.watchN % 30) return;
       const s = await E.detectServer(API);
-      if (s.mode === 'server') { if (s.notice !== undefined && (s.notice || null) !== st.notice) this.setState({ notice: s.notice || null }); }
-      else if (this.state.mode === 'server') this.setState({ lost: true, lostIn: 20 });
+      if (s.mode === 'server') { if (s.notice !== undefined && (s.notice || null) !== st.notice) this.setState({ notice: s.notice || null }); if (JSON.stringify(s.update || null) !== JSON.stringify(st.update || null)) this.setState({ update: s.update || null }); }
+      else if (this.state.mode === 'server') this.goneAway();
     }, 1000);
   }
   watchN = 0;
+  // The server went away. Inside an admin's planned update window (mock "FileMill App Moments v2"), it's an update, not an
+  // outage: browser tools carry on and server tools say they're back after it; the page checks every 20 s.
+  inUpdate() { const u = this.state.update; if (!u) return false; const t = Date.now(); return t >= new Date(u.from).getTime() - 15 * 60000 && t <= new Date(u.until).getTime() + 60 * 60000; }
+  goneAway() { if (this.inUpdate()) this.setState({ lost: true, lostIn: 20, mode: 'browser', modeReason: 'update' }); else this.setState({ lost: true, lostIn: 20 }); }
   stayInBrowser() { this.setState({ lost: false, mode: 'browser', modeReason: 'lost' }); }
   hideNotice() { try { localStorage.setItem('filemill-notice-hidden', this.state.notice); } catch (e) {} this.setState({ noticeHidden: this.state.notice }); }
   // Ctrl+K search (FM-100): everything you can jump to, built from the same TOOLS and FMTS lists as the page.
@@ -1394,6 +1399,26 @@ class App extends Component {
     this.setState(s => ({ busy: false, merged: { ...s.merged, ...p } }));
   }
 
+  // A locked PDF (mock "FileMill App Moments v2"): its password is sent with this one job, then forgotten here too.
+  async retryLocked(f) {
+    const pw = (this.state.lockPw || {})[f.id] || '';
+    if (!pw || this.state.busy) return;
+    E.usePdfPassword(f.file, pw);
+    this.setState(s => ({ busy: true, lockPw: { ...s.lockPw, [f.id]: '' } }));
+    this.patch(f.id, { job: 'busy' });
+    const { act, tool } = this.state, fmt = E.FMTS.find(x => x.id === this.state.fmt), gen = this.gen;
+    try {
+      const { blob, name, note } = act === 'convert' ? await E.convert(f.file, fmt, this.state.mode, API, this.convertOptions(fmt, f))
+        : await T.runTool(f.file, tool, act === 'edit' ? this.toolParams(f) : null, this.state.mode, API);
+      if (gen !== this.gen) return;
+      const outText = /^text\/plain/.test(blob.type) && blob.size < 2e6 ? await blob.text() : null;
+      this.patch(f.id, { job: 'done', locked: '', err2: null, outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '', outText });
+      this.keepRecent(blob, name);
+      this.note('Unlocked and done');
+    } catch (e) { if (gen === this.gen) this.patch(f.id, { job: 'err', err2: e.message, locked: e.locked || '' }); }
+    finally { if (gen === this.gen) this.setState({ busy: false }); this.loadRecent(); }
+  }
+
   async runAll() {
     const { act, tool } = this.state, fmt = E.FMTS.find(x => x.id === this.state.fmt), svg = act === 'convert' && this.state.fmt === 'svg';
     if (this.state.busy || (act === 'convert' ? !fmt && !svg : !tool)) return;
@@ -1419,7 +1444,7 @@ class App extends Component {
         this.patch(f.id, { job: 'done', outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '', outText });
         this.keepRecent(blob, name);
       } catch (e) {
-        this.patch(f.id, { job: 'err', err2: e.message });
+        this.patch(f.id, { job: 'err', err2: e.message, locked: e.locked || '' });
       }
     }
     if (gen === this.gen) this.setState({ busy: false });
@@ -1428,6 +1453,7 @@ class App extends Component {
 
   render(_, st) {
     const FM = E.FMTS, TL = T.TOOLS;
+    const serverWord = st.modeReason === 'update' ? 'Back after the update' : 'Needs the server'; // during a planned update (FM-143 C)
     const theme = st.theme || (prefersDark() ? 'dark' : 'light'), isDark = theme === 'dark', deployed = st.deployed, brand = st.brand || {};
     if (document.documentElement.getAttribute('data-theme') !== theme) document.documentElement.setAttribute('data-theme', theme);
     const ok = st.files.filter(f => f.status !== 'rejected'), analyzed = ok.filter(f => f.kind);
@@ -2223,7 +2249,7 @@ class App extends Component {
               <span class="tool-card-icon"><${Icon} d=${r.icon} size=${18} /></span>
               <span class="search-text"><strong>${r.label}</strong>${r.sub && html`<span>${r.sub}</span>`}</span>
               ${r.chip && html`<span class="search-chip">${r.chip}</span>`}
-              ${r.off && html`<span class="search-tag">Needs the server</span>`}
+              ${r.off && html`<span class="search-tag">${serverWord}</span>`}
               ${i === at && !r.off && r.kind !== 'help' && html`<kbd class="search-enter" aria-hidden="true">Enter</kbd>`}
             </div>`; })}</div>`)}
           </div>
@@ -2261,9 +2287,9 @@ class App extends Component {
     const pdfGo = () => { this.setState({ act: 'convert', fmt: 'pdf', combine: true, step: n ? 2 : 1, view: null }); toTop(); };
     // Built tools that need the server are labelled so in browser mode, instead of looking unfinished (review item 9).
     const needsServer = st.mode !== 'server';
-    const pdfCard = { label: 'Images → one PDF', sub: needsServer ? 'Needs the server · Photos and PDFs as one document' : 'Photos and PDFs as one document', icon: P.file, planned: needsServer, go: pdfGo };
+    const pdfCard = { label: 'Images → one PDF', sub: needsServer ? `${serverWord} · Photos and PDFs as one document` : 'Photos and PDFs as one document', icon: P.file, planned: needsServer, go: pdfGo };
     const card = t => { const off = (!!t.pdf || !!t.server) && needsServer, unset = !off && t.engine && !st.engines[t.engine];
-      return { label: t.label, sub: off ? `Needs the server · ${t.sub}` : unset ? `Not set up on this server · ${t.sub}` : t.sub, icon: t.icon, planned: off || unset, go: toolGo(t.id) }; };
+      return { label: t.label, sub: off ? `${serverWord} · ${t.sub}` : unset ? `Not set up on this server · ${t.sub}` : t.sub, icon: t.icon, planned: off || unset, go: toolGo(t.id) }; };
     const editor = st.mode === 'server' && st.editor;
     let editorHost = ''; try { editorHost = editor ? new URL(editor.url).host : ''; } catch (e) {}
     const toolCards = [...TL.filter(t => !t.pdf && !offT.includes(t.id)).map(card), ...(offT.includes('combine') || offF.includes('pdf') ? [] : [pdfCard]), ...TL.filter(t => t.pdf && !offT.includes(t.id)).map(card), ...PLANNED.map(p => ({ label: p[0], sub: `Planned · ${p[1]}`, icon: p[2], planned: true }))];
@@ -2317,12 +2343,23 @@ class App extends Component {
                 </span>`}
               </div>
             </div>`;
+    // A locked PDF's password form (mock "FileMill App Moments v2"): Enter tries again; focus lands in the field.
+    const lockForm = f => { const pw = (st.lockPw || {})[f.id] || '';
+      return html`<form class="lock" onSubmit=${e => { e.preventDefault(); this.retryLocked(f); }}>
+        <p class=${`lock-what${f.locked === 'wrong' ? ' is-wrong' : ''}`} role=${f.locked === 'wrong' ? 'alert' : undefined}>${f.locked === 'wrong' ? 'That password didn’t open it. Check with whoever sent it.' : 'The PDF has a password, so FileMill can’t open it. Your original file hasn’t changed.'}</p>
+        <span class="lock-row"><input class="text-in" type=${st.lockShow ? 'text' : 'password'} autocomplete="off" spellcheck="false" aria-label=${`Password for ${f.name}`} value=${pw}
+            ref=${el => { if (el && this.lockFocus !== `${f.id}-${f.locked}`) { this.lockFocus = `${f.id}-${f.locked}`; setTimeout(() => el.focus(), 0); } }}
+            onInput=${e => { const v = e.target.value; this.setState(s => ({ lockPw: { ...(s.lockPw || {}), [f.id]: v } })); }} />
+          <button type="button" class="btn-sec small" aria-pressed=${!!st.lockShow} onClick=${() => this.setState({ lockShow: !st.lockShow })}>${st.lockShow ? 'Hide' : 'Show'}</button>
+          <button type="submit" class="btn-go small" disabled=${!pw || st.busy}>Try again</button></span>
+        <span class="muted lock-note">The password is used once for this job and not kept.</span></form>`; };
     // A job that didn't work (mock "FileMill App Moments" §5): what happened, what's safe, and the next step.
     const failed = jobsList.filter(f => f.job === 'err');
     const failCard = finished && failed.length > 0 && html`<article role="alert" class="fail-card">
       <div class="fail-top"><${Icon} size=${26} sw=${2.25}><circle cx="12" cy="12" r="10" /><path d="m15 9-6 6M9 9l6 6" /></${Icon}>
         <span><span class="fail-what">${isEdit && tool ? tool.label : merging ? 'Images → one PDF' : fmt ? `Convert to ${fmt.label}` : 'Convert'} · ${failed.length === 1 ? failed[0].name : `${failed.length} of ${jobsList.length} files`}</span>
           <strong>Didn’t work</strong><span>${failed.length === 1 ? failed[0].err2 : 'Each file above says why.'}</span></span></div>
+      ${failed.filter(f => f.locked).map(f => html`<div key=${f.id} class="lock-in-card"><strong>${f.name}</strong>${lockForm(f)}</div>`)}
       <ul class="fail-safe"><li>Your original${failed.length === 1 ? ' file hasn’t' : 's haven’t'} changed.</li><li>${done.length ? 'The other results are ready above.' : 'Nothing was saved or kept.'}</li></ul>
       <div class="fail-btns"><button type="button" class="btn-go" onClick=${() => this.runAll()}>Try again</button>
         <button type="button" class="btn-sec" onClick=${() => this.setState({ step: 2 })}>Change the settings</button>
@@ -2454,7 +2491,7 @@ class App extends Component {
       { from: 'WEBP · PNG', to: 'JPG', t: 'Web images to JPG', sub: 'For forms that only take JPG.', fmt: 'jpg' },
       { from: 'Word · Excel', to: 'PDF', t: 'Office files to PDF', sub: 'Not set up on this server. Ask IT if you need it.', off: true },
       { from: 'Logo', to: 'SVG', t: 'Logo to SVG (Trace)', sub: 'Redraws a logo so it stays sharp at any size.', fmt: 'svg', server: true, tool: 'trace' },
-    ].map(j => ({ ...j, off: j.off || (j.server && st.mode !== 'server') || (j.tool ? offT.includes(j.tool) : offF.includes(j.fmt)), sub: !j.off && j.server && st.mode !== 'server' ? `Needs the server · ${j.sub}` : j.sub }));
+    ].map(j => ({ ...j, off: j.off || (j.server && st.mode !== 'server') || (j.tool ? offT.includes(j.tool) : offF.includes(j.fmt)), sub: !j.off && j.server && st.mode !== 'server' ? `${serverWord} · ${j.sub}` : j.sub }));
     const cvQs = Q_DEFAULT[cvId] ? CV_QUALITY : null, cvQv = st.cvQ || Q_DEFAULT[cvId];
     const isImg = name => /\.(png|jpe?g|webp|gif|bmp)$/i.test(name || '');
     const failedN = jobsList.filter(f => f.job === 'err').length;
@@ -2552,10 +2589,10 @@ class App extends Component {
               <span class="cv-res-btns"><a class="btn-sec small" href=${f.outUrl} download=${f.outName} aria-label=${`Save ${f.outName}`}>Save</a>
                 ${canCopy && isImg(f.outName) && html`<button type="button" class="btn-sec small" aria-label=${`Copy ${f.outName}`} onClick=${() => this.copyResult(f)}>${st.copied === f.id ? 'Copied' : st.copied === `x${f.id}` ? "Couldn't copy" : 'Copy'}</button>`}</span>
             </article>` : f.job === 'err' ? html`<article key=${f.id} class="cv-res-fail" role="alert">
-              <div class="cv-fail-box"><${Icon} d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" size=${26} sw=${2.25} />
-                <span><strong>Didn’t work</strong><span>${f.err2}</span><span class="muted">${f.name} · your original hasn’t changed</span></span></div>
-              <button type="button" class="btn-go" onClick=${() => this.runAll()}>Try again</button>
-            </article>` : null)}
+              <div class="cv-fail-box"><${Icon} d=${f.locked ? 'M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM7 11V7a5 5 0 0 1 10 0v4' : 'm21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01'} size=${26} sw=${2.25} />
+                <span><strong>${f.locked ? 'This PDF has a password' : 'Didn’t work'}</strong>${!f.locked && html`<span>${f.err2}</span>`}<span class="muted">${f.name} · your original hasn’t changed</span></span></div>
+              ${f.locked ? lockForm(f) : html`<button type="button" class="btn-go" onClick=${() => this.runAll()}>Try again</button>`}
+            </article>` : f.job === 'busy' ? html`<article key=${f.id} class="cv-res-fail is-busy" aria-busy="true"><span class="muted">Unlocking ${f.name}…</span></article>` : null)}
         </div>`}
         ${st.lateWeb && html`<p class="keep-note" role="status">“${st.lateWeb}” arrived after these files started, so it wasn't added. Drop it in again.</p>`}
       </section>
@@ -2744,9 +2781,9 @@ class App extends Component {
     const combineOk = st.mode === 'server' && !offF.includes('pdf') && !offT.includes('combine');
     const edFiltered0 = ok.length > 0 && !st.edAll;
     const edTile = (id, best) => {
-      if (id === 'combine') return combineOk || (st.mode !== 'server' && !edFiltered0) ? !combineOk ? { id, label: 'Images → one PDF', icon: P.file, job: `Needs the server · ${ED_JOB.combine}`, off: true } : { id, label: 'Images → one PDF', icon: P.file, job: ED_JOB.combine, best, go: () => { this.goArea('convert'); this.setState({ fmt: 'pdf', combine: true }); } } : null;
+      if (id === 'combine') return combineOk || (st.mode !== 'server' && !edFiltered0) ? !combineOk ? { id, label: 'Images → one PDF', icon: P.file, job: `${serverWord} · ${ED_JOB.combine}`, off: true } : { id, label: 'Images → one PDF', icon: P.file, job: ED_JOB.combine, best, go: () => { this.goArea('convert'); this.setState({ fmt: 'pdf', combine: true }); } } : null;
       const t = TL.find(x => x.id === id), needs = t && (t.pdf || t.server) && st.mode !== 'server' && !offT.includes(id) && (!t.engine || st.engines[t.engine]);
-      if (needs && !edFiltered0) return { id, label: t.label, icon: t.icon, job: `Needs the server · ${ED_JOB[id] || t.sub}`, off: true };
+      if (needs && !edFiltered0) return { id, label: t.label, icon: t.icon, job: `${serverWord} · ${ED_JOB[id] || t.sub}`, off: true };
       if (t && t.engine && !st.engines[t.engine] && st.mode === 'server' && !offT.includes(id) && !edFiltered0) return { id, label: t.label, icon: t.icon, job: `Not set up on this server · ${ED_JOB[id] || t.sub}`, off: true };
       return t && avail(t) ? { id, label: t.label, icon: t.icon, job: ED_JOB[id] || t.sub, best, full: CANVAS.includes(id), go: () => { const open = CANVAS.includes(id) && ok.some(f => T.fitsTool(t, f)); this.setState({ tool: id, ws: open ? id : null, wsZoom: 1, step: ok.length ? 2 : 1 }); toTop(); } } : null;
     };
@@ -2854,7 +2891,7 @@ class App extends Component {
       ${ckOn.map(c => c.soon ? html`<div key=${c.id} class="ck-tile is-soon" aria-disabled="true"><span class="ck-icon"><${Icon} d=${c.icon} size=${22} /></span>
           <span><span class="ck-tile-top"><strong>${c.t}</strong><span class="adm-tag">Coming soon</span></span><span class="muted">${c.job}</span></span></div>`
         : c.server && st.mode !== 'server' ? html`<div key=${c.id} class="ck-tile is-soon" aria-disabled="true"><span class="ck-icon"><${Icon} d=${c.icon} size=${22} /></span>
-          <span><span class="ck-tile-top"><strong>${c.t}</strong><span class="adm-tag">Needs the server</span></span><span class="muted">${c.job}</span></span></div>`
+          <span><span class="ck-tile-top"><strong>${c.t}</strong><span class="adm-tag">${serverWord}</span></span><span class="muted">${c.job}</span></span></div>`
         : html`<button key=${c.id} type="button" class="ck-tile" onClick=${() => this.openCheck(c.id)}><span class="ck-icon"><${Icon} d=${c.icon} size=${22} /></span>
           <span><strong>${c.t}</strong><span class="muted">${c.job}</span></span></button>`)}
     </section>`
@@ -2969,7 +3006,7 @@ class App extends Component {
       if (!t) return null;
       if (t.soon) return html`<div key=${id} class="cr-tile is-soon" aria-disabled="true"><span class="cr-tile-top"><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span class="adm-tag">Coming later</span></span><span><strong>${t.t}</strong><span class="muted">${t.job}</span></span></div>`;
       if (t.off) return html`<div key=${id} class="cr-tile is-soon" aria-disabled="true"><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">Switched off by your IT team.</span></span></div>`;
-      if (t.server && st.mode !== 'server') return html`<div key=${id} class="cr-tile is-soon" aria-disabled="true"><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">Needs the server · ${t.job}</span></span></div>`;
+      if (t.server && st.mode !== 'server') return html`<div key=${id} class="cr-tile is-soon" aria-disabled="true"><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">${serverWord} · ${t.job}</span></span></div>`;
       if (t.engine && !(st.engines || {})[t.engine]) return html`<div key=${id} class="cr-tile is-soon" aria-disabled="true"><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">Not set up on this server · ${t.job}</span></span></div>`;
       return html`<button key=${id} type="button" class="cr-tile" onClick=${() => this.openCreate(id)}><span class="cr-icon"><${Icon} d=${t.icon} size=${26} /></span><span><strong>${t.t}</strong><span class="muted">${t.job}</span></span></button>`;
     };
@@ -3548,6 +3585,11 @@ class App extends Component {
           <input id="f-holidays" class="text-in adm-notice" type="text" placeholder="2026-12-25, 2026-12-26, 2027-01-01" value=${Array.isArray(se.holidays) ? se.holidays.join(', ') : se.holidays || ''} onInput=${e => setSE({ holidays: e.target.value })} /></div>
         <div class="adm-row"><div class="adm-row-text"><label for="f-notice">Notice for everyone</label><span>${se.notice ? 'Shows at the top of every page until you clear it. People can hide it for themselves.' : 'No notice. Use it for things like an upgrade tonight.'}</span></div>
           <input id="f-notice" class="text-in adm-notice" type="text" maxlength="200" placeholder="e.g. FileMill is being upgraded tonight, 18:00 to 18:30." value=${se.notice ?? ''} onInput=${e => setSE({ notice: e.target.value })} /></div>
+        <div class="adm-row"><div class="adm-row-text"><span class="adm-label" id="f-update-l">Planned update</span><span>${se.update_from ? `If FileMill can’t be reached in this window, staff see “FileMill is being updated, back by ${new Date(se.update_until || se.update_from).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}” instead of an error, and carry on by themselves when it’s back.` : 'Optional. When you update FileMill, set the window so staff see a calm “being updated” card instead of an error.'}</span></div>
+          <div class="adm-row-ctl adm-update" role="group" aria-labelledby="f-update-l">
+            <label><span class="muted">From</span><input id="f-update" class="text-in" type="datetime-local" value=${LOCALDT(se.update_from)} onInput=${e => setSE({ update_from: e.target.value ? new Date(e.target.value).toISOString() : null, update_until: se.update_until || (e.target.value ? new Date(new Date(e.target.value).getTime() + 30 * 60000).toISOString() : null) })} /></label>
+            <label><span class="muted">Until</span><input class="text-in" type="datetime-local" value=${LOCALDT(se.update_until)} onInput=${e => setSE({ update_until: e.target.value ? new Date(e.target.value).toISOString() : null })} /></label>
+            ${se.update_from && html`<button type="button" class="link-btn" onClick=${() => setSE({ update_from: null, update_until: null })}>Clear</button>`}</div></div>
       </section>`
     : sec === 'polls' ? html`<section class="adm-panel adm-list" aria-label="Polls and secret links">
         ${numRow('polls_open_max', 'Open polls per person', 'polls', 1, 500, n => `Someone with ${n} open poll${n === 1 ? '' : 's'} closes or deletes one before making another.`)}
@@ -3672,7 +3714,7 @@ class App extends Component {
   </div>
   ${st.mode === 'browser' && html`<div role="status" class="mode-bar">
     <div class="wrap mode-bar-in"><${Icon} d=${P.wifiOff} size=${20} sw=${2.25} />
-      <span><b>Working in your browser only.</b> Files stay on this computer. Tools marked “Needs the server” are paused.</span>
+      <span><b>Working in your browser only.</b> Files stay on this computer. Tools marked “${serverWord}” are paused.</span>
       ${st.modeReason !== 'demo' && html`<button type="button" class="mode-retry" disabled=${st.retrying} onClick=${() => this.retryServer()}>${st.retrying ? 'Trying…' : 'Try the server again'}</button>`}</div>
   </div>`}
   ${st.notice && st.noticeHidden !== st.notice && st.mode === 'server' && html`<div role="status" class="notice-bar">
@@ -3681,7 +3723,14 @@ class App extends Component {
       <button type="button" class="notice-x" aria-label="Hide this notice" onClick=${() => this.hideNotice()}><${Icon} d=${P.x} size=${16} sw=${2.5} /></button></div>
   </div>`}
 </header>
-${st.lost && html`<div class="wrap lost-wrap"><article role="alert" class="lost-card">
+${st.lost && st.modeReason === 'update' && st.update && html`<div class="wrap lost-wrap"><article role="status" class="lost-card is-update">
+  <div class="lost-top"><${Icon} d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8M21 3v5h-5" size=${26} sw=${2.25} />
+    <span><strong>FileMill is being updated</strong><span>Back by ${new Date(st.update.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. This page will carry on by itself when it’s back.</span>
+      <span class="muted">${st.update.by ? `From ${st.update.by}, IT · ` : ''}started ${new Date(st.update.from).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span></span></div>
+  <p class="lost-still">Browser tools still work: convert pictures, crop, resize, make a password, check a message. Tools that need the server say “Back after the update”.</p>
+  <span class="muted lost-when">${st.retrying ? 'Checking…' : `Checking again in ${st.lostIn} second${st.lostIn === 1 ? '' : 's'}.`}</span>
+</article></div>`}
+${st.lost && st.modeReason !== 'update' && html`<div class="wrap lost-wrap"><article role="alert" class="lost-card">
   <div class="lost-top"><${Icon} d=${P.wifiOff} size=${26} sw=${2.25} />
     <span><strong>Can’t reach FileMill</strong><span>Your files are safe on this computer. Tools that work in your browser still work.</span></span></div>
   <span class="muted lost-when">${st.retrying ? 'Trying again…' : `Trying again by itself in ${st.lostIn} second${st.lostIn === 1 ? '' : 's'}.`}</span>

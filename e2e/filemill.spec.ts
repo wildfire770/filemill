@@ -1223,3 +1223,26 @@ test('browser mode offers no samples (they need the server)', async ({ page }) =
   await expect(page.getByRole('article', { name: 'Welcome to FileMill' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Try a sample/ })).toHaveCount(0);
 });
+
+test('during a planned update, a calm card instead of an error; browser tools carry on (App Moments v2)', async ({ page }) => {
+  await page.clock.install();
+  const now = Date.now();
+  const update = { from: new Date(now - 5 * 60000).toISOString(), until: new Date(now + 25 * 60000).toISOString(), by: 'Alex Morgan' };
+  await page.route('**/api/health', async route => { const r = await route.fetch(); route.fulfill({ response: r, json: { ...(await r.json()), update } }); });
+  await page.goto('/');
+  await expect(page.getByText('Working on the FileMill server')).toBeVisible();
+  await page.unroute('**/api/health');
+  await page.route('**/api/health', route => route.abort());
+  await page.clock.runFor(31_000);
+  const card = page.getByRole('status').filter({ hasText: 'FileMill is being updated' });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText('From Alex Morgan, IT');
+  await expect(page.getByText('Can’t reach FileMill')).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Create' }).click();
+  await expect(page.locator('.cr-tile', { hasText: 'Make a notice' })).toContainText('Back after the update');
+  await expect(page.getByRole('button', { name: /Create a QR code/ })).toBeEnabled(); // a browser tool
+  await page.unroute('**/api/health');
+  await page.clock.runFor(21_000);
+  await expect(page.locator('.note-pop', { hasText: 'FileMill is back' })).toBeVisible();
+  await expect(card).toHaveCount(0);
+});

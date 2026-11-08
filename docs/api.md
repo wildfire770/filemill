@@ -48,6 +48,8 @@ Multipart form:
 | `ico_sizes` | no | Comma-separated subset of `16,24,32,48,64,128,256` (default `16,32,48,256`). ICO output squares the picture on a transparent canvas; sizes bigger than the picture are left out, with a note |
 | `strip` | no | `1` leaves out the photo's details (EXIF: date, camera, GPS place). Default: kept. The page sends it when "Keep photo details" is off, which it is by default for a batch where a photo records a place (FM-143) |
 
+Any single-file job also accepts `pdf_password` (form field): a locked PDF is unlocked with it for that job only, never stored or logged. Without it, a locked PDF is 422 with `X-FileMill-Locked: 1`; with a wrong one, 422 with `X-FileMill-Locked: wrong`.
+
 Invalid `quality`, `dpi` or `ico_sizes`: 400 `The convert settings weren't valid. Reload the page and try again.` The page sends these only from "More options" (FM-065) and only once someone changes them.
 
 `format` is accepted as an alias for `to`, and `jpeg` for `jpg`. The page sends `to`.

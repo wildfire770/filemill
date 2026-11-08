@@ -55,6 +55,11 @@ class Values:
     assistant_tools_off: tuple[str, ...] = ()
     # A notice for everyone at the top of the page (mock "FileMill App Moments" §5), e.g. an upgrade tonight.
     notice: str = ""
+    # A planned update (FM-143 C): while FileMill can't be reached in this window, staff see "being updated" instead
+    # of an outage. update_by is the admin who set it.
+    update_from: str | None = None
+    update_until: str | None = None
+    update_by: str = ""
     # Company rules for Create a password (FM-121). It runs in people's browsers, so these guide what it makes;
     # nothing is checked on the server. None / False mean "no rule".
     pw_min: int | None = None
@@ -159,6 +164,22 @@ def check(raw: dict) -> Values:
         raise SettingsError("The editor link must start with https:// or http://.")
     label = (raw.get("editor_label") or "").strip()[:40] or None
     notice = " ".join(str(raw.get("notice") or "").split())
+
+    def when(key: str, what: str) -> str | None:
+        v = raw.get(key)
+        if not v:
+            return None
+        from datetime import datetime, timezone
+        try:
+            d = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+        except ValueError:
+            raise SettingsError(f"{what} isn't a real date and time.")
+        return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).astimezone(timezone.utc).isoformat(timespec="minutes").replace("+00:00", "Z")
+    up_from, up_until = when("update_from", "The update's start"), when("update_until", "The update's end")
+    if bool(up_from) != bool(up_until):
+        raise SettingsError("Give the update both a start and an end, or neither.")
+    if up_from and up_until <= up_from:
+        raise SettingsError("The update ends before it starts.")
     if len(notice) > 200:
         raise SettingsError("Keep the notice to 200 characters, so it fits on one line.")
     return Values(
@@ -175,6 +196,7 @@ def check(raw: dict) -> Values:
         seat_pdf=price("seat_pdf", "The PDF editor seat price"), seat_picture=price("seat_picture", "The picture editor seat price"),
         currency=currency,
         assistants=bool(raw.get("assistants")), assistant_tools_off=ai_off, notice=notice,
+        update_from=up_from, update_until=up_until, update_by=" ".join(str(raw.get("update_by") or "").split())[:80] if up_from else "",
         pw_min=ints("pw_min", 8, 64, "The shortest password allowed"),
         pw_upper=bool(raw.get("pw_upper")), pw_lower=bool(raw.get("pw_lower")), pw_number=bool(raw.get("pw_number")),
         pw_symbol=bool(raw.get("pw_symbol")), pw_phrase=bool(raw.get("pw_phrase", True)),

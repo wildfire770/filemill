@@ -129,3 +129,24 @@ test('photo details can be kept on purpose', async ({ page }) => {
   const bytes = await page.evaluate(async u => Array.from(new Uint8Array(await (await fetch(u)).arrayBuffer())), href!);
   expect(Buffer.from(bytes).includes(Buffer.from('TestCam'))).toBe(true);
 });
+
+test('a locked PDF asks for its password and tries again (App Moments v2)', async ({ page }) => {
+  await page.locator('input[type=file]').setInputFiles([fx('locked.pdf'), fx('photo_rotated.jpg')]);
+  await page.getByRole('radio', { name: /^PNG/ }).click();
+  await page.getByRole('button', { name: /^Turn .* into PNG$/ }).click();
+  const card = page.locator('.cv-res-fail', { hasText: 'locked.pdf' });
+  await expect(card).toContainText('This PDF has a password');
+  await expect(page.locator('.cv-res', { hasText: 'photo_rotated.png' })).toBeVisible(); // the other file finished
+  const field = card.getByLabel('Password for locked.pdf');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute('type', 'password');
+  await field.fill('wrong');
+  await field.press('Enter');
+  await expect(card.getByRole('alert')).toContainText('That password didn’t open it');
+  await expect(field).toHaveValue(''); // not kept
+  await shot(page, 'locked-pdf');
+  await field.fill('harbour7');
+  await expect(card.getByRole('button', { name: 'Try again' })).toBeEnabled();
+  await field.press('Enter');
+  await expect(page.locator('.cv-res', { hasText: 'locked.png' })).toBeVisible();
+});

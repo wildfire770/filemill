@@ -53,7 +53,7 @@ def _child(conn, fn, args, settings, memory_mb: int, cpu_s: int) -> None:
         _limit(memory_mb, cpu_s)
         conn.send(("ok", fn(*args)))
     except errors.FileMillError as e:
-        conn.send(("error", (e.status, e.detail, e.reason)))
+        conn.send(("error", (e.status, e.detail, e.reason, e.headers)))
     except MemoryError:
         conn.send(("memory", None))
     except BaseException:  # anything else is a damaged or unreadable file, as in thread mode
@@ -93,8 +93,8 @@ def run(fn, args: tuple, settings, timeout_s: float, memory_mb: int):
     if kind == "ok":
         return value
     if kind == "error":
-        status, detail, reason = value
-        raise errors.FileMillError(status, detail, reason)
+        status, detail, reason, headers = value
+        raise errors.FileMillError(status, detail, reason, headers)
     if kind == "memory":
         raise errors.too_much_memory()
     raise Crashed(value)

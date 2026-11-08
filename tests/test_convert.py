@@ -166,3 +166,18 @@ def test_convert_keeps_photo_details_unless_asked_to_strip(client):
     assert ex.get(0x0110) is None and not dict(ex.get_ifd(0x8825))
     webp = upload(client, "/api/convert", "photo_gps.jpg", {"to": "webp", "strip": "1"})
     assert not dict(Image.open(io.BytesIO(webp.content)).getexif())
+
+
+# ---- A locked PDF, tried again with its password (FM-143 B, mock "FileMill App Moments v2") ----------------------------
+
+def test_locked_pdf_says_so_then_opens_with_its_password(client):
+    r = upload(client, "/api/convert", "locked.pdf", {"to": "png"})
+    assert r.status_code == 422 and r.headers["x-filemill-locked"] == "1" and "Type its password" in r.json()["detail"]
+    r = upload(client, "/api/convert", "locked.pdf", {"to": "png", "pdf_password": "nope"})
+    assert r.status_code == 422 and r.headers["x-filemill-locked"] == "wrong" and "didn't open it" in r.json()["detail"]
+    r = upload(client, "/api/convert", "locked.pdf", {"to": "png", "pdf_password": "harbour7"})
+    assert r.status_code == 200 and r.content[:8] == b"\x89PNG\r\n\x1a\n"
+    r = upload(client, "/api/tools/pdfcompress", "locked.pdf", {"params": "{}", "pdf_password": "harbour7"})
+    assert r.status_code == 200 and r.content[:5] == b"%PDF-"
+    # A PDF without a password ignores one sent with it.
+    assert upload(client, "/api/convert", "two_pages.pdf", {"to": "png", "pdf_password": "x"}).status_code == 200

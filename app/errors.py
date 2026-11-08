@@ -20,7 +20,12 @@ def too_many_pixels(max_pixels: int) -> FileMillError:
 
 
 def pdf_locked() -> FileMillError:
-    return FileMillError(422, "This PDF is password-protected. Remove the password and try again.")
+    # The header tells the page to ask for the password and try again (mock "FileMill App Moments v2").
+    return FileMillError(422, "This PDF is password-protected. Type its password and try again.", headers={"X-FileMill-Locked": "1"})
+
+
+def pdf_wrong_password() -> FileMillError:
+    return FileMillError(422, "That password didn't open it. Check with whoever sent it.", headers={"X-FileMill-Locked": "wrong"})
 
 
 def unknown_type() -> FileMillError:

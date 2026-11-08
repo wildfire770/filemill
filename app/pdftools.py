@@ -358,6 +358,17 @@ PATTERNS = {
                         r"|\d{3}[.-]\d{3}[.-]\d{4}|\d{3} \d{3} \d{4}|0\d{3,4} ?\d{6})(?!\w)"),
     # Cards and accounts in groups of four, long runs of digits, IBANs and US SSNs.
     "account": re.compile(r"(?<![\w.-])(?:(?:\d{4}[ -]){2,4}\d{1,4}|\d{8,19}|[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?|\d{3}-\d{2}-\d{4})(?![\w-])"),
+    # Suggestions to confirm one by one (FM-143 G, mock "FileMill Edit v2"): they will sometimes be wrong.
+    # Names after a title (Mr Jordan Mitchell, Dr. A. Patel) or a label (Tenant: Sam Lee).
+    "name": re.compile(r"\b(?P<v>(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Sir|Dame)\.?\s+(?:[A-Z]\.\s*)?[A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+){0,2})"
+                       r"|\b(?:Name|Tenant|Landlord|Employee|Customer|Patient|Applicant|Signed|Witness|Attn|Dear)[:,]?\s+(?P<w>[A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+){1,2})"),
+    # A street line (12 Harbour Road, 4471 W. Oak St.), a UK postcode, or a US state and ZIP code.
+    "address": re.compile(r"\b\d{1,5}[A-Za-z]?\s+(?:[NSEW]\.?\s+)?(?:[A-Z][a-z]+\.?\s+){1,3}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Boulevard|Blvd|Way|Court|Ct|Place|Pl|Close|Crescent|Terrace|Gardens|Square|Sq|Parkway|Pkwy|Highway|Hwy)\b\.?"
+                          r"|\b[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}\b|\b(?:A[KLRZ]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])\s\d{5}(?:-\d{4})?\b"),
+    # 04/11/2026, 2026-11-04, 4 November 2026, Nov 4, 2026, 4th Nov.
+    "date": re.compile(r"\b(?:\d{1,2}[/.-]\d{1,2}[/.-](?:\d{4}|\d{2})|\d{4}-\d{2}-\d{2}"
+                       r"|\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?(?:,?\s+\d{4})?"
+                       r"|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?)\b"),
 }
 
 
@@ -404,12 +415,14 @@ def find(p: FindParams, src: Path, kind: Kind) -> dict:
                     info["text"] = True
                 for k, rx in patterns.items():
                     for m in rx.finditer(text):
+                        part = next((g for g in ('v', 'w') if g in rx.groupindex and m.group(g)), None)
+                        a, b = m.span(part) if part else m.span()
                         r = fitz.Rect()
-                        for bb in boxes[m.start():m.end()]:
+                        for bb in boxes[a:b]:
                             r |= bb
                         if r.is_empty or len(marks) >= MAX_MARKS:
                             continue
-                        marks.append({"page": n, "kind": k, "text": m.group(0), "rect": _shown(page, r + (-1, -1, 1, 1))})
+                        marks.append({"page": n, "kind": k, "text": text[a:b], "rect": _shown(page, r + (-1, -1, 1, 1))})
             if p.images:
                 r = page.rect
                 zoom = PAGE_PX / max(r.width, r.height)

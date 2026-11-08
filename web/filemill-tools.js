@@ -126,7 +126,7 @@ export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, fw: .9, fh: .9, cx: 
   adjust: { b: 0, c: 0, s: 0, w: 0 },
   rename: { pat: '{name}_{n}', lower: false, dash: false },
   protect: { wm: true, text: 'DRAFT', num: true, pos: 'center', pw: false, pass: '' },
-  redact: { phone: true, email: true, account: false },
+  redact: { phone: true, email: true, account: false, name: false, address: false, date: false },
   trace: { colors: 'color', detail: 'balanced' },
   cutout: { mode: 'free', keep: 'in', feather: 2, background: 'transparent', tolerance: 32 }, blur: { style: 'blur' } };
 export const BLUR_STYLES = [['blur', 'Blur'], ['pixelate', 'Pixelate'], ['box', 'Black box']];
@@ -151,7 +151,9 @@ function blurAreas(full, W, H, p) {
   }
 }
 // What "Find and mark" can look for (mock 3d). Typed names or words come back as kind 'term'.
-export const REDACT_KINDS = [['phone', 'Phone numbers'], ['email', 'Email addresses'], ['account', 'Account and ID numbers']];
+export const REDACT_KINDS = [['phone', 'Phone numbers'], ['email', 'Email addresses'], ['account', 'Account and ID numbers'], ['name', 'Names'], ['address', 'Postal addresses'], ['date', 'Dates']];
+// Kinds that are only suggestions (FM-143 G): found marks start skipped, to confirm one by one or all at once.
+export const REDACT_SUGGEST = ['name', 'address', 'date'];
 export const markKey = m => `${m.page}:${m.kind}:${m.rect.join(',')}`;
 
 export function cropRect(W, H, p) {

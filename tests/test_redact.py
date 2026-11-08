@@ -57,7 +57,7 @@ def test_patterns_find(text, kind):
     assert pdftools.PATTERNS[kind].search(text)
 
 
-@pytest.mark.parametrize("text", ["Page 12 of 40", "2026-11-03", "version 1.2.3", "Invoice 4417", "$1,250.00"])
+@pytest.mark.parametrize("text", ["Page 12 of 40", "version 1.2.3", "Invoice 4417", "$1,250.00"])
 def test_patterns_ignore_ordinary_text(text):
     assert not any(rx.search(text) for rx in pdftools.PATTERNS.values())
 
@@ -67,7 +67,7 @@ def test_find_marks_and_pages(client, tmp_path):
     assert r.status_code == 200
     body = r.json()
     kinds = {(m["kind"], m["text"]) for m in body["marks"]}
-    assert kinds == {("phone", "(402) 555-0148"), ("email", "jordan.m@example.com"), ("account", "4417 2290 8813"), ("term", "Jordan Mitchell")}
+    assert kinds == {("phone", "(402) 555-0148"), ("email", "jordan.m@example.com"), ("account", "4417 2290 8813"), ("term", "Jordan Mitchell"), ("date", "2026-11-03")}
     assert all(m["page"] == 1 and 0 <= m["rect"][0] < m["rect"][2] <= 1 and 0 <= m["rect"][1] < m["rect"][3] <= 1 for m in body["marks"])
     p1, p2 = body["pages"]
     assert p1["text"] and not p2["text"]  # page 2 is only a picture: text search can't see it
@@ -84,6 +84,7 @@ def test_find_without_images(client, tmp_path):
 def test_redact_removes_text_and_more(client, tmp_path, rotate):
     src = agreement(tmp_path / "a.pdf", rotate)
     marks = find(client, src, {"terms": ["Jordan Mitchell"]}).json()["marks"]
+    marks = [m for m in marks if m["kind"] not in ("name", "address", "date")]  # suggestions are confirmed one by one on the page
     r = redact(client, src, [box(m) for m in marks])
     assert r.status_code == 200, r.text
     assert 'filename="a_redacted.pdf"' in r.headers["content-disposition"]
@@ -150,3 +151,19 @@ def test_find_rejects_pictures_and_long_pdfs(client, tmp_path):
 def test_find_bad_params(client, tmp_path):
     r = find(client, agreement(tmp_path / "a.pdf"), {"terms": ["x" * 101]})
     assert r.status_code == 400
+
+
+def test_find_suggests_names_addresses_and_dates(client, tmp_path):
+    """FM-143 G: names (after a title or a label, the label itself not marked), postal addresses and dates."""
+    import pymupdf
+    doc = pymupdf.open()
+    page = doc.new_page()
+    for i, line in enumerate(["Tenant: Sam Lee", "12 Harbour Road, Bristol BS1 4QA", "Survey on 4 November 2026", "Meeting Room 4, Version 1.2.3"]):
+        page.insert_text((72, 100 + 24 * i), line, fontsize=12)
+    src = tmp_path / "letter.pdf"
+    doc.save(src)
+    with src.open("rb") as fh:
+        r = client.post("/api/pdf/find", files={"file": ("letter.pdf", fh)}, data={"params": '{"images": false}'})
+    assert r.status_code == 200, r.text
+    found = sorted((m["kind"], m["text"]) for m in r.json()["marks"] if m["kind"] in ("name", "address", "date"))
+    assert found == [("address", "12 Harbour Road"), ("address", "BS1 4QA"), ("date", "4 November 2026"), ("name", "Sam Lee")]

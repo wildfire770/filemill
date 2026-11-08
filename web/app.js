@@ -1351,6 +1351,21 @@ class App extends Component {
     img.src = url;
   }
   setRed(id, p) { this.setState(s => ({ red: { ...s.red, [id]: { ...(s.red[id] || {}), ...p } } })); }
+  // Find and mark (FM-143 G): names, addresses and dates are suggestions, so their marks start skipped.
+  redKind(k) {
+    const on = !this.state.redKinds[k];
+    this.setState(s => {
+      const red = { ...s.red };
+      if (on && T.REDACT_SUGGEST.includes(k)) for (const id of Object.keys(red)) { const r = red[id]; if (!r || !r.marks) continue;
+        const skip = { ...r.skip }; for (const m of r.marks) if (m.kind === k && !(T.markKey(m) in skip)) skip[T.markKey(m)] = true; red[id] = { ...r, skip }; }
+      return { redKinds: { ...s.redKinds, [k]: on }, red };
+    });
+  }
+  redMarkAll(id, k, mark) {
+    const r = this.state.red[id]; if (!r || !r.marks) return;
+    const skip = { ...r.skip }; for (const m of r.marks) if (m.kind === k) skip[T.markKey(m)] = !mark;
+    this.setRed(id, { skip });
+  }
   redactMarks(id) { const r = this.state.red[id], k = this.state.redKinds; return r && r.marks ? r.marks.filter(m => m.kind === 'term' || k[m.kind]) : []; }
   redactBoxes(id) { const r = this.state.red[id]; return r && r.marks ? [...this.redactMarks(id).filter(m => !r.skip[T.markKey(m)]), ...r.boxes] : []; }
   // Magic wand preview (FM-080): the selected area as see-through images for the SVG overlay and mask.
@@ -1979,7 +1994,7 @@ class App extends Component {
         if (rect[2] - rect[0] > 0.006 && rect[3] - rect[1] > 0.004) this.setState(s => ({ red: { ...s.red, [rf.id]: { ...s.red[rf.id], boxes: [...s.red[rf.id].boxes, { page: pi + 1, kind: 'box', rect }] } } }));
       };
       const pos = r => `left:${r[0] * 100}%;top:${r[1] * 100}%;width:${(r[2] - r[0]) * 100}%;height:${(r[3] - r[1]) * 100}%`;
-      const what = { phone: 'Phone number', email: 'Email address', account: 'Account or ID number', term: 'Word', box: 'Area you drew' };
+      const what = { phone: 'Phone number', email: 'Email address', account: 'Account or ID number', name: 'Name', address: 'Postal address', date: 'Date', term: 'Word', box: 'Area you drew' };
       const toPage = i => this.setRed(rf.id, { page: (i + pages.length) % pages.length });
       const note = !rd || rd.loading ? 'Reading the PDF…' : marked ? `${marked} area${marked === 1 ? '' : 's'} marked${pdfs.length > 1 ? ' in this PDF' : ''}. Nothing is removed until you redact.` : 'Pick what to find, or drag over the page.';
       redactor = html`<div class="tool-panel">
@@ -2006,8 +2021,10 @@ class App extends Component {
           <div class="rd-side">
             <div class="ctl">
               <span class="field-label">Find and mark</span>
-              ${T.REDACT_KINDS.map(([k, label]) => html`<button key=${k} type="button" class="rd-find" aria-pressed=${!!st.redKinds[k]} onClick=${() => this.setState(s => ({ redKinds: { ...s.redKinds, [k]: !s.redKinds[k] } }))}>
-                <span class="rd-tick" aria-hidden="true">${st.redKinds[k] ? '✓' : ''}</span><span class="rd-find-label">${label}</span><span class="rd-count tnum">${rd && rd.marks ? `${count(k)} found` : ''}</span></button>`)}
+              ${T.REDACT_KINDS.map(([k, label]) => { const sug = T.REDACT_SUGGEST.includes(k), mine = rd && rd.marks ? rd.marks.filter(mk => mk.kind === k) : [], on = mine.filter(mk => !rd.skip[T.markKey(mk)]).length;
+                return html`<button key=${k} type="button" class="rd-find" aria-pressed=${!!st.redKinds[k]} onClick=${() => this.redKind(k)}>
+                <span class="rd-tick" aria-hidden="true">${st.redKinds[k] ? '✓' : ''}</span><span class="rd-find-label">${label}${sug && html`<span class="rd-sug">suggestions</span>`}</span><span class="rd-count tnum">${rd && rd.marks ? (sug && st.redKinds[k] ? `${on} of ${count(k)}` : `${count(k)} found`) : ''}</span></button>
+                ${sug && st.redKinds[k] && mine.length > 0 && html`<span key=${`${k}-all`} class="rd-sug-row"><span class="rd-hint">Select each one on the page to mark it, or</span><button type="button" class="link-btn" onClick=${() => this.redMarkAll(rf.id, k, on < mine.length)}>${on < mine.length ? 'Mark all of this kind' : 'Skip all of this kind'}</button></span>`}`; })}
             </div>
             <form class="ctl" onSubmit=${e => { e.preventDefault(); this.findTerms(); }}>
               <label class="field-label" for="rd-terms">Names or words</label>

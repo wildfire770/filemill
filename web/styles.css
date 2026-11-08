@@ -1520,6 +1520,10 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .lost-card.is-update { border-color: var(--brand); }
 .lost-card.is-update .lost-top > svg { color: var(--brand); }
 .lost-still { margin: 0; font-size: 14px; }
+/* Redact suggestions (FM-143 G). */
+.rd-sug { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: var(--color-warning); color: var(--color-warning-content); font-size: 10px; font-weight: 800; }
+.rd-sug-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: -2px 0 4px 32px; }
+.rd-sug-row .link-btn { min-height: 28px; padding: 0 6px; font-size: 13px; }
 /* Copy text in the page, and Shrink that can't get there (FM-143 A). */
 .tx { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 12px; background: var(--color-base-100); box-shadow: inset 0 0 0 1px var(--line); }
 .tx-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }

@@ -13,6 +13,7 @@ import * as QR from './filemill-qr.js';
 import * as CR from './filemill-create.js';
 import * as PIC from './filemill-picture.js';
 import { Polls } from './filemill-polls.js';
+import { SecretLinks } from './filemill-secret.js';
 
 const API = '';
 const FORCE_BROWSER = new URLSearchParams(location.search).get('mode') === 'browser';
@@ -136,6 +137,7 @@ const CR_TOOLS = [
   { id: 'card', t: 'Business card to a contact', job: 'A photo of a card becomes a contact for Outlook or your phone.', icon: 'M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM8 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 16a3 3 0 0 1 6 0M14 9h5M14 13h5', server: true, engine: 'ocr' },
   { id: 'receipts', t: 'Receipts to an expense pack', job: 'Photos of receipts become one PDF and a spreadsheet for your claim.', icon: 'M4 2v20l3-2 3 2 3-2 3 2 3-2 1 1V2l-1 1-3-2-3 2-3-2-3 2-3-2zM8 8h8M8 12h8M8 16h5', server: true, engine: 'ocr' },
   { id: 'poll', t: 'Polls and forms', job: 'Ask the team: a quick poll, a date that works, or a short form, with live results.', icon: 'M3 3v18h18M7 16h3M7 11h7M7 6h11', server: true },
+  { id: 'secret', t: 'Share a secret link', job: 'A password or note behind a link that deletes itself once it’s read.', icon: 'M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM7 11V7a5 5 0 0 1 10 0v4M12 15v3', server: true },
   { id: 'fixtext', t: 'Fix copied text', job: 'Text from a PDF with broken lines, made tidy for a form or email.', icon: 'M4 7V4h16v3M9 20h6M12 4v16' },
 ];
 const CR_SAMPLES = {
@@ -154,7 +156,7 @@ const CR_IDS = ['password', 'qr', ...CR_TOOLS.map(t => t.id)];
 const CR_PDF = ['notice', 'sheet', 'cert', 'cards', 'labels'];
 // The Create page in groups, so 16 tools stay easy to scan.
 const CR_GROUPS = [['For people', ['ooo', 'invite', 'card', 'receipts', 'cards', 'cert', 'background']], ['For the office', ['poll', 'notice', 'sheet', 'labels', 'qr']],
-  ['For slides and documents', ['chart', 'timeline', 'fixtext']], ['Accounts', ['password']], ['Coming later', ['diagram', 'signature']]];
+  ['For slides and documents', ['chart', 'timeline', 'fixtext']], ['Accounts', ['password', 'secret']], ['Coming later', ['diagram', 'signature']]];
 const CR_SOON = {
   diagram: { t: 'Diagram or org chart', job: 'Boxes and lines from a simple list.', icon: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4' },
   signature: { t: 'Email signature', job: 'Your name, role and logo, the company way.', icon: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM6 15c2-3 3-3 4 0s2 3 4 0M16 15h2' },
@@ -2925,6 +2927,9 @@ class App extends Component {
     if (crT && crT.id === 'poll') {
       // Polls and forms (FM-141): its own small app, web/filemill-polls.js.
       crPage = html`<${Polls} Icon=${Icon} auth=${st.auth} user=${st.user} brand=${st.brand} note=${t => this.note(t)} />`;
+    } else if (crT && crT.id === 'secret') {
+      // Share a secret link (FM-142): encrypted here, web/filemill-secret.js.
+      crPage = html`<${SecretLinks} Icon=${Icon} note=${t => this.note(t)} />`;
     } else if (crT && crT.id === 'ooo') {
       const o = st.oo, set = x => this.setState({ oo: { ...this.state.oo, ...x } }), r = CR.outOfOffice(o, st.holidays);
       crPage = html`<div class="ck-two">
@@ -3183,7 +3188,7 @@ class App extends Component {
   <div class="area-head"><div class="wrap area-head-in"><div>
     ${st.crTool && html`<button type="button" class="area-back" onClick=${() => this.openCreate(null)}><${Icon} d="m12 19-7-7 7-7M19 12H5" size=${16} sw=${2.25} />All Create tools</button>`}
     <h1 id="cr-h">${st.crTool === 'password' ? 'Create a password' : st.crTool === 'qr' ? 'Create a QR code' : crT ? crT.t : 'Create'}</h1>
-    <p>${st.crTool === 'password' ? 'Every change makes a new one. Nothing leaves this computer.' : st.crTool === 'qr' ? 'Made on this computer. A plain code that works for good, with no website in between.' : crT ? `${crT.job} ${crT.id === 'poll' ? 'Answers stay on your company’s FileMill and are deleted after the poll closes.' : crT.server ? 'Made on your FileMill server; nothing is kept.' : 'Made on this computer; nothing is sent.'}` : 'Make something new from scratch.'}</p></div></div></div>
+    <p>${st.crTool === 'password' ? 'Every change makes a new one. Nothing leaves this computer.' : st.crTool === 'qr' ? 'Made on this computer. A plain code that works for good, with no website in between.' : crT ? `${crT.job} ${crT.id === 'poll' ? 'Answers stay on your company’s FileMill and are deleted after the poll closes.' : crT.id === 'secret' ? 'Scrambled on this computer first: FileMill only ever holds a copy it can’t read.' : crT.server ? 'Made on your FileMill server; nothing is kept.' : 'Made on this computer; nothing is sent.'}` : 'Make something new from scratch.'}</p></div></div></div>
   <div class="wrap area-main">
     ${signInCard ? html`<div class="card cv-signin">${signInCard}</div>` : !st.crTool || (st.crTool === 'password' && pwOff) || (st.crTool === 'qr' && qrOff) || (CR_TOOLS.some(t => t.id === st.crTool) && !crT) ? html`<div class="cr-groups">
       ${CR_GROUPS.map(([label, ids]) => {

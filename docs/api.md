@@ -236,6 +236,21 @@ Question types and their answers: `single` (an option id, or `{other}`), `multi`
 Anonymous polls keep no name and no time (only the day), and store the voter as an HMAC with the server's secret, so
 the database can't say who answered what; the audit log records "answer" without the poll.
 
+## Share a secret link (FM-142)
+
+The browser encrypts the secret (AES-GCM) with a key made from 32 random bytes that live only in the link's `#` part
+(`#create-secret/{id}.{key}`), plus PBKDF2-SHA256 (210,000 rounds) of the passphrase when there is one. FileMill stores
+the ciphertext, the limits and, with a passphrase, a check value (SHA-256 of the key bytes and the PBKDF2 output) that
+can't be computed without the link. Stored in `secrets.db`; admins can switch the tool off (`secret`).
+
+| Route | What |
+| --- | --- |
+| `POST /api/secrets` | `{ct, iv, verifier?, days (1–90, 7), views (1–100, 5), step, reader_delete}` → the link's details plus `key` (to manage it with sign-in off; send as `X-Secret-Key`). |
+| `GET /api/secrets/{id}` | What the reader's page shows before opening: views left, expiry, whether a passphrase is needed, who made it, or why it has gone. Never the ciphertext; doesn't use a view. |
+| `POST /api/secrets/{id}/open` | `{verifier?}` → `{ct, iv, views_left, expires, reader_delete}` and one view used. A wrong check value is 403 and uses no view; the fifth wrong one deletes it (410). After the last view, or the last day, the ciphertext is deleted (410 from then on). |
+| `POST /api/secrets/{id}/delete` | The sender (owner, or `X-Secret-Key`) any time; the reader only when `reader_delete` is on. |
+| `POST /api/secrets/mine` | `{keys: {id: key}}` → the sender's links with views used and why each one went. A note that a link existed is kept 30 days after it goes. |
+
 ## Errors
 
 All errors are JSON `{"detail": "..."}`. The page shows `detail` word for word. Route-specific errors (combine, PDF tools, convert options) are listed with their routes above. A failed job's upload is deleted at once.

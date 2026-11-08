@@ -19,7 +19,7 @@ from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import admin_settings, assistants as assistants_mod, audit, auth, card_read, checks, polls as polls_mod, receipt_read, create_pdf, email_check, file_check, inspect_doc, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import admin_settings, assistants as assistants_mod, audit, auth, card_read, checks, polls as polls_mod, secret_links, receipt_read, create_pdf, email_check, file_check, inspect_doc, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -68,6 +68,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     # AI assistants (FM-101) need a person to act as, so only with sign-in on.
     keys = assistants_mod.Keys(settings.data_dir / "assistants.db") if signin else None
     polls = polls_mod.Polls(settings.data_dir / "polls.db", settings.secret_key.encode() if settings.secret_key else None)
+    secrets_store = secret_links.Secrets(settings.data_dir / "secrets.db")
     mcp_clients: dict[str, str] = {}  # MCP session id → the assistant's name, for "via" in the audit log
     if settings.auth == "trial" and settings.deployed:
         log.warning("FILEMILL_AUTH=trial on a deployed server: anyone with the trial password can sign in under any name")
@@ -606,6 +607,72 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     async def poll_short_link(poll_id: str):
         # The short link for sharing and QR codes. The page reads the poll from the address.
         return Response(status_code=307, headers={"Location": f"/#create-poll/{quote(poll_id[:16])}", "Cache-Control": "no-store"})
+
+    # --- Share a secret link (FM-142) ---------------------------------------------------------------------------
+    # The browser encrypts; the key stays in the link's # part. Here: ciphertext, limits and who may delete it.
+
+    async def secret_body(request: Request) -> dict:
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            raise errors.FileMillError(400, "That didn't arrive in one piece. Try again.")
+        return body
+
+    def secret_error(e: secret_links.SecretError) -> errors.FileMillError:
+        return errors.FileMillError(e.status, str(e))
+
+    @app.post("/api/secrets")
+    async def secret_create(request: Request):
+        note(request, action="secret", target="create")
+        allowed("secret")
+        user = request.state.user
+        try:
+            info, key = secrets_store.create(await secret_body(request), user.name if user else None)
+        except secret_links.SecretError as e:
+            raise secret_error(e)
+        return JSONResponse({**secret_links.public(info), "key": key}, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/secrets/mine")
+    async def secret_mine(request: Request):
+        allowed("secret")
+        body = await secret_body(request)
+        keys = body.get("keys") if isinstance(body.get("keys"), dict) else {}
+        user = request.state.user
+        rows = secrets_store.mine(user.name if user else None, {str(k): str(v) for k, v in list(keys.items())[:200]})
+        return JSONResponse({"secrets": rows}, headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/secrets/{sid}")
+    async def secret_info(sid: str):
+        allowed("secret")
+        info = secrets_store.info(sid)
+        if info is None:
+            raise errors.FileMillError(404, "There's no secret at this link. Check you copied all of it.")
+        return JSONResponse(secret_links.public(info), headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/secrets/{sid}/open")
+    async def secret_open(request: Request, sid: str):
+        note(request, action="secret", target="open")
+        allowed("secret")
+        body = await secret_body(request)
+        try:
+            out = secrets_store.open(sid, body.get("verifier"))
+        except secret_links.SecretError as e:
+            raise secret_error(e)
+        return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/secrets/{sid}/delete")
+    async def secret_delete(request: Request, sid: str):
+        note(request, action="secret", target="delete")
+        allowed("secret")
+        user = request.state.user
+        sender = secrets_store.can_manage(sid, user.name if user else None, request.headers.get("x-secret-key"))
+        try:
+            secrets_store.delete(sid, by_reader=not sender)
+        except secret_links.SecretError as e:
+            raise secret_error(e)
+        return JSONResponse({"ok": True})
 
     # --- Check area (mock "FileMill Check and Fix"): "Report to IT" is logged here for admins -----------------------
     CHECKS = {"scam", "email", "link", "qr", "open", "inspect"}

@@ -4,6 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### 2026-11-08
+
+#### Added
+- **Share a secret link** (FM-142), in Create beside Create a password: paste a password or note and get a link that deletes itself after a number of views or days, whichever comes first. It's encrypted in your browser and the key is only in the link, so FileMill and IT can't read it. Optional passphrase (a wrong one doesn't use up a view; five wrong tries delete it), "Ask before showing it" so Teams and Outlook link previews don't use a view, "Delete it now" for the reader, the passphrase maker built in, and a list of the links you've made showing when they were opened. Studied from Password Pusher (Apache-2.0); no code taken from it.
+
+#### Fixed
+- Poll answers saved as CSV kept the order they came in even when several arrived in the same second.
+
 ### 2026-11-07
 
 #### Added

@@ -561,7 +561,7 @@ class Polls:
 
     def answers(self, poll_id: str) -> list[sqlite3.Row]:
         with self._db() as db:
-            return db.execute("SELECT voter, name, day, ts, answers FROM answers WHERE poll_id = ?", (poll_id,)).fetchall()
+            return db.execute("SELECT voter, name, day, ts, answers FROM answers WHERE poll_id = ? ORDER BY rowid", (poll_id,)).fetchall()
 
     def mine(self, voter: str, poll_id: str) -> dict | None:
         with self._db() as db:

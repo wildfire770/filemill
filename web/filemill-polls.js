@@ -8,6 +8,7 @@ import { html, Component } from './vendor/htm-preact-standalone.js';
 import * as V from './filemill-pollviz.js';
 import * as QR from './filemill-qr.js';
 import * as PIC from './filemill-picture.js';
+import { icsFile } from './filemill-create.js';
 
 const KEYS = 'filemill-polls';
 const keys = () => { try { return JSON.parse(localStorage.getItem(KEYS) || '{}') || {}; } catch (e) { return {}; } };
@@ -207,8 +208,8 @@ export const VIEWS = { single: [['bars', 'Bars'], ['columns', 'Columns'], ['donu
   nps: [['nps', 'Score'], ['columns', 'All answers']], ranking: [['bars', 'Points'], ['rounds', 'Ranked choice']], likert: [['likert', 'Agree / disagree']],
   number: [['histogram', 'Spread']], words: [['cloud', 'Word cloud'], ['bars', 'Top words']], text: [['wall', 'Answers']] };
 
-export function picture(q, r, view, color) {
-  const n = r.n, sub = `${plural(n, 'answer')}`, o = { color, title: q.title, sub, total: n };
+export function picture(q, r, view, color, { bare = false } = {}) {
+  const n = r.n, sub = `${plural(n, 'answer')}`, o = { color, title: bare ? '' : q.title, sub, total: n };
   const label = Object.fromEntries((q.options || []).map(x => [x.id, x.label]));
   const C = V.colours(color);
   if (q.type === 'single' || q.type === 'multi') {
@@ -276,7 +277,41 @@ export class Polls extends Component {
   }
   go(path) { const h = `#create-poll${path ? `/${path}` : ''}`; if (location.hash !== h) location.hash = h; else this.route(); }
   componentDidMount() { window.addEventListener('hashchange', this.route); this.route(); }
-  componentWillUnmount() { window.removeEventListener('hashchange', this.route); clearInterval(this.timer); }
+  componentWillUnmount() { window.removeEventListener('hashchange', this.route); clearInterval(this.timer); this.endPresent(); }
+
+  // ---- Present mode: full screen for a meeting, a question at a time, results growing live.
+  startPresent() {
+    this.setState({ present: { i: 0, hide: false } });
+    window.addEventListener('keydown', this.presentKey);
+    document.documentElement.classList.add('pl-presenting');
+    const el = document.documentElement;
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    this.load(this.state.data.poll.id);
+  }
+  endPresent = () => {
+    window.removeEventListener('keydown', this.presentKey);
+    document.documentElement.classList.remove('pl-presenting');
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    if (this.state.present) this.setState({ present: null });
+  };
+  presentGo(by) { this.setState(s => { const n = s.data.poll.questions.length; return { present: { ...s.present, i: Math.max(0, Math.min(n - 1, s.present.i + by)) } }; }); }
+  presentKey = e => {
+    if (!this.state.present || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key;
+    if (k === 'Escape') { e.preventDefault(); this.endPresent(); }
+    else if (k === 'ArrowRight' || k === 'PageDown' || k === ' ') { e.preventDefault(); this.presentGo(1); }
+    else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); this.presentGo(-1); }
+    else if (k === 'h' || k === 'H') this.setState(s => ({ present: { ...s.present, hide: !s.present.hide } }));
+    else if (k === 'f' || k === 'F') { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); }
+  };
+  saveIcs(p, q, slot) {
+    const title = p.title === q.title ? p.title : `${p.title}`;
+    const note = `Picked with a FileMill poll: ${q.title}`;
+    const text = slot.start
+      ? icsFile({ title, note, startMs: new Date(`${slot.date}T${slot.start}`).getTime(), endMs: new Date(`${slot.date}T${slot.end || slot.start}`).getTime() + (slot.end ? 0 : 3600000) })
+      : icsFile({ title, note, allDay: slot.date });
+    download(new Blob([text], { type: 'text/calendar' }), `${fileName(p.title)}.ics`);
+  }
   route = () => {
     const r = this.parse();
     if (!location.hash.startsWith('#create-poll')) return;
@@ -303,7 +338,8 @@ export class Polls extends Component {
         Object.assign(st, { ans: d.mine || {}, tab: d.manage ? (d.poll.count ? 'results' : 'share') : 'answer', answering: !d.mine });
         if (this.state.route.view === 'edit') st.draft = this.fill(d.poll), st.editing = true;
         clearInterval(this.timer);
-        this.timer = setInterval(() => { if (document.visibilityState !== 'hidden' && this.state.route.view === 'poll') this.load(id); }, 4000);
+        this.tick = 0;
+        this.timer = setInterval(() => { this.tick++; if (document.visibilityState !== 'hidden' && this.state.route.view === 'poll' && (this.state.present || this.tick % 2 === 0)) this.load(id); }, 2000);
       }
       this.setState(st);
     } catch (e) { this.setState({ err: e.message, data: first ? null : this.state.data }); }
@@ -517,6 +553,7 @@ export class Polls extends Component {
         <h2 class="pl-top-t">${p.title}</h2>
         <p class="muted pl-top-s"><span class=${`adm-tag${closed ? '' : ' is-ok'}`}>${closed ? 'Closed' : 'Open'}</span> ${plural(p.count, 'answer')}${p.owner ? ` · made by ${p.owner}` : ''}${!closed && s.closes ? ` · closes ${when(s.closes)}` : ''}${closed && p.closed_at ? ` · closed ${shortDay(p.closed_at)}` : ''}${d.manage ? ` · deleted after ${shortDay(p.delete_after)}` : ''}</p></div>
       ${d.manage && html`<div class="pl-top-r">
+        <button type="button" class="btn-go small" id="pl-present" onClick=${() => this.startPresent()}><${Icon} d="M2 3h20M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3M7 21l5-5 5 5" size=${18} sw=${2.25} />Present</button>
         <button type="button" class="btn-sec small" onClick=${() => this.go(`${p.id}/edit`)}>Edit</button>
         <button type="button" class="btn-sec small" disabled=${st.busy} onClick=${() => this.act('close', { closed: !closed })}>${closed ? 'Reopen' : 'Close it now'}</button>
         <button type="button" class="btn-sec small" disabled=${st.busy} onClick=${() => this.act('copy', {}, n => { keep(n.poll.id, n.key); props.note && props.note('A fresh copy, with no answers yet.'); this.go(n.poll.id); })}>Run it again</button>
@@ -532,6 +569,37 @@ export class Polls extends Component {
       ${head}${confirm}${tab !== 'answer' && err}
       ${tabs && html`<div class="cv-seg pl-tabs" role="tablist" aria-label="Poll">${tabs.map(([k, t]) => html`<button key=${k} type="button" role="tab" aria-selected=${tab === k} class=${tab === k ? 'is-on' : ''} onClick=${() => this.setState({ tab: k })}>${t}</button>`)}</div>`}
       ${tab === 'share' ? this.share(p, link, st, Icon) : tab === 'results' ? this.results(d, st, Icon, props) : this.answer(d, st, Icon, props)}
+      ${st.present && this.presenting(d, st, link, Icon, props)}
+    </div>`;
+  }
+
+  presenting(d, st, link, Icon, props) {
+    const p = d.poll, r = d.results, i = st.present.i, q = p.questions[i], qr = r && !r.held ? r.questions[i] : null, hide = st.present.hide;
+    const code = QR.make(link), short = link.replace(/^https?:\/\//, '');
+    const pic = qr && qr.n && !hide && q.type !== 'text' ? picture(q, qr, st.views[q.id] || VIEWS[q.type][0][0], props.brand && props.brand.color, { bare: true }) : null;
+    const body = !r ? html`<p class="pl-pr-msg">Results aren’t shown for this poll.</p>`
+      : r.held ? html`<p class="pl-pr-msg">Anonymous: results appear once ${r.need} people have answered.</p>`
+      : hide ? html`<p class="pl-pr-msg">Results are hidden. Press H to show them.</p>`
+      : !qr.n ? html`<p class="pl-pr-msg">Scan the code to answer. Results appear here as they come in.</p>`
+      : q.type === 'text' ? html`<ul class="pl-wall pl-pr-wall">${qr.answers.slice(-12).map((a, k) => html`<li key=${k}><p>${a.text}</p>${a.name && html`<span class="muted">${a.name}</span>`}</li>`)}</ul>`
+      : html`<div class="pl-pr-pic" dangerouslySetInnerHTML=${{ __html: pic.svg }}></div>`;
+    return html`<div class="pl-present" role="dialog" aria-modal="true" aria-label=${`Presenting ${p.title}`}>
+      <div class="pl-pr-bar">
+        <span class="pl-pr-t">${p.title}${p.questions.length > 1 ? html`<span> · question ${i + 1} of ${p.questions.length}</span>` : ''}</span>
+        <span class="pl-pr-ctl">
+          ${p.questions.length > 1 && html`<button type="button" class="pl-pr-b" aria-label="Previous question" disabled=${i === 0} onClick=${() => this.presentGo(-1)}><${Icon} d="m15 18-6-6 6-6" size=${20} sw=${2.5} /></button>
+            <button type="button" class="pl-pr-b" aria-label="Next question" disabled=${i === p.questions.length - 1} onClick=${() => this.presentGo(1)}><${Icon} d="m9 18 6-6-6-6" size=${20} sw=${2.5} /></button>`}
+          <button type="button" class="pl-pr-b wide" aria-pressed=${hide} onClick=${() => this.setState(s => ({ present: { ...s.present, hide: !s.present.hide } }))}>${hide ? 'Show results' : 'Hide results'}<kbd>H</kbd></button>
+          <button type="button" class="pl-pr-b wide" onClick=${this.endPresent}>Close<kbd>Esc</kbd></button></span></div>
+      <div class="pl-pr-main">
+        <div class="pl-pr-q"><h2>${q.title}</h2>${q.help && html`<p class="pl-pr-help">${q.help}</p>`}${body}</div>
+        <aside class="pl-pr-side" aria-label="How to answer">
+          ${code && html`<img class="pl-pr-qr" src=${'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(QR.svg(code))} alt="QR code to answer" />`}
+          <span class="pl-pr-link">${short}</span>
+          <span class="pl-pr-count" aria-live="polite"><strong key=${p.count}>${p.count}</strong>${p.count === 1 ? 'answer' : 'answers'}</span>
+          ${p.closed && html`<span class="adm-tag">Closed</span>`}
+        </aside>
+      </div>
     </div>`;
   }
 
@@ -562,6 +630,9 @@ export class Polls extends Component {
     if (r.held) return html`<div class="adm-panel pl-wait" role="status"><strong>${plural(r.n, 'answer')} so far</strong><p class="muted">This poll is anonymous, so results show once ${r.need} people have answered. That way no one’s answers can be worked out. ${r.need - r.n} to go.</p></div>`;
     if (!r.n) return html`<div class="adm-panel pl-wait" role="status"><strong>No answers yet</strong><p class="muted">Results appear here as people answer, without reloading.${d.manage ? ' Share the link to get started.' : ''}</p>${d.manage && html`<button type="button" class="btn-sec small" onClick=${() => this.setState({ tab: 'share' })}>Share it</button>`}</div>`;
     return html`<div class="pl-results">
+      <div class="pl-res-bar"><span class="muted">${plural(r.n, 'answer')}${p.closed ? ' · closed' : ' · updating live'}</span>
+        <button type="button" class="btn-sec small" onClick=${() => window.print()}><${Icon} d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z" size=${16} sw=${2.25} />Print or save as PDF</button></div>
+      <div class="pl-print-head"><h1>${p.title}</h1><p>${plural(r.n, 'answer')} · ${p.closed ? `closed ${shortDay(p.closed_at || p.created)}` : `as of ${when(new Date().toISOString())}`}${p.owner ? ` · made by ${p.owner}` : ''} · ${privacyLine(p)}</p></div>
       ${r.people && html`<details class="adm-panel pl-people"><summary><strong>${plural(r.people.length, 'person', 'people')} answered</strong><span class="muted"> · show names</span></summary><p>${r.people.join(', ')}</p></details>`}
       ${p.questions.map((q, i) => {
         const qr = r.questions[i], views = VIEWS[q.type], view = st.views[q.id] || views[0][0];
@@ -574,6 +645,8 @@ export class Polls extends Component {
               <div class="pl-pic-btns"><button type="button" class="link-btn" onClick=${() => this.savePic(pic, `${p.title} - ${q.title}`, 'png')}>Save picture (PNG)</button><button type="button" class="link-btn" onClick=${() => this.savePic(pic, `${p.title} - ${q.title}`, 'svg')}>SVG</button></div>`
             : html`<ul class="pl-wall">${qr.answers.map((a, k) => html`<li key=${k}><p>${a.text}</p>${a.name && html`<span class="muted">${a.name}</span>`}</li>`)}</ul>`}
           ${(q.type === 'single' || q.type === 'multi') && qr.other && qr.other.length > 0 && html`<details class="pl-names"><summary>${plural(qr.other.length, '“Other” answer')}</summary><ul>${qr.other.map((o, k) => html`<li key=${k}>${o}</li>`)}</ul></details>`}
+          ${q.type === 'dates' && qr.best && d.manage && (() => { const b = q.slots.find(s => s.id === qr.best); return html`<div class="pl-best"><span><b>Best:</b> ${slotLabel(b)} · ${qr.slots[b.id].yes + qr.slots[b.id].maybe} of ${qr.n} can make it</span>
+            <button type="button" class="btn-go small" onClick=${() => this.saveIcs(p, q, b)}><${Icon} d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM12 14v4M10 16h4" size=${16} sw=${2.25} />Make a calendar invite</button></div>`; })()}
           ${this.names(q, qr)}
         </section>`;
       })}

@@ -44,7 +44,7 @@ test('a lunch vote from a starter: publish, answer, see the results', async ({ p
   await expect(pic).toBeVisible();
   await page.getByRole('radio', { name: 'Donut' }).click();
   await expect(pic).toContainText('100%');
-  await page.getByText('Who answered what').click();
+  await page.getByText('Who answered what', { exact: true }).click();
   await expect(page.locator('.pl-names')).toContainText('Sam');
   await shot(page, 'poll-results');
 
@@ -140,4 +140,40 @@ test('results for every kind of question, as three people answered them', async 
   // Save the answers as CSV.
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save answers (CSV)' }).click()]);
   expect(dl.suggestedFilename()).toBe('Team day 2026 answers.csv');
+});
+
+test('present mode: full screen, live count, a question at a time; the best date becomes an invite', async ({ page, playwright, baseURL }) => {
+  const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  const api = await playwright.request.newContext({ baseURL });
+  const made = await (await api.post('/api/polls', { data: { title: 'Offsite', settings: { names: 'public', results: 'always' }, questions: [
+    { type: 'dates', title: 'Which day?', slots: [{ date: day(10) }, { date: day(11), start: '13:00', end: '16:00' }] },
+    { type: 'words', title: 'One word for the offsite', per: 1 },
+  ] } })).json();
+  const id = made.poll.id, s = made.poll.questions[0].slots;
+  await page.addInitScript(([pid, key]) => localStorage.setItem('filemill-polls', JSON.stringify({ [pid]: key })), [id, made.key]);
+  const answer = async (name: string, a: any) => { const v = await playwright.request.newContext({ baseURL }); expect((await v.post(`/api/polls/${id}/answer`, { data: { name, answers: a } })).status()).toBe(200); };
+  await answer('Sam', { q1: { [s[0].id]: 'no', [s[1].id]: 'yes' }, q2: ['Sunny'] });
+  await page.goto(`/#create-poll/${id}`);
+  // The best date, as a calendar file.
+  await expect(page.locator('.pl-best')).toContainText('1 of 1 can make it');
+  const [ics] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Make a calendar invite' }).click()]);
+  expect(ics.suggestedFilename()).toBe('Offsite.ics');
+  const text = require('node:fs').readFileSync(await ics.path(), 'utf8');
+  expect(text).toContain('DTSTART:'); expect(text).toContain('SUMMARY:Offsite');
+  // Present.
+  await page.getByRole('button', { name: 'Present' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Presenting Offsite' });
+  await expect(dlg.getByRole('heading', { name: 'Which day?' })).toBeVisible();
+  await expect(dlg.getByRole('img', { name: 'QR code to answer' })).toBeVisible();
+  await expect(dlg.locator('.pl-pr-count')).toContainText('1answer');
+  await answer('Jo', { q1: { [s[0].id]: 'yes', [s[1].id]: 'yes' }, q2: ['Sunny'] });
+  await expect(dlg.locator('.pl-pr-count')).toContainText('2answers', { timeout: 8000 });
+  await page.keyboard.press('ArrowRight');
+  await expect(dlg.getByRole('heading', { name: 'One word for the offsite' })).toBeVisible();
+  await expect(dlg.locator('.pl-pr-pic svg')).toContainText('Sunny');
+  await shot(page, 'poll-present');
+  await page.keyboard.press('h');
+  await expect(dlg.getByText('Results are hidden')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dlg).toHaveCount(0);
 });

@@ -9,6 +9,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 #### Added
 - **Share a secret link** (FM-142), in Create beside Create a password: paste a password or note and get a link that deletes itself after a number of views or days, whichever comes first. It's encrypted in your browser and the key is only in the link, so FileMill and IT can't read it. Optional passphrase (a wrong one doesn't use up a view; five wrong tries delete it), "Ask before showing it" so Teams and Outlook link previews don't use a view, "Delete it now" for the reader, the passphrase maker built in, and a list of the links you've made showing when they were opened. Studied from Password Pusher (Apache-2.0); no code taken from it.
 
+- **Polls: present mode.** One button turns a poll into a full-screen display for a meeting: a question at a time, the QR code and short link always in view, and results that grow as people answer. Hide results while people vote (H), move with the arrow keys, Esc to close.
+- **Polls: the best date becomes a calendar invite** (.ics) in one click, and **Print or save as PDF** prints the results with the title, answer count and privacy line.
+- A calendar invite can now be a whole-day event.
+
 #### Fixed
 - Poll answers saved as CSV kept the order they came in even when several arrived in the same second.
 

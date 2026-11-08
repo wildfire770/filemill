@@ -61,10 +61,14 @@ const icsTime = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\
 // Lines longer than 75 characters are folded, as the calendar format asks.
 const fold = line => line.length <= 75 ? line : line.match(/.{1,74}/g).join('\r\n ');
 
-export function icsFile({ title, where, note, startMs, endMs }) {
+const icsDay = ymd => ymd.replace(/-/g, '');
+const nextDay = ymd => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+
+// allDay: 'YYYY-MM-DD' for an event that lasts the whole day (no times), instead of startMs and endMs.
+export function icsFile({ title, where, note, startMs, endMs, allDay }) {
   const uid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}@filemill`;
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//FileMill//Create a calendar invite//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-    'BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${icsTime(Date.now())}`, `DTSTART:${icsTime(startMs)}`, `DTEND:${icsTime(endMs)}`,
+    'BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${icsTime(Date.now())}`, ...(allDay ? [`DTSTART;VALUE=DATE:${icsDay(allDay)}`, `DTEND;VALUE=DATE:${icsDay(nextDay(allDay))}`] : [`DTSTART:${icsTime(startMs)}`, `DTEND:${icsTime(endMs)}`]),
     `SUMMARY:${icsText(title)}`, where && `LOCATION:${icsText(where)}`, note && `DESCRIPTION:${icsText(note)}`, 'END:VEVENT', 'END:VCALENDAR']
     .filter(Boolean).map(fold).join('\r\n') + '\r\n';
 }

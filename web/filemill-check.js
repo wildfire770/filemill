@@ -69,7 +69,7 @@ export function scamCheck(text) {
   const score = hits.reduce((a, r) => a + r.w, 0) + (linkHits[0] ? linkHits[0][0] : 0);
   const ev = [...linkHits.map(h => h[1]), ...hits.sort((a, b) => b.w - a.w).map(r => r.why)].slice(0, 3);
   const strongest = hits.sort((a, b) => b.w - a.w)[0];
-  const subject = t.split('\n')[0].slice(0, 80);
+  const first = t.trim().split('\n')[0].trim(), subject = first.length > 80 ? `${first.slice(0, 77).trimEnd()}…` : first;
   if (linkHits.some(h => h[0] >= 3) || (linkHits.length && score >= 4)) {
     return { tone: 'dont', label: 'Don’t click the link', reason: `It looks like a scam. ${linkHits[0][1]}.`, ev, next: 'Report to IT', subject };
   }

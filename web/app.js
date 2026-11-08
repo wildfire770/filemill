@@ -2799,7 +2799,7 @@ class App extends Component {
         <h2 id="ck-in-h">The QR code</h2>
         <div class=${`cv-drop ck-drop${st.drag ? ' is-over' : ''}`}>
           <div class="cv-drop-label"><span class="cv-drop-icon"><${Icon} d=${ckTool.icon} size=${28} /></span>
-            <strong class="cv-drop-title">${st.ckFile ? st.ckFile.name : 'Drop a photo or screenshot of it'}</strong>
+            <strong class="cv-drop-title">${st.ckFile ? st.ckFile.name : 'Drop a photo or screenshot'}</strong>
             <span class="muted">${st.ckFile ? (st.ckBusy ? 'reading\u2026' : E.kb(st.ckFile.size)) : 'Or paste a screenshot with Ctrl+V. On a poster? Take a photo with your phone and email it to yourself.'}</span></div>
           <div class="cv-drop-btns"><button type="button" id="ck-file-btn" class=${st.ckFile ? 'btn-sec' : 'btn-go'} disabled=${st.ckBusy} onClick=${() => this.ckInput && this.ckInput.click()}>${st.ckFile ? 'Choose another picture' : 'Choose a picture'}</button></div>
           <input id="ck-file" ref=${el => (this.ckInput = el)} type="file" accept="image/*" hidden onChange=${ev => { const f = ev.target.files[0]; ev.target.value = ''; this.runQr(f); }} />
@@ -2815,12 +2815,12 @@ class App extends Component {
           <input id="ck-text" class="text-in" type="text" spellcheck="false" autocomplete="off" placeholder="Paste it here: right-click the link, Copy link" value=${st.ckText}
             onInput=${ev => this.setState({ ckText: ev.target.value, ckSample: false })} onKeyDown=${ev => { if (ev.key === 'Enter') { ev.preventDefault(); this.runLink(); } }} /></label>
         <div class="ck-in-foot"><button type="button" id="ck-go" class="btn-go" disabled=${st.ckText.trim().length < 4} onClick=${() => this.runLink()}>Check the link</button>${!st.ckText.trim() ? html`<span class="muted ck-try">${{ scam: 'No message to hand?', link: 'No link to hand?', email: 'No email to hand?' }[ckTool.id]}<button type="button" class="link-btn" onClick=${() => this.ckTry()}>Try a sample</button></span>` : st.ckSample && html`<span class="adm-tag">Sample</span>`}</div>
-        ${st.mode !== 'server' ? html`<p class="muted">Checking files needs the FileMill server; this browser demo checks links only.</p>` : html`<div class=${`cv-drop ck-drop small${st.drag ? ' is-over' : ''}`}>
-          <div class="cv-drop-label"><strong class="cv-drop-title">${st.ckFile ? st.ckFile.name : 'Or drop a file here'}</strong>
+        ${st.mode !== 'server' ? html`<p class="muted">Checking files needs the FileMill server; this browser demo checks links only.</p>` : html`<div class="ctl ck-or"><span class="cv-seg-label">Or a file</span><div class=${`cv-drop ck-drop small${st.drag ? ' is-over' : ''}`}>
+          <div class="cv-drop-label"><span class="cv-drop-icon"><${Icon} d=${P.upload} size=${22} /></span><strong class="cv-drop-title">${st.ckFile ? st.ckFile.name : 'Drop the file here'}</strong>
             <span class="muted">${st.ckFile ? `${E.kb(st.ckFile.size)}${st.ckBusy ? ' · checking…' : ''}` : 'An attachment, a download, anything you’re not sure about.'}</span></div>
-          <div class="cv-drop-btns"><button type="button" id="ck-file-btn" class="btn-sec" disabled=${st.ckBusy} onClick=${() => this.ckInput && this.ckInput.click()}>Choose a file</button></div>
+          <div class="cv-drop-btns"><button type="button" id="ck-file-btn" class="btn-sec" disabled=${st.ckBusy} onClick=${() => this.ckInput && this.ckInput.click()}>${st.ckFile ? 'Choose another file' : 'Choose a file'}</button></div>
           <input id="ck-file" ref=${el => (this.ckInput = el)} type="file" hidden onChange=${ev => { const f = ev.target.files[0]; ev.target.value = ''; this.runOpen(f); }} />
-        </div>`}
+        </div></div>`}
         <p class="muted pw-small">Links are checked on this computer and never opened. Files are virus-scanned, then read in a locked-down worker and deleted.</p>
       </section>
       <section class="ck-result" aria-label="Verdict" aria-busy=${st.ckBusy}>${st.ckV ? verdictCard(st.ckV) : html`<div class="ck-wait"><span class="ck-icon"><${Icon} d=${ckTool.icon} size=${22} /></span><span class="muted">${st.ckBusy ? html`<span class="ck-slow">Checking…</span>` : 'Your answer appears here.'}</span></div>`}</section>
@@ -2829,9 +2829,9 @@ class App extends Component {
       <section class="adm-panel ck-input" aria-labelledby="ck-in-h">
         <h2 id="ck-in-h">The email</h2>
         <div class=${`cv-drop ck-drop small${st.drag ? ' is-over' : ''}`}>
-          <div class="cv-drop-label"><strong class="cv-drop-title">${st.ckFile ? st.ckFile.name : 'Drop the email here'}</strong>
+          <div class="cv-drop-label"><span class="cv-drop-icon"><${Icon} d=${ckTool.icon} size=${22} /></span><strong class="cv-drop-title">${st.ckFile ? st.ckFile.name : 'Drop the email here'}</strong>
             <span class="muted">${st.ckFile ? (st.ckBusy ? 'checking…' : E.kb(st.ckFile.size)) : 'Drag it from Outlook (.msg), or a saved .eml file.'}</span></div>
-          <div class="cv-drop-btns"><button type="button" id="ck-file-btn" class="btn-sec" disabled=${st.ckBusy} onClick=${() => this.ckInput && this.ckInput.click()}>Choose an email file</button></div>
+          <div class="cv-drop-btns"><button type="button" id="ck-file-btn" class="btn-sec" disabled=${st.ckBusy} onClick=${() => this.ckInput && this.ckInput.click()}>${st.ckFile ? 'Choose another email' : 'Choose an email file'}</button></div>
           <input id="ck-file" ref=${el => (this.ckInput = el)} type="file" accept=".eml,.msg,message/rfc822" hidden onChange=${ev => { const f = ev.target.files[0]; ev.target.value = ''; this.runOpen(f); }} />
         </div>
         <label class="ctl"><span class="cv-seg-label">Or paste the headers</span>

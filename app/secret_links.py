@@ -23,6 +23,7 @@ DAYS_DEFAULT, VIEWS_DEFAULT = 7, 5
 MAX_CT = 200_000  # base64 characters of ciphertext: a long note, never a file
 WRONG_MAX = 5
 KEEP_NOTES_DAYS = 30  # how long "it was opened, it's gone" stays in the sender's list
+MAX_LIVE, MAX_LIVE_EACH = 20_000, 200  # links waiting to be opened: on this FileMill, and per person
 _ID = re.compile(r"^[A-Za-z0-9_-]{16,32}$")
 _B64 = re.compile(r"^[A-Za-z0-9_\-+/=]+$")
 
@@ -137,6 +138,10 @@ class Secrets:
         views = _int(body.get("views"), 1, VIEWS_MAX, VIEWS_DEFAULT, "Views")
         sid, key, t = secrets.token_urlsafe(16), secrets.token_urlsafe(18), now()
         with self._lock, self._db() as db:
+            if db.execute("SELECT COUNT(*) FROM secrets WHERE gone IS NULL").fetchone()[0] >= MAX_LIVE:
+                raise SecretError("FileMill is holding too many unopened secret links right now. Try again later, or ask IT.", 429)
+            if owner and db.execute("SELECT COUNT(*) FROM secrets WHERE gone IS NULL AND owner = ?", (owner,)).fetchone()[0] >= MAX_LIVE_EACH:
+                raise SecretError(f"You have {MAX_LIVE_EACH} secret links nobody has opened yet. Delete some you don't need first.", 429)
             db.execute("INSERT INTO secrets (id, owner, key_hash, created, expires, views_total, views_left, step, reader_delete, verifier, ct, iv) "
                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                        (sid, owner, _hash(key), iso(t), iso(t + timedelta(days=days)), views, views, int(body.get("step", True) is not False),

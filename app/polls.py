@@ -34,6 +34,8 @@ RESULTS = ("always", "after_vote", "after_close", "owner")
 MAX_QUESTIONS, MAX_OPTIONS, MAX_SLOTS, MAX_STATEMENTS = 30, 50, 60, 20
 MAX_TITLE, MAX_LABEL, MAX_HELP, MAX_TEXT, MAX_NAME = 200, 200, 500, 2000, 80
 KEEP_DEFAULT, KEEP_MAX = 30, 365
+# Ceilings so a script (or sign-in off and a lot of browsers) can't fill the disk.
+MAX_POLLS, MAX_ANSWERS = 5000, 5000
 ID_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o, 1/l/i: easy to read out or type from a slide
 LIKERT = {5: ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"],
           7: ["Strongly disagree", "Disagree", "Somewhat disagree", "Neutral", "Somewhat agree", "Agree", "Strongly agree"]}
@@ -611,6 +613,8 @@ class Polls:
         key = secrets.token_urlsafe(18)
         ts = iso(now())
         with self._lock, self._db() as db:
+            if db.execute("SELECT COUNT(*) FROM polls").fetchone()[0] >= MAX_POLLS:
+                raise PollError(f"This FileMill already holds {MAX_POLLS} polls. Delete some old ones (or ask IT to) first.")
             for _ in range(20):
                 pid = new_id()
                 if self._row(db, pid) is None:
@@ -651,6 +655,8 @@ class Polls:
                 n = db.execute("SELECT COUNT(*) FROM answers WHERE poll_id = ?", (p["id"],)).fetchone()[0]
                 if p["settings"]["max_answers"] and n >= p["settings"]["max_answers"]:
                     raise PollError("This poll has all the answers it needs, so it's closed.")
+                if n >= MAX_ANSWERS:
+                    raise PollError(f"This poll has {MAX_ANSWERS} answers, the most FileMill keeps for one poll.")
             others = [json.loads(r["answers"]) for r in db.execute("SELECT answers FROM answers WHERE poll_id = ? AND voter != ?", (p["id"], voter))]
             for q in p["questions"]:
                 if not q.get("cap") or answers.get(q["id"]) is None:

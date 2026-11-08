@@ -168,3 +168,16 @@ def test_admin_caps_the_days(app):
     assert r.status_code == 400 and "between 1 and 3" in r.json()["detail"]
     assert app.get("/api/health").json()["secret_days_max"] == 3
     assert make(app, days=3)["views_left"] == 5
+
+
+def test_ceilings_on_unopened_links(app, monkeypatch):
+    monkeypatch.setattr(S, "MAX_LIVE_EACH", 2)
+    as_(app, "Ada")
+    make(app), make(app)
+    r = app.post("/api/secrets", json={"ct": CT, "iv": IV})
+    assert r.status_code == 429 and "2 secret links nobody has opened" in r.json()["detail"]
+    as_(app, "Sam")
+    assert make(app)["views_left"] == 5  # someone else isn't affected
+    monkeypatch.setattr(S, "MAX_LIVE", 3)
+    r = app.post("/api/secrets", json={"ct": CT, "iv": IV})
+    assert r.status_code == 429 and "too many unopened" in r.json()["detail"]

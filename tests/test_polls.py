@@ -500,3 +500,18 @@ def test_guests_answer_only_when_the_poll_and_an_admin_allow_it(app):
     other = make(app)["poll"]["id"]
     app.post("/api/auth/logout")
     assert app.get(f"/api/polls/{other}").status_code == 401
+
+
+def test_ceilings_on_polls_answers_and_request_size(app, monkeypatch):
+    monkeypatch.setattr(P, "MAX_POLLS", 1)
+    monkeypatch.setattr(P, "MAX_ANSWERS", 1)
+    as_(app, "Ada")
+    v = make(app)
+    r = app.post("/api/polls", json=LUNCH)
+    assert r.status_code == 400 and "already holds 1 polls" in r.json()["detail"]
+    answer(app, v["poll"]["id"], {"q1": opt(v, "Pizza")})
+    as_(app, "Sam")
+    r = answer(app, v["poll"]["id"], {"q1": opt(v, "Pizza")})
+    assert r.status_code == 400 and "the most FileMill keeps" in r.json()["detail"]
+    big = {"questions": [{"type": "text", "title": "x" * 100, "help": "y" * 600_000}]}
+    assert app.post("/api/polls", json=big).status_code == 413

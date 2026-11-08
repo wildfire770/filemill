@@ -43,7 +43,14 @@ OPEN = {"/api/health", "/api/auth/me", "/api/auth/login", "/api/auth/logout", "/
 log = logging.getLogger("filemill")
 GUEST_POLL = re.compile(r"^/api/polls/[a-z0-9]{8}(/answer|/withdraw)?$")  # checked again in the route: the poll must allow guests
 POLL_COOKIE = "filemill_voter"  # sign-in off: one answer per browser (FM-141)
-POLLS_OPEN_MAX = 50  # open polls per person
+JSON_MAX = 512 * 1024  # bytes: the largest poll or secret-link request
+
+
+def declared(request: Request) -> int:
+    try:
+        return int(request.headers.get("content-length") or 0)
+    except ValueError:
+        return 0
 
 
 def create_app(settings: config.Settings | None = None) -> FastAPI:
@@ -451,6 +458,8 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             raise errors.FileMillError(403, "Only the person who made this poll can do that.")
 
     async def poll_body(request: Request) -> dict:
+        if declared(request) > JSON_MAX:
+            raise errors.FileMillError(413, "That's too much for one poll. Use fewer or shorter questions.")
         try:
             body = await request.json()
         except ValueError:
@@ -638,6 +647,8 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     # The browser encrypts; the key stays in the link's # part. Here: ciphertext, limits and who may delete it.
 
     async def secret_body(request: Request) -> dict:
+        if declared(request) > JSON_MAX:
+            raise errors.FileMillError(413, "That's too long for a secret link. Send a file another way (or shorten the note).")
         try:
             body = await request.json()
         except ValueError:

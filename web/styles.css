@@ -1505,6 +1505,13 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .pl-best { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--okTint); font-size: 15px; }
 .pl-best .btn-go { display: inline-flex; align-items: center; gap: 8px; }
 .pl-print-head { display: none; }
+/* Is this password safe to use? (FM-143 F) */
+.pc-field { display: flex; gap: 8px; }
+.pc-in { flex: 1; min-width: 0; font-family: var(--mono); font-size: 18px; }
+.pc-try { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.pc-try .chip { min-height: 32px; font-family: var(--mono); font-size: 13px; }
+.pc-about summary { cursor: pointer; font-size: 14px; font-weight: 700; }
+.pc-about p { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 /* Keep photo details (FM-143, mock "FileMill Convert v2"). */
 .cv-gps { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; background: var(--color-warning); color: var(--color-warning-content); font-size: 11px; font-weight: 800; white-space: nowrap; }
 .cv-meta .adm-sw[aria-checked="false"] { background: var(--muted); }

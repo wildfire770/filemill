@@ -8,6 +8,7 @@ import * as Q from './filemill-search.js';
 import * as Recent from './filemill-recent.js';
 import * as M from './filemill-motion.js';
 import * as PW from './filemill-password.js';
+import * as PC from './filemill-pwcheck.js';
 import * as CK from './filemill-check.js';
 import * as QR from './filemill-qr.js';
 import * as CR from './filemill-create.js';
@@ -170,6 +171,7 @@ const CHECKS = [
   { id: 'open', t: 'Why won’t this file open?', rep: 'a file that won’t open', job: 'Drop it here. We’ll find out and fix it if we can.', icon: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM10 10.3c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2M12 17h.01', server: true },
   { id: 'inspect', t: 'Check a document before sending', rep: 'a document check', job: 'Comments, hidden sheets and personal details.', icon: 'M14 2v4a2 2 0 0 0 2 2h4M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3M5 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM9 18l-1.5-1.5', server: true },
   { id: 'qr', t: 'Check a QR code', rep: 'a QR code', job: 'Before you scan it with your phone.', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3' },
+  { id: 'pwcheck', t: 'Is this password safe to use?', job: 'Before you use it. Checked on this computer, never sent.', icon: 'M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM7 11V7a5 5 0 0 1 10 0v4M9 16l2 2 4-4' },
   { id: 'computer', t: 'About my computer', job: 'Updates, free space and backups.', icon: 'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 21h8M12 17v4', soon: true },
 ];
 const typingIn = t => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
@@ -219,7 +221,7 @@ class App extends Component {
     }, pdfPrev: null, cardList: [], rcList: [], rcTitle: '', bg: { name: '', role: '', side: 'left' }, bgUrl: '', pfUrl: '', qr: { kind: 'link', url: '', text: '', ssid: '', pass: '', sec: 'WPA', hidden: false, name: '', org: '', title: '', phone: '', email: '', web: '' }, pwRules: null, pw: { mode: 'phrase', words: 5, sep: '-', caps: 'first', num: true, sym: false, len: 20, upper: true, lower: true, digits: true, symbols: true, look: false, excl: '', theme: 'space', tWords: 5, own: [] },
     pwTh: null, ownText: '', ownFocus: false,
     // Check: the open check, what was pasted, and the verdict.
-    ckTool: /^#check-(scam|open|inspect|email|link|qr)$/.test(location.hash) ? location.hash.slice(7) : null, ckText: '', ckV: null, ckWhy: false, ckReported: false, ckFile: null, ckBusy: false,
+    ckTool: /^#check-(scam|open|inspect|email|link|qr|pwcheck)$/.test(location.hash) ? location.hash.slice(7) : null, ckText: '', ckV: null, ckWhy: false, ckReported: false, ckFile: null, ckBusy: false,
     pwOut: null, pwWhy: false, pwSev: false, pwCount: 10, pwList: [], pwCopied: null, pwErr: '',
     notice: null, noticeHidden: null, lost: false, lostIn: 0,
   };
@@ -235,6 +237,7 @@ class App extends Component {
     if (s.auth !== 'off') { try { me = await E.getJSON(`${API}/api/auth/me`); } catch (e) {} }
     this.setState({ off: s.disabled || { tools: [], formats: [] }, retention: s.retention || { none: false, recent: true }, aiOn: !!s.assistants, notice: s.notice || null, scan: s.scan || null, pwRules: s.passwordRules || null, offices: s.offices || [], holidays: s.holidays || [], currency: s.currency || '$', pollCfg: s.polls || { keepMax: 365, guests: false }, secretDaysMax: s.secretDaysMax || 90 });
     if (this.state.crTool === 'password') this.pwMake();
+    if (this.state.ckTool === 'pwcheck') this.pcLoad();
     if (this.state.crTool === 'background') this.bgDraw();
     if (CR_PDF.includes(this.state.crTool) && this.state.mode === 'server') this.pdfPreview(this.state.crTool);
     try { this.setState({ noticeHidden: localStorage.getItem('filemill-notice-hidden') }); } catch (e) {}
@@ -744,16 +747,22 @@ class App extends Component {
   onHash = () => {
     const h = location.hash, area = h === '#edit' ? 'edit' : h.startsWith('#create') ? 'create' : h.startsWith('#check') ? 'check' : 'convert';
     if (area !== this.state.active && !this.state.busy) this.goArea(area);
-    if (area === 'check') { const tool = /^#check-(scam|open|inspect|email|link|qr)$/.test(h) ? h.slice(7) : null; if (tool !== this.state.ckTool) this.setState({ ckTool: tool, ckV: null, ckFile: null, ckText: '', ckSample: false }); }
+    if (area === 'check') { const tool = /^#check-(scam|open|inspect|email|link|qr|pwcheck)$/.test(h) ? h.slice(7) : null; if (tool !== this.state.ckTool) { this.setState({ ckTool: tool, ckV: null, ckFile: null, ckText: '', ckSample: false, pcText: '', pcV: null, pcShow: false }); if (tool === 'pwcheck') this.pcLoad(); } }
     if (area === 'create') { const tool = crFromHash(h); if (tool !== this.state.crTool) { this.setState({ crTool: tool, pdfPrev: null }, () => { if (tool === 'background') this.bgDraw(); if (CR_PDF.includes(tool)) this.pdfPreview(tool); }); if (tool === 'password') this.pwMake(); } }
   };
   // Check (mock "FileMill Check and Fix").
   openCheck(tool = null) {
     this.goArea('check');
+    this.setState({ pcText: '', pcV: null, pcShow: false });
+    if (tool === 'pwcheck') this.pcLoad();
     this.setState({ ckTool: tool, ckV: null, ckWhy: false, ckReported: false, ckFile: null, ckText: '', ckSample: false });
     try { history.replaceState(null, '', tool ? `#check-${tool}` : '#check'); } catch (e) {}
     toTop();
   }
+  // Is this password safe to use? (FM-143 F): judged in the browser, 250 ms after the last key. Nothing leaves the page.
+  async pcLoad() { if (PC.ready()) return this.forceUpdate(); try { await PC.load(API ? `${API}/` : ''); this.pcRun(); } catch (e) { this.setState({ pcErr: e.message }); } }
+  pcType(v) { this.setState({ pcText: v }); clearTimeout(this.pcT); this.pcT = setTimeout(() => this.pcRun(), 250); }
+  pcRun() { this.setState({ pcV: PC.ready() && this.state.pcText ? PC.judge(this.state.pcText) : null, pcWhy: false }); }
   ckTry() {
     this.setState({ ckText: CK_SAMPLES[this.state.ckTool] || '', ckSample: true, ckV: null });
     setTimeout(() => { const b = document.getElementById('ck-go'); if (b) b.focus(); }, 0);
@@ -2804,7 +2813,7 @@ class App extends Component {
   <div class="area-head"><div class="wrap area-head-in"><div>
     ${ckTool && html`<button type="button" class="area-back" onClick=${() => this.openCheck(null)}><${Icon} d="m12 19-7-7 7-7M19 12H5" size=${16} sw=${2.25} />All checks</button>`}
     <h1 id="ck-h">${ckTool ? ckTool.t : 'Check'}</h1>
-    <p>${ckTool ? (ckTool.id === 'qr' ? 'A photo or screenshot of the code. FileMill reads it on this computer and says what scanning it would do.' : ckTool.id === 'link' ? 'Paste the link, or drop the file. FileMill looks for the tricks scammers use; it never opens the link.' : ckTool.id === 'email' ? 'Drop the email file, or paste its headers. FileMill reads what the mail servers recorded about who sent it.' : ckTool.id === 'scam' ? 'Paste it below. It stays on this computer: nothing is sent or saved.' : ckTool.id === 'inspect' ? 'Drop a Word, Excel, PowerPoint or PDF file, or a photo. FileMill shows what the reader would find, and makes a clean copy.' : 'Drop the file below. FileMill finds out what’s wrong, and fixes it if it can.') : 'Not sure about a message, a link or a file? Pick a check. You’ll get a plain answer and one thing to do next.'}</p></div></div></div>
+    <p>${ckTool ? (ckTool.id === 'pwcheck' ? 'Type it below to see how easy it would be to guess. It stays on this computer: nothing is sent or saved.' : ckTool.id === 'qr' ? 'A photo or screenshot of the code. FileMill reads it on this computer and says what scanning it would do.' : ckTool.id === 'link' ? 'Paste the link, or drop the file. FileMill looks for the tricks scammers use; it never opens the link.' : ckTool.id === 'email' ? 'Drop the email file, or paste its headers. FileMill reads what the mail servers recorded about who sent it.' : ckTool.id === 'scam' ? 'Paste it below. It stays on this computer: nothing is sent or saved.' : ckTool.id === 'inspect' ? 'Drop a Word, Excel, PowerPoint or PDF file, or a photo. FileMill shows what the reader would find, and makes a clean copy.' : 'Drop the file below. FileMill finds out what’s wrong, and fixes it if it can.') : 'Not sure about a message, a link or a file? Pick a check. You’ll get a plain answer and one thing to do next.'}</p></div></div></div>
   <div class="wrap area-main">
     ${signInCard ? html`<div class="card cv-signin">${signInCard}</div>` : !ckTool ? html`<section class="ck-grid" aria-label="Checks">
       ${ckOn.map(c => c.soon ? html`<div key=${c.id} class="ck-tile is-soon" aria-disabled="true"><span class="ck-icon"><${Icon} d=${c.icon} size=${22} /></span>
@@ -2814,6 +2823,31 @@ class App extends Component {
         : html`<button key=${c.id} type="button" class="ck-tile" onClick=${() => this.openCheck(c.id)}><span class="ck-icon"><${Icon} d=${c.icon} size=${22} /></span>
           <span><strong>${c.t}</strong><span class="muted">${c.job}</span></span></button>`)}
     </section>`
+    : ckTool.id === 'pwcheck' ? (() => { const v = st.pcV, tone = v && (v.tone === 'strong' ? 'safe' : v.tone);
+      return html`<div class="ck-two">
+      <section class="adm-panel ck-input" aria-labelledby="ck-in-h">
+        <h2 id="ck-in-h">The password</h2>
+        <label class="ctl"><span class="cv-seg-label">Type or paste the password</span>
+          <span class="pc-field"><input id="pc-in" class="text-in pc-in" type=${st.pcShow ? 'text' : 'password'} autocomplete="off" spellcheck="false" autocapitalize="off" value=${st.pcText || ''} onInput=${ev => this.pcType(ev.target.value)} />
+            <button type="button" class="btn-sec small" aria-pressed=${!!st.pcShow} onClick=${() => this.setState({ pcShow: !st.pcShow })}>${st.pcShow ? 'Hide' : 'Show'}</button></span></label>
+        <span class="muted pw-private"><${Icon} d="M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM7 11V7a5 5 0 0 1 10 0v4" size=${16} sw=${2.25} />Checked on this computer. Never sent or saved.</span>
+        <div class="pc-try"><span class="muted">Try:</span>${PC.SAMPLES.map(t => html`<button key=${t} type="button" class="chip" onClick=${() => { this.setState({ pcText: t, pcShow: true }, () => this.pcRun()); }}>${t}</button>`)}</div>
+        <p class="muted pw-small">The answer appears as you type. Nothing is logged, not even that you checked.</p>
+        <details class="pc-about"><summary>What it can and can’t tell you</summary>
+          <p>FileMill never goes online, so it can’t ask a breach service. It judges length and patterns, and compares the password with a list of the 100,000 most common passwords that comes inside FileMill. So the best answer is “Strong”, never “hasn’t been leaked”.</p>
+          <p>There’s no “Report to IT” here: the password belongs to you, and nothing about it leaves the page.</p></details>
+      </section>
+      <section class="ck-result" aria-label="Verdict">${st.pcErr ? html`<div class="ck-wait"><span class="muted">${st.pcErr}</span></div>`
+        : v ? html`<article class=${`vd is-${tone}`} role="status" aria-label=${`${v.label}. ${v.reason}`}>
+          <div class="vd-top">${v.tone === 'strong' ? html`<${Icon} d="m8.5 12 2.5 2.5 4.5-5" size=${30} sw=${2.25}><circle cx="12" cy="12" r="10" /></${Icon}>` : v.tone === 'careful' ? html`<${Icon} d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" size=${30} sw=${2.25} />` : html`<${Icon} d="M2.6 16.7A2 2 0 0 1 2 15.3V8.7a2 2 0 0 1 .6-1.4l4.7-4.7A2 2 0 0 1 8.7 2h6.6a2 2 0 0 1 1.4.6l4.7 4.7a2 2 0 0 1 .6 1.4v6.6a2 2 0 0 1-.6 1.4l-4.7 4.7a2 2 0 0 1-1.4.6H8.7a2 2 0 0 1-1.4-.6zM15 9l-6 6M9 9l6 6" size=${30} sw=${2.25} />`}
+            <div><strong>${v.label}</strong><p>${v.reason}</p></div></div>
+          <div class="vd-body">
+            <button type="button" class="cv-more-btn" aria-expanded=${!!st.pcWhy} onClick=${() => this.setState({ pcWhy: !st.pcWhy })}><${Icon} d=${P.down} size=${16} sw=${2.5} />Why?</button>
+            ${st.pcWhy && html`<ul class="vd-why">${v.ev.map(t => html`<li key=${t}>${t}</li>`)}</ul>`}</div>
+          <div class="vd-btns">${v.tone !== 'strong' ? html`<button type="button" class="btn-go small" onClick=${() => { this.setState({ pcText: '', pcV: null }); this.openCreate('password'); }}>Make a stronger one</button>` : html`<span class="muted">Use it for one account only.</span>`}</div>
+        </article>`
+        : html`<div class="ck-wait"><span class="ck-icon"><${Icon} d=${ckTool.icon} size=${22} /></span><span class="muted">${PC.ready() ? 'Your answer appears here.' : 'Loading the list of common passwords…'}</span></div>`}</section>
+    </div>`; })()
     : ckTool.id === 'qr' ? html`<div class="ck-two">
       <section class="adm-panel ck-input" aria-labelledby="ck-in-h">
         <h2 id="ck-in-h">The QR code</h2>
@@ -3206,7 +3240,7 @@ class App extends Component {
   <div class="area-head"><div class="wrap area-head-in"><div>
     ${st.crTool && html`<button type="button" class="area-back" onClick=${() => this.openCreate(null)}><${Icon} d="m12 19-7-7 7-7M19 12H5" size=${16} sw=${2.25} />All Create tools</button>`}
     <h1 id="cr-h">${st.crTool === 'password' ? 'Create a password' : st.crTool === 'qr' ? 'Create a QR code' : crT ? crT.t : 'Create'}</h1>
-    <p>${st.crTool === 'password' ? 'Every change makes a new one. Nothing leaves this computer.' : st.crTool === 'qr' ? 'Made on this computer. A plain code that works for good, with no website in between.' : crT ? `${crT.job} ${crT.id === 'poll' ? 'Answers stay on your company’s FileMill and are deleted after the poll closes.' : crT.id === 'secret' ? 'Scrambled on this computer first: FileMill only ever holds a copy it can’t read.' : crT.server ? 'Made on your FileMill server; nothing is kept.' : 'Made on this computer; nothing is sent.'}` : 'Make something new from scratch.'}</p></div></div></div>
+    <p>${st.crTool === 'password' ? 'Every change makes a new one. Nothing leaves this computer.' : st.crTool === 'qr' ? 'Made on this computer. A plain code that works for good, with no website in between.' : crT ? `${crT.job} ${crT.id === 'poll' ? 'Answers stay on your company’s FileMill and are deleted after the poll closes.' : crT.id === 'secret' ? 'Scrambled on this computer first: FileMill only ever holds a copy it can’t read.' : crT.server ? 'Made on your FileMill server; nothing is kept.' : 'Made on this computer; nothing is sent.'}` : 'Make something new from scratch.'}</p></div>${st.crTool === 'password' && !offT.includes('pwcheck') && html`<button type="button" class="area-link" onClick=${() => this.openCheck('pwcheck')}>Already have one? Check a password</button>`}</div></div>
   <div class="wrap area-main">
     ${signInCard && !(st.crTool === 'poll' && /^#create-poll\/[a-z0-9]{8}$/.test(location.hash) && !st.pollSignIn) ? html`<div class="card cv-signin">${signInCard}</div>` : !st.crTool || (st.crTool === 'password' && pwOff) || (st.crTool === 'qr' && qrOff) || (CR_TOOLS.some(t => t.id === st.crTool) && !crT) ? html`<div class="cr-groups">
       ${CR_GROUPS.map(([label, ids]) => {

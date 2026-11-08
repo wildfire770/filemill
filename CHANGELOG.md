@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-11-08 (v2 mocks, FM-143)
 
 #### Added
+- **Check: "Is this password safe to use?"** (mock "FileMill Check and Fix v2"). Type or paste a password and the answer appears as you type: Don't use it, Be careful, or Strong, with the reasons under Why? (length, common words and names, keyboard patterns, years, letters swapped for look-alikes). It's compared with the UK NCSC's list of the 100,000 most common passwords, shipped inside FileMill; nothing is sent, saved or logged, and it never claims a password "hasn't been leaked". Reached from Create a password ("Already have one? Check a password"); "Make a stronger one" goes back.
 - **Convert: keep or remove photo details** (mock "FileMill Convert v2"). Photos that record where they were taken get a "Has location" tag, and a new switch, "Keep photo details (date, camera, place)", is off for that batch, with the reason. The finished card says "Location and camera details removed". The server's convert takes `strip=1`.
 
 ### 2026-11-08

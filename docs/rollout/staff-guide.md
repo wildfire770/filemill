@@ -40,6 +40,7 @@ Tip: press **Ctrl+K** and type what you want to do, like "redact", "smaller PDF"
 | Find out why a file won't open, and fix it | **Check** → **Why won't this file open?** |
 | Remove comments, tracked changes and hidden details before sending a document | **Check** → **Check a document before sending** |
 | Make a strong password you can remember | **Create** → **Create a password** (try a themed passphrase) |
+| Find out if a password is easy to guess | **Check** → **Is this password safe to use?** (it stays on your computer) |
 | Send someone a password without it sitting in their email | **Create** → **Share a secret link**: the link works a few times, then deletes itself |
 | Find a date that suits everyone, or ask the team something | **Create** → **Polls and forms**: share the link or show the QR code in a meeting |
 | Write your out-of-office, or an invite for a big event | **Create** → **Write an out-of-office**, **Make a calendar invite** |

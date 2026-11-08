@@ -11,6 +11,7 @@ FileMill is licensed under the GNU Affero General Public License v3.0 (see `LICE
 | Caveat 500 and Dancing Script 600 (latin subsets, via @fontsource 5.3.0), for typed signatures | `web/fonts/` | SIL Open Font License 1.1, © The Caveat Project Authors and © The Dancing Script Project Authors; same licence text as `web/fonts/OFL.txt` |
 | Homemade Apple 400 (latin subset, via @fontsource/homemade-apple 5.3.0), for typed signatures | `web/fonts/` | Apache License 2.0, © Font Diner; full text in `web/fonts/LICENSE-Apache-2.0.txt` |
 | EFF long word list (7,776 words, for Create a password) | `web/words/eff-large.txt` | CC BY 3.0 US, © Electronic Frontier Foundation (eff.org/dice) |
+| NCSC list of the 100,000 most common passwords (from Have I Been Pwned), via SecLists; lowercased and de-duplicated (for "Is this password safe to use?") | `web/words/common-passwords.txt` | Open Government Licence v3.0, © Crown copyright, National Cyber Security Centre; SecLists is MIT |
 | qrcode-generator 1.4.4 (QR code maker, from npm via jsDelivr; sha256 18ae399f…) | `web/vendor/qrcode-generator.js` (an ES-module wrapper around the unmodified file) | MIT, © 2009 Kazuhiko Arase. "QR Code" is a registered trademark of DENSO WAVE INCORPORATED |
 | jsQR 1.4.0 (QR code reader, from npm via jsDelivr; sha256 bc40c8a1…) | `web/vendor/jsqr.js` (an ES-module wrapper around the unmodified file) | Apache-2.0, © Cosmo Wolfe |
 | Lucide icons (path data inlined in `web/app.js` and `web/filemill-tools.js`) | `web/` | ISC, © Lucide Contributors |

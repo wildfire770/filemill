@@ -159,3 +159,31 @@ test('every typed check offers a labelled sample; the person still presses Check
     await expect(page.locator('.vd')).toHaveClass(/is-dont/);
   }
 });
+
+test('is this password safe to use: judged as you type, on this computer (Check v2)', async ({ page }) => {
+  // Reached from Create a password.
+  await page.goto('/#create-password');
+  await page.getByRole('button', { name: 'Already have one? Check a password' }).click();
+  await expect(page.getByRole('heading', { name: 'Is this password safe to use?', level: 1 })).toBeVisible();
+  let sent = 0;
+  page.on('request', r => { if (r.method() !== 'GET') sent++; });
+  const box = page.getByLabel('Type or paste the password');
+  await expect(box).toHaveAttribute('type', 'password');
+  await box.fill('Dr4gon');
+  const card = page.locator('article.vd').filter({ hasText: 'Don’t use it' });
+  await expect(card).toContainText('a common password with letters swapped');
+  await box.fill('Northfield!2026');
+  await expect(page.locator('article.vd')).toContainText('Be careful');
+  await page.getByRole('button', { name: 'Why?' }).click();
+  await expect(page.locator('.vd-why')).toContainText('“2026” looks like a year');
+  await page.getByRole('button', { name: 'Harbour-Lantern-Maple-7' }).click();
+  await expect(box).toHaveAttribute('type', 'text');
+  await expect(page.locator('article.vd')).toContainText('Strong');
+  await expect(page.getByText('Use it for one account only.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Report to IT/ })).toHaveCount(0);
+  await shot(page, 'password-check');
+  expect(sent).toBe(0); // nothing was sent anywhere
+  await box.fill('qwerty123');
+  await page.getByRole('button', { name: 'Make a stronger one' }).click();
+  await expect(page.getByRole('heading', { name: 'Create a password', level: 1 })).toBeVisible();
+});

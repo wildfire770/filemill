@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face { font-family: 'Sora'; font-weight: 400; font-display: swap; src: url(web/fonts/sora-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 600; font-display: swap; src: url(web/fonts/sora-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 700; font-display: swap; src: url(web/fonts/sora-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Sora'; font-weight: 800; font-display: swap; src: url(web/fonts/sora-latin-800-normal.woff2) format('woff2'); }
+:root {
+  --accent: #C6F24E; --band: #221E5C; --onBand: #FFFFFF; --onBandMuted: #CFCCF2; --bandTint: rgba(255,255,255,.09);
+  --color-base-100: #FFFFFF; --color-base-200: #F6F6FB; --color-base-300: #ECECF6; --line: #DCDBEC;
+  --color-base-content: #15132E; --muted: #575573; --brand: #4B3FD6; --color-primary-content: #FFFFFF; --tint: #E6E3FB;
+  --color-success: #1F6B48; --okTint: #E5F2EA; --color-warning: #FFF3D6; --color-warning-content: #6B4A00; --color-error: #A12622; --errTint: #FBE9E7;
+  --shadow: 0 1px 2px rgba(16,24,32,.06), 0 8px 24px -12px rgba(16,24,32,.18);
+  --dur-1: 120ms; --dur-2: 200ms; --dur-3: 300ms;
+  --ease-enter: cubic-bezier(.3,.7,.2,1); --ease-exit: cubic-bezier(.4,0,1,1); --ease-move: cubic-bezier(.45,0,.2,1);
+}
+[data-theme="dark"] {
+  color-scheme: dark; --band: #14123A; --onBand: #ECEBFA; --onBandMuted: #ABA8D6; --bandTint: rgba(255,255,255,.05);
+  --color-base-100: #16142E; --color-base-200: #0D0C1F; --color-base-300: #1F1C3D; --line: #2E2A55;
+  --color-base-content: #ECEBFA; --muted: #A3A0C8; --brand: #A49CFF; --color-primary-content: #120F33; --tint: #26225A;
+  --color-success: #7AD3A4; --okTint: #14302A; --color-warning: #2C2513; --color-warning-content: #F4CB6B; --color-error: #FF9A90; --errTint: #3A1E1C;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.5);
+}
+@media (prefers-reduced-motion: reduce) { :root { --dur-1: 0ms; --dur-2: 0ms; --dur-3: 0ms; } }
+html, body { margin: 0; background: #F6F6FB; font-family: 'Sora', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+*, *::before, *::after { box-sizing: border-box; }
+button, input { font-family: inherit; }
+a { color: var(--brand); text-underline-offset: 3px; }
+a:hover { color: var(--color-base-content); }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+</style>
+</helmet>
+<div ref="{{ rootRef }}" data-theme="{{ theme }}" onDragEnter="{{ pageDragEnter }}" onDragOver="{{ pageDragOver }}" onDragLeave="{{ pageDragLeave }}" onDrop="{{ pageDrop }}" style="min-height:100vh; background:var(--color-base-200); color:var(--color-base-content); font-family:'Sora',system-ui,sans-serif; padding-bottom:120px;">
+
+  <!-- SHELL -->
+  <header style="background:var(--band); color:var(--onBand); padding:16px 40px 96px;">
+    <div style="max-width:1360px; margin:0 auto; display:flex; flex-direction:column; gap:36px;">
+      <div style="display:flex; align-items:center; gap:24px; flex-wrap:wrap;">
+        <a href="#" aria-label="{{ brandHome }}" style="display:flex; align-items:center; gap:12px; color:var(--onBand); text-decoration:none;">
+          <span style="width:36px; height:36px; border-radius:10px; background:var(--accent); color:#15132E; display:grid; place-items:center; font-size:17px; font-weight:800;">{{ brandInitial }}</span>
+          <span style="display:flex; flex-direction:column; line-height:1.15;"><strong style="font-size:16px; font-weight:800;">{{ brandName }}</strong><span style="font-size:11px; font-weight:600; color:var(--onBandMuted);">Files, with FileMill</span></span>
+        </a>
+        <nav aria-label="Main" style="display:flex; gap:4px; font-size:15px; font-weight:700;">
+          <a href="#" aria-current="page" style="padding:10px 14px; border-radius:10px; background:var(--bandTint); color:var(--onBand); text-decoration:none; box-shadow:inset 0 -3px 0 var(--accent);">Convert</a>
+          <a href="FileMill%20Edit%20v2.dc.html" style="padding:10px 14px; border-radius:10px; color:var(--onBandMuted); text-decoration:none;" style-hover="color:var(--onBand); background:var(--bandTint);">Edit</a>
+          <a href="FileMill%20Check%20and%20Fix%20v2.dc.html" style="padding:10px 14px; border-radius:10px; color:var(--onBandMuted); text-decoration:none;" style-hover="color:var(--onBand); background:var(--bandTint);">Check</a>
+          <a href="FileMill%20Create.dc.html" style="padding:10px 14px; border-radius:10px; color:var(--onBandMuted); text-decoration:none;" style-hover="color:var(--onBand); background:var(--bandTint);">Create</a>
+        </nav>
+        <div style="margin-left:auto; display:flex; align-items:center; gap:8px;">
+          <button type="button" ref="{{ searchBtnRef }}" onClick="{{ openSearch }}" style="min-height:40px; min-width:240px; padding:0 8px 0 12px; border-radius:10px; border:0; background:var(--bandTint); color:var(--onBandMuted); font-size:14px; display:flex; align-items:center; gap:10px; cursor:pointer;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+            <span style="flex:1; text-align:left;">Find a tool</span>
+            <kbd style="padding:2px 6px; border-radius:6px; background:var(--bandTint); font-family:ui-monospace,Consolas,monospace; font-size:12px; color:var(--onBand);">Ctrl K</kbd>
+          </button>
+          <button type="button" onClick="{{ toggleTheme }}" aria-label="{{ themeLabel }}" title="{{ themeLabel }}" style="width:40px; height:40px; border-radius:10px; border:0; background:var(--bandTint); color:var(--onBand); display:grid; place-items:center; cursor:pointer;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
+          </button>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:20px; flex-wrap:wrap;">
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <h1 style="margin:0; font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.02em;">Convert</h1>
+          <p style="margin:0; font-size:16px; line-height:1.5; color:var(--onBandMuted); max-width:56ch;">Turn a file into another type. Drop one file or a whole folder’s worth.</p>
+        </div>
+        <button type="button" ref="{{ matrixBtnRef }}" onClick="{{ openMatrix }}" style="min-height:40px; padding:0 4px; border:0; background:transparent; color:var(--onBand); font-size:14px; font-weight:700; text-decoration:underline; text-underline-offset:3px; cursor:pointer;">What can I convert?</button>
+      </div>
+    </div>
+  </header>
+
+  <main style="max-width:1360px; margin:-64px auto 0; padding:0 40px; display:flex; flex-direction:column; gap:36px;">
+
+    <!-- EMPTY + DRAG -->
+    <sc-if value="{{ isStart }}" hint-placeholder-val="{{ true }}">
+      <section aria-label="Add files" style="padding:16px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow);">
+        <div data-m="dz" style="min-height:300px; padding:32px; border-radius:12px; border:2px {{ dz.bs }} {{ dz.border }}; background:{{ dz.bg }}; transition:background-color var(--dur-1) var(--ease-enter), border-color var(--dur-1) var(--ease-enter); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; text-align:center;">
+          <sc-if value="{{ dz.idle }}" hint-placeholder-val="{{ true }}">
+            <div data-m="dz-label" style="display:flex; flex-direction:column; align-items:center; gap:10px;">
+              <span style="width:56px; height:56px; border-radius:14px; background:var(--tint); color:var(--brand); display:grid; place-items:center;"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path></svg></span>
+              <strong style="font-size:28px; font-weight:800; letter-spacing:-.01em;">Drop files here</strong>
+              <span style="font-size:15px; color:var(--muted);">Photos, PDFs, scans and logos. As many as you like.</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; justify-content:center;">
+              <button type="button" onClick="{{ chooseFiles }}" style="min-height:48px; padding:0 22px; border-radius:12px; border:0; background:var(--brand); color:var(--color-primary-content); font-size:16px; font-weight:700; cursor:pointer;">Choose files</button>
+              <button type="button" onClick="{{ trySample }}" style="min-height:48px; padding:0 6px; border:0; background:transparent; color:var(--brand); font-size:15px; font-weight:700; text-decoration:underline; text-underline-offset:3px; cursor:pointer;">Try a sample</button>
+            </div>
+            <span style="font-size:13px; color:var(--muted);">Or press Ctrl+O</span>
+          </sc-if>
+          <sc-if value="{{ dz.over }}">
+            <div data-m="dz-label" style="display:flex; flex-direction:column; align-items:center; gap:8px;">
+              <strong style="font-size:30px; font-weight:800; letter-spacing:-.01em;">{{ dz.title }}</strong>
+              <span style="font-size:15px;">Let go to add them. Then you can:</span>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+              <sc-for list="{{ dz.sugg }}" as="s">
+                <span data-m="dz-chip" style="min-height:40px; padding:0 14px; border-radius:12px; background:var(--color-base-100); box-shadow:inset 0 0 0 1px var(--line); font-size:14px; font-weight:700; display:flex; align-items:center; gap:8px;">{{ s.t }}<span style="font-size:12px; font-weight:600; color:var(--muted);">{{ s.where }}</span></span>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+      </section>
+
+      <section aria-labelledby="jobs-h" style="display:flex; flex-direction:column; gap:16px;">
+        <h2 id="jobs-h" style="margin:0; font-size:22px; font-weight:800;">Common jobs</h2>
+        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr)); gap:12px;">
+          <sc-for list="{{ jobs }}" as="j" hint-placeholder-count="6">
+            <button type="button" onClick="{{ j.go }}" aria-disabled="{{ j.ariaDis }}" style="text-align:left; padding:18px; border-radius:12px; border:0; background:var(--color-base-100); box-shadow:{{ j.shadow }}; color:var(--color-base-content); opacity:{{ j.op }}; display:flex; flex-direction:column; gap:10px; cursor:{{ j.cur }}; transition:background-color var(--dur-1) var(--ease-enter);" style-hover="background:var(--tint);">
+              <span style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:800;">
+                <span style="padding:4px 8px; border-radius:6px; background:var(--color-base-300);">{{ j.from }}</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg>
+                <span style="padding:4px 8px; border-radius:6px; background:var(--tint); color:var(--brand);">{{ j.to }}</span>
+              </span>
+              <strong style="font-size:17px;">{{ j.t }}</strong>
+              <span style="font-size:14px; line-height:1.45; color:{{ j.subC }};">{{ j.sub }}</span>
+            </button>
+          </sc-for>
+        </div>
+      </section>
+    </sc-if>
+
+    <!-- FILES / WORKING / DONE -->
+    <sc-if value="{{ hasFiles }}">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr)); gap:24px; align-items:start;">
+
+        <section aria-labelledby="files-h" style="padding:20px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:14px; position:relative;">
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <h2 id="files-h" style="margin:0; font-size:20px; font-weight:800;">{{ listTitle }}</h2>
+            <span style="font-size:14px; color:var(--muted);">{{ listSub }}</span>
+            <sc-if value="{{ canEditList }}">
+              <span style="margin-left:auto; display:flex; gap:8px;">
+                <button type="button" onClick="{{ addMore }}" style="min-height:40px; padding:0 14px; border-radius:10px; border:0; background:var(--color-base-300); color:var(--color-base-content); font-size:14px; font-weight:700; cursor:pointer;">Add more</button>
+                <button type="button" onClick="{{ clearAll }}" style="min-height:40px; padding:0 10px; border-radius:10px; border:0; background:transparent; color:var(--brand); font-size:14px; font-weight:700; cursor:pointer;">Clear all</button>
+              </span>
+            </sc-if>
+          </div>
+
+          <sc-if value="{{ notDone }}">
+            <ul style="list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px;">
+              <sc-for list="{{ rows }}" as="r" hint-placeholder-count="4">
+                <li data-m="row" data-k="{{ r.id }}" style="padding:10px 10px 10px 10px; border-radius:12px; background:{{ r.bg }}; box-shadow:inset 0 0 0 1px var(--line); display:flex; align-items:center; gap:14px;">
+                  <span data-m="th" data-k="{{ r.id }}" style="width:52px; height:52px; flex:none; border-radius:10px; background:{{ r.thumb }}; opacity:{{ r.thOp }}; position:relative; transform-origin:0 0; overflow:hidden;"><span style="position:absolute; left:4px; bottom:4px; padding:1px 5px; border-radius:4px; background:rgba(21,19,46,.72); color:#FFFFFF; font-size:9px; font-weight:800; line-height:1.4;">{{ r.ext }}</span></span>
+                  <span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:4px;">
+                    <span style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><strong style="font-size:15px; color:{{ r.nameC }}; overflow-wrap:anywhere;">{{ r.name }}</strong><span style="padding:2px 7px; border-radius:6px; background:var(--color-base-300); font-size:11px; font-weight:800; color:var(--muted);">{{ r.type }}</span><sc-if value="{{ r.gps }}"><span style="padding:2px 8px; border-radius:6px; background:var(--tint); color:var(--brand); font-size:11px; font-weight:800; display:flex; align-items:center; gap:4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle></svg>Has location</span></sc-if></span>
+                    <span style="font-size:13px; color:var(--muted);">{{ r.size }}<span style="color:{{ r.outC }}; font-weight:{{ r.outW }};">{{ r.out }}</span></span>
+                    <sc-if value="{{ r.working }}">
+                      <span style="display:flex; align-items:center; gap:10px;"><span style="flex:1; max-width:240px; height:6px; border-radius:3px; background:var(--color-base-300); overflow:hidden;"><span style="display:block; height:100%; background:var(--brand); transform:scaleX({{ r.prog }}); transform-origin:0 50%; transition:transform var(--dur-3) var(--ease-move);"></span></span><span style="font-size:12px; font-weight:700; color:var(--muted); font-variant-numeric:tabular-nums;">{{ r.progText }}</span></span>
+                    </sc-if>
+                  </span>
+                  <sc-if value="{{ r.removable }}">
+                    <button type="button" onClick="{{ r.rm }}" aria-label="{{ r.rmLabel }}" style="width:40px; height:40px; flex:none; border-radius:10px; border:0; background:transparent; color:var(--muted); display:grid; place-items:center; cursor:pointer;" style-hover="background:var(--color-base-300); color:var(--color-base-content);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+                  </sc-if>
+                </li>
+              </sc-for>
+            </ul>
+          </sc-if>
+
+          <sc-if value="{{ isDone }}">
+            <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr)); gap:12px;">
+              <sc-for list="{{ results }}" as="r">
+                <sc-if value="{{ r.ok }}">
+                  <article data-m="res" style="padding:12px; border-radius:12px; box-shadow:inset 0 0 0 1px var(--line); display:flex; flex-direction:column; gap:10px;">
+                    <span data-m="th" data-k="{{ r.id }}" style="width:100%; aspect-ratio:4/3; border-radius:10px; background:{{ r.thumb }}; position:relative; transform-origin:0 0; overflow:hidden;"><span style="position:absolute; left:8px; bottom:8px; padding:2px 8px; border-radius:6px; background:var(--okTint); color:var(--color-success); font-size:12px; font-weight:800;">{{ r.ext }}</span></span>
+                    <strong style="font-size:14px; overflow-wrap:anywhere;">{{ r.name }}</strong>
+                    <span style="font-size:13px; font-variant-numeric:tabular-nums;">{{ r.story }}</span>
+                    <span style="display:flex; gap:6px;">
+                      <button type="button" style="flex:1; min-height:40px; border-radius:10px; border:0; background:var(--color-base-300); color:var(--color-base-content); font-size:13px; font-weight:700; cursor:pointer;">Save</button>
+                      <button type="button" style="flex:1; min-height:40px; border-radius:10px; border:0; background:var(--color-base-300); color:var(--color-base-content); font-size:13px; font-weight:700; cursor:pointer;">Copy</button>
+                    </span>
+                  </article>
+                </sc-if>
+                <sc-if value="{{ r.failed }}">
+                  <article data-m="res" style="grid-column:1/-1; padding:12px; border-radius:12px; box-shadow:inset 0 0 0 1px var(--line); display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
+                    <div style="flex:1; min-width:260px; padding:14px; border-radius:10px; background:var(--color-warning); display:flex; gap:12px; align-items:flex-start;">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--color-warning-content)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" style="flex:none;" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4M12 17h.01"></path></svg>
+                      <span style="display:flex; flex-direction:column; gap:4px;"><strong style="font-size:17px; font-weight:800; color:var(--color-warning-content);">{{ r.label }}</strong><span style="font-size:14px; line-height:1.45;">{{ r.reason }}</span><span style="font-size:12px; color:var(--muted);">{{ r.name }}</span></span>
+                    </div>
+                    <button type="button" style="min-height:44px; padding:0 18px; border-radius:12px; border:0; background:var(--brand); color:var(--color-primary-content); font-size:15px; font-weight:700; cursor:pointer;">{{ r.next }}</button>
+                  </article>
+                </sc-if>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ note }}">
+            <div data-m="unote" role="status" onMouseEnter="{{ notePause }}" onMouseLeave="{{ noteResume }}" style="padding:8px 8px 8px 16px; border-radius:12px; background:#15132E; color:#FFFFFF; display:flex; align-items:center; gap:12px;">
+              <span data-m="unote-text" style="flex:1; min-width:0; font-size:14px; overflow-wrap:anywhere;">Removed “{{ noteName }}”</span>
+              <kbd style="font-family:ui-monospace,Consolas,monospace; font-size:12px; color:#CFCCF2;">Ctrl+Z</kbd>
+              <button type="button" onClick="{{ undo }}" style="min-height:40px; padding:0 16px; border-radius:10px; border:0; background:#C6F24E; color:#15132E; font-size:14px; font-weight:800; cursor:pointer;">Undo</button>
+            </div>
+          </sc-if>
+        </section>
+
+        <!-- RIGHT PANEL -->
+        <section aria-labelledby="panel-h" style="padding:20px; border-radius:16px; background:var(--color-base-100); box-shadow:var(--shadow); display:flex; flex-direction:column; gap:16px;">
+          <sc-if value="{{ notDone }}">
+            <h2 id="panel-h" style="margin:0; font-size:20px; font-weight:800;">Turn into</h2>
+            <div role="radiogroup" aria-label="Turn into" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(96px,1fr)); gap:8px;">
+              <sc-for list="{{ fmts }}" as="f" hint-placeholder-count="5">
+                <button type="button" role="radio" aria-checked="{{ f.on }}" disabled="{{ f.dis }}" onClick="{{ f.go }}" style="position:relative; min-height:88px; padding:12px 10px; border-radius:12px; border:0; background:{{ f.bg }}; box-shadow:{{ f.ring }}; color:var(--color-base-content); opacity:{{ f.op }}; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-end; gap:4px; cursor:{{ f.cur }}; transition:background-color var(--dur-1) var(--ease-enter);">
+                  <sc-if value="{{ f.best }}"><span style="position:absolute; top:8px; left:10px; font-size:11px; font-weight:800; color:var(--color-success);">Best for these</span></sc-if>
+                  <strong style="font-size:22px; font-weight:800; letter-spacing:-.01em;">{{ f.t }}</strong>
+                  <span style="font-size:12px; color:var(--muted);">{{ f.sub }}</span>
+                </button>
+              </sc-for>
+            </div>
+            <div data-m="why" style="padding:14px 16px; border-radius:12px; background:var(--tint); display:flex; flex-direction:column; gap:4px;">
+              <strong style="font-size:15px;">{{ why }}</strong>
+              <span style="font-size:14px; line-height:1.45;">{{ applies }}</span>
+            </div>
+            <sc-if value="{{ metaShow }}">
+              <div data-m="meta" style="padding:14px 16px; border-radius:12px; box-shadow:inset 0 0 0 1px var(--line); display:flex; gap:14px; align-items:flex-start;">
+                <button type="button" role="switch" aria-checked="{{ metaOn }}" aria-labelledby="meta-l" aria-describedby="meta-d" onClick="{{ toggleMeta }}" style="flex:none; width:48px; height:28px; margin-top:1px; padding:3px; border-radius:999px; border:0; background:{{ swBg }}; display:flex; cursor:pointer; transition:background-color var(--dur-2) var(--ease-move);"><span style="width:22px; height:22px; border-radius:50%; background:#FFFFFF; box-shadow:0 1px 2px rgba(0,0,0,.25); transform:{{ swTf }}; transition:transform var(--dur-2) var(--ease-move);"></span></button>
+                <span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:4px;">
+                  <span style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><strong id="meta-l" style="font-size:15px;">Keep photo details (date, camera, place)</strong><sc-if value="{{ metaRec }}"><span style="padding:2px 8px; border-radius:6px; background:var(--color-warning); color:var(--color-warning-content); font-size:11px; font-weight:800;">Off recommended</span></sc-if></span>
+                  <span id="meta-d" aria-live="polite" style="font-size:13px; line-height:1.45; color:var(--muted);">{{ metaSub }}</span>
+                </span>
+              </div>
+            </sc-if>
+            <button type="button" onClick="{{ toggleMore }}" aria-expanded="{{ moreExp }}" style="align-self:flex-start; min-height:40px; padding:0 8px 0 0; border:0; background:transparent; color:var(--color-base-content); font-size:14px; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transform:{{ moreChev }}; transition:transform var(--dur-2) var(--ease-move);" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>More options
+            </button>
+            <sc-if value="{{ more }}">
+              <div data-m="more" style="display:flex; flex-direction:column; gap:14px; padding:4px 0 4px 22px;">
+                <sc-for list="{{ optGroups }}" as="g">
+                  <div role="radiogroup" aria-label="{{ g.t }}" style="display:flex; flex-direction:column; gap:6px;">
+                    <span style="font-size:13px; font-weight:700;">{{ g.t }}</span>
+                    <div style="display:flex; gap:4px; padding:4px; border-radius:12px; background:var(--color-base-300); flex-wrap:wrap;">
+                      <sc-for list="{{ g.opts }}" as="o">
+                        <button type="button" role="radio" aria-checked="{{ o.on }}" onClick="{{ o.go }}" style="flex:1; min-height:36px; padding:0 12px; border-radius:9px; border:0; background:{{ o.bg }}; box-shadow:{{ o.sh }}; color:var(--color-base-content); font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;">{{ o.t }}</button>
+                      </sc-for>
+                    </div>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+            <div style="display:flex; gap:10px; align-items:center;">
+              <sc-if value="{{ isWorking }}">
+                <span style="flex:1; min-height:52px; border-radius:12px; background:var(--color-base-300); display:flex; align-items:center; padding:0 18px; font-size:15px; font-weight:700; font-variant-numeric:tabular-nums;" aria-live="polite">{{ workingText }}</span>
+                <button type="button" onClick="{{ cancel }}" style="min-height:52px; padding:0 18px; border-radius:12px; border:0; background:transparent; color:var(--brand); font-size:15px; font-weight:700; cursor:pointer;">Cancel</button>
+              </sc-if>
+              <sc-if value="{{ isFiles }}">
+                <button type="button" onClick="{{ go }}" disabled="{{ goDis }}" style="flex:1; min-height:52px; padding:0 18px; border-radius:12px; border:0; background:var(--brand); color:var(--color-primary-content); font-size:16px; font-weight:700; cursor:pointer;">{{ goLabel }}</button>
+              </sc-if>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ isDone }}">
+            <div data-m="done-panel" style="display:flex; flex-direction:column; gap:16px;">
+              <div style="padding:16px; border-radius:12px; background:var(--okTint); display:flex; gap:12px; align-items:flex-start;">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--color-success)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" style="flex:none;" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>
+                <span style="display:flex; flex-direction:column; gap:4px;">
+                  <strong id="panel-h" style="font-size:20px; font-weight:800; color:var(--color-success);">{{ doneTitle }}</strong>
+                  <span style="font-size:15px; font-variant-numeric:tabular-nums;">{{ doneStory }}</span>
+                  <sc-if value="{{ metaRemoved }}"><span style="margin-top:2px; font-size:14px; display:flex; align-items:center; gap:8px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-success)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path><path d="m3 3 18 18"></path></svg>Location and camera details removed</span></sc-if>
+                </span>
+              </div>
+              <button type="button" style="min-height:52px; padding:0 18px; border-radius:12px; border:0; background:var(--brand); color:var(--color-primary-content); font-size:16px; font-weight:700; cursor:pointer;">{{ saveAllLabel }}</button>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <span style="font-size:14px; font-weight:700;">Do something else with these</span>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <sc-for list="{{ handoff }}" as="h">
+                    <a href="FileMill%20Edit%20v2.dc.html" style="min-height:40px; padding:0 14px; border-radius:999px; background:var(--color-base-300); color:var(--color-base-content); font-size:14px; font-weight:700; text-decoration:none; display:flex; align-items:center; gap:6px;" style-hover="background:var(--tint);">{{ h }}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg></a>
+                  </sc-for>
+                </div>
+              </div>
+              <button type="button" onClick="{{ clearAll }}" style="align-self:flex-start; min-height:40px; padding:0 4px; border:0; background:transparent; color:var(--brand); font-size:14px; font-weight:700; cursor:pointer;">Start again</button>
+            </div>
+          </sc-if>
+        </section>
+      </div>
+    </sc-if>
+  </main>
+
+  <!-- MATRIX -->
+  <sc-if value="{{ isMatrix }}">
+    <div data-m="back" onClick="{{ closeModal }}" style="position:fixed; inset:0; background:rgba(13,12,31,.5); z-index:20;"></div>
+    <div data-m="dlg" role="dialog" aria-modal="true" aria-labelledby="mx-h" style="position:fixed; left:50%; top:8vh; width:min(880px,calc(100vw - 48px)); max-height:84vh; overflow:auto; margin-left:calc(min(880px,calc(100vw - 48px)) / -2); padding:24px; border-radius:16px; background:var(--color-base-100); color:var(--color-base-content); box-shadow:0 24px 48px -24px rgba(0,0,0,.45); z-index:21; display:flex; flex-direction:column; gap:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:16px;">
+        <h2 id="mx-h" style="margin:0; font-size:22px; font-weight:800;">What can I convert?</h2>
+        <button type="button" ref="{{ closeRef }}" onClick="{{ closeModal }}" style="min-height:40px; padding:0 14px; border-radius:10px; border:0; background:var(--color-base-300); color:var(--color-base-content); font-size:14px; font-weight:700; cursor:pointer;">Close <span style="color:var(--muted);">Esc</span></button>
+      </div>
+      <table style="border-collapse:collapse; width:100%; font-size:14px;">
+        <thead>
+          <tr>
+            <th scope="col" style="text-align:left; padding:10px 12px; font-size:12px; color:var(--muted);">From ↓ &nbsp; To →</th>
+            <sc-for list="{{ mxCols }}" as="c"><th scope="col" style="padding:10px 12px; font-size:15px; font-weight:800;">{{ c }}</th></sc-for>
+          </tr>
+        </thead>
+        <tbody>
+          <sc-for list="{{ mxRows }}" as="r">
+            <tr style="border-top:1px solid var(--line);">
+              <th scope="row" style="text-align:left; padding:10px 12px; font-weight:700;">{{ r.from }}<span style="display:block; font-size:12px; font-weight:400; color:var(--muted);">{{ r.hint }}</span></th>
+              <sc-for list="{{ r.cells }}" as="c">
+                <td style="padding:6px; text-align:center;"><span style="display:inline-flex; min-width:64px; min-height:32px; padding:0 8px; border-radius:8px; align-items:center; justify-content:center; background:{{ c.bg }}; color:{{ c.c }}; font-size:13px; font-weight:700;">{{ c.t }}</span></td>
+              </sc-for>
+            </tr>
+          </sc-for>
+        </tbody>
+      </table>
+      <p style="margin:0; font-size:13px; color:var(--muted);">“Off” means your IT team hasn’t set it up on this server. “Trace” redraws a logo as shapes, so it works best on simple logos.</p>
+    </div>
+  </sc-if>
+
+  <!-- SEARCH -->
+  <sc-if value="{{ isSearch }}">
+    <div data-m="back" onClick="{{ closeModal }}" style="position:fixed; inset:0; background:rgba(13,12,31,.5); z-index:20;"></div>
+    <div data-m="dlg" role="dialog" aria-modal="true" aria-label="Find a tool" style="position:fixed; left:50%; top:12vh; width:min(620px,calc(100vw - 48px)); margin-left:calc(min(620px,calc(100vw - 48px)) / -2); border-radius:16px; background:var(--color-base-100); color:var(--color-base-content); box-shadow:0 24px 48px -24px rgba(0,0,0,.45); z-index:21; overflow:hidden;">
+      <div style="display:flex; align-items:center; gap:12px; padding:0 16px; border-bottom:1px solid var(--line);">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+        <input ref="{{ qRef }}" value="{{ q }}" onChange="{{ onQ }}" onKeyDown="{{ onQKey }}" aria-label="Find a tool" placeholder="What do you want to do? e.g. make a PDF smaller" role="combobox" aria-expanded="true" aria-controls="sr-list" style="flex:1; min-height:56px; border:0; background:transparent; color:var(--color-base-content); font-size:16px; outline:none;"></input>
+        <kbd style="padding:2px 6px; border-radius:6px; background:var(--color-base-300); font-family:ui-monospace,Consolas,monospace; font-size:12px;">Esc</kbd>
+      </div>
+      <ul id="sr-list" role="listbox" style="list-style:none; margin:0; padding:8px; max-height:50vh; overflow:auto;">
+        <sc-for list="{{ sResults }}" as="r">
+          <li role="option" aria-selected="{{ r.sel }}" onClick="{{ r.go }}" onMouseEnter="{{ r.hover }}" style="padding:12px 14px; border-radius:10px; background:{{ r.bg }}; display:flex; align-items:center; gap:12px; cursor:pointer;">
+            <span style="flex:1; font-size:15px; font-weight:600;">{{ r.t }}</span>
+            <span style="font-size:12px; font-weight:700; color:var(--muted);">{{ r.a }}</span>
+          </li>
+        </sc-for>
+        <sc-if value="{{ sNone }}"><li style="padding:14px; font-size:14px; color:var(--muted);">No tool matches. Try other words, like “smaller” or “photo”.</li></sc-if>
+      </ul>
+    </div>
+  </sc-if>
+
+  <!-- MOCK CONTROLS -->
+  <sc-if value="{{ showStates }}">
+    <div role="toolbar" aria-label="Mock states" style="position:fixed; left:50%; bottom:20px; transform:translateX(-50%); z-index:10; padding:6px; border-radius:14px; background:#15132E; color:#FFFFFF; box-shadow:0 12px 32px -12px rgba(0,0,0,.5); display:flex; gap:4px; align-items:center; flex-wrap:nowrap; overflow-x:auto; white-space:nowrap; max-width:calc(100vw - 32px);">
+      <span style="padding:0 8px; font-size:11px; font-weight:800; color:#CFCCF2; letter-spacing:.04em;">MOCK STATE</span>
+      <sc-for list="{{ stateBtns }}" as="b" hint-placeholder-count="7">
+        <button type="button" aria-pressed="{{ b.on }}" onClick="{{ b.go }}" style="min-height:34px; padding:0 10px; border-radius:9px; border:0; background:{{ b.bg }}; color:{{ b.c }}; font-size:12px; font-weight:700; cursor:pointer;">{{ b.t }}</button>
+      </sc-for>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;companyName&quot;: {&quot;editor&quot;: &quot;text&quot;, &quot;default&quot;: &quot;Northfield Housing&quot;, &quot;tsType&quot;: &quot;string&quot;, &quot;section&quot;: &quot;Admin branding&quot;}, &quot;showStates&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: true, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Mock&quot;}, &quot;slowMotion&quot;: {&quot;editor&quot;: &quot;range&quot;, &quot;default&quot;: 1, &quot;min&quot;: 1, &quot;max&quot;: 6, &quot;step&quot;: 1, &quot;unit&quot;: &quot;×&quot;, &quot;tsType&quot;: &quot;number&quot;, &quot;section&quot;: &quot;Motion&quot;}, &quot;reducedMotion&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: false, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Motion&quot;}}">
+const KB = 1 / 1024;
+const mb = x => x >= 1 ? `${x.toFixed(1)} MB` : `${Math.max(1, Math.round(x * 1024))} KB`;
+const PHOTOS = [
+  { id: 'p1', name: 'IMG_4821.HEIC', mb: 3.1, type: 'HEIC', kind: 'photo', exif: true, gps: true, thumb: '#CFCCF2' },
+  { id: 'p2', name: 'IMG_4822.HEIC', mb: 2.8, type: 'HEIC', kind: 'photo', exif: true, gps: true, thumb: '#BFE3CF' },
+  { id: 'p3', name: 'IMG_4823.HEIC', mb: 3.4, type: 'HEIC', kind: 'photo', exif: true, thumb: '#F3DDA6' }
+];
+const NOGPS = [
+  { id: 'q1', name: 'IMG_5101.HEIC', mb: 2.9, type: 'HEIC', kind: 'photo', exif: true, thumb: '#BFE3CF' },
+  { id: 'q2', name: 'IMG_5102.HEIC', mb: 3.2, type: 'HEIC', kind: 'photo', exif: true, thumb: '#CFCCF2' }
+];
+const PLAN = { id: 'd1', name: 'Floor plan.pdf', mb: 1.2, type: 'PDF', kind: 'pdf', pages: 2, thumb: '#ECEBFA' };
+const WORD = { id: 'w1', name: 'Tenancy letter.docx', mb: 0.09, type: 'WORD', kind: 'off', thumb: '#DCDBEC' };
+const LOCKED = { id: 'd2', name: 'Rent statement.pdf', mb: 0.3, type: 'PDF', kind: 'pdf', pages: 1, locked: true, thumb: '#ECEBFA' };
+const LOGO = { id: 'l1', name: 'Northfield logo.png', mb: 0.4, type: 'PNG', kind: 'logo', thumb: '#E5F2EA' };
+const WEB = [{ id: 'g1', name: 'banner.webp', mb: 0.6, type: 'WEBP', kind: 'photo', thumb: '#CFCCF2' }, { id: 'g2', name: 'Screenshot 2026-10-27.png', mb: 1.9, type: 'PNG', kind: 'photo', thumb: '#ECECF6' }];
+const FMTS = ['JPG', 'PNG', 'WEBP', 'PDF', 'SVG'];
+const REASON = {
+  JPG: 'JPG: smallest for photos, opens everywhere.',
+  PNG: 'PNG: keeps edges and text sharp. Bigger files.',
+  WEBP: 'WEBP: very small, but some older programs can’t open it.',
+  PDF: 'PDF: everything in one file to email or print.',
+  SVG: 'SVG: traces a logo so it stays sharp at any size.'
+};
+const RATIO = { JPG: .17, PNG: .9, WEBP: .12 };
+const SEARCH = [
+  { t: 'iPhone photos to JPG', a: 'Convert', s: 'heic jpg iphone photo picture open', job: 0 },
+  { t: 'Pictures into a PDF', a: 'Convert', s: 'pictures photos pdf one file scan', job: 1 },
+  { t: 'PDF pages to pictures', a: 'Convert', s: 'pdf jpg png images pages', job: 2 },
+  { t: 'Web images to JPG', a: 'Convert', s: 'webp png jpg form', job: 3 },
+  { t: 'Logo to SVG', a: 'Convert', s: 'logo svg trace vector sharp', job: 5 },
+  { t: 'Shrink pictures', a: 'Edit', s: 'compress smaller reduce size email photo shrink' },
+  { t: 'Make a PDF smaller', a: 'Edit', s: 'compress pdf smaller reduce size email' },
+  { t: 'Combine PDFs', a: 'Edit', s: 'merge join pdf one' },
+  { t: 'Sign a PDF', a: 'Edit', s: 'signature sign pdf' },
+  { t: 'Black out names (Redact)', a: 'Edit', s: 'redact hide black out private' },
+  { t: 'Copy text from a scan', a: 'Edit', s: 'ocr text copy scan words' },
+  { t: 'Is this message a scam?', a: 'Check', s: 'scam text whatsapp phishing safe' },
+  { t: 'Is this email real?', a: 'Check', s: 'email real fake phishing' },
+  { t: 'Why won’t this file open?', a: 'Check', s: 'open broken damaged file fix' }
+];
+
+class Component extends DCLogic {
+  state = { theme: 'light', view: 'empty', dzTitle: '', dzSugg: [], files: [], fmt: 'JPG', more: false, quality: 'Balanced', maxSize: 'Keep size', onePdf: 'One PDF', keepMeta: false, prog: {}, note: null, modal: null, q: '', sel: 0, mock: 'Empty' };
+  E = { enter: 'cubic-bezier(.3,.7,.2,1)', exit: 'cubic-bezier(.4,0,1,1)', move: 'cubic-bezier(.45,0,.2,1)' };
+  rootRef = el => { this.root = el; };
+  searchBtnRef = el => { this.searchBtn = el; };
+  matrixBtnRef = el => { this.matrixBtn = el; };
+  closeRef = el => { this.closeBtn = el; };
+  qRef = el => { this.qEl = el; };
+  reduced() { return !!this.props.reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  dur(n) { if (this.reduced()) return 0; const v = this.root ? parseFloat(getComputedStyle(this.root).getPropertyValue(`--dur-${n}`)) : NaN; return (isNaN(v) ? [0, 120, 200, 300][n] : v) * Math.max(1, +(this.props.slowMotion ?? 1)); }
+  play(el, kf, d, e, o = {}) {
+    if (!el || !el.animate) return Promise.resolve();
+    const a = el.animate(kf, { duration: this.dur(d), easing: this.E[e] || e, delay: (o.delay || 0) * Math.max(1, +(this.props.slowMotion ?? 1)), fill: o.fill || 'backwards' });
+    return a.finished.catch(() => {});
+  }
+  $(s) { return this.root ? this.root.querySelector(s) : null; }
+  $$(s) { return this.root ? [...this.root.querySelectorAll(s)] : []; }
+  set(s) { return new Promise(r => this.setState(s, r)); }
+  wait(ms) { return new Promise(r => setTimeout(r, ms)); }
+  rects(s) { const m = new Map(); this.$$(s).forEach(el => m.set(el.dataset.k, el.getBoundingClientRect())); return m; }
+  flip(s, first, scale) {
+    const enter = [];
+    this.$$(s).forEach(el => {
+      el.getAnimations().forEach(a => a.cancel());
+      const a = first.get(el.dataset.k), b = el.getBoundingClientRect();
+      if (!a) { enter.push(el); return; }
+      const dx = a.left - b.left, dy = a.top - b.top, sc = scale ? a.width / b.width : 1, sy = scale ? a.height / b.height : 1;
+      if (Math.abs(dx) + Math.abs(dy) + Math.abs(1 - sc) > 0.5) this.play(el, [{ transform: `translate(${dx}px,${dy}px) scale(${sc},${sy})` }, { transform: 'none' }], 3, 'move');
+    });
+    return enter;
+  }
+  enterAll(s, rise = 6, gap = 30) { this.$$(s).forEach((el, i) => this.play(el, [{ opacity: 0, transform: `translateY(${rise}px)` }, { opacity: 1, transform: 'none' }], 2, 'enter', { delay: Math.min(i, 5) * gap })); }
+
+  componentDidMount() {
+    this.onKey = e => {
+      const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+      if (mod && k === 'k') { e.preventDefault(); this.state.modal === 'search' ? this.closeModal() : this.openSearch(); }
+      else if (e.key === 'Escape' && this.state.modal) { e.preventDefault(); this.closeModal(); }
+      else if (mod && k === 'o') { e.preventDefault(); this.trySample(); }
+      else if (mod && k === 'z' && this.state.note && !/input|textarea/i.test(e.target.tagName)) { e.preventDefault(); this.undo(); }
+    };
+    document.addEventListener('keydown', this.onKey);
+  }
+  componentWillUnmount() { document.removeEventListener('keydown', this.onKey); clearTimeout(this.nT); this.cancelled = true; }
+
+  // batch logic
+  outcome(f, fmt) {
+    if (f.kind === 'off') return { na: true, why: ' · Word files aren’t set up on this server' };
+    if (f.kind === 'photo') return fmt === 'SVG' ? { na: true, why: ' · SVG is for logos, not photos' } : fmt === 'PDF' ? { t: ' → goes into the PDF' } : { t: ` → ${fmt}` };
+    if (f.kind === 'logo') return fmt === 'SVG' ? { t: ' → SVG (traced)' } : fmt === 'PDF' ? { t: ' → goes into the PDF' } : { t: ` → ${fmt}` };
+    if (f.kind === 'pdf') return fmt === 'JPG' || fmt === 'PNG' ? { t: f.pages > 1 ? ` → ${f.pages} ${fmt}s, one per page` : ` → ${fmt}` } : fmt === 'PDF' ? { na: true, soft: true, why: ' · already a PDF' } : { na: true, why: ` · can’t make ${fmt} from a PDF` };
+    return { na: true, why: '' };
+  }
+  best(files) {
+    const live = files.filter(f => f.kind !== 'off');
+    if (live.length && live.every(f => f.kind === 'logo')) return 'SVG';
+    return 'JPG';
+  }
+  describe(n) {
+    const parts = [];
+    const ph = n.photo || 0, pdf = n.pdf || 0, logo = n.logo || 0, off = n.off || 0;
+    if (ph) parts.push(ph === 1 ? 'a photo' : `${ph} photos`);
+    if (pdf) parts.push(pdf === 1 ? 'a PDF' : `${pdf} PDFs`);
+    if (logo) parts.push(logo === 1 ? 'a logo' : `${logo} logos`);
+    if (off) parts.push(off === 1 ? 'a Word file' : `${off} Word files`);
+    const s = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0] || 'some files';
+    return s;
+  }
+  count(files) { const n = {}; files.forEach(f => { n[f.kind] = (n[f.kind] || 0) + 1; }); return n; }
+
+  // flow
+  load = async (files, fmt, mock) => {
+    clearTimeout(this.nT); this.cancelled = true;
+    await this.set({ view: 'files', files, fmt: fmt || this.best(files), prog: {}, note: null, keepMeta: !files.some(f => f.gps), mock: mock || 'Files added' });
+    this.enterAll('[data-m=row]');
+  };
+  trySample = () => this.load([...PHOTOS, PLAN]);
+  chooseFiles = () => this.trySample();
+  addMore = async () => {
+    const f = this.rects('[data-m=row]');
+    const extra = [WORD, LOCKED].filter(x => !this.state.files.find(y => y.id === x.id));
+    if (!extra.length) return;
+    await this.set(s => ({ files: [...s.files, ...extra], mock: 'Mixed batch' }));
+    this.flip('[data-m=row]', f).forEach((el, i) => this.play(el, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 2, 'enter', { delay: i * 30 }));
+  };
+  clearAll = async () => { clearTimeout(this.nT); this.cancelled = true; await this.set({ view: 'empty', files: [], note: null, mock: 'Empty' }); this.enterAll('[data-m=dz-label]', 4); };
+  pickFmt = f => async () => {
+    if (f === this.state.fmt) return;
+    await this.set({ fmt: f });
+    this.play(this.$('[data-m=why]'), [{ opacity: 0 }, { opacity: 1 }], 1, 'enter');
+  };
+  toggleMore = async () => {
+    const open = !this.state.more;
+    await this.set({ more: open });
+    if (open) this.enterAll('[data-m=more] > *', 4);
+  };
+
+  // drag (real + mock)
+  showDrag = async (title, sugg) => {
+    const was = this.state.view === 'drag';
+    await this.set({ view: 'drag', dzTitle: title, dzSugg: sugg, mock: 'Dragging' });
+    if (!was) { this.play(this.$('[data-m=dz] [data-m=dz-label]'), [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], 1, 'enter'); this.$$('[data-m=dz-chip]').forEach((el, i) => this.play(el, [{ opacity: 0 }, { opacity: 1 }], 2, 'enter', { delay: i * 30 })); }
+  };
+  suggFor(n) {
+    const s = [];
+    if (n.photo) s.push({ t: `Turn into JPG`, where: 'Convert' });
+    if ((n.photo || 0) + (n.pdf || 0) > 1) s.push({ t: 'Put them in one PDF', where: 'Convert' });
+    if (n.photo) s.push({ t: 'Shrink for email', where: 'Edit' });
+    if (n.pdf && !n.photo) s.push({ t: 'PDF pages to pictures', where: 'Convert' });
+    if (n.logo) s.push({ t: 'Trace to SVG', where: 'Convert' });
+    return s.slice(0, 3);
+  }
+  kindOf(t, name) { t = (t || '') + ' ' + (name || ''); return /pdf/i.test(t) ? 'pdf' : /image|heic|jpe?g|png|webp/i.test(t) ? 'photo' : /word|docx?|excel|xlsx?|sheet/i.test(t) ? 'off' : 'other'; }
+  pageDragEnter = e => {
+    if (this.state.view !== 'empty' && this.state.view !== 'drag') return;
+    e.preventDefault();
+    const n = {}; [...(e.dataTransfer.items || [])].filter(i => i.kind === 'file').forEach(i => { const k = this.kindOf(i.type); n[k] = (n[k] || 0) + 1; });
+    const d = this.describe(n);
+    this.showDrag(d[0].toUpperCase() + d.slice(1), this.suggFor(n));
+  };
+  pageDragOver = e => { if (this.state.view === 'drag') e.preventDefault(); };
+  pageDragLeave = e => { if (this.state.view === 'drag' && (!e.relatedTarget || !this.root.contains(e.relatedTarget))) this.setState({ view: 'empty', mock: 'Empty' }); };
+  pageDrop = e => {
+    if (this.state.view !== 'drag') return;
+    e.preventDefault();
+    const fs = [...(e.dataTransfer.files || [])].slice(0, 12).map((f, i) => ({ id: 'r' + i + Date.now(), name: f.name, mb: f.size / 1048576, type: (f.name.split('.').pop() || '').toUpperCase().slice(0, 5), kind: this.kindOf(f.type, f.name) === 'other' ? 'off' : this.kindOf(f.type, f.name), pages: 1, thumb: ['#CFCCF2', '#BFE3CF', '#F3DDA6', '#ECEBFA'][i % 4] }));
+    fs.length ? this.load(fs) : this.setState({ view: 'empty' });
+  };
+
+  // remove + undo
+  remove = id => async () => {
+    const el = this.$(`[data-m=row][data-k="${id}"]`); if (!el || el.dataset.gone) return;
+    el.dataset.gone = '1';
+    await this.play(el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.98)' }], 1, 'exit', { fill: 'forwards' });
+    const f = this.rects('[data-m=row]'), had = !!this.state.note;
+    const idx = this.state.files.findIndex(x => x.id === id), file = this.state.files[idx];
+    const files = this.state.files.filter(x => x.id !== id);
+    await this.set({ files, note: { file, idx } });
+    this.flip('[data-m=row]', f);
+    if (had) this.play(this.$('[data-m=unote-text]'), [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], 1, 'enter');
+    else this.play(this.$('[data-m=unote]'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 2, 'enter');
+    this.armNote();
+  };
+  armNote() { clearTimeout(this.nT); this.nT = setTimeout(this.hideNote, 10000); }
+  hideNote = async () => { await this.play(this.$('[data-m=unote]'), [{ opacity: 1 }, { opacity: 0 }], 1, 'exit', { fill: 'forwards' }); this.setState({ note: null }); };
+  undo = async () => {
+    const n = this.state.note; if (!n) return;
+    clearTimeout(this.nT);
+    const f = this.rects('[data-m=row]');
+    await this.set(s => { const files = [...s.files]; files.splice(n.idx, 0, n.file); return { files, note: null }; });
+    this.flip('[data-m=row]', f).forEach(el => { delete el.dataset.gone; this.play(el, [{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], 2, 'enter'); });
+  };
+
+  // convert
+  go = async () => {
+    const live = this.state.files.filter(f => !this.outcome(f, this.state.fmt).na);
+    if (!live.length) return;
+    this.cancelled = false; clearTimeout(this.nT);
+    const prog = {}; live.forEach(f => { prog[f.id] = 0; });
+    await this.set({ view: 'working', prog, note: null, mock: 'Working', more: false });
+    for (const f of live) {
+      for (const p of [.35, .7, 1]) {
+        await this.wait(this.state.instant ? 0 : 260);
+        if (this.cancelled) return;
+        this.setState(s => ({ prog: { ...s.prog, [f.id]: p } }));
+      }
+    }
+    await this.wait(200); if (this.cancelled) return;
+    this.finish();
+  };
+  finish = async (mock) => {
+    const first = this.rects('[data-m=th]');
+    await this.set({ view: 'done', mock: mock || (this.state.files.some(f => f.locked) ? 'One failed' : 'Done') });
+    this.flip('[data-m=th]', first, true);
+    this.$$('[data-m=res]').forEach(el => this.play(el, [{ opacity: 0 }, { opacity: 1 }], 2, 'enter'));
+    this.play(this.$('[data-m=done-panel]'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 2, 'enter');
+  };
+  cancel = () => { this.cancelled = true; this.setState({ view: 'files', prog: {}, mock: 'Files added' }); };
+
+  // modals
+  openModal = async (m, opener) => {
+    this.opener = opener;
+    await this.set({ modal: m, q: '', sel: 0 });
+    this.play(this.$('[data-m=back]'), [{ opacity: 0 }, { opacity: 1 }], 2, 'enter');
+    this.play(this.$('[data-m=dlg]'), [{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], 2, 'enter');
+    (m === 'search' ? this.qEl : this.closeBtn)?.focus({ preventScroll: true });
+  };
+  openSearch = () => this.openModal('search', this.searchBtn);
+  openMatrix = () => this.openModal('matrix', this.matrixBtn);
+  closeModal = async () => {
+    if (!this.state.modal || this.closing) return;
+    this.closing = true;
+    await Promise.all([this.play(this.$('[data-m=back]'), [{ opacity: 1 }, { opacity: 0 }], 1, 'exit', { fill: 'forwards' }), this.play(this.$('[data-m=dlg]'), [{ opacity: 1 }, { opacity: 0, transform: 'scale(.98)' }], 1, 'exit', { fill: 'forwards' })]);
+    this.closing = false;
+    await this.set({ modal: null });
+    this.opener?.focus({ preventScroll: true });
+  };
+  sList() { const q = this.state.q.trim().toLowerCase(); return q ? SEARCH.filter(r => q.split(/\s+/).every(w => (r.t + ' ' + r.s).toLowerCase().includes(w))) : SEARCH.slice(0, 8); }
+  runResult = r => { this.setState({ modal: null }); if (r.a === 'Convert') this.jobGo(r.job)(); else window.location.href = r.a === 'Edit' ? 'FileMill%20Edit%20v2.dc.html' : 'FileMill%20Check%20and%20Fix%20v2.dc.html'; };
+  onQ = e => this.setState({ q: e.target.value, sel: 0 });
+  onQKey = e => {
+    const list = this.sList();
+    if (e.key === 'ArrowDown') { e.preventDefault(); this.setState(s => ({ sel: Math.min(s.sel + 1, list.length - 1) })); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); this.setState(s => ({ sel: Math.max(s.sel - 1, 0) })); }
+    else if (e.key === 'Enter' && list[this.state.sel]) { e.preventDefault(); this.runResult(list[this.state.sel]); }
+  };
+
+  jobGo = i => () => {
+    if (i === 4) return;
+    const sets = [[PHOTOS, 'JPG'], [PHOTOS, 'PDF'], [[PLAN], 'JPG'], [WEB, 'JPG'], null, [[LOGO], 'SVG']];
+    this.load(sets[i][0], sets[i][1]);
+  };
+
+  // mock state bar
+  mockGo = t => async () => {
+    this.cancelled = true; clearTimeout(this.nT);
+    if (t === 'Light' || t === 'Dark') return this.setState({ theme: t.toLowerCase() });
+    if (t === 'Empty') return this.clearAll();
+    if (t === 'Dragging') { await this.set({ view: 'empty', files: [] }); return this.showDrag('3 photos and a PDF', this.suggFor({ photo: 3, pdf: 1 })); }
+    if (t === 'Files added') return this.load([...PHOTOS, PLAN]);
+    if (t === 'Mixed batch') return this.load([...PHOTOS, PLAN, WORD, LOCKED], 'JPG', 'Mixed batch');
+    if (t === 'Working') { await this.load([...PHOTOS, PLAN], 'JPG'); this.cancelled = true; return this.setState({ view: 'working', prog: { p1: 1, p2: 1, p3: .35, d1: 0 }, mock: 'Working' }); }
+    if (t === 'Done') { await this.load([...PHOTOS, PLAN], 'JPG'); return this.finish('Done'); }
+    if (t === 'No photos') return this.load([PLAN, LOGO], 'PDF', t);
+    if (t === 'No location') return this.load(NOGPS, 'JPG', t);
+    if (t === 'Has location') return this.load(PHOTOS, 'JPG', t);
+    if (t === 'Details removed') { await this.load(PHOTOS, 'JPG', t); return this.finish(t); }
+    if (t === 'One failed') { await this.load([...PHOTOS, PLAN, WORD, LOCKED], 'JPG'); return this.finish('One failed'); }
+  };
+  toggleTheme = () => this.setState(s => ({ theme: s.theme === 'dark' ? 'light' : 'dark' }));
+
+  renderVals() {
+    const s = this.state, fmt = s.fmt;
+    const files = s.files, outs = files.map(f => ({ f, o: this.outcome(f, fmt) }));
+    const live = outs.filter(x => !x.o.na), n = this.count(files);
+    const best = this.best(files);
+    const working = s.view === 'working', done = s.view === 'done';
+
+    const rows = outs.map(({ f, o }) => {
+      const p = s.prog[f.id];
+      const grey = o.na && !o.soft;
+      return {
+        id: f.id, name: f.name, ext: f.type, type: f.type, size: mb(f.mb), thumb: f.thumb,
+        out: working && p === undefined ? ' · stays as it is' : o.na ? o.why : o.t, outC: o.na ? 'var(--muted)' : 'var(--color-base-content)', outW: o.na ? 400 : 700,
+        bg: grey ? 'var(--color-base-200)' : 'var(--color-base-100)', nameC: grey ? 'var(--muted)' : 'var(--color-base-content)', thOp: grey ? .45 : 1,
+        working: working && p !== undefined, prog: p || 0, progText: p >= 1 ? 'Done' : p > 0 ? `${Math.round(p * 100)}%` : 'Waiting',
+        removable: s.view === 'files', rm: this.remove(f.id), rmLabel: `Remove ${f.name}`, gps: !!f.gps
+      };
+    });
+
+    let results = [], inMB = 0, outMB = 0;
+    if (done) {
+      if (fmt === 'PDF' && s.onePdf === 'One PDF') {
+        const src = live.map(x => x.f), tot = src.reduce((a, f) => a + f.mb, 0);
+        inMB = tot; outMB = tot * .22;
+        if (src.length) results = [{ ok: true, id: src[0].id, thumb: src[0].thumb, ext: 'PDF', name: `${src.length} pictures.pdf`, story: `${mb(tot)} → ${mb(outMB)}` }];
+      } else {
+        results = live.map(({ f }) => {
+          if (f.locked) return { failed: true, id: f.id, name: f.name, label: 'This PDF has a password', reason: 'It’s locked, so it can’t be opened to make pictures.', next: 'Unlock it' };
+          const out = f.kind === 'pdf' ? .19 * f.pages : f.kind === 'logo' && fmt === 'SVG' ? .03 : f.mb * (RATIO[fmt] || .5);
+          inMB += f.mb; outMB += out;
+          const base = f.name.replace(/\.[^.]+$/, '');
+          const pct = Math.round((1 - out / f.mb) * 100);
+          return { ok: true, id: f.id, thumb: f.thumb, ext: fmt, name: f.kind === 'pdf' && f.pages > 1 ? `${base} (${f.pages} ${fmt}s)` : `${base}.${fmt.toLowerCase()}`, story: pct > 0 ? `${mb(f.mb)} → ${mb(out)}, ${pct}% smaller` : `${mb(f.mb)} → ${mb(out)}` };
+        });
+      }
+    }
+    const okN = results.filter(r => r.ok).length, failN = results.filter(r => r.failed).length;
+    const pctAll = inMB ? Math.round((1 - outMB / inMB) * 100) : 0;
+
+    const liveDesc = this.describe(this.count(live.map(x => x.f)));
+    const naList = outs.filter(x => x.o.na && !x.o.soft).map(x => x.f.name), softList = outs.filter(x => x.o.soft).map(x => x.f.name);
+    let applies = live.length ? `Applies to ${liveDesc}.` : 'None of these files can become ' + fmt + '.';
+    if (softList.length) applies += ` ${softList.join(', ')} stays as it is.`;
+    if (naList.length) applies += ` ${naList.length === 1 ? naList[0] + ' is' : naList.length + ' files are'} left out.`;
+
+    const fmts = FMTS.map(f => {
+      const c = files.filter(x => !this.outcome(x, f).na).length, on = f === fmt, dis = c === 0;
+      return { t: f, on: on ? 'true' : 'false', dis, best: f === best && !dis, go: this.pickFmt(f),
+        sub: dis ? (f === 'SVG' ? 'Logos only' : 'Not for these') : c === files.length ? `All ${c} files` : `${c} of ${files.length} files`,
+        bg: on ? 'var(--tint)' : 'var(--color-base-100)', ring: on ? 'inset 0 0 0 2px var(--brand)' : 'inset 0 0 0 1px var(--line)', op: dis ? .5 : 1, cur: dis ? 'not-allowed' : 'pointer' };
+    });
+    const seg = (t, key, opts) => ({ t, opts: opts.map(o => ({ t: o, on: s[key] === o ? 'true' : 'false', bg: s[key] === o ? 'var(--color-base-100)' : 'transparent', sh: s[key] === o ? 'var(--shadow)' : 'none', go: () => this.setState({ [key]: o }) })) });
+    const optGroups = [seg('Quality', 'quality', ['Smaller file', 'Balanced', 'Best quality']), seg('Largest size', 'maxSize', ['Keep size', '2000 px', '1200 px'])];
+    if (fmt === 'PDF') optGroups.push(seg('PDF files', 'onePdf', ['One PDF', 'One PDF per file']));
+
+    const dz = s.view === 'drag'
+      ? { idle: false, over: true, bs: 'solid', border: 'var(--brand)', bg: 'var(--tint)', title: s.dzTitle, sugg: s.dzSugg }
+      : { idle: true, over: false, bs: 'dashed', border: 'var(--line)', bg: 'var(--color-base-100)', title: '', sugg: [] };
+
+    const jobs = [
+      { from: 'HEIC', to: 'JPG', t: 'iPhone photos to JPG', sub: 'So they open on any computer.' },
+      { from: 'Pictures', to: 'PDF', t: 'Pictures into a PDF', sub: 'One file to email or print.' },
+      { from: 'PDF', to: 'Pictures', t: 'PDF pages to pictures', sub: 'One JPG or PNG per page.' },
+      { from: 'WEBP · PNG', to: 'JPG', t: 'Web images to JPG', sub: 'For forms that only take JPG.' },
+      { from: 'Word · Excel', to: 'PDF', t: 'Office files to PDF', sub: 'Not set up on this server. Ask IT if you need it.', off: true },
+      { from: 'Logo', to: 'SVG', t: 'Logo to SVG (Trace)', sub: 'Redraws a logo so it stays sharp at any size.' }
+    ].map((j, i) => ({ ...j, go: this.jobGo(i), ariaDis: j.off ? 'true' : 'false', op: j.off ? .6 : 1, cur: j.off ? 'not-allowed' : 'pointer', shadow: j.off ? 'inset 0 0 0 1px var(--line)' : 'var(--shadow)', subC: 'var(--muted)' }));
+
+    const mxCols = ['JPG', 'PNG', 'WEBP', 'PDF', 'SVG'];
+    const Y = { t: 'Yes', bg: 'var(--okTint)', c: 'var(--color-success)' }, N = { t: '—', bg: 'transparent', c: 'var(--muted)' }, O = { t: 'Off', bg: 'var(--color-base-300)', c: 'var(--muted)' }, T = { t: 'Trace', bg: 'var(--tint)', c: 'var(--brand)' }, S = { t: 'Same', bg: 'transparent', c: 'var(--muted)' };
+    const mxRows = [
+      { from: 'HEIC', hint: 'iPhone photos', cells: [Y, Y, Y, Y, N] },
+      { from: 'JPG', hint: 'Photos', cells: [S, Y, Y, Y, T] },
+      { from: 'PNG', hint: 'Screenshots, logos', cells: [Y, S, Y, Y, T] },
+      { from: 'WEBP', hint: 'Images from websites', cells: [Y, Y, S, Y, T] },
+      { from: 'PDF', hint: 'One picture per page', cells: [Y, Y, N, S, N] },
+      { from: 'Word, Excel', hint: 'Office files', cells: [N, N, N, O, N] }
+    ];
+
+    const sl = this.sList();
+    const sResults = sl.map((r, i) => ({ ...r, sel: i === s.sel ? 'true' : 'false', bg: i === s.sel ? 'var(--tint)' : 'transparent', go: () => this.runResult(r), hover: () => this.setState({ sel: i }) }));
+
+    const brand = this.props.companyName ?? 'Northfield Housing';
+    const mocks = ['Empty', 'Dragging', 'Files added', 'Mixed batch', 'Working', 'Done', 'One failed', 'No photos', 'No location', 'Has location', 'Details removed'];
+    const exifN = files.filter(f => f.exif).length, gpsN = files.filter(f => f.gps).length, metaShow = exifN > 0 && fmt !== 'SVG';
+    const metaSub = gpsN
+      ? (s.keepMeta ? `${gpsN} of these photos record where they were taken. Anyone you send them to can see the place.` : `${gpsN === 1 ? 'This photo records' : 'These photos record'} where they were taken, so this is off for this batch. It’s usually on.`)
+      : (s.keepMeta ? 'On by default. These photos don’t record a place.' : 'The date and camera details will be removed.');
+    const stateBtns = [...mocks.map(t => ({ t, on: s.mock === t })), { t: 'Light', on: s.theme === 'light' }, { t: 'Dark', on: s.theme === 'dark' }]
+      .map(b => ({ t: b.t, on: b.on ? 'true' : 'false', bg: b.on ? '#C6F24E' : 'rgba(255,255,255,.08)', c: b.on ? '#15132E' : '#FFFFFF', go: this.mockGo(b.t) }));
+    const doneDesc = this.describe(this.count(live.filter(x => !x.f.locked).map(x => x.f)));
+
+    return {
+      rootRef: this.rootRef, searchBtnRef: this.searchBtnRef, matrixBtnRef: this.matrixBtnRef, closeRef: this.closeRef, qRef: this.qRef,
+      theme: s.theme, themeLabel: s.theme === 'dark' ? 'Switch to light' : 'Switch to dark', toggleTheme: this.toggleTheme,
+      brandName: brand, brandInitial: brand.trim()[0] || 'F', brandHome: `${brand} home`,
+      openSearch: this.openSearch, openMatrix: this.openMatrix, closeModal: this.closeModal,
+      pageDragEnter: this.pageDragEnter, pageDragOver: this.pageDragOver, pageDragLeave: this.pageDragLeave, pageDrop: this.pageDrop,
+      isStart: s.view === 'empty' || s.view === 'drag', dz, chooseFiles: this.chooseFiles, trySample: this.trySample, jobs,
+      hasFiles: ['files', 'working', 'done'].includes(s.view), notDone: !done, isDone: done, isWorking: working, isFiles: s.view === 'files', canEditList: s.view === 'files',
+      listTitle: done ? 'Ready' : working ? 'Converting' : 'Your files', listSub: done ? `${okN} ${okN === 1 ? 'file' : 'files'}${failN ? `, ${failN} needs you` : ''}` : `${files.length} ${files.length === 1 ? 'file' : 'files'} · ${mb(files.reduce((a, f) => a + f.mb, 0))}`,
+      rows, results, addMore: this.addMore, clearAll: this.clearAll,
+      note: !!s.note, noteName: s.note ? s.note.file.name : '', undo: this.undo, notePause: () => clearTimeout(this.nT), noteResume: () => { if (this.state.note) this.armNote(); },
+      fmts, why: REASON[fmt], applies, toggleMore: this.toggleMore, more: s.more, moreExp: s.more ? 'true' : 'false', moreChev: s.more ? 'rotate(180deg)' : 'none',
+      optGroups, keepMeta: s.keepMeta, toggleMeta: () => this.setState(x => ({ keepMeta: !x.keepMeta })),
+      metaShow, metaOn: s.keepMeta ? 'true' : 'false', metaRec: gpsN > 0, metaSub, swBg: s.keepMeta ? 'var(--brand)' : 'var(--muted)', swTf: s.keepMeta ? 'translateX(20px)' : 'none',
+      metaRemoved: done && exifN > 0 && !s.keepMeta,
+      go: this.go, goDis: !live.length, goLabel: live.length ? `Turn ${liveDesc} into ${fmt}` : 'Nothing to convert',
+      cancel: this.cancel, workingText: `Converting ${Math.min(live.filter(x => s.prog[x.f.id] >= 1).length + 1, live.length)} of ${live.length}…`,
+      doneTitle: failN ? `${okN} ready, ${failN} needs you` : 'All done', doneStory: inMB ? `${doneDesc[0].toUpperCase() + doneDesc.slice(1)}: ${mb(inMB)} → ${mb(outMB)}${pctAll > 0 ? `, ${pctAll}% smaller` : ''}` : '',
+      saveAllLabel: okN > 1 ? `Save all (${okN} files, zip)` : 'Save', handoff: ['Shrink for email', 'Combine into one PDF', 'Sign'],
+      isMatrix: s.modal === 'matrix', isSearch: s.modal === 'search', mxCols, mxRows,
+      q: s.q, onQ: this.onQ, onQKey: this.onQKey, sResults, sNone: sl.length === 0,
+      showStates: this.props.showStates ?? true, stateBtns
+    };
+  }
+}
+</script>
+</body>
+</html>

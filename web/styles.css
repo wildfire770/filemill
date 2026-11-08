@@ -1520,6 +1520,26 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .lost-card.is-update { border-color: var(--brand); }
 .lost-card.is-update .lost-top > svg { color: var(--brand); }
 .lost-still { margin: 0; font-size: 14px; }
+/* Copy text in the page, and Shrink that can't get there (FM-143 A). */
+.tx { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 12px; background: var(--color-base-100); box-shadow: inset 0 0 0 1px var(--line); }
+.tx-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tx-btns { display: flex; gap: 8px; }
+.tx-check { margin: 0; font-size: 13px; color: var(--muted); }
+.tx-why { color: var(--color-warning-content); }
+.tx-page { display: flex; flex-direction: column; gap: 6px; }
+.tx-pg-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+.tx-text { max-height: 360px; overflow: auto; padding: 12px 14px; border-radius: 10px; background: var(--color-base-200); font-size: 15px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.tx-u { background: transparent; color: inherit; text-decoration: underline dotted var(--color-warning-content) 2px; text-underline-offset: 4px; }
+.tx-q { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 2px; border-radius: 999px; background: var(--color-warning); color: var(--color-warning-content); font-size: 11px; font-weight: 800; vertical-align: 2px; }
+.miss { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 12px; background: var(--color-warning); color: var(--color-warning-content); }
+.miss.is-split { background: var(--okTint); color: var(--color-base-content); }
+.miss-h { font-size: 17px; }
+.miss-did { font-size: 14px; }
+.miss-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.miss a, .tx a { text-decoration: none; display: inline-flex; align-items: center; }
+.miss-est { font-size: 13px; color: inherit; opacity: .85; }
+.miss-parts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.miss-parts li { display: flex; gap: 10px; align-items: baseline; }
 /* Admin v2 (FM-143 E): a found setting, the version line, the start screen previews. */
 .is-found { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 10px; transition: outline-color var(--dur-3); }
 .adm-version { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; padding: 14px 18px; border-radius: 12px; background: var(--color-base-100); box-shadow: var(--shadow); font-size: 14px; }

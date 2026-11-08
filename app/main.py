@@ -136,7 +136,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
 
     if settings.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["GET", "POST"],
-                           allow_headers=["*"], expose_headers=["X-FileMill-Note", "Content-Disposition", "X-FileMill-Pages", "X-FileMill-Locked"])
+                           allow_headers=["*"], expose_headers=["X-FileMill-Note", "Content-Disposition", "X-FileMill-Pages", "X-FileMill-Locked", "X-FileMill-Meta"])
 
     @app.middleware("http")
     async def request_id(request: Request, call_next):
@@ -1046,6 +1046,8 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         headers = {"Content-Disposition": content_disposition(result.filename), "Cache-Control": "no-store"}
         if result.note:
             headers["X-FileMill-Note"] = result.note
+        if result.meta:
+            headers["X-FileMill-Meta"] = json.dumps(result.meta, ensure_ascii=True, separators=(",", ":"))[:6000]
         # No-retention mode (FM-113): the job folder (upload and result) is deleted as soon as the response is sent.
         gone = BackgroundTask(shutil.rmtree, job, ignore_errors=True) if store.values.no_retention else None
         return FileResponse(result.path, media_type=result.media_type, headers=headers, background=gone)

@@ -45,6 +45,8 @@ class PdfCompressParams(_Strict):
     level: Literal["small", "balanced", "light"] = "balanced"
     # Shrink to a target size (FM-116): when set, the lightest level that fits wins.
     target_kb: int | None = Field(None, ge=20, le=500_000)
+    # When it can't get there (FM-143 A2): split into this many PDFs of about equal pages, each as small as it gets.
+    split: int | None = Field(None, ge=2, le=20)
 
 
 class ProtectParams(_Strict):
@@ -220,7 +222,7 @@ def split(p: SplitParams, src: Path, base: str, job: Path) -> Result:
 
 def compress(p: PdfCompressParams, src: Path, base: str, job: Path) -> Result:
     if p.target_kb:
-        return compress_to(p.target_kb, src, base, job)
+        return compress_to(p.target_kb, src, base, job, p.split)
     out = job / "output.pdf"
     _rewrite(src, out, p.level)
     if out.stat().st_size >= src.stat().st_size * 0.98:
@@ -228,20 +230,57 @@ def compress(p: PdfCompressParams, src: Path, base: str, job: Path) -> Result:
     return Result(out, PDF, f"{base}_compressed.pdf")
 
 
-def compress_to(target_kb: int, src: Path, base: str, job: Path) -> Result:
+def compress_to(target_kb: int, src: Path, base: str, job: Path, split: int | None = None) -> Result:
     target, label = target_kb * 1000, imaging.size_label(target_kb)
+    if split:
+        return _split_small(src, split, base, job)
     if src.stat().st_size <= target:
         return Result(src, PDF, f"{base}_compressed.pdf", f"Already under {label}. You get the original.")
-    smallest = src.stat().st_size
+    best: Path | None = None
     for level, name in TARGET_STEPS:
         out = job / f"output-{level}.pdf"
         _rewrite(src, out, level)
         size = out.stat().st_size
         if size <= target:
             return Result(out, PDF, f"{base}_compressed.pdf", f"Now {imaging.bytes_label(size)}, at {name}.")
-        smallest = min(smallest, size)
-        out.unlink()
-    raise errors.cant_shrink(label, imaging.bytes_label(smallest), pdf=True)
+        if best is None or size < best.stat().st_size:
+            if best is not None:
+                best.unlink()
+            best = out
+        else:
+            out.unlink()
+    # It can't get there (mock "FileMill Edit v2"): hand back the smallest it made, say why, and offer to split.
+    with _open(src) as doc:
+        pages = doc.page_count
+    before, after = src.stat().st_size, best.stat().st_size
+    parts = min(pages, max(2, -(-after // target))) if pages > 1 else 0
+    meta = {"missed": {"target_kb": target_kb, "before": before, "after": after, "pages": pages, "parts": parts,
+                       "part_bytes": after // parts if parts else None}}
+    note = (f"It can't get under {label}. The smallest it can make is {imaging.bytes_label(after)}"
+            + (f", because {pages} pages of pictures are a lot for one file." if pages > 1 else ", because its pictures are already as small as they can be and still be readable."))
+    return Result(best, PDF, f"{base}_compressed.pdf", note, meta)
+
+
+def _split_small(src: Path, n: int, base: str, job: Path) -> Result:
+    """The smallest rewrite, split into n PDFs of about equal pages, same order."""
+    small = job / "output-tiny.pdf"
+    _rewrite(src, small, "tiny")
+    with _open(small) as doc:
+        count = doc.page_count
+        n = min(n, count)
+        if n < 2:
+            raise errors.FileMillError(422, "This PDF has only one page, so it can't be split.")
+        size, extra = divmod(count, n)
+        groups, start = [], 1
+        for i in range(n):
+            end = start + size - 1 + (1 if i < extra else 0)
+            groups.append((start, end))
+            start = end + 1
+        parts = [(_part(doc, [g], job / f"part{i + 1}.pdf"), f"{base}_part{i + 1}.pdf") for i, g in enumerate(groups)]
+    sizes = [path.stat().st_size for path, _ in parts]
+    meta = {"parts": [{"name": name, "pages": f"{a}-{b}" if a != b else str(a), "bytes": sz} for (_, name), (a, b), sz in zip(parts, groups, sizes)]}
+    return Result(_zip(parts, job / "split.zip"), "application/zip", f"{base}_split.zip",
+                  f"Split into {n} PDFs: {', '.join(imaging.bytes_label(s) for s in sizes)}. Same pages, same order.", meta)
 
 
 def _rewrite(src: Path, out: Path, level: str) -> None:

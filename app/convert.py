@@ -41,6 +41,7 @@ class Result:
     media_type: str
     filename: str
     note: str = ""
+    meta: dict | None = None  # sent as the X-FileMill-Meta header (JSON, ASCII): see docs/api.md
 
 
 def convert(src: Path, kind: Kind, to: str, base: str, job: Path, settings: Settings, opts: Options | None = None) -> Result:

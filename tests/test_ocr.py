@@ -93,3 +93,20 @@ def test_a_blank_picture_says_no_text(client):
     Image.new("RGB", (400, 300), "white").save(buf, "PNG")
     r = post(client, "blank.png", buf.getvalue(), "text")
     assert (r.status_code, r.json()["detail"]) == (422, "No text was found. If there is text, try a clearer, straighter picture.")
+
+
+
+def test_copy_text_lays_out_lines_and_marks_unsure_words(monkeypatch, tmp_path):
+    """FM-143 A1: Tesseract's TSV becomes lines and paragraphs; words under 70% confidence are listed (letters and
+    digits only)."""
+    from types import SimpleNamespace
+    from app import ocr
+    head = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext"
+    rows = [(1, 1, 1, 1, "Damp", 96), (1, 1, 1, 2, "survey", 91), (1, 1, 2, 1, "on", 95), (1, 1, 2, 2, "4", 52),
+            (1, 1, 2, 3, "November", 88), (2, 1, 1, 1, "Northfield", 64), (2, 1, 1, 2, "--", 20)]
+    tsv = "\n".join([head] + [f"5\t1\t{b}\t{p}\t{l}\t{w}\t0\t0\t0\t0\t{c}\t{t}" for b, p, l, w, t, c in rows])
+    monkeypatch.setattr(ocr, "_run", lambda cmd, timeout=None: SimpleNamespace(returncode=0, stdout=tsv, stderr=""))
+    unsure = []
+    text = ocr._ocr_image(tmp_path / "x.png", "eng", "auto", unsure)
+    assert text == "Damp survey\non 4 November\n\nNorthfield --"
+    assert unsure == ["4", "Northfield"]

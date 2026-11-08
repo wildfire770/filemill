@@ -91,8 +91,25 @@ def test_pdf_gets_under_the_target_at_the_lightest_level_that_fits(client):
 def test_pdf_already_under_and_unreachable(client):
     r = upload(client, "/api/tools/pdfcompress", "two_pages.pdf", {"params": '{"target_kb": 100}'})
     assert r.headers["x-filemill-note"] == "Already under 100 KB. You get the original."
+    # Unreachable (FM-143 A2): the smallest copy it could make comes back, with how far it got and a split to offer.
     r = post(client, "scan.pdf", scanned_pdf(), "pdfcompress", {"target_kb": 20})
-    assert r.status_code == 422 and "Try splitting it into parts." in r.json()["detail"]
+    assert r.status_code == 200 and r.content[:5] == b"%PDF-" and r.headers["x-filemill-note"].startswith("It can't get under 20 KB.")
+    import json
+    m = json.loads(r.headers["x-filemill-meta"])["missed"]
+    assert m["target_kb"] == 20 and m["after"] == len(r.content) and m["after"] < m["before"]
+
+
+def test_pdf_split_to_get_smaller(client):
+    import io
+    import json
+    import zipfile
+    data = scanned_pdf(5)
+    r = post(client, "survey.pdf", data, "pdfcompress", {"target_kb": 20, "split": 2})
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    parts = json.loads(r.headers["x-filemill-meta"])["parts"]
+    names = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
+    assert names == ["survey_part1.pdf", "survey_part2.pdf"] and [p["pages"] for p in parts] == ["1-3", "4-5"]
+    assert "Same pages, same order." in r.headers["x-filemill-note"]
 
 
 def test_size_labels():

@@ -306,8 +306,8 @@ export async function runTool(file, tool, params, mode, base) {
   if (tl.server && mode !== 'server') throw new Error(`${tl.label} needs the FileMill server, which isn't connected here.`);
   if (mode === 'server') {
     const fd = new FormData(); fd.append('file', file, file.name); fd.append('params', JSON.stringify(params || {}));
-    const { blob, name, note } = await serverPost(`${base}/api/tools/${tool}`, fd), ext = blob.type === 'image/svg+xml' ? 'svg' : Object.keys(MIME).find(k => MIME[k] === blob.type) || srcExt(file);
-    return { blob, name: name || outName(file, tool, ext), note };
+    const { blob, name, note, meta } = await serverPost(`${base}/api/tools/${tool}`, fd), ext = blob.type === 'image/svg+xml' ? 'svg' : Object.keys(MIME).find(k => MIME[k] === blob.type) || srcExt(file);
+    return { blob, name: name || outName(file, tool, ext), note, meta };
   }
   const bmp = await createImageBitmap(file), W = bmp.width, H = bmp.height, type = outType(file);
   try { return await browserTool(file, tool, params, bmp, W, H, type); } finally { bmp.close(); }

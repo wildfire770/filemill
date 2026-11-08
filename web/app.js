@@ -1408,15 +1408,29 @@ class App extends Component {
     this.patch(f.id, { job: 'busy' });
     const { act, tool } = this.state, fmt = E.FMTS.find(x => x.id === this.state.fmt), gen = this.gen;
     try {
-      const { blob, name, note } = act === 'convert' ? await E.convert(f.file, fmt, this.state.mode, API, this.convertOptions(fmt, f))
+      const { blob, name, note, meta } = act === 'convert' ? await E.convert(f.file, fmt, this.state.mode, API, this.convertOptions(fmt, f))
         : await T.runTool(f.file, tool, act === 'edit' ? this.toolParams(f) : null, this.state.mode, API);
       if (gen !== this.gen) return;
       const outText = /^text\/plain/.test(blob.type) && blob.size < 2e6 ? await blob.text() : null;
-      this.patch(f.id, { job: 'done', locked: '', err2: null, outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '', outText });
+      this.patch(f.id, { job: 'done', locked: '', err2: null, outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '', outText, meta: meta || null });
       this.keepRecent(blob, name);
       this.note('Unlocked and done');
     } catch (e) { if (gen === this.gen) this.patch(f.id, { job: 'err', err2: e.message, locked: e.locked || '' }); }
     finally { if (gen === this.gen) this.setState({ busy: false }); this.loadRecent(); }
+  }
+
+  // Shrink couldn't reach the size (mock "FileMill Edit v2"): split the PDF into parts, each as small as it gets.
+  async splitSmall(f) {
+    const m = f.meta && f.meta.missed;
+    if (!m || !m.parts || this.state.busy) return;
+    this.setState({ busy: true });
+    this.patch(f.id, { splitting: true });
+    try {
+      const r = await T.runTool(f.file, 'pdfcompress', { target_kb: m.target_kb, split: m.parts }, this.state.mode, API);
+      this.patch(f.id, { splitting: false, split: { url: URL.createObjectURL(r.blob), name: r.name, parts: (r.meta && r.meta.parts) || [], note: r.note } });
+      this.keepRecent(r.blob, r.name);
+    } catch (e) { this.patch(f.id, { splitting: false }); this.note(e.message); }
+    finally { this.setState({ busy: false }); }
   }
 
   async runAll() {
@@ -1436,12 +1450,12 @@ class App extends Component {
       const t0 = performance.now();
       try {
         const params = act === 'edit' ? this.toolParams(f) : null;
-        const { blob, name, note } = svg ? await T.runTool(f.file, 'trace', this.state.trace, this.state.mode, API)
+        const { blob, name, note, meta } = svg ? await T.runTool(f.file, 'trace', this.state.trace, this.state.mode, API)
           : act === 'convert' ? await E.convert(f.file, fmt, this.state.mode, API, this.convertOptions(fmt, f))
           : await T.runTool(f.file, tool, params, this.state.mode, API);
         if (gen !== this.gen) return;
         const outText = /^text\/plain/.test(blob.type) && blob.size < 2e6 ? await blob.text() : null;
-        this.patch(f.id, { job: 'done', outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '', outText });
+        this.patch(f.id, { job: 'done', outBytes: blob.size, outUrl: URL.createObjectURL(blob), outName: name, note: note || '', outText, meta: meta || null, split: null });
         this.keepRecent(blob, name);
       } catch (e) {
         this.patch(f.id, { job: 'err', err2: e.message, locked: e.locked || '' });
@@ -2343,6 +2357,33 @@ class App extends Component {
                 </span>`}
               </div>
             </div>`;
+    // Copy text, in the page (mock "FileMill Edit v2"): the words, with the ones the reader wasn't sure of marked.
+    const copyTo = (text, key) => { try { navigator.clipboard.writeText(text); this.setState({ copied: key }); } catch (e) {} };
+    const marked = (text, unsure) => text.split(/(\s+)/).map((tok, i) => { const bare = tok.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+      return tok.trim() && unsure.has(tok.trim()) ? html`<mark key=${i} class="tx-u" title="Hard to read: check this word">${tok}<span class="tx-q" aria-hidden="true">?</span></mark>` : bare && unsure.has(bare) ? html`<mark key=${i} class="tx-u" title="Hard to read: check this word">${tok}<span class="tx-q" aria-hidden="true">?</span></mark>` : tok; });
+    const textPanel = f => {
+      const unsure = new Set((f.meta && f.meta.unsure) || []), pages = f.outText.split(/^--- Page (\d+) ---$/m);
+      const list = pages.length > 1 ? pages.slice(1).reduce((a, x, i) => (i % 2 ? (a[a.length - 1].text = x.trim(), a) : [...a, { n: x }]), []) : [{ n: null, text: f.outText.trim() }];
+      return html`<section class="tx" aria-label=${`The words in ${f.name}`}>
+        <div class="tx-head"><strong>The words in your scan</strong><span class="tx-btns">
+          <button type="button" class="btn-go small" onClick=${() => copyTo(f.outText, `t${f.id}`)}>${st.copied === `t${f.id}` ? 'Copied' : 'Copy all'}</button>
+          <a class="btn-sec small" href=${f.outUrl} download=${f.outName}>Save as text file</a></span></div>
+        <p class="tx-check">Check names and numbers before you use them.${unsure.size ? html` <span class="tx-why">Reading a scan can mix up 0 and O, or 1 and l. ${unsure.size === 1 ? 'One word was' : `${unsure.size} words were`} hard to read and ${unsure.size === 1 ? 'is' : 'are'} marked.</span>` : ''}</p>
+        ${list.map(pg => html`<div key=${pg.n || 0} class="tx-page">${pg.n && html`<div class="tx-pg-head"><strong>Page ${pg.n}</strong><button type="button" class="link-btn" onClick=${() => copyTo(pg.text, `t${f.id}p${pg.n}`)}>${st.copied === `t${f.id}p${pg.n}` ? 'Copied' : `Copy page ${pg.n}`}</button></div>`}
+          <div class="tx-text" tabindex="0">${marked(pg.text || '', unsure)}</div></div>`)}
+      </section>`; };
+    // Shrink couldn't get there: the best it made, the honest reason, and splitting as a way out.
+    const missedCard = f => { const m = f.meta.missed, sz = n => kb(n), lbl = m.target_kb >= 1000 ? `${+(m.target_kb / 1000).toFixed(1)} MB` : `${m.target_kb} KB`;
+      if (f.split) return html`<section class="miss is-split" role="status"><strong>Split into ${f.split.parts.length} PDFs</strong>
+        <span>${sz(m.before)} → ${f.split.parts.map(p => sz(p.bytes)).join(' and ')}. Same pages, same order.</span>
+        <ul class="miss-parts">${f.split.parts.map(p => html`<li key=${p.name}><strong>${p.name}</strong><span class="muted">pages ${p.pages} · ${sz(p.bytes)}</span></li>`)}</ul>
+        <a class="btn-go small" href=${f.split.url} download=${f.split.name}>Save all (${f.split.parts.length} files, zip)</a></section>`;
+      return html`<section class="miss" role="status"><strong class="miss-h">It can’t get under ${lbl}</strong>
+        <span>${(f.note || '').replace(/^It can't get under [^.]+\.\s*/, '')}</span>
+        <span class="miss-did"><b>What FileMill did:</b> ${sz(m.before)} → ${sz(m.after)}, ${Math.round(100 * (1 - m.after / m.before))}% smaller. Pictures were shrunk as far as they can go and still be readable.</span>
+        <span class="miss-btns"><a class="btn-sec small" href=${f.outUrl} download=${f.outName}>Save the ${sz(m.after)} copy</a>
+          ${m.parts > 1 && html`<button type="button" class="btn-go small" disabled=${st.busy} onClick=${() => this.splitSmall(f)}>${f.splitting ? `Splitting into ${m.parts} PDFs…` : `Split it into ${m.parts} PDFs`}</button>`}</span>
+        ${m.parts > 1 && html`<span class="muted miss-est">${m.parts} files of about ${Math.ceil(m.pages / m.parts)} pages each would be about ${sz(m.part_bytes)} each.</span>`}</section>`; };
     // A locked PDF's password form (mock "FileMill App Moments v2"): Enter tries again; focus lands in the field.
     const lockForm = f => { const pw = (st.lockPw || {})[f.id] || '';
       return html`<form class="lock" onSubmit=${e => { e.preventDefault(); this.retryLocked(f); }}>
@@ -2386,14 +2427,12 @@ class App extends Component {
                 <span class="job-text">
                   <span class="job-title">${isDone ? f.outName : f.name}</span>
                   <span class=${`job-sub${f.job === 'err' ? ' is-err' : ''}`}>${sub}</span>
-                  ${isDone && f.note && html`<span class="job-note">${f.note}</span>`}
+                  ${isDone && f.note && !(f.meta && f.meta.missed) && html`<span class="job-note">${f.note}</span>`}
                 </span>
                 ${isDone && canCopy && /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.outName) && html`<button type="button" class="save" aria-label=${`Copy ${f.outName}`} onClick=${() => this.copyResult(f)}>${st.copied === f.id ? 'Copied' : st.copied === `x${f.id}` ? "Couldn't copy" : 'Copy'}</button>`}
                 ${isDone && html`<a class="save" href=${f.outUrl} download=${f.outName} aria-label=${`Save ${f.outName}`}>Save</a>`}
-                ${isDone && f.outText != null && html`<div class="job-textout">
-                  <textarea readonly rows="7" aria-label=${`Text from ${f.name}`} value=${f.outText}></textarea>
-                  <button type="button" class="chip" onClick=${() => { try { navigator.clipboard.writeText(f.outText); this.setState({ copied: `t${f.id}` }); } catch (e) {} }}>${st.copied === `t${f.id}` ? 'Copied' : 'Copy text'}</button>
-                </div>`}
+                ${isDone && f.outText != null && textPanel(f)}
+                ${isDone && f.meta && f.meta.missed && missedCard(f)}
               </li>`; })}
           </ul>
           ${failCard}`;
@@ -2524,7 +2563,7 @@ class App extends Component {
           </details>`;
     const doneBox = html`<div class="cv-done">
           <div class=${`cv-done-box${done.length ? '' : ' is-fail'}`}>${done.length ? html`<${Icon} d="m8.5 12 2.5 2.5 4.5-5" size=${28} sw=${2.25}><circle cx="12" cy="12" r="10" /></${Icon}>` : html`<${Icon} d=${P.x} size=${28} sw=${2.25} />`}
-            <span><strong id="cvp-h">${!done.length ? 'Nothing was saved' : failedN ? `${done.length} ready, ${failedN} need${failedN === 1 ? 's' : ''} you` : 'All done'}</strong>
+            <span><strong id="cvp-h">${!done.length ? 'Nothing was saved' : failedN ? `${done.length} ready, ${failedN} need${failedN === 1 ? 's' : ''} you` : done.some(f => f.meta && f.meta.missed && !f.split) ? 'Smaller, but not under the size' : 'All done'}</strong>
               ${done.length > 0 && html`<span class="tnum">${st.merged ? `${st.merged.count} files in one PDF` : doneDesc[0].toUpperCase() + doneDesc.slice(1)}: ${kb(totIn)} → ${kb(totOut)}${dTot < -0.5 ? `, ${pct(dTot)}` : ''}</span>`}
               ${done.length > 0 && done.some(f => f.exif) && (!keepMeta || st.mode !== 'server') && html`<span class="cv-meta-gone"><${Icon} d=${`${PIN}M3 3l18 18`} size=${16} sw=${2.5} />Location and camera details removed</span>`}</span></div>
           ${done.length === 1 && html`<a class="btn-go cv-save" href=${done[0].outUrl} download=${done[0].outName}><${Icon} d=${P.download} sw=${2.25} />Save</a>`}

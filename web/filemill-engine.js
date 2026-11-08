@@ -132,7 +132,8 @@ export async function serverPost(url, fd) {
   const r = await postForm(url, fd);
   if (r.status === 401) signedOut();
   if (!r.ok) { let m = ''; try { m = (await r.json()).detail || ''; } catch (e) {} const e = new Error(m || `The server couldn't do this (error ${r.status}).`); e.status = r.status; e.locked = r.headers.get('X-FileMill-Locked') || ''; throw e; }
-  return { blob: await r.blob(), name: fileNameFrom(r.headers.get('Content-Disposition')), note: r.headers.get('X-FileMill-Note') || '' };
+  let meta = null; try { meta = JSON.parse(r.headers.get('X-FileMill-Meta') || 'null'); } catch (e) {}
+  return { blob: await r.blob(), name: fileNameFrom(r.headers.get('Content-Disposition')), note: r.headers.get('X-FileMill-Note') || '', meta };
 }
 
 // For files the browser can't decode (HEIC, most TIFFs, PDF): the server measures them the way analyze()

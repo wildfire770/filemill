@@ -837,6 +837,31 @@ test('Compress PDF: under a size, typed in MB', async ({ page }) => {
   await expect(page.locator('.job-note')).toHaveText('Already under 500 KB. You get the original.');
 });
 
+test('Compress PDF: when it can’t get under the size, the best copy and a split (Edit v2)', async ({ page }) => {
+  const MB = 1048576, meta = { missed: { target_kb: 2000, before: Math.round(18.4 * MB), after: Math.round(6.1 * MB), pages: 24, parts: 4, part_bytes: Math.round(1.53 * MB) } };
+  await page.route('**/api/tools/pdfcompress', async route => {
+    const asked = route.request().postDataBuffer()!.toString('latin1');
+    if (asked.includes('"split":4')) return route.fulfill({ status: 200, contentType: 'application/zip', body: 'PK',
+      headers: { 'Content-Disposition': 'attachment; filename="two_pages_split.zip"', 'X-FileMill-Note': 'Split into 4 PDFs.',
+        'X-FileMill-Meta': JSON.stringify({ parts: [1, 2, 3, 4].map(i => ({ name: `two_pages_part${i}.pdf`, pages: `${i * 6 - 5}-${i * 6}`, bytes: Math.round(1.5 * MB) })) }) } });
+    await route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.7',
+      headers: { 'Content-Disposition': 'attachment; filename="two_pages_compressed.pdf"', 'X-FileMill-Note': "It can't get under 2 MB. The smallest it can make is 6.1 MB, because 24 pages of pictures are a lot for one file.", 'X-FileMill-Meta': JSON.stringify(meta) } });
+  });
+  await addFiles(page, 'two_pages.pdf');
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Compress PDF/ }).click();
+  await page.getByRole('button', { name: 'Compress 1 PDF' }).click();
+  const card = page.locator('.miss');
+  await expect(card).toContainText('It can’t get under 2 MB');
+  await expect(card).toContainText('What FileMill did: 18.40 MB → 6.10 MB, 67% smaller.');
+  await expect(card.getByRole('link', { name: 'Save the 6.10 MB copy' })).toBeVisible();
+  await expect(card).toContainText('4 files of about 6 pages each would be about 1.53 MB each.');
+  await shot(page, 'shrink-missed');
+  await card.getByRole('button', { name: 'Split it into 4 PDFs' }).click();
+  await expect(page.locator('.miss.is-split')).toContainText('Split into 4 PDFs');
+  await expect(page.locator('.miss-parts li')).toHaveCount(4);
+  await expect(page.getByRole('link', { name: 'Save all (4 files, zip)' })).toBeVisible();
+});
+
 // Sign a PDF (FM-117, mock "FileMill Sign a PDF").
 async function openSign(page: Page) {
   await page.getByRole('button', { name: /Sign a PDF/ }).first().click();
@@ -1061,7 +1086,7 @@ test('Copy text: pick the languages, read a picture, copy the text', async ({ pa
   await page.route('**/api/tools/text', async route => {
     sent = route.request().postDataBuffer()!.toString('latin1');
     await route.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', body: 'Invoice 4471\nBrightline Supplies\n',
-      headers: { 'Content-Disposition': 'attachment; filename="photo_rotated.txt"', 'X-FileMill-Note': '4 words found. Read with text recognition, so check names and numbers.' } });
+      headers: { 'Content-Disposition': 'attachment; filename="photo_rotated.txt"', 'X-FileMill-Note': '4 words found. Read with text recognition, so check names and numbers.', 'X-FileMill-Meta': '{"unsure":["4471"]}' } });
   });
   await page.goto('/?#edit');
   await addFiles(page, 'photo_rotated.jpg');
@@ -1071,11 +1096,16 @@ test('Copy text: pick the languages, read a picture, copy the text', async ({ pa
   await langs.getByRole('button', { name: 'German' }).click();
   await shot(page, 'step2-copy-text');
   await page.getByRole('button', { name: 'Copy text from 1 file' }).click();
-  await expect(page.getByLabel('Text from photo_rotated.jpg')).toHaveValue('Invoice 4471\nBrightline Supplies\n');
+  const panel = page.getByRole('region', { name: 'The words in photo_rotated.jpg' });
+  await expect(panel.locator('.tx-text')).toHaveText('Invoice 4471?\nBrightline Supplies');
+  await expect(panel.locator('mark.tx-u')).toHaveText('4471?');
+  await expect(panel).toContainText('One word was hard to read and is marked.');
+  await expect(panel.getByRole('link', { name: 'Save as text file' })).toBeVisible();
   expect(sent).toContain('{"lang":"eng+deu"}');
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.getByRole('button', { name: 'Copy text', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'Copy all' }).click();
+  await expect(panel.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')).toBe('Invoice 4471\nBrightline Supplies\n');
   await shot(page, 'step3-copy-text');
 });
 

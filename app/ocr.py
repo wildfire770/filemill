@@ -117,11 +117,31 @@ def searchable(p: OcrParams, src: Path, kind: Kind, base: str, job: Path, settin
     return Result(out, "application/pdf", f"{base}_searchable.pdf", note or "Now you can search and copy the text. The pages look the same.")
 
 
-def _ocr_image(path: Path, lang: str, layout: str) -> str:
-    r = _run(["tesseract", str(path), "stdout", "-l", lang, "--psm", "4" if layout == "lines" else "3"])
+UNSURE = 70  # Tesseract's confidence (0-100) under which a word is marked for checking (FM-143 A1)
+
+
+def _ocr_image(path: Path, lang: str, layout: str, unsure: list[str] | None = None) -> str:
+    """The text, with words laid out in lines and paragraphs as Tesseract found them. Words it wasn't sure of are added
+    to `unsure` (letters and digits only, so stray punctuation isn't flagged)."""
+    r = _run(["tesseract", str(path), "stdout", "-l", lang, "--psm", "4" if layout == "lines" else "3", "tsv"])
     if r.returncode != 0:
         raise errors.FileMillError(422, "FileMill couldn't read the text in this file. Try a clearer scan (300 dpi, straight, good contrast).", "ocr_failed")
-    return r.stdout
+    lines: dict[tuple[int, int, int], list[str]] = {}
+    for row in r.stdout.splitlines()[1:]:
+        c = row.split("\t")
+        if len(c) < 12 or c[0] != "5" or not c[11].strip():
+            continue
+        word, conf = c[11].strip(), float(c[10])
+        lines.setdefault((int(c[2]), int(c[3]), int(c[4])), []).append(word)
+        if unsure is not None and 0 <= conf < UNSURE and any(ch.isalnum() for ch in word):
+            unsure.append(word)
+    out, last = [], None
+    for (block, par, _), words in lines.items():
+        if last is not None and (block, par) != last:
+            out.append("")
+        out.append(" ".join(words))
+        last = (block, par)
+    return "\n".join(out)
 
 
 def _tidy(text: str) -> str:
@@ -138,6 +158,7 @@ def text(p: TextParams, src: Path, kind: Kind, base: str, job: Path, settings: S
     scanned pages go through Tesseract."""
     _need(p)
     parts: list[str] = []
+    unsure: list[str] = []
     scanned = 0
     if kind.family == "pdf":
         _pages_with_text(src)
@@ -148,7 +169,7 @@ def text(p: TextParams, src: Path, kind: Kind, base: str, job: Path, settings: S
                 if not t:
                     img = job / f"page{i}.png"
                     page.get_pixmap(dpi=TEXT_DPI).save(img)
-                    t = _ocr_image(img, p.lang, p.layout).strip()
+                    t = _ocr_image(img, p.lang, p.layout, unsure).strip()
                     img.unlink(missing_ok=True)
                     scanned += 1
                 parts.append(t if doc.page_count == 1 else f"--- Page {i} ---\n{t}")
@@ -156,17 +177,18 @@ def text(p: TextParams, src: Path, kind: Kind, base: str, job: Path, settings: S
         imaging.check_engine(kind)
         # Tesseract reads PNG, JPG, TIFF, BMP, GIF and WEBP; anything else (HEIC, ICO) goes through Pillow first.
         path = _as_png(src, kind, job, settings, ("png", "jpg", "tiff", "bmp", "gif", "webp"))
-        parts.append(_ocr_image(path, p.lang, p.layout))
+        parts.append(_ocr_image(path, p.lang, p.layout, unsure))
     else:
         raise errors.FileMillError(415, "Text recognition works on PDFs and pictures.")
     body = _tidy("\n\n".join(parts))
     if not body.strip():
-        raise errors.FileMillError(422, "No text was found. If there is text, try a clearer, straighter picture.", "no_text")
+        raise errors.FileMillError(422, "FileMill found no words in this picture. Is it a photo of a document? Try a straighter, brighter one.", "no_text")
     out = job / "output.txt"
     out.write_text(body, encoding="utf-8")
     words = len(body.split())
     note = f"{words:,} words found." + (" Read with text recognition, so check names and numbers." if kind.family == "image" or scanned else "")
-    return Result(out, "text/plain; charset=utf-8", f"{base}.txt", note)
+    marked = list(dict.fromkeys(unsure))[:200]
+    return Result(out, "text/plain; charset=utf-8", f"{base}.txt", note, {"unsure": marked} if marked else None)
 
 
 def run(tool: str, params: BaseModel, src: Path, kind: Kind, base: str, job: Path, settings: Settings) -> Result:

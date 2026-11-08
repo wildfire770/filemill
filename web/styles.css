@@ -1505,6 +1505,15 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .pl-best { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--okTint); font-size: 15px; }
 .pl-best .btn-go { display: inline-flex; align-items: center; gap: 8px; }
 .pl-print-head { display: none; }
+/* Keep photo details (FM-143, mock "FileMill Convert v2"). */
+.cv-gps { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; background: var(--color-warning); color: var(--color-warning-content); font-size: 11px; font-weight: 800; white-space: nowrap; }
+.cv-meta .adm-sw[aria-checked="false"] { background: var(--muted); }
+.cv-meta { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--color-base-200); }
+.cv-meta > span { display: flex; flex-direction: column; gap: 3px; }
+.cv-meta-t { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.cv-meta-rec { padding: 1px 7px; border-radius: 6px; background: var(--color-warning); color: var(--color-warning-content); font-size: 11px; font-weight: 800; }
+.cv-meta .muted { font-size: 13px; line-height: 1.45; }
+.cv-meta-gone { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--color-success); }
 .adm-polls { display: flex; flex-direction: column; gap: 4px; }
 .adm-polls-row { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr) 80px 120px 150px; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
 .adm-polls-row:not(.is-head):nth-child(even) { background: var(--color-base-200); }

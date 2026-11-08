@@ -96,3 +96,36 @@ test('in browser mode, formats that need the server are left out with a reason',
   await page.getByRole('button', { name: /^Turn .* into JPG$/ }).click();
   await expect(page.locator('.cv-done')).toContainText('All done');
 });
+
+test('photo details: a photo that records a place is flagged, and the details go unless kept (Convert v2)', async ({ page }) => {
+  await page.locator('input[type=file]').setInputFiles([fx('photo_gps.jpg'), fx('photo_camera.jpg')]);
+  const gpsRow = page.locator('.cv-row', { hasText: 'photo_gps.jpg' });
+  await expect(gpsRow.getByText('Has location')).toBeVisible();
+  await expect(page.locator('.cv-row', { hasText: 'photo_camera.jpg' }).getByText('Has location')).toHaveCount(0);
+  const sw = page.getByRole('switch', { name: 'Keep photo details (date, camera, place)' });
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByText('Off recommended')).toBeVisible();
+  await expect(page.locator('#cv-meta-d')).toContainText('This photo records where it was taken, so this is off for this batch');
+  await shot(page, 'photo-details');
+  await page.getByRole('radio', { name: /^PNG/ }).click();
+  await page.getByRole('button', { name: /^Turn .* into PNG$/ }).click();
+  await expect(page.getByText('Location and camera details removed')).toBeVisible();
+  const href = await page.locator('.cv-res', { hasText: 'photo_gps.png' }).getByRole('link', { name: /Save/ }).getAttribute('href');
+  const bytes = await page.evaluate(async u => Array.from(new Uint8Array(await (await fetch(u)).arrayBuffer())), href!);
+  expect(Buffer.from(bytes).includes(Buffer.from('TestCam'))).toBe(false);
+});
+
+test('photo details can be kept on purpose', async ({ page }) => {
+  await page.locator('input[type=file]').setInputFiles([fx('photo_gps.jpg')]);
+  const sw = page.getByRole('switch', { name: 'Keep photo details (date, camera, place)' });
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#cv-meta-d')).toContainText('Anyone you send it to can see the place');
+  await page.getByRole('radio', { name: /^PNG/ }).click();
+  await page.getByRole('button', { name: /^Turn .* into PNG$/ }).click();
+  await expect(page.locator('.cv-res')).toBeVisible();
+  await expect(page.getByText('Location and camera details removed')).toHaveCount(0);
+  const href = await page.locator('.cv-res').getByRole('link', { name: /Save/ }).getAttribute('href');
+  const bytes = await page.evaluate(async u => Array.from(new Uint8Array(await (await fetch(u)).arrayBuffer())), href!);
+  expect(Buffer.from(bytes).includes(Buffer.from('TestCam'))).toBe(true);
+});

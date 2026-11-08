@@ -25,6 +25,7 @@ class Options(BaseModel):
     quality: int | None = Field(None, ge=40, le=100)          # JPG and WEBP output
     dpi: Literal[72, 200, 300] | None = None                   # PDF pages rendered as pictures
     ico_sizes: tuple[int, ...] | None = None                   # sizes stored in an ICO
+    strip: bool = False                                        # leave out date, camera and place (EXIF), FM-143 D
 
     @field_validator("ico_sizes")
     @classmethod
@@ -79,7 +80,7 @@ def _image_to_image(img: Image.Image, fmt: Fmt, base: str, job: Path, opts: Opti
             frames.append(imaging.prepare(img.copy(), fmt)[0])
         first = frames[0]
         first.info.update({k: img.info[k] for k in ("duration", "loop") if k in img.info})
-        imaging.save(first, fmt, out, all_frames=frames, quality=opts.quality)
+        imaging.save(first, fmt, out, all_frames=frames, quality=opts.quality, keep_exif=not opts.strip)
     else:
         if n > 1:
             img.seek(0)
@@ -95,7 +96,7 @@ def _image_to_image(img: Image.Image, fmt: Fmt, base: str, job: Path, opts: Opti
             sizes = opts.ico_sizes or (16, 32, 48, 256)
             if max(still.size) < max(sizes):
                 notes.append(f"The picture is {max(still.size)} px, so icon sizes above that were left out.")
-        imaging.save(still, fmt, out, quality=opts.quality, ico_sizes=opts.ico_sizes)
+        imaging.save(still, fmt, out, quality=opts.quality, ico_sizes=opts.ico_sizes, keep_exif=not opts.strip)
     return Result(out, fmt.mime, f"{base}.{fmt.ext}", " ".join(notes))
 
 

@@ -45,6 +45,7 @@ const P = {
   key: 'M15.5 7.5l3 3L22 7l-3-3M21 2l-9.6 9.6M7.5 21a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11Z',
   wifiOff: 'M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 11 5M5 12.9a10 10 0 0 1 3.6-2.2M19 12.9a10 10 0 0 0-1.4-1.1M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M2 2l20 20',
 };
+const PIN = 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z';
 const Icon = ({ d, size = 18, sw = 2, children }) => html`
   <svg class="i" width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=${sw} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${children}${d && html`<path d=${d} />`}</svg>`;
 
@@ -1057,7 +1058,7 @@ class App extends Component {
     this.undoGone = () => { if (!this.state.files.some(x => x.id === f.id)) this.revoke([f]); };
   }
   dropMerged() { if (this.state.merged) this.revoke([this.state.merged], { thumbs: false }); }
-  startOver() { this.gen++; this.revoke(this.state.files); this.dropMerged(); this.setState({ step: 1, files: [], fmt: null, prev: 0, merged: null, lateWeb: null }); }
+  startOver() { this.gen++; this.revoke(this.state.files); this.dropMerged(); this.setState({ step: 1, files: [], fmt: null, prev: 0, merged: null, lateWeb: null, cvKeep: null }); }
 
   runs = 0;   // counts batches started, so work begun before a batch can tell it's out of date
   gen = 0;    // changes when the file list is thrown away (start over, sign out), so a running batch stops
@@ -1074,6 +1075,7 @@ class App extends Component {
     if (s0.active === 'edit' && s0.act === 'edit' && CANVAS.includes(s0.tool) && !s0.ws && batch.some(b => b.k.ok)) this.setState({ ws: s0.tool, step: 2, wsZoom: 1 });
     for (const { file, k, id } of batch) {
       if (!k.ok) continue;
+      E.photoDetails(file).then(d => (d.exif || d.gps) && this.patch(id, d));
       try { this.patch(id, await E.analyze(file)); }
       catch (e) {
         // The browser can't decode it (HEIC, PDF, TIFF in most browsers). Ask the server to measure it instead.
@@ -1086,6 +1088,8 @@ class App extends Component {
     }
   }
 
+  // Keep photo details (mock "FileMill Convert v2"): on unless a photo records where it was taken, or the person chose.
+  keepDetails() { const s = this.state; return s.cvKeep != null ? s.cvKeep : !s.files.some(f => f.gps && f.status !== 'rejected'); }
   combining() { const s = this.state; return s.act === 'convert' && s.fmt === 'pdf' && s.combine && s.files.filter(f => f.status !== 'rejected').length > 1; }
   move(id, by) {
     this.setState(s => {
@@ -1101,6 +1105,7 @@ class App extends Component {
     if (Q_DEFAULT[fmt.id] && s.cvQ) o.quality = s.cvQ;
     if (fmt.id !== 'pdf' && T.isPdf(f) && s.cvDpi) o.dpi = s.cvDpi;
     if (fmt.id === 'ico') o.ico_sizes = s.cvIco;
+    if (s.act === 'convert' && f.exif && !this.keepDetails()) o.strip = true;
     return o;
   }
   toolParams(f) {
@@ -2378,6 +2383,8 @@ class App extends Component {
     // ---- Convert (mock "FileMill Convert") --------------------------------------------------------------------------
     const cvMany = ok.length > 1, cvId = CV.includes(st.fmt) || CV_MORE.includes(st.fmt) ? st.fmt : this.cvBest(ok);
     const cvOuts = st.files.map(f => ({ f, o: this.cvOut(f, cvId, cvMany) })), cvLive = cvOuts.filter(x => !x.o.na).map(x => x.f);
+    const exifN = st.files.filter(f => f.exif && f.status !== 'rejected').length, gpsN = st.files.filter(f => f.gps && f.status !== 'rejected').length;
+    const keepMeta = this.keepDetails(), metaShow = st.mode === 'server' && exifN > 0 && cvId !== 'svg';
     const kinds = list => { const c = {}; list.forEach(f => { const k = T.isPdf(f) ? 'pdf' : f.kind === 'photo' || /^hei[cf]$/i.test(f.ext || '') ? 'photo' : f.status === 'rejected' ? 'other' : 'pic'; c[k] = (c[k] || 0) + 1; }); return c; };
     const cvDesc = describeFiles(kinds(cvLive)), cvBest = this.cvBest(ok);
     const cvView = st.merged || jobsList.length ? (finished ? 'done' : 'working') : st.files.length ? 'files' : 'start';
@@ -2437,7 +2444,8 @@ class App extends Component {
     const doneBox = html`<div class="cv-done">
           <div class=${`cv-done-box${done.length ? '' : ' is-fail'}`}>${done.length ? html`<${Icon} d="m8.5 12 2.5 2.5 4.5-5" size=${28} sw=${2.25}><circle cx="12" cy="12" r="10" /></${Icon}>` : html`<${Icon} d=${P.x} size=${28} sw=${2.25} />`}
             <span><strong id="cvp-h">${!done.length ? 'Nothing was saved' : failedN ? `${done.length} ready, ${failedN} need${failedN === 1 ? 's' : ''} you` : 'All done'}</strong>
-              ${done.length > 0 && html`<span class="tnum">${st.merged ? `${st.merged.count} files in one PDF` : doneDesc[0].toUpperCase() + doneDesc.slice(1)}: ${kb(totIn)} → ${kb(totOut)}${dTot < -0.5 ? `, ${pct(dTot)}` : ''}</span>`}</span></div>
+              ${done.length > 0 && html`<span class="tnum">${st.merged ? `${st.merged.count} files in one PDF` : doneDesc[0].toUpperCase() + doneDesc.slice(1)}: ${kb(totIn)} → ${kb(totOut)}${dTot < -0.5 ? `, ${pct(dTot)}` : ''}</span>`}
+              ${done.length > 0 && done.some(f => f.exif) && (!keepMeta || st.mode !== 'server') && html`<span class="cv-meta-gone"><${Icon} d=${`${PIN}M3 3l18 18`} size=${16} sw=${2.5} />Location and camera details removed</span>`}</span></div>
           ${done.length === 1 && html`<a class="btn-go cv-save" href=${done[0].outUrl} download=${done[0].outName}><${Icon} d=${P.download} sw=${2.25} />Save</a>`}
           ${done.length > 1 && html`<button type="button" class="btn-go cv-save" onClick=${downloadAll} disabled=${st.saving}><${Icon} d=${P.download} sw=${2.25} />${st.savingSlow ? 'Saving…' : `Save all (${done.length} files)`}</button>`}
           ${st.saved && html`<span class="saved-note">${st.saved}</span>`}
@@ -2481,7 +2489,7 @@ class App extends Component {
             return html`<li key=${f.id} data-k=${f.id} class=${`file cv-row${grey ? ' is-out' : ''}${f.status === 'rejected' ? ' is-rejected' : ''}`}>
             <span class="thumb">${f.thumb ? html`<span aria-hidden="true" style=${`background-image:url(${f.thumb})`}></span>` : html`<${Icon} d=${P.file} size=${20} />`}<span class="cv-ext" aria-hidden="true">${(f.ext || '').toUpperCase()}</span></span>
             <span class="file-text">
-              <span class="cv-name"><span class="file-name">${f.name}</span>${f.status !== 'rejected' && html`<span class="cv-type">${T.isPdf(f) ? `PDF${f.pages > 1 ? ` · ${f.pages} pages` : ''}` : (f.ext || '').toUpperCase()}</span>`}</span>
+              <span class="cv-name"><span class="file-name">${f.name}</span>${f.status !== 'rejected' && html`<span class="cv-type">${T.isPdf(f) ? `PDF${f.pages > 1 ? ` · ${f.pages} pages` : ''}` : (f.ext || '').toUpperCase()}</span>`}${f.gps && f.status !== 'rejected' && html`<span class="cv-gps"><${Icon} d=${PIN} size=${12} sw=${2.5} />Has location</span>`}</span>
               ${f.status === 'rejected' ? html`<span class="file-err">${f.err}</span>`
                 : html`<span class="file-meta">${f.w ? `${f.w}×${f.h} · ` : ''}${kb(f.bytes)}${f.reading ? ' · reading…' : ''}<span class=${o.na ? '' : 'cv-out'}>${cvView === 'working' && !f.job ? ' · stays as it is' : o.na ? o.why : o.t}</span></span>`}
               ${busyF && html`<span class="cv-prog"><span class="progress"><span style=${`--p:${f.job === 'done' || f.job === 'err' ? 1 : f.job === 'busy' ? .5 : 0}`}></span></span><span class="muted">${f.job === 'done' ? 'Done' : f.job === 'err' ? 'Didn’t work' : f.job === 'busy' ? 'Working…' : 'Waiting'}</span></span>`}
@@ -2513,6 +2521,11 @@ class App extends Component {
           <div role="radiogroup" aria-label="Turn into" class="cv-fmts">${cvFmts.map(f => html`<button key=${f.id} type="button" role="radio" aria-checked=${f.on} disabled=${f.dis || cvView === 'working'} class=${`cv-fmt${f.on ? ' is-on' : ''}`} onClick=${() => pickCv(f.id)}>
             <strong>${f.label}</strong><span class="muted">${f.sub}</span>${f.best && html`<span class="cv-best">Best for these</span>`}</button>`)}</div>
           <div class="cv-why"><strong>${CV_WHY[cvId]}</strong><span>${cvApplies}</span>${warn && cvId !== 'svg' && html`<span class="cv-warn" role="status">${warn}</span>`}</div>
+          ${metaShow && html`<div class="cv-meta">
+            <button type="button" role="switch" class="adm-sw" aria-checked=${keepMeta} aria-labelledby="cv-meta-l" aria-describedby="cv-meta-d" disabled=${cvView === 'working'} onClick=${() => this.setState({ cvKeep: !keepMeta })}><span aria-hidden="true"></span></button>
+            <span><span class="cv-meta-t"><strong id="cv-meta-l">Keep photo details (date, camera, place)</strong>${gpsN > 0 && html`<span class="cv-meta-rec">Off recommended</span>`}</span>
+              <span id="cv-meta-d" class="muted" aria-live="polite">${gpsN ? (keepMeta ? `${gpsN === 1 ? 'This photo records' : `${gpsN} of these photos record`} where ${gpsN === 1 ? 'it was' : 'they were'} taken. Anyone you send ${gpsN === 1 ? 'it' : 'them'} to can see the place.` : `${gpsN === 1 ? 'This photo records' : 'These photos record'} where ${gpsN === 1 ? 'it was' : 'they were'} taken, so this is off for this batch. It’s usually on.`) : (keepMeta ? 'On by default. These photos don’t record a place.' : 'The date and camera details will be removed.')}</span></span>
+          </div>`}
           <button type="button" class="cv-more-btn" aria-expanded=${!!st.moreOpen} onClick=${() => this.setState({ moreOpen: !st.moreOpen })}><${Icon} d=${P.down} size=${16} sw=${2.5} />More options</button>
           ${st.moreOpen && html`<div class="cv-more">
             ${cvQs && html`<div role="radiogroup" aria-label="Quality" class="cv-seg-wrap"><span class="cv-seg-label">Quality</span><div class="cv-seg">${cvQs.map(([t, q]) => html`<button key=${t} type="button" role="radio" aria-checked=${cvQv === q} class=${cvQv === q ? 'is-on' : ''} onClick=${() => this.setState({ cvQ: q })}>${t}</button>`)}</div></div>`}
@@ -2738,7 +2751,7 @@ class App extends Component {
           ${st.files.map(f => { const out = f.status !== 'rejected' && !T.fitsTool(edTool, f);
             return html`<li key=${f.id} data-k=${f.id} class=${`file cv-row${out ? ' is-out' : ''}${f.status === 'rejected' ? ' is-rejected' : ''}`}>
             <span class="thumb">${f.thumb ? html`<span aria-hidden="true" style=${`background-image:url(${f.thumb})`}></span>` : html`<${Icon} d=${P.file} size=${20} />`}</span>
-            <span class="file-text"><span class="cv-name"><span class="file-name">${f.name}</span>${f.status !== 'rejected' && html`<span class="cv-type">${T.isPdf(f) ? `PDF${f.pages > 1 ? ` · ${f.pages} pages` : ''}` : (f.ext || '').toUpperCase()}</span>`}</span>
+            <span class="file-text"><span class="cv-name"><span class="file-name">${f.name}</span>${f.status !== 'rejected' && html`<span class="cv-type">${T.isPdf(f) ? `PDF${f.pages > 1 ? ` · ${f.pages} pages` : ''}` : (f.ext || '').toUpperCase()}</span>`}${f.gps && f.status !== 'rejected' && html`<span class="cv-gps"><${Icon} d=${PIN} size=${12} sw=${2.5} />Has location</span>`}</span>
               ${f.status === 'rejected' ? html`<span class="file-err">${f.err}</span>` : html`<span class="file-meta">${f.w ? `${f.w}×${f.h} · ` : ''}${kb(f.bytes)}${f.reading ? ' · reading…' : ''}${out ? `${fitWhy(f)}, so it’s left out` : ''}</span>`}</span>
             <button type="button" class="rm" aria-label=${`Remove ${f.name}`} onClick=${e => { const row = e.currentTarget.closest('.file'); M.leave(row, row && row.parentElement, '.file', () => new Promise(r => this.removeFile(f, r))); }}><${Icon} d=${P.x} /></button>
           </li>`; })}</ul>` : results}

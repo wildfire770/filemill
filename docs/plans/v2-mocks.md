@@ -19,7 +19,7 @@ Check fixes, which stay as built.
 | Admin v2 | **E. Find a setting, version, welcome line** | "Find a tool or setting" filtering every section (Enter jumps); "FileMill 0.1.0, installed …" with release notes (no "up to date" claim); Branding: a Welcome line with a start-screen preview; seat prices labelled "a month" with "about $X a year" | Version from the package; welcome line in branding | M |
 | Check and Fix v2 | **F. Is this password safe to use?** | A Check tile and screen: password hidden by default, "Checked on this computer. Never sent or saved."; Don't (one of the most common passwords) / Be careful (short, a name and a year) / a modest positive; reasons under Why? (length, dictionary word, keyboard pattern, year); "Make a stronger one" opens Create a password; never claims "hasn't been leaked"; no Report to IT | None: a common-password list shipped in the page | M |
 
-## Decisions needed first
+## Decisions (maintainer, 2026-11-08: both approved as proposed)
 
 1. **F (password check):** FileMill can't ask an online breach service, so the check uses a list of common passwords
    shipped with FileMill. Proposed: the UK NCSC's list of the 100,000 most common passwords (Open Government Licence,
@@ -32,7 +32,7 @@ Check fixes, which stay as built.
 
 | Batch | Mock | Additions |
 | --- | --- | --- |
-| 1 | Convert v2 | D |
+| 1 ✓ | Convert v2 | D (done 2026-11-08) |
 | 2 | Check and Fix v2 | F |
 | 3 | Admin v2 | E |
 | 4 | App Moments v2 | B, C |

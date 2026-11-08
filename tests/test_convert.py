@@ -149,3 +149,20 @@ def test_pdf_to_ico_is_square(client):
     z = zipfile.ZipFile(io.BytesIO(r.content))
     ico = Image.open(io.BytesIO(z.read(z.namelist()[0])))
     assert sorted(ico.info["sizes"]) == [(32, 32), (64, 64)]
+
+
+# ---- Keep or remove photo details (FM-143 D, mock "FileMill Convert v2") ----------------------------------------------
+
+def test_convert_keeps_photo_details_unless_asked_to_strip(client):
+    from PIL import Image
+    import io
+    kept = upload(client, "/api/convert", "photo_gps.jpg", {"to": "png"})
+    assert kept.status_code == 200
+    ex = Image.open(io.BytesIO(kept.content)).getexif()
+    assert ex.get(0x0110) == "TestCam 1" and dict(ex.get_ifd(0x8825))
+    gone = upload(client, "/api/convert", "photo_gps.jpg", {"to": "png", "strip": "1"})
+    assert gone.status_code == 200
+    ex = Image.open(io.BytesIO(gone.content)).getexif()
+    assert ex.get(0x0110) is None and not dict(ex.get_ifd(0x8825))
+    webp = upload(client, "/api/convert", "photo_gps.jpg", {"to": "webp", "strip": "1"})
+    assert not dict(Image.open(io.BytesIO(webp.content)).getexif())

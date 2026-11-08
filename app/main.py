@@ -1211,7 +1211,8 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
 
     @app.post("/api/convert")
     async def convert(request: Request, file: UploadFile = File(...), to: str | None = Form(None), format: str | None = Form(None),
-                      quality: str | None = Form(None), dpi: str | None = Form(None), ico_sizes: str | None = Form(None)):
+                      quality: str | None = Form(None), dpi: str | None = Form(None), ico_sizes: str | None = Form(None),
+                      strip: str | None = Form(None)):
         target = (to or format or "").strip().lower()
         if target == "jpeg":
             target = "jpg"
@@ -1220,7 +1221,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             raise errors.unknown_format(target)
         note(request, target=target)
         allowed(fmt=target)
-        opts = convert_options(quality, dpi, ico_sizes)
+        opts = convert_options(quality, dpi, ico_sizes, strip)
         return await process(request, file, jobs.convert, target, cfg(), opts)
 
     @app.post("/api/tools/{tool}")
@@ -1265,8 +1266,8 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     return app
 
 
-def convert_options(quality: str | None, dpi: str | None, ico_sizes: str | None) -> convert_mod.Options:
-    raw: dict = {}
+def convert_options(quality: str | None, dpi: str | None, ico_sizes: str | None, strip: str | None = None) -> convert_mod.Options:
+    raw: dict = {"strip": strip in ("1", "true", "on")}
     try:
         if quality:
             raw["quality"] = int(quality)

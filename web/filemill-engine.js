@@ -194,6 +194,41 @@ export async function pdfThumbs(file, base) {
 
 // Options ("More options", FM-065): { quality: 40–100, dpi: 72|200|300, ico_sizes: [16, 32…] }; leave a key out for the default.
 // Returns { blob, name, note }.
+// Does a photo carry EXIF details, and a place (GPS)? Reads the start of the file only. Works for JPG, HEIC, WEBP, TIFF
+// and PNG: it looks for the EXIF block ("Exif\0\0" + a TIFF header, or PNG's eXIf chunk) and, in it, the GPS directory.
+export async function photoDetails(file) {
+  const none = { exif: false, gps: false };
+  if (!/\.(jpe?g|heic|heif|webp|tiff?|png)$/i.test(file.name || '') && !/^image\//.test(file.type || '')) return none;
+  let b;
+  try { b = new Uint8Array(await file.slice(0, 1 << 20).arrayBuffer()); } catch (e) { return none; }
+  const tiffAt = start => {
+    for (let i = start; i < b.length - 10; i++) {
+      if (b[i] === 0x45 && b[i + 1] === 0x78 && b[i + 2] === 0x69 && b[i + 3] === 0x66 && b[i + 4] === 0 && b[i + 5] === 0) return i + 6; // "Exif\0\0"
+      if (b[i] === 0x65 && b[i + 1] === 0x58 && b[i + 2] === 0x49 && b[i + 3] === 0x66) return i + 4; // PNG "eXIf"
+    }
+    return -1;
+  };
+  const t = tiffAt(0);
+  if (t < 0 || t + 8 > b.length) return none;
+  const le = b[t] === 0x49 && b[t + 1] === 0x49, be = b[t] === 0x4d && b[t + 1] === 0x4d;
+  if (!le && !be) return none;
+  const u16 = o => (le ? b[o] | (b[o + 1] << 8) : (b[o] << 8) | b[o + 1]);
+  const u32 = o => (le ? (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0 : ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0);
+  const ifd0 = t + u32(t + 4);
+  if (ifd0 + 2 > b.length) return { exif: true, gps: false };
+  const n = u16(ifd0);
+  let gpsIfd = 0;
+  for (let k = 0; k < n && ifd0 + 2 + k * 12 + 12 <= b.length; k++) {
+    const e = ifd0 + 2 + k * 12;
+    if (u16(e) === 0x8825) gpsIfd = t + u32(e + 8);
+  }
+  if (!gpsIfd || gpsIfd + 2 > b.length) return { exif: true, gps: false };
+  // A GPS directory with a latitude in it (some cameras write an empty one).
+  const m = u16(gpsIfd);
+  for (let k = 0; k < m && gpsIfd + 2 + k * 12 + 12 <= b.length; k++) if (u16(gpsIfd + 2 + k * 12) === 2) return { exif: true, gps: true };
+  return { exif: true, gps: false };
+}
+
 export async function convert(file, fmt, mode, base, opts = {}) {
   const name = file.name.replace(/\.[^.]+$/, '') + '.' + fmt.ext;
   if (mode === 'server') {
@@ -201,6 +236,7 @@ export async function convert(file, fmt, mode, base, opts = {}) {
     if (opts.quality) fd.append('quality', String(opts.quality));
     if (opts.dpi) fd.append('dpi', String(opts.dpi));
     if (opts.ico_sizes) fd.append('ico_sizes', opts.ico_sizes.join(','));
+    if (opts.strip) fd.append('strip', '1');
     const r = await serverPost(base + '/api/convert', fd);
     return { ...r, name: r.name || name };
   }

@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### 2026-11-08 (v2 mocks, FM-143)
+
+#### Added
+- **Convert: keep or remove photo details** (mock "FileMill Convert v2"). Photos that record where they were taken get a "Has location" tag, and a new switch, "Keep photo details (date, camera, place)", is off for that batch, with the reason. The finished card says "Location and camera details removed". The server's convert takes `strip=1`.
+
 ### 2026-11-08
 
 #### Added

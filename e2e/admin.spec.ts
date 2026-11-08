@@ -57,3 +57,24 @@ test('the audit log reads as sentences and filters in place', async ({ page }) =
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(page.getByRole('button', { name: 'Clear filters' })).toHaveCount(0);
 });
+
+test('find a setting from Ctrl+K, the version line, the welcome line previews (Admin v2)', async ({ page }) => {
+  await openAdmin(page);
+  await expect(page.locator('#find-version')).toContainText('FileMill 0.1.0');
+  await expect(page.locator('#find-version')).toContainText('can’t check for newer versions');
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('holidays');
+  await expect(page.getByRole('option', { name: /Company holidays/ })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'People & limits', level: 2 })).toBeVisible();
+  await expect(page.locator('#f-holidays')).toBeFocused();
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('start screen greeting');
+  await page.getByRole('option', { name: /Welcome line/ }).click();
+  await expect(page.getByLabel('Welcome line')).toBeFocused();
+  await page.getByLabel('Welcome line').fill('Files for the Harbour team, done properly');
+  await expect(page.locator('.brand-preview')).toHaveCount(2);
+  await expect(page.locator('.brand-preview.is-dark')).toContainText('Files for the Harbour team, done properly');
+  await expect(page.getByText('41/90')).toBeVisible();
+  await shot(page, 'admin-v2-brand');
+});

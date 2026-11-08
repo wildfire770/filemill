@@ -1505,6 +1505,18 @@ body:has(main.is-ws) .foot, main.is-ws > section:not(.ws) { display: none; }
 .pl-best { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--okTint); font-size: 15px; }
 .pl-best .btn-go { display: inline-flex; align-items: center; gap: 8px; }
 .pl-print-head { display: none; }
+/* Admin v2 (FM-143 E): a found setting, the version line, the start screen previews. */
+.is-found { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 10px; transition: outline-color var(--dur-3); }
+.adm-version { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; padding: 14px 18px; border-radius: 12px; background: var(--color-base-100); box-shadow: var(--shadow); font-size: 14px; }
+.adm-version .muted { flex-basis: 100%; font-size: 13px; }
+.bp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.brand-preview.is-dark .bp-body { background: #16142E; }
+.bp-band { justify-content: flex-start; }
+.bp-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bp-text span { font-size: 12px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.bp-logo { width: 32px; height: 32px; border-radius: 8px; object-fit: contain; background: #fff; flex: none; }
+.bp-sq { width: 32px; height: 32px; border-radius: 8px; background: var(--accent); color: #15132E; font-weight: 800; display: grid; place-items: center; flex: none; }
+.adm-save-box .muted { font-size: 13px; }
 /* Is this password safe to use? (FM-143 F) */
 .pc-field { display: flex; gap: 8px; }
 .pc-in { flex: 1; min-width: 0; font-family: var(--mono); font-size: 18px; }

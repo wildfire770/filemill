@@ -219,3 +219,14 @@ def test_offices_and_holidays_for_the_create_tools(app):
     assert bad.status_code == 400 and "City=Time zone" in bad.json()["detail"]
     bad = save(app, holidays="Christmas")
     assert bad.status_code == 400 and "2026-12-25" in bad.json()["detail"]
+
+
+def test_admins_see_the_installed_version(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.config import Settings
+    from app.main import create_app
+    s = Settings(tmp=tmp_path / "work", data_dir=tmp_path / "data", auth="trial", secret_key="k" * 40, trial_password="pilot-2026", trial_admin_password="admin-2026")
+    with TestClient(create_app(s)) as c:
+        assert c.post("/api/auth/login", json={"username": "Ada", "password": "admin-2026"}).status_code == 200
+        v = c.get("/api/admin/settings").json()["version"]
+        assert v["number"] == "0.1.0" and len(v["since"]) == 10

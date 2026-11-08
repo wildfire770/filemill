@@ -109,6 +109,20 @@ const ADM = [['overview', 'Overview', 'Is FileMill healthy, and is it worth it?'
   ['files', 'Files & privacy', 'How big files can be, and how long anything is kept.'], ['people', 'People & limits', 'Sign-in, fair use and notices.'],
   ['pw', 'Passwords', 'Rules for “Create a password”. Staff see them as a note above the options.'], ['ai', 'AI assistants', 'Off unless you turn it on.'], ['brand', 'Branding', 'How FileMill looks to your staff.'],
   ['usage', 'Usage & savings', 'Who uses what, and what it saves.'], ['polls', 'Polls & secret links', 'Limits, guests, and every poll on this FileMill.'], ['audit', 'Audit log', 'Every job, in plain sentences. Files themselves aren’t kept.']];
+// Every setting Ctrl+K can find for an admin: [what it's called, section, other words, the element to show].
+const ADM_FIND = [['Largest file', 'files', 'size upload limit mb megabytes', 'f-max_mb'], ['Keep nothing on the server', 'files', 'no retention privacy delete', ''],
+  ['Keep results for', 'files', 'minutes delete retention ttl', 'f-ttl_min'], ['Recent results in this browser', 'files', 'history browser', ''],
+  ['Keep job history for', 'files', 'audit days history', 'f-history_days'], ['Stay signed in for', 'people', 'session login hours sign-in', 'f-session_hours'],
+  ['Jobs at the same time', 'people', 'fair use limit', 'f-user_jobs_at_once'], ['New jobs a minute', 'people', 'fair use rate limit', 'f-user_jobs_per_min'],
+  ['Your company’s email domains', 'people', 'email domain phishing', 'f-domains'], ['Your offices', 'people', 'time zone city calendar', 'f-offices'],
+  ['Company holidays', 'people', 'holiday out of office', 'f-holidays'], ['Notice for everyone', 'people', 'banner message upgrade update', 'f-notice'],
+  ['Tools on or off', 'tools', 'enable disable switch', ''], ['Formats on or off', 'tools', 'svg heic types convert', ''], ['Advanced editor link', 'tools', 'acrobat photoshop url editor', ''],
+  ['Password rules', 'pw', 'length capitals symbols passphrase', ''], ['AI assistants', 'ai', 'claude copilot mcp keys', ''],
+  ['Company name', 'brand', 'title branding', ''], ['Main colour', 'brand', 'color colour contrast branding', 'br-hex'], ['Logo', 'brand', 'image picture upload branding', ''],
+  ['Welcome line', 'brand', 'start screen greeting text strip branding', 'find-welcome'], ['Licence prices', 'usage', 'seat cost money savings dollars month year', 'find-licence'],
+  ['Open polls per person', 'polls', 'poll limit', 'f-polls_open_max'], ['Keep polls for at most', 'polls', 'poll delete days', 'f-polls_keep_max'],
+  ['Secret links last at most', 'polls', 'secret password link days', 'f-secret_days_max'], ['Audit log', 'audit', 'who did what log', ''],
+  ['Virus scanning', 'overview', 'clamav antivirus malware', ''], ['FileMill version', 'overview', 'release notes update installed version', 'find-version']];
 const ADM_SETTINGS = ['tools', 'files', 'people', 'pw', 'ai', 'usage', 'polls'];
 const ago = ts => { const m = Math.max(0, (Date.now() - new Date(ts).getTime()) / 60000);
   return m < 2 ? 'just now' : m < 60 ? `${Math.round(m)} minutes ago` : m < 1440 ? `${Math.round(m / 60)} hour${Math.round(m / 60) === 1 ? '' : 's'} ago` : m < 2 * 1440 ? 'yesterday' : m < 60 * 1440 ? `${Math.round(m / 1440)} days ago` : `${Math.round(m / 43200)} months ago`; };
@@ -580,6 +594,7 @@ class App extends Component {
       ...(s.off.tools.includes('password') ? [] : [{ key: 'password', kind: 'create', icon: P.key, label: 'Create a password', sub: 'A strong passphrase or password, made on this computer', kw: ['password', 'passphrase', 'new password', 'generate', 'random', 'login'] }]),
       ...(s.aiOn && s.user ? [{ key: 'assistants', kind: 'assistants', icon: P.external, label: 'AI assistants', sub: 'Connect Claude or Copilot with an access key' }] : []),
       ...(s.hasHistory && s.user ? [{ key: 'jobs', kind: 'jobs', icon: P.clock, label: 'Your recent jobs', sub: 'What you converted and edited' }] : []),
+      ...(admin ? ADM_FIND.map(([label, sec, kw, at]) => ({ key: `adm-${label}`, kind: 'adminset', icon: P.external, label, sub: `Admin · ${(ADM.find(a => a[0] === sec) || [, ''])[1]}`, kw: kw.split(' '), sec, at })) : []),
       ...(admin ? [{ key: 'usage', kind: 'usage', icon: P.clock, label: 'Usage and savings', sub: 'Admin' }, { key: 'branding', kind: 'branding', icon: P.external, label: 'Branding', sub: 'Admin: name, colour and logo' },
         { key: 'settings', kind: 'settings', icon: P.external, label: 'Tools and settings', sub: 'Admin: tools on or off, limits, what’s kept' }] : []),
       { key: 'theme', kind: 'theme', icon: P.moon, label: 'Switch light or dark theme', sub: '' },
@@ -643,12 +658,30 @@ class App extends Component {
     else if (item.kind === 'check') return this.openCheck(item.key);
     else if (item.kind === 'jobs') return this.openActivity('mine');
     else if (item.kind === 'assistants') return this.openAssistants();
+    else if (item.kind === 'adminset') return this.findSetting(item.sec, item.at);
     else if (item.kind === 'usage') return this.openAdmin('usage');
     else if (item.kind === 'branding') return this.openAdmin('brand');
     else if (item.kind === 'settings') return this.openAdmin('tools');
     else if (item.kind === 'about') { location.href = 'about/'; return; }
     else if (item.kind === 'theme') { const t = (this.state.theme || (prefersDark() ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('filemill-theme', t); } catch (e) {} this.setState({ theme: t }); }
     toTop();
+  }
+  // Find a setting (mock "FileMill Admin v2"): open its section, then show the setting itself, briefly marked.
+  async findSetting(sec, at) {
+    await this.openAdmin(sec);
+    if (!at) return;
+    for (let i = 0; i < 30; i++) {
+      const el = document.getElementById(at);
+      if (el) {
+        const row = el.closest('.adm-row, .ctl, .adm-panel') || el;
+        row.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+        row.classList.add('is-found'); setTimeout(() => row.classList.remove('is-found'), 2400);
+        const f = el.matches('input, textarea, select, button') ? el : el.querySelector('input, textarea, select, button');
+        if (f) f.focus({ preventScroll: true });
+        return;
+      }
+      await new Promise(r => setTimeout(r, 100));
+    }
   }
   onScheme = () => { if (!this.state.theme) this.forceUpdate(); };
   // Ctrl+V / Cmd+V adds copied files and screenshots (FM-076). Typing fields keep their normal paste.
@@ -2102,8 +2135,9 @@ class App extends Component {
           <span role="group" aria-label="Suggested colours" class="swatches">${['#4B3FD6', '#0E6E6B', '#C2410C', '#2F6B47', '#E8B931'].map(h => html`<button key=${h} type="button" class="swatch" style=${`background:${h}`} aria-label=${h} aria-pressed=${be.color === h} onClick=${() => setBE({ color: h })}></button>`)}</span>
           ${!hexOk && html`<span class="rd-hint c-err">Type a colour like #0E6E6B.</span>`}
         </div>
-        <label class="ctl"><span class="field-label">Short line under the name</span>
-          <input class="text-in" type="text" maxlength="60" placeholder="Files, with FileMill" value=${be.strip} onInput=${e => setBE({ strip: e.target.value })} /></label>
+        <label class="ctl" id="find-welcome"><span class="field-label">Welcome line</span><span class="rd-hint">The sentence shown under the name, at the top of every page.</span>
+          <input class="text-in" type="text" maxlength="90" placeholder="Files, with FileMill" value=${be.strip} onInput=${e => setBE({ strip: e.target.value })} />
+          <span class="rd-hint">${(be.strip || '').length}/90 · Default: “Files, with FileMill”</span></label>
         <div class="ctl"><span class="field-label">Logo</span>
           <span class="brand-logo-row">
             ${ad.logo ? html`<img class="brand-logo big" src=${`${API}/api/brand/logo?v=${(ad.brand && ad.brand.rev) || 0}`} alt="Current logo" />` : html`<span class="muted">No logo</span>`}
@@ -2114,13 +2148,14 @@ class App extends Component {
         </div>
       </div>
       <div class="brand-side">
-        <div class="brand-preview" aria-label="Preview">
-          <div class="bp-band" style=${pv ? `background:${pv['--band']}` : ''}><strong>${be.name || 'FileMill'}</strong><span>${be.strip || 'Files, with FileMill'}</span></div>
+        <span class="field-label">Start screen preview</span>
+        <div class="bp-pair">${[['light', pv], ['dark', bc && bc.tokens ? bc.tokens.dark : null]].map(([mode, t]) => html`<div key=${mode} class=${`brand-preview is-${mode}`} aria-label=${`Preview, ${mode} theme`}>
+          <div class="bp-band" style=${t ? `background:${t['--band']}` : ''}>${ad.logo ? html`<img class="bp-logo" src=${`${API}/api/brand/logo?v=${(ad.brand && ad.brand.rev) || 0}`} alt="" />` : html`<span class="bp-sq">${(be.name || 'FileMill').trim()[0].toUpperCase()}</span>`}<span class="bp-text"><strong>${be.name || 'FileMill'}</strong><span>${be.strip || 'Files, with FileMill'}</span></span></div>
           <div class="bp-body">
-            <span class="bp-btn" style=${pv ? `background:${pv['--color-primary']};color:${pv['--color-primary-content']}` : ''}>Convert files</span>
-            <span class="bp-link" style=${pv ? `color:${pv['--brand']}` : ''}>See all formats</span>
+            <span class="bp-btn" style=${t ? `background:${t['--color-primary']};color:${t['--color-primary-content']}` : ''}>Convert files</span>
+            <span class="bp-link" style=${t ? `color:${t['--brand']}` : ''}>See all formats</span>
           </div>
-        </div>
+        </div>`)}</div>
         ${bc && bc.checks && html`<div class="br-checks">${bc.checks.map(c => html`<div key=${c.label} class=${`br-check${c.ok ? ' is-ok' : ''}`}><span>${c.label}</span><strong class="tnum">${c.ratio}:1</strong><strong>${c.verdict}</strong></div>`)}</div>`}
         ${!be.color && html`<p class="muted">No main colour: FileMill's own purple is used.</p>`}
       </div>
@@ -3470,13 +3505,15 @@ class App extends Component {
       ${AU && html`<section class="adm-panel adm-month" aria-labelledby="month-h">
         <div class="adm-month-l"><h3 id="month-h">Last 30 days</h3>
           <div class="adm-big"><span><strong class="tnum">${AU.jobs.toLocaleString()}</strong><span class="muted">jobs</span></span><span><strong class="tnum">${AU.people}</strong><span class="muted">${AU.people === 1 ? 'person' : 'people'}</span></span></div>
-          <div class="adm-save-box"><span class="adm-save-l">Licences saved</span>${est && est.parts.length ? html`<strong>About ${money(est.total, est.cur)} a month</strong>` : html`<strong>Set seat prices to see it in money</strong>`}
+          <div class="adm-save-box"><span class="adm-save-l">Licences saved</span>${est && est.parts.length ? html`<strong>About ${money(est.total * 12, est.cur)} a year</strong><span class="muted">${money(est.total, est.cur)} a month</span>` : html`<strong>Set seat prices to see it in money</strong>`}
             <button type="button" class="link-btn" onClick=${() => this.loadAdmin('usage')}>How it’s worked out</button></div></div>
         <div><h3>Most used tools</h3>${toolRows.length ? bars(toolRows.slice(0, 5), 'Most used tools') : html`<p class="muted">No jobs yet.</p>`}</div>
-      </section>`}`
+      </section>`}
+      ${AS.version && html`<p class="adm-version" id="find-version"><b>FileMill ${AS.version.number}</b>${AS.version.since && html`<span>This copy dates from ${new Date(`${AS.version.since}T12:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })}</span>`}
+        <a href="https://github.com/wildfire770/filemill/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Release notes</a><span class="muted">FileMill doesn’t go online, so it can’t check for newer versions.</span></p>`}`
     : sec === 'tools' ? html`
-      ${[...ED_GROUPS, ['Check', '', ['scam', 'email', 'link', 'qr', 'open', 'inspect']], ['Create', '', ['password', 'qrcode', 'ooo', 'invite', 'chart', 'timeline', 'background', 'notice', 'sheet', 'cert', 'cards', 'labels', 'card', 'receipts', 'fixtext']]].map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
-        ${ids.map(id => { const t = id === 'combine' ? { id, label: 'Images → one PDF' } : id === 'password' ? { id, label: 'Create a password', sub: 'Made in people’s browsers' } : id === 'scam' ? { id, label: 'Is this message a scam?', sub: 'Checked in people’s browsers' } : id === 'open' ? { id, label: 'Why won’t this file open?', sub: 'Finds out what’s wrong, and fixes what it can' } : id === 'inspect' ? { id, label: 'Check a document before sending', sub: 'Comments, hidden sheets, personal details; a clean copy' } : id === 'email' ? { id, label: 'Is this email real?', sub: 'Reads the sender checks; no outbound calls' } : id === 'link' ? { id, label: 'Check a link or file', sub: 'Look-alike links, disguised programs, macros; virus scan' } : id === 'qr' ? { id, label: 'Check a QR code', sub: 'Read in the browser; what scanning it would do' } : id === 'qrcode' ? { id, label: 'Create a QR code', sub: 'Links, Wi-Fi, contacts; made in the browser' } : CR_TOOLS.some(t => t.id === id) ? { id, label: CR_TOOLS.find(t => t.id === id).t, sub: 'Made in the browser' } : TL.find(x => x.id === id); if (!t) return null;
+      ${[...ED_GROUPS, ['Check', '', ['scam', 'email', 'link', 'qr', 'open', 'inspect', 'pwcheck']], ['Create', '', ['password', 'secret', 'poll', 'qrcode', 'ooo', 'invite', 'chart', 'timeline', 'background', 'notice', 'sheet', 'cert', 'cards', 'labels', 'card', 'receipts', 'fixtext']]].map(([g, , ids]) => html`<section key=${g} class="adm-panel adm-list" aria-label=${g}><h3>${g}</h3>
+        ${ids.map(id => { const t = id === 'combine' ? { id, label: 'Images → one PDF' } : id === 'password' ? { id, label: 'Create a password', sub: 'Made in people’s browsers' } : id === 'scam' ? { id, label: 'Is this message a scam?', sub: 'Checked in people’s browsers' } : id === 'open' ? { id, label: 'Why won’t this file open?', sub: 'Finds out what’s wrong, and fixes what it can' } : id === 'inspect' ? { id, label: 'Check a document before sending', sub: 'Comments, hidden sheets, personal details; a clean copy' } : id === 'email' ? { id, label: 'Is this email real?', sub: 'Reads the sender checks; no outbound calls' } : id === 'link' ? { id, label: 'Check a link or file', sub: 'Look-alike links, disguised programs, macros; virus scan' } : id === 'pwcheck' ? { id, label: 'Is this password safe to use?', sub: 'Checked in people’s browsers; nothing sent' } : id === 'secret' ? { id, label: 'Share a secret link', sub: 'Encrypted in the browser; FileMill can’t read it' } : id === 'poll' ? { id, label: 'Polls and forms', sub: 'Answers kept until the poll is deleted' } : id === 'qr' ? { id, label: 'Check a QR code', sub: 'Read in the browser; what scanning it would do' } : id === 'qrcode' ? { id, label: 'Create a QR code', sub: 'Links, Wi-Fi, contacts; made in the browser' } : CR_TOOLS.some(t => t.id === id) ? { id, label: CR_TOOLS.find(t => t.id === id).t, sub: 'Made in the browser' } : TL.find(x => x.id === id); if (!t) return null;
           const unset = t.engine && !st.engines[t.engine], on = !se.disabled_tools.includes(id), u = usesOf(id);
           return html`<div key=${id} class=${`adm-tool${unset ? ' is-unset' : ''}`}>
             <span class="adm-row-text"><span><strong>${t.label}</strong>${unset && html`<span class="adm-tag">Not set up on this server</span>`}</span><span class="muted">${ED_JOB[id] || t.sub}</span></span>
@@ -3543,7 +3580,7 @@ class App extends Component {
           <section class="adm-panel" aria-labelledby="bh-h"><div class="adm-h"><h3 id="bh-h">Busiest hours</h3><span class="muted">7am to 7pm, your time</span></div>
             <div class="adm-hours" role="img" aria-label=${busiest != null && hourN(busiest) ? `Busiest between ${busiest} and ${busiest + 1} o’clock` : 'No jobs yet'}>${dayHours.map(h => html`<span key=${h}><span style=${`opacity:${.12 + .88 * hourN(h) / hmax}`}></span><span class="muted">${h > 12 ? h - 12 : h}${h >= 12 ? 'pm' : 'am'}</span></span>`)}</div></section>
         </div>
-        <section class="adm-panel adm-two" aria-labelledby="ls-h">
+        <section class="adm-panel adm-two" aria-labelledby="ls-h" id="find-licence">
           <div class="adm-col"><h3 id="ls-h">Licences saved</h3>
             <label class="adm-inline"><span>PDF editor, per person a month</span><input class="text-in" type="number" min="0" step="0.01" placeholder="e.g. 20" value=${se.seat_pdf ?? ''} onInput=${e => setSE({ seat_pdf: e.target.value })} /></label>
             <label class="adm-inline"><span>Picture editor, per person a month</span><input class="text-in" type="number" min="0" step="0.01" placeholder="e.g. 23" value=${se.seat_picture ?? ''} onInput=${e => setSE({ seat_picture: e.target.value })} /></label>

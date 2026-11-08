@@ -46,6 +46,26 @@ POLL_COOKIE = "filemill_voter"  # sign-in off: one answer per browser (FM-141)
 JSON_MAX = 512 * 1024  # bytes: the largest poll or secret-link request
 
 
+def _version() -> dict:
+    """The installed version (from pyproject.toml, which ships in the image) and when this copy was made. FileMill
+    never goes online, so it can't say whether a newer one exists."""
+    import datetime
+    import tomllib
+    root = Path(__file__).resolve().parent.parent
+    try:
+        number = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    except (OSError, KeyError, ValueError):
+        number = "unknown"
+    try:
+        made = datetime.datetime.fromtimestamp(max(p.stat().st_mtime for p in (root / "app").glob("*.py")), datetime.timezone.utc).date().isoformat()
+    except ValueError:
+        made = None
+    return {"number": number, "since": made}
+
+
+VERSION = _version()
+
+
 def declared(request: Request) -> int:
     try:
         return int(request.headers.get("content-length") or 0)
@@ -364,7 +384,7 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
     # --- Admin settings (FM-102, FM-104, FM-113, FM-107) ---------------------------------------------------------
 
     def settings_body() -> dict:
-        return store.admin_view() | {"history": history is not None, "auth": settings.auth, "scanning": scanner is not None,
+        return store.admin_view() | {"history": history is not None, "auth": settings.auth, "scanning": scanner is not None, "version": VERSION,
                                      "changed": history.last("settings") if history is not None else None}
 
     @app.get("/api/admin/settings")

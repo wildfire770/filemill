@@ -76,7 +76,7 @@ def test_brand_files_need_no_sign_in(tmp_path):
     (dict(brand_color="teal"), "must look like #4B3FD6"),
     (dict(brand_color="#12345"), "must look like #4B3FD6"),
     (dict(brand_name="x" * 41), "at most 40 characters"),
-    (dict(brand_strip="x" * 61), "at most 60 characters"),
+    (dict(brand_strip="x" * 91), "at most 90 characters"),
     (dict(brand_logo="logo.gif"), "must be an .svg, .png, .jpg or .webp"),
     (dict(brand_logo="missing.svg"), "isn't a file FileMill can read"),
 ])
@@ -143,7 +143,7 @@ def test_save_applies_at_once_and_reset_goes_back(admin, tmp_path):
 @pytest.mark.parametrize("body, detail", [
     ({"name": "x" * 41}, "The company name can be at most 40 characters."),
     ({"color": "teal"}, "The main colour must look like #0E6E6B."),
-    ({"strip": "x" * 61}, "The strip text can be at most 60 characters."),
+    ({"strip": "x" * 91}, "The welcome line can be at most 90 characters."),
 ])
 def test_bad_branding_is_refused(admin, body, detail):
     as_(admin, "admin-2026")

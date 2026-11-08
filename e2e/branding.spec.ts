@@ -18,7 +18,7 @@ test('an admin changes the branding on the page and everyone sees it at once', a
   await page.getByLabel('Company name').fill('Acme Equipment');
   await page.getByRole('button', { name: '#E8B931' }).click();
   await expect(page.locator('.br-check').first()).toContainText('Dark text used');
-  await expect(page.locator('.bp-btn')).toHaveCSS('color', 'rgb(41, 36, 26)');
+  await expect(page.locator('.brand-preview.is-light .bp-btn')).toHaveCSS('color', 'rgb(41, 36, 26)');
   await page.locator('input[type=file][accept^="image/png"]').setInputFiles(path.join(__dirname, '../tests/fixtures/photo_rotated.jpg'));
   await expect(page.getByText('Logo saved.')).toBeVisible();
   await page.getByRole('button', { name: 'Save branding' }).click();

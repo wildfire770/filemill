@@ -133,8 +133,8 @@ def load(name: str, color: str, strip: str, logo: str) -> Brand:
     name, color, strip, logo = name.strip(), color.strip(), strip.strip(), logo.strip()
     if len(name) > 40:
         raise BrandError("FILEMILL_BRAND_NAME can be at most 40 characters.")
-    if len(strip) > 60:
-        raise BrandError("FILEMILL_BRAND_STRIP can be at most 60 characters.")
+    if len(strip) > 90:
+        raise BrandError("FILEMILL_BRAND_STRIP can be at most 90 characters.")
     if color and not HEX.match(color):
         raise BrandError(f"FILEMILL_BRAND_COLOR must look like #4B3FD6, not {color!r}.")
     path = None
@@ -208,8 +208,8 @@ class BrandStore:
         name, color, strip = name.strip(), color.strip().upper(), strip.strip()
         if len(name) > 40:
             raise BrandError("The company name can be at most 40 characters.")
-        if len(strip) > 60:
-            raise BrandError("The strip text can be at most 60 characters.")
+        if len(strip) > 90:
+            raise BrandError("The welcome line can be at most 90 characters.")
         if color and not HEX.match(color):
             raise BrandError("The main colour must look like #0E6E6B.")
         with self._lock:

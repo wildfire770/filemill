@@ -49,7 +49,7 @@ remove.bg
 photopea.com
 ```
 
-Before blocking a site, check nobody depends on it for something FileMill can't do yet: for example editing the text inside a PDF, filling in forms, or converting Word and Excel files. If they do, either keep a licensed tool for those people, or set the advanced editor link in FileMill's Settings tab so FileMill points them to it.
+Before blocking a site, check nobody depends on it for something FileMill can't do yet: for example editing the text inside a PDF, or filling in forms. (Word, Excel and PowerPoint to PDF works, unless your FileMill image was built without it: check that **Office files to PDF** is on in Convert.) If they do, either keep a licensed tool for those people, or set the advanced editor link in FileMill's Settings tab so FileMill points them to it.
 
 Leave alone any site your company already pays for and has approved (for example Adobe's own sites, if you have Acrobat licences).
 

@@ -11,7 +11,7 @@ FileMill is a single FastAPI service that serves a one-page front end and a smal
  │ app.js        state + render     │──────▶│ audit.py       audit log + metrics            │
  │ filemill-engine.js  convert      │ /api/*│ scan.py        ClamAV gate   sniff.py  bytes  │
  │ filemill-tools.js   tools        │       │ imaging.py, convert.py, combine.py, tools.py  │
- │ filemill-save.js    Download all │◀──────│ pdftools.py, ocr.py, preview.py               │
+ │ filemill-save.js    Download all │◀──────│ pdftools.py, ocr.py, office.py, preview.py    │
  │ filemill-search.js  Ctrl+K       │ file, │ jobs.py + worker.py   jobs in worker processes│
  │ filemill-password.js Create pw   │ JSON  │ auth.py, history.py, admin_settings.py,       │
  │ filemill-check.js   scam, links  │       │ branding.py, fairuse.py, mcp.py, assistants.py│
@@ -87,7 +87,8 @@ The server adds browser security headers to every response (`SECURITY_HEADERS` i
 | PyMuPDF + Sora (TTF) | The Create PDFs: notices, sheets, certificates, badges, labels with Code 128, receipt packs ([app/create_pdf.py](../app/create_pdf.py)) | `pdf` |
 | lxml, extract-msg | Check a document before sending (Office XML); Is this email real? (Outlook .msg) | n/a |
 | NumPy | Straightening a tilted receipt photo (no OpenCV) | n/a |
-| LibreOffice, FFmpeg, rembg | Planned (see [backlog](backlog.md)) | `office`, `media`, … |
+| LibreOffice (headless) + Liberation, Carlito, Caladea fonts | Word, Excel, PowerPoint, OpenDocument and RTF → PDF, and through PDF to pictures ([app/office.py](../app/office.py)); runs in the job's worker with a profile of its own per job; `OFFICE=false` build arg leaves it out | `office` |
+| FFmpeg, rembg | Planned (see [backlog](backlog.md)) | `media`, … |
 
 ## Invariants
 

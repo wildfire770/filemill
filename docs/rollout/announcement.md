@@ -12,7 +12,7 @@ From today, there's a company tool for the everyday file jobs many of us use out
 
 It can:
 
-- turn pictures into PDFs, and iPhone photos (HEIC) into JPGs;
+- turn pictures and Word, Excel or PowerPoint files into PDFs, and iPhone photos (HEIC) into JPGs;
 - combine files into one PDF, and remove, reorder or split pages;
 - make PDFs and photos small enough to email;
 - black out names and numbers in a PDF properly, so the text underneath is gone;

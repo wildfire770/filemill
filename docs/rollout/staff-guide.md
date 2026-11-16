@@ -24,6 +24,7 @@ Tip: press **Ctrl+K** and type what you want to do, like "redact", "smaller PDF"
 | --- | --- |
 | Turn pictures or PDFs into one PDF | **Images → one PDF** |
 | Change a picture to another format (HEIC from an iPhone to JPG, PNG to PDF…) | Drop it and pick the format |
+| Turn a Word, Excel or PowerPoint file into a PDF | **Convert**: drop it and pick **PDF** (check the layout before you send it) |
 | Make a PDF small enough to email | **Compress PDF** |
 | Remove, reorder or rotate pages | **PDF pages** |
 | Pull some pages out into their own PDF | **Split PDF** |

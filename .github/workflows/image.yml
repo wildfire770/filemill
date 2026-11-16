@@ -30,7 +30,7 @@ jobs:
 
       # v1.2.3 → tags 1.2.3, 1.2, 1 and latest. A manual run tags the commit's short SHA.
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |

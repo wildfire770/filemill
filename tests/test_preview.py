@@ -65,3 +65,9 @@ def test_preview_errors(client, settings, name, status):
     assert r.status_code == status
     assert "detail" in r.json()
     assert list(settings.tmp.iterdir()) == []
+
+
+def test_a_locked_pdf_is_accepted_without_a_picture(client):
+    """FM-143 B: a locked PDF isn't refused when it's added; its password is asked for when a job runs."""
+    r = upload(client, "/api/preview", "locked.pdf")
+    assert r.status_code == 200 and r.json()["protected"] is True and r.json()["thumb"] == ""

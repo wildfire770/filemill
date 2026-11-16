@@ -87,7 +87,8 @@ def _pdf(src, settings: Settings) -> dict:
         raise errors.damaged()
     with doc:
         if doc.needs_pass:
-            raise errors.pdf_locked()
+            # Accepted, with no picture: its password is asked for when a job runs (FM-143 B).
+            return {"w": 0, "h": 0, "alpha": False, "kind": "graphic", "thumb": "", "pages": 0, "protected": True}
         if doc.page_count == 0:
             raise errors.damaged()
         page = doc[0]

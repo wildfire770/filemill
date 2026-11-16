@@ -150,3 +150,15 @@ test('a locked PDF asks for its password and tries again (App Moments v2)', asyn
   await field.press('Enter');
   await expect(page.locator('.cv-res', { hasText: 'locked.png' })).toBeVisible();
 });
+
+// The server's preview reads it (as on Linux, where the browser can't open a PDF itself): it must not be refused.
+test('a locked PDF the browser can’t read is still accepted, tagged “Has a password”', async ({ page }) => {
+  test.skip(test.info().project.name !== 'desktop-light');
+  await page.addInitScript(() => { (window as any).createImageBitmap = () => Promise.reject(new Error('no')); });
+  await page.goto('/');
+  await page.locator('input[type=file]').setInputFiles([fx('locked.pdf')]);
+  await expect(page.locator('.cv-row', { hasText: 'locked.pdf' })).toContainText('Has a password');
+  await page.getByRole('radio', { name: /^PNG/ }).click();
+  await page.getByRole('button', { name: /^Turn .* into PNG$/ }).click();
+  await expect(page.locator('.cv-res-fail', { hasText: 'locked.pdf' })).toContainText('This PDF has a password');
+});

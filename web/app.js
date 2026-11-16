@@ -2501,8 +2501,17 @@ class App extends Component {
       this.setState({ wsZoom: Math.min(Math.max(+z.toFixed(3), 0.1), 8) }, () => M.grow(canvas(), w));
     };
     // A true 100% (mock "FileMill Edit v2"): one picture pixel per screen pixel, worked out from the size it shows at now.
-    const actualZoom = () => { const el = canvas(), w = el && el.getBoundingClientRect().width; return wsCur && wsCur.w && w ? st.wsZoom * wsCur.w / (w * (window.devicePixelRatio || 1)) : null; };
-    // Once worked out, 100% is remembered for this file (the canvas doesn't scale exactly in step with the zoom).
+    // 100% (real pixels) is worked out from the picture's width at Fit, measured once per file, so the readout
+    // doesn't depend on whether the canvas has finished growing after a zoom.
+    const actualZoom = () => {
+      if (!wsCur || !wsCur.w) return null;
+      if (st.wsZoom === 1) { const el = canvas(), w = el && el.getBoundingClientRect().width; if (w) this.wsFit = { id: wsCur.id, w }; }   // fresh at Fit (the window may have changed)
+      const f = this.wsFit && this.wsFit.id === wsCur.id ? this.wsFit : null;
+      if (f) return wsCur.w / (f.w * (window.devicePixelRatio || 1));
+      const el = canvas(), w = el && el.getBoundingClientRect().width;
+      if (!w) return null;
+      return st.wsZoom * wsCur.w / (w * (window.devicePixelRatio || 1));
+    };
     const az = wsZoomable && wsCur && wsCur.w ? (st.wsActual && st.wsActual.id === wsCur.id ? st.wsActual.z : actualZoom()) : null;
     this.wsKeys = wsZoomable && st.ws === (wsTool && wsTool.id) ? { in: () => zoomTo(st.wsZoom * 1.25), out: () => zoomTo(st.wsZoom / 1.25), fit: () => zoomTo(1), actual: () => { const z = st.wsActual && st.wsActual.id === (wsCur && wsCur.id) ? st.wsActual.z : actualZoom(); if (z) { this.setState({ wsActual: { id: wsCur.id, z: +z.toFixed(3) } }); zoomTo(z); } } } : null;
     const wsView = wsTool && st.ws === wsTool.id && st.step >= 2 && html`<section class="ws" aria-label=${`${wsTool.label} editor`}>

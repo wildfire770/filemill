@@ -26,6 +26,7 @@ class Options(BaseModel):
     dpi: Literal[72, 200, 300] | None = None                   # PDF pages rendered as pictures
     ico_sizes: tuple[int, ...] | None = None                   # sizes stored in an ICO
     strip: bool = False                                        # leave out date, camera and place (EXIF), FM-143 D
+    ext: str | None = Field(None, pattern=r"^[a-z0-9]{1,5}$")  # the upload's own extension: old .doc/.xls/.ppt look alike inside
 
     @field_validator("ico_sizes")
     @classmethod
@@ -50,6 +51,13 @@ def convert(src: Path, kind: Kind, to: str, base: str, job: Path, settings: Sett
         raise errors.unknown_format(to)
     opts = opts or Options()
     imaging.check_engine(kind)
+    if kind.family == "office":
+        # Office documents (FM-058) become a PDF with LibreOffice; any picture format goes on from there (FM-066).
+        from . import office
+        pdf = office.to_pdf(src, f"document.{opts.ext}" if opts.ext else "", job)
+        if fmt.id == "pdf":
+            return Result(pdf, fmt.mime, f"{base}.pdf", "Made with LibreOffice. Check the layout: fonts and spacing can differ a little from the original.")
+        return _from_pdf(pdf, fmt, base, job, settings, opts)
     if kind.family == "pdf":
         return _from_pdf(src, fmt, base, job, settings, opts)
     img = imaging.open_image(src, kind, settings)

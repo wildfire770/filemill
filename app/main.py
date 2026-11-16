@@ -19,7 +19,7 @@ from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import admin_settings, assistants as assistants_mod, audit, auth, card_read, checks, polls as polls_mod, secret_links, receipt_read, create_pdf, email_check, file_check, inspect_doc, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
+from . import admin_settings, assistants as assistants_mod, audit, auth, card_read, checks, office, polls as polls_mod, secret_links, receipt_read, create_pdf, email_check, file_check, inspect_doc, mcp, ocr, branding, fairuse, jobs, worker, history as history_mod, combine as combine_mod, config, pdftools, convert as convert_mod, errors, imaging, preview as preview_mod, scan, storage, tools
 from .sniff import sniff
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -240,8 +240,8 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
             "engines": {
                 "heic": imaging.HAS_HEIF,
                 "pdf": imaging.HAS_PDF,
-                # Office and media converters aren't built yet (backlog FM-058, FM-060), even if the binaries exist.
-                "office": False,
+                # Office documents with LibreOffice (FM-058); media converters aren't built yet (FM-060).
+                "office": office.available(),
                 "ocr": ocr.available(),
                 "media": False,
             },
@@ -1277,6 +1277,9 @@ def create_app(settings: config.Settings | None = None) -> FastAPI:
         note(request, target=target)
         allowed(fmt=target)
         opts = convert_options(quality, dpi, ico_sizes, strip)
+        ext = Path(file.filename or "").suffix.lower().lstrip(".")
+        if re.fullmatch(r"[a-z0-9]{1,5}", ext):
+            opts = opts.model_copy(update={"ext": ext})
         return await process(request, file, jobs.convert, target, cfg(), opts)
 
     @app.post("/api/tools/{tool}")

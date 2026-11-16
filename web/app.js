@@ -752,6 +752,12 @@ class App extends Component {
       if (T.isPdf(f)) return { na: true, why: ' · can’t make SVG from a PDF' };
       return { t: f.kind === 'photo' ? ' → SVG (best on logos)' : ' → SVG (traced)' };
     }
+    if (f.cat === 'office') {   // Word, Excel, PowerPoint (FM-058): to PDF, or through PDF to pictures (FM-066)
+      if (!server) return { na: true, why: ' · needs the server' };
+      if (id === 'pdf') return { t: ' → PDF' };
+      if (['jpg', 'png', 'tiff'].includes(id)) return { t: ` → ${up}s, one per page` };
+      return { na: true, why: ` · can’t make ${up} from a document` };
+    }
     if (T.isPdf(f)) {
       if (id === 'pdf') return many && s.combine ? { t: ' → goes into the PDF' } : { na: true, soft: true, why: ' · already a PDF' };
       if (!['jpg', 'png', 'tiff'].includes(id)) return { na: true, why: ` · can’t make ${up} from a PDF` };
@@ -2571,7 +2577,7 @@ class App extends Component {
       { from: 'Pictures', to: 'PDF', t: 'Pictures into a PDF', sub: 'One file to email or print.', fmt: 'pdf', combine: true, server: true },
       { from: 'PDF', to: 'Pictures', t: 'PDF pages to pictures', sub: 'One JPG or PNG per page.', fmt: 'jpg', server: true },
       { from: 'WEBP · PNG', to: 'JPG', t: 'Web images to JPG', sub: 'For forms that only take JPG.', fmt: 'jpg' },
-      { from: 'Word · Excel', to: 'PDF', t: 'Office files to PDF', sub: 'Not set up on this server. Ask IT if you need it.', off: true },
+      { from: 'Word · Excel', to: 'PDF', t: 'Office files to PDF', sub: (st.engines || {}).office ? 'Word, Excel and PowerPoint, as they print.' : 'Not set up on this server. Ask IT if you need it.', fmt: 'pdf', server: true, off: !(st.engines || {}).office },
       { from: 'Logo', to: 'SVG', t: 'Logo to SVG (Trace)', sub: 'Redraws a logo so it stays sharp at any size.', fmt: 'svg', server: true, tool: 'trace' },
     ].map(j => ({ ...j, off: j.off || (j.server && st.mode !== 'server') || (j.tool ? offT.includes(j.tool) : offF.includes(j.fmt)), sub: !j.off && j.server && st.mode !== 'server' ? `${serverWord} · ${j.sub}` : j.sub }));
     const cvQs = Q_DEFAULT[cvId] ? CV_QUALITY : null, cvQv = st.cvQ || Q_DEFAULT[cvId];
@@ -2585,7 +2591,7 @@ class App extends Component {
       .filter(([, g]) => !g.tool || (g.tool !== st.tool || st.act !== 'edit') && !offT.includes(g.tool) && (st.mode === 'server' || !(TL.find(t => t.id === g.tool) || {}).server)).slice(0, 3);
     const mx = [['HEIC', 'iPhone photos', 'heic'], ['JPG', 'Photos', 'jpg'], ['PNG', 'Screenshots, logos', 'png'], ['WEBP', 'Images from websites', 'webp'], ['PDF', 'One picture per page', 'pdf'], ['Word, Excel', 'Office files', 'office']];
     const mxCell = (from, to) => {
-      if (from === 'office') return to === 'pdf' ? ['Off', 'off'] : ['—', 'no'];
+      if (from === 'office') return !(st.engines || {}).office || st.mode !== 'server' ? (to === 'pdf' ? ['Off', 'off'] : ['—', 'no']) : ['pdf', 'jpg', 'png'].includes(to) ? ['Yes', 'yes'] : ['—', 'no'];
       if (from === to) return ['Same', 'no'];
       const f = from === 'pdf' ? { name: 'x.pdf', ext: 'pdf', kind: null } : { name: `x.${from}`, ext: from, kind: from === 'png' ? 'graphic' : 'photo' };
       if (to === 'svg' && from === 'heic') return ['—', 'no'];

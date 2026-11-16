@@ -5,8 +5,14 @@ FROM python:3.12-slim
 # from the Python dependencies; add more tesseract-ocr-<lang> packages (e.g. tesseract-ocr-deu, -fra,
 # -spa) for other languages.
 ARG OCR_LANGS="tesseract-ocr-eng"
+# Office documents to PDF (FM-058): LibreOffice without its desktop, plus fonts with the same widths as Microsoft's
+# (Liberation for Arial/Times/Courier, Carlito for Calibri, Caladea for Cambria) so layouts match. About 450 MB.
+# Build with --build-arg OFFICE=false for a smaller image without it; the Office tools then say they aren't set up.
+ARG OFFICE="true"
 RUN apt-get update \
  && apt-get install -y --no-install-recommends imagemagick tesseract-ocr ${OCR_LANGS} \
+ && if [ "$OFFICE" = "true" ]; then apt-get install -y --no-install-recommends libreoffice-writer-nogui libreoffice-calc-nogui \
+      libreoffice-impress-nogui fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea fonts-dejavu-core; fi \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.6 /uv /usr/local/bin/uv

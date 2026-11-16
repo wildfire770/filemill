@@ -68,7 +68,9 @@ def configure(settings: Settings) -> None:
 
 def check_engine(kind: Kind) -> None:
     if kind.family == "office":
-        raise errors.engine_missing("Office", "LibreOffice")
+        from . import office
+        if not office.available():
+            raise errors.engine_missing("Office", "LibreOffice")
     if kind.family == "video":
         raise errors.engine_missing("Video", "FFmpeg")
     if kind.family == "audio":

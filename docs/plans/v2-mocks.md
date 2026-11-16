@@ -37,6 +37,6 @@ Check fixes, which stay as built.
 | 3 ✓ | Admin v2 | E (done 2026-11-08) |
 | 4 ✓ | App Moments v2 | B, C (done 2026-11-08) |
 | 5 ✓ | Edit v2 | A1, A2 (done 2026-11-08) |
-| 6 (part) | Edit v2 | G: Redact names, addresses and dates done 2026-11-08; still to do: crop size in pixels, 100% zoom, picture strip, remove a plain background |
+| 6 ✓ | Edit v2 | G (done 2026-11-16): Redact names, addresses and dates; crop to an exact size; true 100% zoom and keys; finished files ticked; remove a plain background |
 
 Then FM-058 (Office documents to PDF). A check-in after each batch.

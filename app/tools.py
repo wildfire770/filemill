@@ -34,7 +34,10 @@ class _Strict(BaseModel):
 
 
 class CropParams(_Strict):
-    ratio: Literal["orig", "free", "sq", "32", "43", "169"] = "orig"
+    ratio: Literal["orig", "free", "sq", "32", "43", "169", "size"] = "orig"
+    # "size" (FM-143): an exact output size in pixels; the frame takes its shape and the result is resized to it.
+    ow: int | None = Field(None, ge=16, le=10000)
+    oh: int | None = Field(None, ge=16, le=10000)
     scale: float = Field(0.9, ge=0.05, le=1)
     # "free" (FM-074): the frame's own width and height, as fractions of the turned picture, set with the handles.
     fw: float = Field(0.9, ge=0.02, le=1)
@@ -219,6 +222,9 @@ class CutoutParams(_Strict):
     feather: int = Field(0, ge=0, le=10)  # px at full resolution
     background: Literal["transparent", "white"] = "transparent"
     extra: list[Shape] = Field(default_factory=list, max_length=20)  # in order, after the outline and the wand
+    # "Remove a plain background" (FM-143): the wand takes its colour from everywhere in the picture, connected or not
+    # (the white inside an O goes too).
+    everywhere: bool = False
 
     @field_validator("points", "wand")
     @classmethod
@@ -251,6 +257,12 @@ def wand_mask(rgba: Image.Image, p: CutoutParams) -> Image.Image:
     s = min(1.0, WAND_PX / max(W, H))
     small = rgba.resize((max(1, round(W * s)), max(1, round(H * s))), Image.Resampling.BILINEAR) if s < 1 else rgba
     limit = math.floor(p.tolerance * 2.55 + 0.5)  # not round(): it rounds halves to even, JS rounds them up
+    if p.everywhere:
+        full = Image.new("L", (W, H), 0)
+        for x, y in p.wand:
+            at = (min(int(x * small.width), small.width - 1), min(int(y * small.height), small.height - 1))
+            full = ImageChops.lighter(full, _similar(rgba, small.getpixel(at), limit))  # type: ignore[arg-type]
+        return full
     region = Image.new("L", small.size, 0)
     full = Image.new("L", (W, H), 0)
     for x, y in p.wand:
@@ -366,7 +378,7 @@ def crop_rect(W: float, H: float, p: CropParams) -> Rect:
     if p.ratio == "free":
         w, h = p.fw * Wr, p.fh * Hr
     else:
-        a = RATIOS[p.ratio] or Wr / Hr
+        a = (p.ow / p.oh) if p.ratio == "size" and p.ow and p.oh else (RATIOS.get(p.ratio) or Wr / Hr)
         w = p.scale * Wr
         h = w / a
         if h > p.scale * Hr:
@@ -441,6 +453,8 @@ def run(tool: str, params: BaseModel, src: Path, kind: Kind, base: str, job: Pat
         x, y = imaging.js_round(r.x), imaging.js_round(r.y)
         w, h = max(1, imaging.js_round(r.w)), max(1, imaging.js_round(r.h))
         box = turned.crop((x, y, min(x + w, turned.width), min(y + h, turned.height)))
+        if p.ratio == "size" and p.ow and p.oh and box.size != (p.ow, p.oh):
+            box = box.resize((p.ow, p.oh), Image.Resampling.LANCZOS)
         if p.gray:
             box = grayscale(box)
         box.info = dict(up.info)

@@ -972,6 +972,46 @@ test('No preview for pictures this browser cannot open, and the tool still works
   await expect(page.getByText("No preview for photo.heic: this browser can't open it. The server will still resize it.")).toBeVisible();
 });
 
+// Full-screen tool leftovers (FM-143 G, mock "FileMill Edit v2").
+test('Crop to an exact size; a true 100% zoom and the zoom keys; finished files ticked', async ({ page }) => {
+  await addFiles(page, 'photo_rotated.jpg');
+  await page.getByRole('group', { name: 'Edit tools' }).getByRole('button', { name: /Crop & rotate/ }).click();
+  await page.waitForFunction(() => !document.documentElement.dataset.vt);
+  await page.getByRole('button', { name: /^Email signature/ }).click();
+  await expect(page.getByLabel('Width in pixels')).toHaveValue('600');
+  await expect(page.getByLabel('Height in pixels')).toHaveValue('200');
+  await expect(page.getByText('saved at exactly 600 × 200 px')).toBeVisible();
+  await page.getByLabel('Lock ratio').check();
+  await page.getByLabel('Width in pixels').fill('300');
+  await expect(page.getByLabel('Height in pixels')).toHaveValue('100');
+  // Zoom: 100% is actual pixels; + and − step; 0 fits.
+  const zoom = page.getByRole('group', { name: 'Zoom' });
+  await zoom.getByRole('button', { name: '100%' }).click();
+  await expect(zoom.getByRole('button', { name: '100%' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(zoom.locator('.tnum')).toHaveText('100%');
+  await page.locator('body').press('-');
+  await expect(zoom.locator('.tnum')).toHaveText('80%');
+  await page.locator('body').press('0');
+  await expect(zoom.getByRole('button', { name: 'Fit' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /^Crop 1/ }).click();
+  await expect(page.locator('.ws-file .ws-tick')).toHaveCount(1);
+  await expect(page.locator('.job-sub').first()).toContainText('→');
+});
+
+test('Cut out: remove a plain background by clicking it', async ({ page }) => {
+  await page.getByRole('button', { name: /Cut out/ }).first().click();
+  await addFiles(page, 'logo_padded.png');
+  await page.getByRole('button', { name: 'Plain background' }).click();
+  await expect(page.locator('.cut-hint')).toHaveText('Click the background colour');
+  await expect(page.getByRole('group', { name: 'Keep' })).toHaveCount(0);
+  await lasso(page, [[0.03, 0.03]]);
+  await expect(page.locator('.cut-seed')).toHaveCount(1);
+  await lasso(page, [[0.97, 0.97]]);
+  await expect(page.locator('.cut-seed')).toHaveCount(1); // a new click replaces the colour
+  await page.getByRole('button', { name: 'Cut out 1 file' }).click();
+  await expect(page.locator('.job-title')).toHaveText('logo_padded_cutout.png');
+});
+
 // Crop handles and a Free shape (FM-074).
 test('Crop: drag a corner or edge, a Free shape, and Alt+arrows to resize', async ({ page }) => {
   await addFiles(page, 'photo_rotated.jpg');
@@ -1042,8 +1082,9 @@ test('Workspace: hand-off, zoom, files, Back keeps the work, and the result insi
   await expect(ws.getByRole('heading', { name: 'Blur or pixelate', level: 1 })).toBeVisible();
   await expect(ws.locator('.ws-file')).toHaveCount(2);
   const stage = page.locator('.bl-stage'), w0 = (await stage.boundingBox())!.width;
+  const pct = ws.getByRole('group', { name: 'Zoom' }).locator('.tnum'), p0 = parseInt((await pct.textContent())!, 10);
   await ws.getByRole('button', { name: 'Zoom in' }).click();
-  await expect(ws.getByRole('group', { name: 'Zoom' })).toContainText('125%');
+  await expect.poll(async () => parseInt((await pct.textContent())!, 10)).toBeGreaterThan(p0); // % of the real size
   await expect.poll(async () => (await stage.boundingBox())!.width).toBeGreaterThan(w0 * 1.2);
   await ws.getByRole('button', { name: 'Fit' }).click();
 

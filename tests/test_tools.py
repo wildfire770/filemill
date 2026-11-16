@@ -199,3 +199,17 @@ def test_adjust_without_changes_returns_original(client):
 @pytest.mark.parametrize("params", [{"b": 51}, {"w": -51}, {"x": 1}])
 def test_adjust_rejects_bad_settings(client, params):
     assert tool(client, "adjust", "logo_padded.png", params).status_code == 400
+
+
+def test_crop_to_an_exact_size(client):
+    """FM-143 G: an exact size in pixels: the frame takes its shape and the picture is saved at exactly that size."""
+    import io
+    import json
+    from PIL import Image
+    from conftest import fixture
+    with fixture("photo_rotated.jpg").open("rb") as fh:
+        r = client.post("/api/tools/crop", files={"file": ("p.jpg", fh)}, data={"params": json.dumps({"ratio": "size", "ow": 600, "oh": 200, "scale": 1})})
+    assert r.status_code == 200, r.text
+    assert Image.open(io.BytesIO(r.content)).size == (600, 200)
+    with fixture("photo_rotated.jpg").open("rb") as fh:
+        assert client.post("/api/tools/crop", files={"file": ("p.jpg", fh)}, data={"params": json.dumps({"ratio": "size", "ow": 5, "oh": 200})}).status_code == 400

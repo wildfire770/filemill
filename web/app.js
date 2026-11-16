@@ -61,7 +61,7 @@ const PLANNED = [];
 const AREAS = [['convert', 'Convert'], ['edit', 'Edit'], ['check', 'Check'], ['create', 'Create']];
 const SHORTCUTS = mac => [['Search tools, jobs and help', mac ? '⌘K' : 'Ctrl+K'], ['Show these shortcuts', '?'], ['Open a file', mac ? '⌘O' : 'Ctrl+O'],
   ['Save the results', mac ? '⌘S' : 'Ctrl+S'], ['Undo', mac ? '⌘Z' : 'Ctrl+Z'], [`Go to ${AREAS.map(a => a[1]).join(' · ')}`, `Alt+1–${AREAS.length}`],
-  ['Switch light or dark', 'Alt+T'], ['Close a window', 'Esc']];
+  ['Switch light or dark', 'Alt+T'], ['Zoom in a full-screen tool: in, out, fit, 100%', '+ − 0 1'], ['Close a window', 'Esc']];
 // Short answers for Ctrl+K (mock "FileMill App Moments" §4).
 const HELP = [
   { t: 'What is a HEIC file?', sub: 'Photos from iPhones. Many Windows apps can’t open them, so turn them into JPG.', kw: ['heic', 'iphone', 'photo', 'won’t open', 'cant open'] },
@@ -492,6 +492,9 @@ class App extends Component {
     else if (e.key === '?' && !typing && !mod) { e.preventDefault(); this.setState({ help: 'keys', menu: false }); }
     else if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[1-9]$/.test(e.code) && AREAS[+e.code.slice(5) - 1]) { e.preventDefault(); this.goArea(AREAS[+e.code.slice(5) - 1][0]); }
     else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyT') { e.preventDefault(); this.toggleTheme(); }
+    else if (this.wsKeys && !typing && !mod && !e.altKey && ['+', '=', '-', '_', '0', '1'].includes(e.key)) {
+      e.preventDefault(); ({ '+': this.wsKeys.in, '=': this.wsKeys.in, '-': this.wsKeys.out, '_': this.wsKeys.out, '0': this.wsKeys.fit, 1: this.wsKeys.actual })[e.key]();
+    }
   };
   // Pop-up notes (mock "FileMill App Moments" §7): bottom centre, one at a time, 4 s (6 s with Undo), paused while the
   // pointer is over it. Read out once from one polite status region; Undo is also Ctrl+Z.
@@ -1163,11 +1166,13 @@ class App extends Component {
     if (s.tool === 'blur') return { boxes: s.blurBoxes[f.id] || [], style: s.blurStyle };
     if (s.tool === 'cutout') {
       const o = s.cutOpts, c = s.cut[f.id] || {};
+      if (o.mode === 'plain') return { points: [], wand: c.seeds || [], extra: [], tolerance: o.tolerance, keep: 'out', feather: o.feather, background: o.background, everywhere: true };
       return { points: c.closed ? c.pts : [], wand: c.seeds || [], extra: c.closed || (c.seeds || []).length ? c.extra || [] : [], tolerance: o.tolerance, keep: o.keep, feather: o.feather, background: o.background };
     }
     if (s.tool === 'sign') return T.signParams(this.sgItems(f.id), s.sg.sig && s.sg.sig.url);
     if (s.tool === 'redact') return { boxes: this.redactBoxes(f.id).map(b => ({ page: b.page, x0: b.rect[0], y0: b.rect[1], x1: b.rect[2], y1: b.rect[3] })) };
-    return s.tool === 'crop' ? (s.cropEach && s.cropFrames[f.id]) || s.crop : s.tool === 'resize' ? { max: s.max } : s.tool === 'compress' ? (s.bySize ? { target_kb: s.targetKb } : { quality: s.quality })
+    const fitSize = c => c.ratio === 'size' ? { ...c, ow: Math.min(10000, Math.max(16, Math.round(+c.ow) || 16)), oh: Math.min(10000, Math.max(16, Math.round(+c.oh) || 16)) } : c;
+    return s.tool === 'crop' ? fitSize((s.cropEach && s.cropFrames[f.id]) || s.crop) : s.tool === 'resize' ? { max: s.max } : s.tool === 'compress' ? (s.bySize ? { target_kb: s.targetKb } : { quality: s.quality })
       : s.tool === 'adjust' ? s.adjust : s.tool === 'trace' ? s.trace : s.tool === 'split' ? s.split : s.tool === 'pdfcompress' ? (s.bySize ? { target_kb: s.targetKb } : { level: s.level })
       : s.tool === 'protect' ? { watermark: s.protect.wm ? s.protect.text : '', numbers: s.protect.num ? s.protect.pos : 'off', password: s.protect.pw ? s.protect.pass : '' } : {};
   }
@@ -1369,8 +1374,8 @@ class App extends Component {
   redactMarks(id) { const r = this.state.red[id], k = this.state.redKinds; return r && r.marks ? r.marks.filter(m => m.kind === 'term' || k[m.kind]) : []; }
   redactBoxes(id) { const r = this.state.red[id]; return r && r.marks ? [...this.redactMarks(id).filter(m => !r.skip[T.markKey(m)]), ...r.boxes] : []; }
   // Magic wand preview (FM-080): the selected area as see-through images for the SVG overlay and mask.
-  wandPreview(f, seeds, tol) {
-    const key = `${f.id}|${tol}|${seeds.join(';')}`;
+  wandPreview(f, seeds, tol, everywhere = false) {
+    const key = `${f.id}|${tol}|${everywhere}|${seeds.join(';')}`;
     if (!seeds.length || !f.thumb) return null;
     if (this.wandKey === key) return this.wandImgs;
     if (this.wandBusy !== key) {
@@ -1380,7 +1385,7 @@ class App extends Component {
         const s = Math.min(1, T.WAND_PX / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
         c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
         const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
-        const sel = T.wandMask(x.getImageData(0, 0, c.width, c.height), seeds, tol);
+        const sel = T.wandMask(x.getImageData(0, 0, c.width, c.height), seeds, tol, everywhere);
         const paint = rgba => { const d = x.createImageData(c.width, c.height); for (let i = 0; i < sel.length; i++) if (sel[i]) d.data.set(rgba, i * 4); x.putImageData(d, 0, 0); return c.toDataURL(); };
         if (this.wandBusy !== key) return;
         this.wandImgs = { white: paint([255, 255, 255, 255]), black: paint([0, 0, 0, 255]), tint: paint([...this.primaryRgb(), 110]) };
@@ -1650,7 +1655,7 @@ class App extends Component {
       const opOf = e => !has || co.mode === 'wand' ? 'new' : e.shiftKey && e.altKey ? 'intersect' : e.shiftKey ? 'add' : e.altKey ? 'subtract' : st.cutOp;
       const live = lv && lv.op === 'new' ? lv.pts : null, liveExtra = lv && lv.op !== 'new' ? lv : null;
       const pts = live || c.pts;
-      const wnd = this.wandPreview(pf, c.seeds, co.tolerance);
+      const wnd = this.wandPreview(pf, c.seeds, co.tolerance, co.mode === 'plain');
       // The outline and the wand's clicks are kept separately; setCut changes the outline only.
       const setCut = next => { this.cutLive = null; this.setState(s => ({ cutLive: null, cut: { ...s.cut, [pf.id]: { seeds: [], ...s.cut[pf.id], ...next } } })); };
       const setSeeds = seeds => this.setState(s => ({ cut: { ...s.cut, [pf.id]: { pts: [], closed: false, ...s.cut[pf.id], seeds } } }));
@@ -1661,6 +1666,7 @@ class App extends Component {
       const down = e => {
         if (e.button || preview) return;
         const p = at(e);
+        if (co.mode === 'plain') { setSeeds([p.map(v => +v.toFixed(5))]); return; }   // one background colour; a new click replaces it
         if (co.mode === 'wand') { if (c.seeds.length < 20) setSeeds([...c.seeds, p.map(v => +v.toFixed(5))]); return; }
         const op = opOf(e);
         if (co.mode === 'free') { e.currentTarget.setPointerCapture(e.pointerId); this.cutLive = { id: pf.id, pts: [p], op }; this.setState({ cutLive: this.cutLive }); return; }
@@ -1695,7 +1701,7 @@ class App extends Component {
         else if (e.key === 'Enter' && co.mode === 'poly' && c.pts.length > 2) { e.preventDefault(); setCut({ pts: c.pts, closed: true }); }
       };
       const d = pts.length ? `M${pts.map(q => `${(q[0] * W).toFixed(1)} ${(q[1] * H).toFixed(1)}`).join('L')}${c.closed && !live ? 'Z' : ''}` : '';
-      const hint = preview ? 'Preview · transparent areas show as a checkerboard' : co.mode === 'wand' ? (c.seeds.length ? 'Click another area to add it' : 'Click a plain area, like the sky or a wall')
+      const hint = preview ? 'Preview · transparent areas show as a checkerboard' : co.mode === 'plain' ? (c.seeds.length ? 'Click again to pick a different background colour' : 'Click the background colour') : co.mode === 'wand' ? (c.seeds.length ? 'Click another area to add it' : 'Click a plain area, like the sky or a wall')
         : c.closed && !live ? 'Selection closed · preview or cut out' : co.mode === 'free' ? 'Drag around the part to keep'
         : c.pts.length ? 'Click the first point or double-click to close' : 'Click to place the first point';
       const softPx = co.feather; // full-resolution pixels; the SVG below works in those units too
@@ -1742,23 +1748,24 @@ class App extends Component {
           </div></div>
           <div class="cut-side">
             <div class="ctl"><span class="field-label">Tool</span>
-              <div role="group" aria-label="Selection tool" class="seg-grid three">
-                ${[['free', 'Freehand'], ['poly', 'Points'], ['wand', 'Magic wand']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${co.mode === id}
-                  onClick=${() => { if (co.mode !== id) { setOpts({ mode: id }); if (!c.closed) setCut({ pts: [], closed: false }); } }}>${label}</button>`)}
+              <div role="group" aria-label="Selection tool" class="seg-grid">
+                ${[['free', 'Freehand'], ['poly', 'Points'], ['wand', 'Magic wand'], ['plain', 'Plain background']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${co.mode === id}
+                  onClick=${() => { if (co.mode !== id) { setOpts({ mode: id }); if (!c.closed || id === 'plain' || co.mode === 'plain') setCut({ pts: [], closed: false, seeds: [], extra: [] }); } }}>${label}</button>`)}
               </div></div>
             ${has && co.mode !== 'wand' && html`<div class="ctl"><span class="field-label">Next outline</span>
               <div role="group" aria-label="Next outline" class="seg-grid">
                 ${Object.entries(opNames).map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${st.cutOp === id} onClick=${() => this.setState({ cutOp: id })}>${label}</button>`)}
               </div>
               <span class="rd-hint">Or hold Shift to add, Alt to subtract, Shift+Alt to intersect.${c.extra.length ? ` ${c.extra.length} more outline${c.extra.length === 1 ? '' : 's'} combined.` : ''}</span></div>`}
-            ${co.mode === 'wand' && html`<label class="ctl">
+            ${co.mode === 'plain' && html`<p class="rd-hint">For logos and product photos on white, black or one colour: click the background. Everything that colour goes, including inside letters.</p>`}
+            ${(co.mode === 'wand' || co.mode === 'plain') && html`<label class="ctl">
               <span class="q-head"><span>Tolerance · ${co.tolerance}</span><span>${co.tolerance < 20 ? 'Exact colour' : co.tolerance < 50 ? 'Similar colours' : 'Broad'}</span></span>
               <input class="range" type="range" min="0" max="100" value=${co.tolerance} onInput=${e => setOpts({ tolerance: +e.target.value })} />
             </label>`}
-            <div class="ctl"><span class="field-label">Keep</span>
+            ${co.mode !== 'plain' && html`<div class="ctl"><span class="field-label">Keep</span>
               <div role="group" aria-label="Keep" class="seg-grid">
                 ${[['in', 'Inside'], ['out', 'Outside']].map(([id, label]) => html`<button key=${id} type="button" class="chip" aria-pressed=${co.keep === id} onClick=${() => setOpts({ keep: id })}>${label}</button>`)}
-              </div></div>
+              </div></div>`}
             <label class="ctl">
               <span class="q-head"><span>Soft edge · ${co.feather} px</span><span>${co.feather ? 'Feathered' : 'Sharp'}</span></span>
               <input class="range" type="range" min="0" max="10" value=${co.feather} onInput=${e => setOpts({ feather: +e.target.value })} />
@@ -2346,6 +2353,19 @@ class App extends Component {
                       onClick=${() => setCrop(id === 'free' ? { ratio: id, fw: R.w / R.Wr, fh: R.h / R.Hr } : { ratio: id, scale: cp.ratio === 'free' ? Math.max(R.w / R.Wr, R.h / R.Hr) : cp.scale })}>${label}</button>`)}
                   </div>
                 </div>
+                <div class="ctl crop-size" role="group" aria-labelledby="crop-size-l">
+                  <span class="field-label" id="crop-size-l">Exact size</span>
+                  <span class="crop-size-row">
+                    <label><span class="sr-only">Width in pixels</span><input class="text-in tnum" type="number" min="16" max="10000" placeholder="Width" value=${cp.ratio === 'size' ? cp.ow : ''}
+                      onInput=${e => { const w = +e.target.value; if (!w) return; const h = cp.ratio === 'size' && st.cropLock && cp.ow && cp.oh ? Math.round(w * cp.oh / cp.ow) : (cp.ratio === 'size' && cp.oh) || Math.round(w * R.h / R.w); setCrop({ ratio: 'size', ow: w, oh: Math.max(16, h), scale: cp.ratio === 'free' ? Math.max(R.w / R.Wr, R.h / R.Hr) : cp.scale }); }} /></label>
+                    <span aria-hidden="true">×</span>
+                    <label><span class="sr-only">Height in pixels</span><input class="text-in tnum" type="number" min="16" max="10000" placeholder="Height" value=${cp.ratio === 'size' ? cp.oh : ''}
+                      onInput=${e => { const h = +e.target.value; if (!h) return; const w = cp.ratio === 'size' && st.cropLock && cp.ow && cp.oh ? Math.round(h * cp.ow / cp.oh) : (cp.ratio === 'size' && cp.ow) || Math.round(h * R.w / R.h); setCrop({ ratio: 'size', ow: Math.max(16, w), oh: h, scale: cp.ratio === 'free' ? Math.max(R.w / R.Wr, R.h / R.Hr) : cp.scale }); }} /></label>
+                    <span class="muted">px</span>
+                    <label class="crop-lock"><input type="checkbox" checked=${!!st.cropLock} onChange=${e => this.setState({ cropLock: e.target.checked })} /> Lock ratio</label></span>
+                  <span class="chips crop-presets">${T.CROP_SIZES.map(([t, w, h]) => html`<button key=${t} type="button" class="chip" aria-pressed=${cp.ratio === 'size' && cp.ow === w && cp.oh === h} onClick=${() => setCrop({ ratio: 'size', ow: w, oh: h, scale: cp.ratio === 'free' ? Math.max(R.w / R.Wr, R.h / R.Hr) : cp.scale })}>${t}<span class="muted"> ${w} × ${h}</span></button>`)}</span>
+                  ${cp.ratio === 'size' && html`<span class="rd-hint">The frame keeps this shape; the picture is saved at exactly ${cp.ow} × ${cp.oh} px.${R.w < cp.ow || R.h < cp.oh ? ' The frame is smaller than that, so the picture is enlarged and may look soft.' : ''}</span>`}
+                </div>
                 ${cp.ratio === 'free' ? html`<span class="ctl grow rd-hint">Drag the frame's corners and edges to any shape. Alt and the arrow keys resize it.</span>`
                 : html`<label class="ctl grow">
                   <span class="field-label">Frame size · ${Math.round(cp.scale * 100)}%</span>
@@ -2467,10 +2487,15 @@ class App extends Component {
     </div>`;
     const wsChunk = wsTool && { sign: signer, redact: redactor, pages: organizer, cutout: cutter, crop: cropper, blur: blurrer }[wsTool.id];
     const wsCur = wsTool && targets[Math.min(st.prev, Math.max(targets.length - 1, 0))];
-    const wsZoomable = wsTool && wsTool.id !== 'pages', zoomTo = z => {
-      const canvas = () => document.querySelector('.ws-tool .rd-page, .ws-tool .cut-stage, .ws-tool .bl-stage, .ws-tool .stage'), el = canvas(), w = el && el.getBoundingClientRect().width;
-      this.setState({ wsZoom: Math.min(Math.max(+z.toFixed(2), 0.5), 4) }, () => M.grow(canvas(), w));
+    const wsZoomable = wsTool && wsTool.id !== 'pages', canvas = () => document.querySelector('.ws-tool .rd-page, .ws-tool .cut-stage, .ws-tool .bl-stage, .ws-tool .stage'), zoomTo = z => {
+      const el = canvas(), w = el && el.getBoundingClientRect().width;
+      this.setState({ wsZoom: Math.min(Math.max(+z.toFixed(3), 0.1), 8) }, () => M.grow(canvas(), w));
     };
+    // A true 100% (mock "FileMill Edit v2"): one picture pixel per screen pixel, worked out from the size it shows at now.
+    const actualZoom = () => { const el = canvas(), w = el && el.getBoundingClientRect().width; return wsCur && wsCur.w && w ? st.wsZoom * wsCur.w / (w * (window.devicePixelRatio || 1)) : null; };
+    // Once worked out, 100% is remembered for this file (the canvas doesn't scale exactly in step with the zoom).
+    const az = wsZoomable && wsCur && wsCur.w ? (st.wsActual && st.wsActual.id === wsCur.id ? st.wsActual.z : actualZoom()) : null;
+    this.wsKeys = wsZoomable && st.ws === (wsTool && wsTool.id) ? { in: () => zoomTo(st.wsZoom * 1.25), out: () => zoomTo(st.wsZoom / 1.25), fit: () => zoomTo(1), actual: () => { const z = st.wsActual && st.wsActual.id === (wsCur && wsCur.id) ? st.wsActual.z : actualZoom(); if (z) { this.setState({ wsActual: { id: wsCur.id, z: +z.toFixed(3) } }); zoomTo(z); } } } : null;
     const wsView = wsTool && st.ws === wsTool.id && st.step >= 2 && html`<section class="ws" aria-label=${`${wsTool.label} editor`}>
       <div class="ws-bar">
         <nav aria-label="Breadcrumb" class="ws-crumb"><button type="button" class="link-btn" onClick=${closeWs}>Tools</button><span aria-hidden="true">/</span><span aria-current="page">${wsTool.label}</span></nav>
@@ -2481,18 +2506,19 @@ class App extends Component {
           <h2>Files</h2>
           <ul>${targets.map((f, i) => html`<li key=${f.id}><button type="button" class="ws-file" aria-current=${f === wsCur ? 'true' : undefined} onClick=${() => this.setState({ prev: i })}>
             <span class="ws-file-thumb">${f.thumb ? html`<img src=${f.thumb} alt="" />` : html`<${Icon} d=${P.file} size=${20} />`}</span>
-            <span class="ws-file-text"><strong>${f.name}</strong><span class="muted">${f.pages ? `${f.pages} page${f.pages === 1 ? '' : 's'} · ` : f.w ? `${f.w} × ${f.h} · ` : ''}${kb(f.bytes || (f.file && f.file.size) || 0)}</span></span></button></li>`)}</ul>
+            ${f.job === 'done' && html`<span class="ws-tick" aria-label="Done">✓</span>`}<span class="ws-file-text"><strong>${f.name}</strong><span class="muted">${f.pages ? `${f.pages} page${f.pages === 1 ? '' : 's'} · ` : f.w ? `${f.w} × ${f.h} · ` : ''}${kb(f.bytes || (f.file && f.file.size) || 0)}</span></span></button></li>`)}</ul>
           <button type="button" class="chip ws-add" onClick=${() => this.input && this.input.click()}><${Icon} d="M5 12h14M12 5v14" size=${15} sw=${2.25} />Add files</button>
           <p class="muted ws-files-note">${targets.length > 1 ? `Click a file to work on it. ${wsTool.id === 'crop' && !st.cropEach ? 'The same frame applies to every picture.' : 'Each one keeps its own settings.'}` : 'Your original stays as it is.'}</p>
         </aside>
         <div class="ws-top">
           <span class="ws-name"><strong>${wsCur ? wsCur.name : ''}</strong></span>
           ${wsZoomable && html`<div role="group" aria-label="Zoom" class="ws-zoom">
-            <button type="button" aria-pressed=${st.wsZoom === 1} onClick=${() => zoomTo(1)}>Fit</button>
+            <button type="button" aria-pressed=${st.wsZoom === 1} title="Fit (0)" onClick=${() => zoomTo(1)}>Fit</button>
+            ${az && html`<button type="button" aria-pressed=${Math.abs(az - st.wsZoom) < 0.01} title="Actual pixels (1)" onClick=${() => this.wsKeys && this.wsKeys.actual()}>100%</button>`}
             <span class="ws-zoom-sep" aria-hidden="true"></span>
-            <button type="button" aria-label="Zoom out" disabled=${st.wsZoom <= 0.5} onClick=${() => zoomTo(st.wsZoom / 1.25)}><${Icon} d="M5 12h14" size=${16} sw=${2.25} /></button>
-            <span class="tnum" aria-live="polite">${Math.round(st.wsZoom * 100)}%</span>
-            <button type="button" aria-label="Zoom in" disabled=${st.wsZoom >= 4} onClick=${() => zoomTo(st.wsZoom * 1.25)}><${Icon} d="M5 12h14M12 5v14" size=${16} sw=${2.25} /></button>
+            <button type="button" aria-label="Zoom out" title="Zoom out (−)" disabled=${st.wsZoom <= 0.1} onClick=${() => zoomTo(st.wsZoom / 1.25)}><${Icon} d="M5 12h14" size=${16} sw=${2.25} /></button>
+            <span class="tnum" aria-live="polite">${az ? `${Math.round(100 * st.wsZoom / az)}%` : `${Math.round(st.wsZoom * 100)}%`}</span>
+            <button type="button" aria-label="Zoom in" title="Zoom in (+)" disabled=${st.wsZoom >= 8} onClick=${() => zoomTo(st.wsZoom * 1.25)}><${Icon} d="M5 12h14M12 5v14" size=${16} sw=${2.25} /></button>
           </div>`}
         </div>
         <div class="ws-tool">${wsChunk}</div>

@@ -205,3 +205,23 @@ def test_more_outlines_check_their_points(client):
     assert r.status_code == 400
     r = upload(client, "/api/tools/cutout", "photo_rotated.jpg", {"params": json.dumps({"points": TOP, "extra": [{"op": "xor", "points": TOP}]})})
     assert r.status_code == 400
+
+
+def test_remove_a_plain_background_takes_the_colour_everywhere(client):
+    """FM-143 G: "Remove a plain background" removes the clicked colour everywhere, even inside a letter O; the wand
+    alone stops at the ring."""
+    import io
+    import json
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (200, 200), "white")
+    ImageDraw.Draw(img).ellipse((40, 40, 160, 160), outline="black", width=20)
+    buf = io.BytesIO(); img.save(buf, "PNG")
+    def cut(everywhere):
+        p = {"wand": [[0.02, 0.02]], "keep": "out", "tolerance": 10, "everywhere": everywhere}
+        r = client.post("/api/tools/cutout", files={"file": ("logo.png", buf.getvalue())}, data={"params": json.dumps(p)})
+        assert r.status_code == 200, r.text
+        return Image.open(io.BytesIO(r.content)).convert("RGBA")
+    every, wand = cut(True), cut(False)
+    # The centre of the O (white, inside the ring): gone with "everywhere", kept by the wand alone.
+    cx = lambda im: im.getpixel((im.width // 2, im.height // 2))[3]  # noqa: E731
+    assert cx(every) == 0 and cx(wand) == 255

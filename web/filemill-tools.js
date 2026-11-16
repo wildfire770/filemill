@@ -122,6 +122,8 @@ export async function previewTool(file, tool, params) {
   finally { before.close(); if (after) after.close(); }
 }
 export const RATIOS = { orig: null, free: null, sq: 1, '32': 3 / 2, '43': 4 / 3, '169': 16 / 9 };
+// Common exact sizes (mock "FileMill Edit v2"): [label, width, height].
+export const CROP_SIZES = [['Email signature', 600, 200], ['LinkedIn banner', 1584, 396], ['Slide 16:9', 1920, 1080], ['Profile photo', 400, 400], ['Open Graph', 1200, 630]];
 export const DEFAULTS = { crop: { ratio: 'orig', scale: .9, fw: .9, fh: .9, cx: .5, cy: .5, rot: 0, flipH: false, flipV: false, gray: false }, resize: { max: 1920 }, compress: { quality: 75 }, split: { mode: 'each', ranges: '' }, pdfcompress: { level: 'balanced' }, shrink: { kb: 2000 },
   adjust: { b: 0, c: 0, s: 0, w: 0 },
   rename: { pat: '{name}_{n}', lower: false, dash: false },
@@ -158,7 +160,7 @@ export const markKey = m => `${m.page}:${m.kind}:${m.rect.join(',')}`;
 
 export function cropRect(W, H, p) {
   const rot = ((p.rot % 360) + 360) % 360, side = rot % 180 !== 0, Wr = side ? H : W, Hr = side ? W : H;
-  const a = RATIOS[p.ratio] || Wr / Hr;
+  const a = p.ratio === 'size' && p.ow && p.oh ? p.ow / p.oh : RATIOS[p.ratio] || Wr / Hr;
   let w = p.scale * Wr, h = w / a; if (h > p.scale * Hr) { h = p.scale * Hr; w = h * a; }
   if (p.ratio === 'free') { w = p.fw * Wr; h = p.fh * Hr; }
   const x = Math.min(Math.max(p.cx * Wr - w / 2, 0), Wr - w), y = Math.min(Math.max(p.cy * Hr - h / 2, 0), Hr - h);
@@ -200,8 +202,13 @@ export function cutoutBox(W, H, p) {
 export const wandLimit = tol => Math.floor(tol * 2.55 + .5);
 const near = (d, j, c, lim) => Math.abs(d[j] - c[0]) <= lim && Math.abs(d[j + 1] - c[1]) <= lim && Math.abs(d[j + 2] - c[2]) <= lim && Math.abs(d[j + 3] - c[3]) <= lim;
 const seedColour = (img, [x, y]) => { const i = (Math.min(Math.floor(y * img.height), img.height - 1) * img.width + Math.min(Math.floor(x * img.width), img.width - 1)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2], img.data[i + 3]]; };
-export function wandMask(img, seeds, tol) {
+export function wandMask(img, seeds, tol, everywhere = false) {
   const { data, width: w, height: h } = img, lim = wandLimit(tol), out = new Uint8Array(w * h);
+  if (everywhere) {   // "Remove a plain background": that colour anywhere, connected or not (tools.py wand_mask)
+    const cs = seeds.map(sd => seedColour(img, sd));
+    for (let i = 0; i < w * h; i++) if (cs.some(c => near(data, i * 4, c, lim))) out[i] = 255;
+    return out;
+  }
   for (const seed of seeds) {
     const c = seedColour(img, seed), start = Math.min(Math.floor(seed[1] * h), h - 1) * w + Math.min(Math.floor(seed[0] * w), w - 1);
     const seen = new Uint8Array(w * h), stack = [start]; seen[start] = 1;
@@ -322,7 +329,8 @@ async function browserTool(file, tool, params, bmp, W, H, type) {
     const p = { ...DEFAULTS.crop, ...params }, r = cropRect(W, H, p), full = canvasOf(r.Wr, r.Hr), x = full.getContext('2d');
     // Flips are in screen space (after rotation), matching tools.py.
     x.translate(r.Wr / 2, r.Hr / 2); x.scale(p.flipH ? -1 : 1, p.flipV ? -1 : 1); x.rotate(r.rot * Math.PI / 180); x.drawImage(bmp, -W / 2, -H / 2);
-    const out = canvasOf(r.w, r.h), ox = out.getContext('2d'); ox.drawImage(full, Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h), 0, 0, out.width, out.height);
+    const exact = p.ratio === 'size' && p.ow && p.oh, out = exact ? canvasOf(p.ow, p.oh) : canvasOf(r.w, r.h), ox = out.getContext('2d');
+    ox.imageSmoothingQuality = 'high'; ox.drawImage(full, Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h), 0, 0, out.width, out.height);
     if (p.gray) grayscale(ox, out.width, out.height);
     return done(await encode(out, type, .92));
   }

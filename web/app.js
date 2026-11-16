@@ -86,7 +86,7 @@ const CV_SUB = { jpg: 'Photos', png: 'Sharp edges', webp: 'Smallest', pdf: 'One 
 const CV_QUALITY = [['Smaller file', 70], ['Balanced', 85], ['Best quality', 95]];
 const plainList = parts => parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] || 'some files';
 // "3 photos and a PDF": what's in a batch, in words.
-const describeFiles = n => plainList([[n.photo, 'a photo', 'photos'], [n.pic, 'a picture', 'pictures'], [n.pdf, 'a PDF', 'PDFs'], [n.other, 'a file', 'files']]
+const describeFiles = n => plainList([[n.photo, 'a photo', 'photos'], [n.pic, 'a picture', 'pictures'], [n.pdf, 'a PDF', 'PDFs'], [n.doc, 'a document', 'documents'], [n.other, 'a file', 'files']]
   .filter(([c]) => c).map(([c, one, many]) => c === 1 ? one : `${c} ${many}`));
 // Edit (mock "FileMill Edit"): tools grouped by what people have, each with the job it does in plain words.
 const ED_GROUPS = [
@@ -747,16 +747,16 @@ class App extends Component {
   cvOut(f, id, many) {
     const s = this.state, server = s.mode === 'server', up = id.toUpperCase();
     if (f.status === 'rejected') return { na: true, why: '' };
-    if (id === 'svg') {
-      if (s.off.tools.includes('trace')) return { na: true, why: ' · switched off on this server' };
-      if (T.isPdf(f)) return { na: true, why: ' · can’t make SVG from a PDF' };
-      return { t: f.kind === 'photo' ? ' → SVG (best on logos)' : ' → SVG (traced)' };
-    }
     if (f.cat === 'office') {   // Word, Excel, PowerPoint (FM-058): to PDF, or through PDF to pictures (FM-066)
       if (!server) return { na: true, why: ' · needs the server' };
       if (id === 'pdf') return { t: ' → PDF' };
       if (['jpg', 'png', 'tiff'].includes(id)) return { t: ` → ${up}s, one per page` };
       return { na: true, why: ` · can’t make ${up} from a document` };
+    }
+    if (id === 'svg') {
+      if (s.off.tools.includes('trace')) return { na: true, why: ' · switched off on this server' };
+      if (T.isPdf(f)) return { na: true, why: ' · can’t make SVG from a PDF' };
+      return { t: f.kind === 'photo' ? ' → SVG (best on logos)' : ' → SVG (traced)' };
     }
     if (T.isPdf(f)) {
       if (id === 'pdf') return many && s.combine ? { t: ' → goes into the PDF' } : { na: true, soft: true, why: ' · already a PDF' };
@@ -771,6 +771,7 @@ class App extends Component {
   cvBest(files) {
     const ok = files.filter(f => f.status !== 'rejected');
     if (!ok.length) return 'jpg';
+    if (ok.every(f => f.cat === 'office')) return 'pdf';
     if (ok.some(f => f.alpha)) return 'png';
     if (ok.every(T.isPdf)) return 'jpg';
     return ok.every(f => T.isPdf(f) || f.kind === 'photo' || /^hei[cf]$/i.test(f.ext || '')) ? 'jpg' : 'png';
@@ -1131,6 +1132,8 @@ class App extends Component {
     if (s0.active === 'edit' && s0.act === 'edit' && CANVAS.includes(s0.tool) && !s0.ws && batch.some(b => b.k.ok)) this.setState({ ws: s0.tool, step: 2, wsZoom: 1 });
     for (const { file, k, id } of batch) {
       if (!k.ok) continue;
+      // Word, Excel, PowerPoint (FM-058): nothing to measure or preview; the server turns them into PDFs.
+      if (k.cat === 'office') { const f = this.state.files.find(x => x.id === id); this.revoke(f ? [f] : []); this.patch(id, { thumb: '', doc: true }); continue; }
       E.photoDetails(file).then(d => (d.exif || d.gps) && this.patch(id, d));
       try { this.patch(id, await E.analyze(file)); }
       catch (e) {
@@ -2554,7 +2557,7 @@ class App extends Component {
     const cvOuts = st.files.map(f => ({ f, o: this.cvOut(f, cvId, cvMany) })), cvLive = cvOuts.filter(x => !x.o.na).map(x => x.f);
     const exifN = st.files.filter(f => f.exif && f.status !== 'rejected').length, gpsN = st.files.filter(f => f.gps && f.status !== 'rejected').length;
     const keepMeta = this.keepDetails(), metaShow = st.mode === 'server' && exifN > 0 && cvId !== 'svg';
-    const kinds = list => { const c = {}; list.forEach(f => { const k = T.isPdf(f) ? 'pdf' : f.kind === 'photo' || /^hei[cf]$/i.test(f.ext || '') ? 'photo' : f.status === 'rejected' ? 'other' : 'pic'; c[k] = (c[k] || 0) + 1; }); return c; };
+    const kinds = list => { const c = {}; list.forEach(f => { const k = f.cat === 'office' && f.status !== 'rejected' ? 'doc' : T.isPdf(f) ? 'pdf' : f.kind === 'photo' || /^hei[cf]$/i.test(f.ext || '') ? 'photo' : f.status === 'rejected' ? 'other' : 'pic'; c[k] = (c[k] || 0) + 1; }); return c; };
     const cvDesc = describeFiles(kinds(cvLive)), cvBest = this.cvBest(ok);
     const cvView = st.merged || jobsList.length ? (finished ? 'done' : 'working') : st.files.length ? 'files' : 'start';
     const naNames = cvOuts.filter(x => x.o.na && !x.o.soft && x.f.status !== 'rejected').map(x => x.f.name), softNames = cvOuts.filter(x => x.o.soft).map(x => x.f.name);

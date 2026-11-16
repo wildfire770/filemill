@@ -54,7 +54,8 @@ def convert(src: Path, kind: Kind, to: str, base: str, job: Path, settings: Sett
     if kind.family == "office":
         # Office documents (FM-058) become a PDF with LibreOffice; any picture format goes on from there (FM-066).
         from . import office
-        pdf = office.to_pdf(src, f"document.{opts.ext}" if opts.ext else "", job)
+        # Stop LibreOffice a little before the job limit, so the message says what happened.
+        pdf = office.to_pdf(src, f"document.{opts.ext}" if opts.ext else "", job, max(10.0, settings.job_timeout_s - 8))
         if fmt.id == "pdf":
             return Result(pdf, fmt.mime, f"{base}.pdf", "Made with LibreOffice. Check the layout: fonts and spacing can differ a little from the original.")
         return _from_pdf(pdf, fmt, base, job, settings, opts)

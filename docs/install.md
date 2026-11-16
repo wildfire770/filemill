@@ -121,6 +121,8 @@ IT sets FileMill up with environment variables; the full list is in [configurati
 | `FILEMILL_USER_HEADER` | empty | A sign-in proxy passes the user's name (section 4) |
 | `FILEMILL_AUDIT` / `FILEMILL_METRICS` | `true` | You don't want the audit log or `/api/metrics` |
 
+**Office documents.** The image includes LibreOffice (without its desktop) and fonts with the same widths as Calibri, Cambria, Arial and Times, so Word, Excel and PowerPoint files turn into PDFs that keep their layout. Fonts a company has bought (or Microsoft's own) aren't included: copy them into the image (`/usr/share/fonts/truetype/company/`) if documents use them. To leave LibreOffice out (about 450 MB smaller), build with `--build-arg OFFICE=false`; the Office job then says it isn't set up. Each document gets its own LibreOffice profile in the job folder and runs inside the job's memory and time limits; a conversion is stopped just before the job time limit (60 seconds; everyday documents take about a second).
+
 **Text recognition languages.** The image reads English. For more, build it with the Debian language packages, e.g. `docker build --build-arg OCR_LANGS="tesseract-ocr-eng tesseract-ocr-deu tesseract-ocr-fra" .`; each language is roughly 5–15 MB, and people pick the languages on the page. Text recognition also reads business cards and receipts (Create); without Tesseract those two tools show "Not set up on this server".
 
 ## 4. Sign-in

@@ -6,7 +6,7 @@ Same-origin JSON and multipart. The front end depends on these paths and shapes,
 
 ```json
 200 {"ok": true, "deployed": false,
-     "engines": {"heic": true, "pdf": true, "office": false, "media": false},
+     "engines": {"heic": true, "pdf": true, "office": true, "media": false},   # office: LibreOffice is in the image (FM-058)
      "editor": {"url": "https://pdf.corp.example.com/", "label": "Advanced editor"},
      "limits": {"max_mb": 50, "max_pixels": 80000000, "ttl_min": 60, "session_hours": null},   # session_hours when sign-in is on
      "scan": {"enabled": true, "ok": true},
@@ -57,6 +57,8 @@ Invalid `quality`, `dpi` or `ico_sizes`: 400 `The convert settings weren't valid
 `format` is accepted as an alias for `to`, and `jpeg` for `jpg`. The page sends `to`.
 
 PDF input is accepted for any image output. PDF → PDF returns the original with the note "Already a PDF. You get the original."
+
+**Office documents (FM-058, FM-066).** When the server has LibreOffice (`engines.office` in `/api/health`), Word, Excel and PowerPoint files (docx, doc, xlsx, xls, pptx, ppt, odt, ods, odp, rtf) are accepted for `to=pdf` (note: "Made with LibreOffice. Check the layout…"), and for `jpg`, `png` or `tiff`: a zip with a picture per page, as for a PDF. The kind is read from the file itself; the name decides only between the old binary formats. Refusals, all 422 unless noted: a password-protected document (`This document has a password…`), a ZIP that isn't a document (415), LibreOffice failing (`FileMill couldn't turn this document into a PDF…`) or running into the job time limit (`…took too long…`). Without LibreOffice: the usual "not set up on this server" message.
 
 **Success:** the converted file, with the correct `Content-Type` and `Content-Disposition: attachment; filename="{base}.{ext}"`. Optionally an `X-FileMill-Note` header with one short sentence.
 

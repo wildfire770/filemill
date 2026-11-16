@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### 2026-11-08 (v2 mocks, FM-143)
 
 #### Added
+- **Word, Excel and PowerPoint to PDF**, or to a picture per page, with LibreOffice in the image (fonts matching Calibri, Cambria, Arial and Times included; build with `OFFICE=false` to leave it out). Password-protected documents are refused with steps to remove the password.
 - **Full-screen tools** (mock "FileMill Edit v2"): Redact suggests **names, postal addresses and dates** (to confirm one by one, or "Mark all of this kind"); Crop takes an **exact size** in pixels (with a ratio lock and presets: email signature, LinkedIn banner, slide, profile photo, Open Graph); a true **100% zoom** beside Fit, with + − 0 1 keys and the zoom shown as a share of the real size; finished files are ticked in the file list; Cut out can **remove a plain background** in one click (that colour everywhere, even inside letters).
 - A locked PDF is accepted when it's added (tagged "Has a password") instead of being refused where the browser can't read it.
 - **Copy text, in the page** (mock "FileMill Edit v2"): the words appear in a readable panel with **Copy all**, **Save as text file** and, for PDFs, a heading and **Copy page** for each page. Words the reader wasn't sure of (under 70% confidence) are marked with a dotted underline and "?", with one line saying why. "No words found" says what to try.

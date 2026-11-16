@@ -162,3 +162,21 @@ test('a locked PDF the browser can’t read is still accepted, tagged “Has a p
   await page.getByRole('button', { name: /^Turn .* into PNG$/ }).click();
   await expect(page.locator('.cv-res-fail', { hasText: 'locked.pdf' })).toContainText('This PDF has a password');
 });
+
+// Office documents (FM-058): when the server has LibreOffice, Word files go to PDF or a picture per page.
+test('a Word document turns into a PDF when the server has LibreOffice', async ({ page }) => {
+  await page.route('**/api/health', async route => { const r = await route.fetch(); const j = await r.json(); j.engines.office = true; await route.fulfill({ response: r, json: j }); });
+  await page.route('**/api/convert', route => route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.7\n%%EOF',
+    headers: { 'content-disposition': 'attachment; filename="minutes.pdf"', 'x-filemill-note': 'Made with LibreOffice. Check the layout: fonts and spacing can differ a little from the original.' } }));
+  await page.goto('/');
+  const jobs = page.getByRole('region', { name: 'Common jobs' });
+  await expect(jobs.getByRole('button', { name: /Office files to PDF/ })).not.toHaveAttribute('aria-disabled', 'true');
+  await page.locator('input[type=file]').first().setInputFiles(fx('minutes.docx'));
+  await expect(page.locator('main')).toHaveAttribute('data-files', '1');
+  await expect(page.getByText(/minutes\.docx/).first()).toBeVisible();
+  await expect(page.getByText('→ PDF').first()).toBeVisible();
+  await expect(page.getByText('Applies to a document.')).toBeVisible();
+  await shot(page, 'office');
+  await page.getByRole('button', { name: 'Turn a document into PDF' }).click();
+  await expect(page.getByText('minutes.pdf').first()).toBeVisible();
+});

@@ -35,7 +35,7 @@ Open http://localhost:8000. For a company server, with virus scanning, HTTPS and
 
 | | |
 | --- | --- |
-| **Convert** | iPhone photos (HEIC), PNG, JPG, WEBP, GIF, BMP, TIFF, ICO and PDF into each other, many files at once, with the best format suggested. |
+| **Convert** | iPhone photos (HEIC), PNG, JPG, WEBP, GIF, BMP, TIFF, ICO and PDF into each other, many files at once, with the best format suggested. Word, Excel and PowerPoint to PDF or a picture per page (LibreOffice, in the image). |
 | **Edit** | Crop, resize, compress (to a size you choose), remove location data, adjust, blur faces, cut out, trace a logo to SVG, rename in bulk. PDFs: combine, reorder, split, compress, protect, **redact** (really removed), **sign**, make scans searchable, copy text. |
 | **Check** | The questions staff send IT: *Is this message a scam? Is this email really from them? Is this link, file or QR code OK? Why won't this file open? What will the reader find in this document?* One plain verdict, the reasons, and a **Report to IT** button. Links and files are never called "safe". |
 | **Create** | Polls and forms with live results and a present mode, secret links for passwords that delete themselves once read, passwords and themed passphrases, QR codes, out-of-office replies, calendar invites, notices, sign-in sheets, certificates, name badges, Avery barcode labels, charts, timelines, meeting backgrounds; business cards to Outlook contacts; receipt photos to an expense pack. In the company's colours. |
@@ -81,7 +81,7 @@ FileMill is one internal intranet site the company hosts itself. Everyone gets t
 
 **Is it really free?** Yes. AGPL-3.0, with no seats, tiers or usage caps. You run it on your own server.
 
-**What does it need?** A Docker host. About 2 CPUs and 2 GB of memory for roughly 100 staff, plus about 1–3 GB for ClamAV. The image is about 1 GB. These are estimates, not load-test results.
+**What does it need?** A Docker host. About 2 CPUs and 2 GB of memory for roughly 100 staff, plus about 1–3 GB for ClamAV. The image is about 1.6 GB with Word, Excel and PowerPoint conversion, or about 1 GB built without it. These are estimates, not load-test results.
 
 **Which browsers?** Current desktop Chrome and Edge first. It's built for people at a desk; there's no phone layout. It aims for WCAG 2.2 AA ([accessibility statement](docs/accessibility.md)).
 

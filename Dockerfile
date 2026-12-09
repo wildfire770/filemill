@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.13-slim
 
 # ImageMagick is the fallback for ICO and unusual TIFFs. HEIC support comes from the pillow-heif
 # wheel, which bundles libheif. Tesseract does text recognition (FM-059, FM-112), driven by OCRmyPDF
